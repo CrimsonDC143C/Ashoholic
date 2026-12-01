@@ -349,13 +349,13 @@ local function FontMenu()
     local function SetOffset(offset)
         menu.offset = math.max(0, math.min(menu.maximum, math.floor(offset + 0.5)))
         menu.updating = true
-        slider:SetValue(menu.maximum - menu.offset)
+        slider:SetValue(menu.offset)
         menu.updating = false
         UpdateRows()
     end
     menu.SetOffset = SetOffset
     slider:SetScript("OnValueChanged", function(_, value)
-        if not menu.updating then SetOffset(menu.maximum - value) end
+        if not menu.updating then SetOffset(value) end
     end)
     menu:SetScript("OnMouseWheel", function(_, delta) SetOffset(menu.offset - delta * 3) end)
     for _, row in ipairs(menu.rows) do

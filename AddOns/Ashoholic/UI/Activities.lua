@@ -5,14 +5,15 @@
     one account is visible it gets the full width, with its Daily and Weekly
     activities in two columns (the approved preview layout).
 
-    Every panel shows two things:
+    Every panel shows three things:
 
-      1. The Call Board cache and the weekly reward rail, one line per
+      1. A filtered overview of free and paid completed activities.
+      2. The Call Board cache and the weekly reward rail, one line per
          character. Both belong to ONE character: the cache bar depends on
          the item level that character has worn, and the rail counts that
          character's claims this week. Characters are never added together.
 
-      2. Unclaimed and in-progress activities from the saved boards.
+      3. Unclaimed and in-progress activities from the saved boards.
          Character activities are listed per character. Shared (account-wide)
          activities are listed once per account, from the newest saved board.
 
@@ -38,9 +39,8 @@ local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
 local SCROLL_WIDTH, HALF_PANEL_WIDTH, PANEL_GAP = UI.SCROLL_WIDTH, UI.HALF_PANEL_WIDTH, UI.PANEL_GAP
 
 -- Layout from the approved preview.
-local VIEWPORT = PAGE_HEIGHT - 75   -- scroll area height; also the smallest panel height
+local VIEWPORT = PAGE_HEIGHT - 109  -- leave room for the activity filters
 local GRID_GAP = 15                 -- space between two rows of panels
-local LINE_FIRST = 73               -- y of the first cache line
 local LINE_STEP = 34                -- one cache line: texts, then the bar below them
 local ROW_STEP = 56                 -- one activity: title and status, then the note
 local STATUS_WIDTH = 214
@@ -74,6 +74,17 @@ local REWARDS = {
     { field = "artisan", short = "Artisan", long = "Artisan Soul" },
     { field = "orbs", short = "Orbs", long = "Orbs of Lost Memories" },
 }
+
+-- Filters are local to this page for the current session, not synced data.
+local filters = { character = nil, cadence = "all", reward = "all", cost = "all" }
+local CADENCE_FILTERS = {
+    { "all", "All cadences" }, { "daily", "Daily" }, { "weekly", "Weekly" }, { "once", "One-time" },
+}
+local REWARD_FILTERS = {
+    { "all", "All rewards" }, { "ash", "Soul Ash" }, { "shards", "Soul Shards" },
+    { "copper", "Gold" }, { "artisan", "Artisan Soul" }, { "orbs", "Orbs" },
+}
+local COST_FILTERS = { { "all", "All costs" }, { "free", "Free" }, { "paid", "Paid" } }
 
 -- Tooltip color of reached rail steps (the same green as UI.GREEN).
 local REACHED = { 0.49, 0.86, 0.63 }
@@ -226,12 +237,30 @@ local function IsListed(quest)
     return quest.state == STATE_ACCEPTED or quest.state == STATE_COMPLETE
 end
 
+-- Choose the newest shared observation before filtering: an older copy must
+-- never revive a claim already completed on another character.
+local function MatchesFilters(entry, selected)
+    if filters.character then
+        if not selected or (entry.shared and entry.character.account.id ~= selected.account.id)
+            or (not entry.shared and entry.character.key ~= selected.key) then
+            return false
+        end
+    end
+    local quest = entry.quest
+    if filters.cadence ~= "all" and quest.cadence ~= filters.cadence then return false end
+    if filters.reward ~= "all" and (not quest.rewards or not quest.rewards[filters.reward]
+        or quest.rewards[filters.reward] <= 0) then return false end
+    if filters.cost == "free" and quest.cost then return false end
+    if filters.cost == "paid" and not quest.cost then return false end
+    return true
+end
+
 -- Fill info (one panel's reused tables) from an account's saved boards:
 --   info.observed  characters with a saved board, in roster order
 --   info.missing   characters without one
 --   info.newest    the most recently saved board (used for reset times)
 --   info.entries   the listed activities, sorted
-local function ReadAccount(account, info, now)
+local function ReadAccount(account, info, now, selected)
     wipe(info.observed)
     wipe(info.missing)
     wipe(info.entries)
@@ -269,6 +298,12 @@ local function ReadAccount(account, info, now)
     for questId, board in pairs(info.sharedBoard) do
         if IsListed(board.quests[questId]) then
             AddEntry(info, info.sharedOwner[questId], board, questId, true, now)
+        end
+    end
+    -- Filter only after shared copies have been reconciled across the account.
+    for index = #info.entries, 1, -1 do
+        if not MatchesFilters(info.entries[index], selected) then
+            table.remove(info.entries, index)
         end
     end
     table.sort(info.entries, CompareEntries)
@@ -392,7 +427,11 @@ local function NewPanel(body)
     local inner = HALF_PANEL_WIDTH - 32
     local panel = UI.Surface(body, 0, 0, HALF_PANEL_WIDTH, VIEWPORT)
     panel.title = OneLineLabel(panel, 16, 17, inner, 16, GOLD, 20)
-    panel.cache = UI.Label(panel, "CALL BOARD CACHE  /  WEEKLY REWARD RAIL", 16, 51, inner, 10, MUTED)
+    panel.ready = UI.Label(panel, "READY TO CLAIM  /  FREE", 16, 0, inner, 10, GOLD)
+    panel.paid = UI.Label(panel, "COMPLETED  /  CLAIM COSTS", 16, 0, inner, 10, GOLD)
+    panel.emptyReady = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
+    panel.emptyPaid = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
+    panel.cache = UI.Label(panel, "CALL BOARD CACHE  /  WEEKLY REWARD RAIL", 16, 0, inner, 10, MUTED)
 
     -- Characters without a saved board share one line with a tooltip.
     panel.missing = CreateFrame("Frame", nil, panel)
@@ -406,13 +445,32 @@ local function NewPanel(body)
     panel.emptyDaily = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
     panel.emptyWeekly = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
 
-    panel.lines, panel.rows = {}, {}
+    panel.lines, panel.rows, panel.warnings = {}, {}, {}
     panel.info = {
         observed = {}, missing = {}, entries = {},
         sharedBoard = {}, sharedOwner = {},
-        daily = {}, weekly = {},
+        daily = {}, weekly = {}, ready = {}, paid = {},
     }
     return panel
+end
+
+-- Reset warnings belong to the character's board, not the filtered quest
+-- list. Keep them visible even when no activity matches the filters.
+local function PlaceWarning(panel, index, character, y, width, now)
+    local board = character.source.activities
+    local daily = board.dailyResetAt <= now
+    local weekly = board.weeklyResetAt <= now
+    if not daily and not weekly then return false end
+    local label = panel.warnings[index]
+    if not label then
+        label = OneLineLabel(panel, 16, y, width, 11, nil, 14)
+        panel.warnings[index] = label
+    end
+    local resets = daily and (weekly and "daily and weekly" or "daily") or "weekly"
+    Place(label, 16, y, width, UI.AMBER .. character.name .. " / " .. resets
+        .. " reset passed; open this character's Call Board|r")
+    label:Show()
+    return true
 end
 
 -- One character's cache line: name, cache progress, rail progress, bar.
@@ -503,10 +561,38 @@ local function FillPanel(panel, account, width, single, now)
     panel:SetWidth(width)
     Place(panel.title, 16, 17, inner, account.name)
     UI.Paint(panel.title, account.color or GOLD)
-    panel.cache:SetWidth(inner)
+    -- 1. Ready means complete and not expired. Paid claims are separate and
+    -- do not claim that the character has enough gold to pay the cost.
+    local ready, paid = info.ready, info.paid
+    wipe(ready)
+    wipe(paid)
+    for _, entry in ipairs(info.entries) do
+        if entry.rank == RANK_READY then
+            ready[#ready + 1] = entry
+        elseif entry.rank == RANK_COST then
+            paid[#paid + 1] = entry
+        end
+    end
+    -- Warnings precede the overview, so an empty overview cannot be mistaken
+    -- for a fresh board with nothing to claim.
+    local y, warnings = 51, 0
+    for _, character in ipairs(info.observed) do
+        if PlaceWarning(panel, warnings + 1, character, y, inner, now) then
+            warnings = warnings + 1
+            y = y + 19
+        end
+    end
+    for index = warnings + 1, #panel.warnings do panel.warnings[index]:Hide() end
+    Place(panel.ready, 16, y, inner)
+    y = PlaceColumn(panel, ready, 0, 16, y + 23, inner, panel.emptyReady, "No matching free claims observed.")
+    y = y + 18
+    Place(panel.paid, 16, y, inner)
+    y = PlaceColumn(panel, paid, #ready, 16, y + 23, inner, panel.emptyPaid, "No matching paid claims observed.")
 
-    -- 1. One cache line per character with a saved board.
-    local y = LINE_FIRST
+    -- 2. One cache line per character with a saved board.
+    y = y + 22
+    Place(panel.cache, 16, y, inner)
+    y = y + 22
     for index, character in ipairs(info.observed) do
         PlaceLine(panel, index, character, y, inner, now)
         local extra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
@@ -538,12 +624,13 @@ local function FillPanel(panel, account, width, single, now)
     end
     UI.RefreshTip(missing)
 
-    -- 2. The activity list: one list, or Daily and Weekly columns when this
+    -- 3. The activity list: one list, or Daily and Weekly columns when this
     -- is the only visible account.
     local headingY = y + 12
     local emptyText = #info.observed == 0 and "No saved activities."
-        or "Nothing unclaimed or in progress on the saved boards."
+        or "No matching unclaimed or in-progress activities."
     local board = info.newest
+    local overviewRows = #ready + #paid
     UI.SetVisible(panel.heading, not single)
     UI.SetVisible(panel.daily, single)
     UI.SetVisible(panel.weekly, single)
@@ -565,17 +652,17 @@ local function FillPanel(panel, account, width, single, now)
             .. (board and ("Reset " .. ResetText(board.dailyResetAt, now)) or "Reset time unknown"))
         Place(panel.weekly, rightX, headingY, columnWidth, "WEEKLY & ONE-TIME  /  "
             .. (board and ("Weekly reset " .. ResetText(board.weeklyResetAt, now)) or "Reset time unknown"))
-        local leftBottom = PlaceColumn(panel, daily, 0, 16, headingY + 38, columnWidth,
+        local leftBottom = PlaceColumn(panel, daily, overviewRows, 16, headingY + 38, columnWidth,
             panel.emptyDaily, emptyText)
-        local rightBottom = PlaceColumn(panel, weekly, #daily, rightX, headingY + 38, columnWidth,
+        local rightBottom = PlaceColumn(panel, weekly, overviewRows + #daily, rightX, headingY + 38, columnWidth,
             panel.emptyWeekly, emptyText)
         bottom = math.max(leftBottom, rightBottom)
     else
         Place(panel.heading, 16, headingY, inner)
-        bottom = PlaceColumn(panel, info.entries, 0, 16, headingY + 27, inner, panel.emptyDaily, emptyText)
+        bottom = PlaceColumn(panel, info.entries, overviewRows, 16, headingY + 27, inner, panel.emptyDaily, emptyText)
         panel.emptyWeekly:Hide()
     end
-    for index = #info.entries + 1, #panel.rows do
+    for index = overviewRows + #info.entries + 1, #panel.rows do
         panel.rows[index]:Hide()
         panel.rows[index].entry = nil
     end
@@ -589,7 +676,7 @@ end
 local function BuildActivities(parent)
     local page = UI.Page(parent, "Rewards worth coming back for",
         "Daily and weekly Call Board activities are separate from the current run's Death contract.")
-    local scroll, body = UI.Scroll(page, "AshoholicActivityScroll", 0, 57, CONTENT_WIDTH, VIEWPORT)
+    local scroll, body = UI.Scroll(page, "AshoholicActivityScroll", 0, 91, CONTENT_WIDTH, VIEWPORT)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local empty = UI.Label(body, "No visible accounts. Use the account filter above to show one.",
@@ -597,9 +684,116 @@ local function BuildActivities(parent)
     local footer = UI.Label(page, "", 0, PAGE_HEIGHT - 9, CONTENT_WIDTH, 10, MUTED)
     local panels = {}
 
+    -- Character choices use stable roster keys, not names: names can repeat
+    -- across realms and accounts. Shared quests stay visible for the selected
+    -- character's account, even if a different character observed them last.
+    local characterMenu = UI.Surface(page, 0, 87, 310, 252)
+    characterMenu:SetFrameLevel(page:GetFrameLevel() + 20)
+    characterMenu:EnableMouse(true)
+    characterMenu:Hide()
+    local menuScroll, menuBody = UI.Scroll(characterMenu, "AshoholicActivityCharacterMenu", 4, 4, 302, 244)
+    menuScroll:SetFrameLevel(characterMenu:GetFrameLevel() + 1)
+    menuScroll:EnableMouseWheel(true)
+    menuScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local characterRows = {}
+    local characterButton = UI.Button(page, "", 0, 57, 270, 28, function()
+        if characterMenu:IsShown() then
+            characterMenu:Hide()
+            return
+        end
+        local choices = { { label = "All characters" } }
+        for _, account in ipairs(UI.model.accounts) do
+            if account.visible then
+                for _, character in ipairs(account.characters) do
+                    choices[#choices + 1] = {
+                        key = character.key,
+                        label = character.name .. " - " .. character.realm .. " / " .. account.name,
+                    }
+                end
+            end
+        end
+        for index, choice in ipairs(choices) do
+            local row = characterRows[index]
+            if not row then
+                row = UI.Button(menuBody, "", 0, (index - 1) * 30, 276, 28, function(self)
+                    filters.character = self.characterKey
+                    characterMenu:Hide()
+                    page.Refresh()
+                end)
+                row:SetFrameLevel(menuScroll:GetFrameLevel() + 1)
+                row:EnableMouseWheel(true)
+                row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(menuScroll, delta) end)
+                UI.TipProvider(row, function(self) UI.TipTitle(self.choiceLabel) end)
+                characterRows[index] = row
+            end
+            row.characterKey = choice.key
+            row.choiceLabel = choice.label
+            row.text:SetText(choice.label)
+            row:Show()
+        end
+        for index = #choices + 1, #characterRows do characterRows[index]:Hide() end
+        local height = #choices * 30
+        menuBody:SetHeight(math.max(244, height))
+        UI.ClampScroll(menuScroll, height, 244)
+        characterMenu:Show()
+    end)
+    UI.TipProvider(characterButton, function()
+        UI.TipTitle("Character filter")
+        local selected = filters.character and UI.model.byKey[filters.character]
+        if selected then
+            UI.TipLine("Selected", selected.name .. " - " .. selected.realm .. " / " .. selected.account.name)
+            if not selected.account.visible then UI.TipLine("This account is hidden by the account filter.", nil, MUTED) end
+        elseif filters.character then
+            UI.TipLine("The selected character is no longer available.", nil, MUTED)
+        end
+        UI.TipLine("Account-wide activities remain visible for the selected character's account.", nil, MUTED)
+    end)
+
+    -- Small cycling buttons avoid another menu for the fixed, short lists.
+    local function CycleButton(key, options, x, width, title, explanation)
+        local button = UI.Button(page, "", x, 57, width, 28, function()
+            local current = 1
+            for index, option in ipairs(options) do
+                if option[1] == filters[key] then current = index; break end
+            end
+            filters[key] = options[current % #options + 1][1]
+            characterMenu:Hide()
+            page.Refresh()
+        end)
+        button.Update = function()
+            for _, option in ipairs(options) do
+                if option[1] == filters[key] then
+                    button.text:SetText(title .. ": " .. option[2])
+                    return
+                end
+            end
+        end
+        UI.Tip(button, title .. " filter", explanation .. " Click to cycle through choices.")
+        return button
+    end
+    local cadenceButton = CycleButton("cadence", CADENCE_FILTERS, 278, 190, "Cadence",
+        "Filter daily, weekly or one-time activities.")
+    local rewardButton = CycleButton("reward", REWARD_FILTERS, 476, 210, "Reward",
+        "Filter by reported currency rewards; unknown rewards do not match a currency.")
+    local costButton = CycleButton("cost", COST_FILTERS, 694, 180, "Cost",
+        "Filter by the claim cost reported on the saved board.")
+    UI.Button(page, "Clear filters", 882, 57, 130, 28, function()
+        filters.character, filters.cadence, filters.reward, filters.cost = nil, "all", "all", "all"
+        characterMenu:Hide()
+        page.Refresh()
+    end)
+    page:HookScript("OnHide", function() characterMenu:Hide() end)
+
     page.Refresh = function()
         local now = time()
         entriesUsed = 0
+        local selected = filters.character and UI.model.byKey[filters.character]
+        characterButton.text:SetText(not filters.character and "Character: All  v"
+            or selected and ("Character: " .. selected.name .. " - " .. selected.realm .. "  v")
+            or "Character: unavailable  v")
+        cadenceButton.Update()
+        rewardButton.Update()
+        costButton.Update()
         local single = UI.VisibleAccountCount() == 1
         local width = single and SCROLL_WIDTH or HALF_PANEL_WIDTH
         -- The newest board of all visible accounts gives the footer's reset
@@ -617,7 +811,7 @@ local function BuildActivities(parent)
                     panel = NewPanel(body)
                     panels[count] = panel
                 end
-                ReadAccount(account, panel.info, now)
+                ReadAccount(account, panel.info, now, selected)
                 local board = panel.info.newest
                 if board and (not newest or board.updatedAt > newest.updatedAt) then
                     newest = board

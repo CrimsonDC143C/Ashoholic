@@ -121,6 +121,11 @@ local sharedFonts = {}
 for index = 1, 12 do
     sharedFonts[string.format("Shared %02d", index)] = string.format("Fonts\\shared%02d.ttf", index)
 end
+if arg[1] == "--fonts" then
+    for _, name in ipairs({ "SWF!T", "Taurus", "Tellural Alt", "TGL" }) do
+        sharedFonts[name] = "Fonts\\" .. name .. ".ttf"
+    end
+end
 env.LibStub = function(name, silent)
     if name == "LibSharedMedia-3.0" then
         if arg[1] == "--fonts-no-media" then return nil end
@@ -931,13 +936,22 @@ if arg[1] == "--fonts" then
     globalFont.scripts.OnClick(globalFont)
     local firstShared = assert(FindFontButton("Shared 01"))
     assert(firstShared.text.font[1] == sharedFonts["Shared 01"])
+    local menu = firstShared.parent
+    local positions = {}
+    for index, choice in ipairs(menu.options) do positions[choice[2]] = index end
+    assert(positions["SWF!T"] < positions.Taurus and positions.Taurus < positions["Tellural Alt"]
+        and positions["Tellural Alt"] < positions.TGL, "Font names must be sorted alphabetically")
     firstShared.parent.scripts.OnMouseWheel(firstShared.parent, -100)
     local lastShared = assert(FindFontButton("Shared 12"))
     assert(lastShared.text.font[1] == sharedFonts["Shared 12"])
-    local menu = firstShared.parent
-    menu.slider:SetValue(menu.maximum)
-    assert(FindFontButton("Shared 01"))
+    assert(menu.offset == menu.maximum and menu.slider:GetValue() == menu.maximum,
+        "Scrolling down must move the scrollbar down")
+    menu.rows[1].scripts.OnMouseWheel(menu.rows[1], 1)
+    assert(menu.offset == menu.maximum - 3 and menu.slider:GetValue() == menu.offset,
+        "Scrolling up over a row must move the scrollbar up")
     menu.slider:SetValue(0)
+    assert(FindFontButton("Shared 01"))
+    menu.slider:SetValue(menu.maximum)
     lastShared = assert(FindFontButton("Shared 12"))
     lastShared.scripts.OnClick(lastShared)
     assert(UI.state.font == sharedFonts["Shared 12"])
@@ -974,6 +988,101 @@ end
 UI.state.tab = "Activities"
 UI.Refresh()
 assert(VisibleText("Claim costs 2g 1s 23c"), "Paid Call Board claim must show its exact cost")
+if arg[1] == "--activities" then
+    local hero = roster[1].characters[1]
+    hero.activities.quests[3] = { title = "Shared quest", cadence = "weekly", done = 1, max = 1,
+        state = 2, accountWide = true, rewards = { shards = 5 } }
+    hero.activities.quests[5] = { title = "One-time quest", cadence = "once", done = 1, max = 1,
+        state = 2, accountWide = false, rewards = { ash = 1 } }
+    hero.activities.quests[2].rewards.shards = 2
+    local second = UI.Clone(hero)
+    second.name, second.isPlayer = "Second", false
+    second.activities.updatedAt = 95000
+    second.activities.quests = {
+        [3] = { title = "Shared quest", cadence = "weekly", done = 1, max = 1,
+            state = 3, accountWide = true, rewards = { shards = 5 } },
+        [4] = { title = "Second quest", cadence = "once", done = 1, max = 1,
+            state = 2, accountWide = false, rewards = { ash = 3 } },
+    }
+    roster[1].characters[#roster[1].characters + 1] = second
+    local other = roster[2].characters[1]
+    other.activities = UI.Clone(second.activities)
+    other.activities.quests[3].state = 2
+    other.activities.quests[4] = nil
+
+    local function RefreshActivities()
+        UI.ReadModel(true)
+        UI.Refresh()
+    end
+    local function Button(text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.text and object.text:GetText() == text
+                and object:IsVisible() then return object end
+        end
+        error("Activity button not found: " .. text)
+    end
+    local function CountRows(accountId, questId, rank)
+        local count = 0
+        for _, object in ipairs(objects) do
+            local entry = object.entry
+            if entry and entry.character and object:IsVisible() and entry.character.account.id == accountId
+                and entry.questId == questId and (not rank or entry.rank == rank) then
+                count = count + 1
+            end
+        end
+        return count
+    end
+    local function Click(text)
+        local button = Button(text)
+        button.scripts.OnClick(button)
+    end
+    RefreshActivities()
+    assert(VisibleText("READY TO CLAIM  /  FREE") and VisibleText("COMPLETED  /  CLAIM COSTS"))
+    assert(CountRows("one", 1) == 2 and CountRows("one", 2) == 2,
+        "Free and paid claims should appear in both overview and activity list")
+    assert(CountRows("one", 3) == 0, "A newer claimed shared quest must suppress an older complete copy")
+    assert(CountRows("two", 3) == 2, "Shared quests are independent across accounts")
+
+    second.activities.quests[3].state = 2
+    RefreshActivities()
+    Click("Character: All  v")
+    Click("Second - Realm / Account one")
+    assert(CountRows("one", 1) == 0 and CountRows("one", 4) == 2)
+    assert(CountRows("one", 3) == 2 and CountRows("two", 3) == 0,
+        "Character filtering must retain only that account's newest shared quest")
+    Click("Cadence: All cadences")
+    assert(CountRows("one", 3) == 0 and CountRows("one", 4) == 0)
+    Click("Clear filters")
+    Click("Reward: All rewards")
+    Click("Reward: Soul Ash")
+    assert(CountRows("one", 1) == 0 and CountRows("one", 2) == 2 and CountRows("one", 3) == 2)
+    Click("Cost: All costs")
+    assert(CountRows("one", 2) == 0 and CountRows("one", 3) == 2)
+    Click("Cost: Free")
+    assert(CountRows("one", 2) == 2 and CountRows("one", 3) == 0)
+    Click("Clear filters")
+
+    hero.activities.dailyResetAt = 99999
+    RefreshActivities()
+    assert(VisibleText("Hero / daily reset passed"))
+    assert(CountRows("one", 1, 4) == 1 and CountRows("one", 2) == 2,
+        "A daily reset must not expire weekly claims")
+    hero.activities.dailyResetAt = 110000
+    hero.activities.weeklyResetAt = 99999
+    RefreshActivities()
+    assert(VisibleText("Hero / weekly reset passed"))
+    assert(CountRows("one", 1) == 2 and CountRows("one", 2, 4) == 1,
+        "A weekly reset must not expire daily claims")
+    hero.activities.dailyResetAt = 99999
+    RefreshActivities()
+    assert(VisibleText("Hero / daily and weekly reset passed"))
+    assert(CountRows("one", 1, 4) == 1 and CountRows("one", 2, 4) == 1,
+        "Expired completed quests must remain unknown and never appear in the overview")
+    assert(CountRows("one", 3) == 2 and CountRows("one", 4) == 2 and CountRows("one", 5) == 2,
+        "A different fresh board and one-time quests on an expired board must remain claimable")
+    print("Activity overview and filter checks passed.")
+    return
+end
 UI.state.tab = "Progression"
 UI.Refresh()
 assert(VisibleText("Prestige 2"), "Account Prestige is missing")

@@ -113,9 +113,14 @@ Use `/ash` or `/ashoholic` to open the live window.
   loot, completion, accessibility or weekly-lockout claim.
 - **Activities:** the latest Hero's Call Board snapshots, rewards and reset
   times, with shared objectives displayed once per account. Open the Call Board
-  on each character to collect them. Cache progress and the weekly reward rail
-  are per character; paid claims show their cost. Old daily or weekly objectives
-  are marked as needing a fresh board after their reset.
+  on each character to collect them. The overview separates free ready claims
+  from completed claims that cost gold; it does not check affordability. Filter
+  the overview and activity list by character, cadence, reported currency
+  reward or claim cost. Selecting a character retains its account's shared
+  objectives. Filters last for the current session. Cache progress and the
+  weekly reward rail are per character. Each board whose daily or weekly reset
+  has passed gets a warning, and its affected objectives remain unknown until
+  the board is opened again.
 - **Trials:** saved Champion and Crusader bests, ranks and their independent
   observation ages. The **Leaderboard** view requests each Trial and Champion
   class the first time you select it; **Refresh** requests a newer snapshot.
