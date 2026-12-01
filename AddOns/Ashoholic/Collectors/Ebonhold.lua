@@ -13,6 +13,9 @@ end
 
 local pending = {}
 local databaseReady = false
+local retryElapsed = 0
+local frame = CreateFrame("Frame")
+local RetryWhilePending
 local CHARACTER_WRITERS = {
     torment = Data.SaveCharacterTorment,
     contracts = Data.SaveCharacterContracts,
@@ -29,6 +32,8 @@ local function SavePendingSnapshots()
         Data.SaveAccountPrestige(snapshot)
     end
     if not pending.torment and not pending.contracts and not pending.echoBuild then
+        frame:SetScript("OnUpdate", nil)
+        retryElapsed = 0
         return
     end
 
@@ -36,6 +41,7 @@ local function SavePendingSnapshots()
     -- Leave early replies pending until the world provides a complete identity.
     local realmName, characterName, guid = Character.Collect()
     if not realmName then
+        frame:SetScript("OnUpdate", RetryWhilePending)
         return
     end
     for group, save in pairs(CHARACTER_WRITERS) do
@@ -44,6 +50,17 @@ local function SavePendingSnapshots()
             pending[group] = nil
             save(realmName, characterName, guid, snapshot)
         end
+    end
+    frame:SetScript("OnUpdate", nil)
+    retryElapsed = 0
+end
+
+-- Retry only while observations are waiting for complete character basics.
+RetryWhilePending = function(_, elapsed)
+    retryElapsed = retryElapsed + elapsed
+    if retryElapsed >= 1 then
+        retryElapsed = 0
+        SavePendingSnapshots()
     end
 end
 
@@ -62,7 +79,6 @@ Integration.WatchTorment(Receive("torment"))
 Integration.WatchContracts(Receive("contracts"))
 Integration.WatchEchoBuild(Receive("echoBuild"))
 
-local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")

@@ -602,6 +602,7 @@ assert(transportFrame.shown) -- still waiting for Friend's own account
 uptime = uptime + 901
 Tick(0.3)
 assert(CountPrinted("No account reply from Friend.") == 1 and not transportFrame.shown)
+assert(string.find(Sync.GetStatus(), "No account reply from Friend.", 1, true))
 
 -- A received transfer wakes the updater, which sends the confirmation and
 -- then stops. The imported account carries its Warband gold.
@@ -614,6 +615,7 @@ for index, part in ipairs(parts) do
     assert(transportFrame.shown)
 end
 assert(CountPrinted("Received Friend's account.") == 1 and OtherAccount().warband.gold == 999)
+assert(string.find(Sync.GetStatus(), "Received Friend's account.", 1, true))
 Tick(0.3)
 assert(sentMessages[#sentMessages].message == "A:abc123" and not transportFrame.shown)
 
@@ -630,6 +632,76 @@ assert(CountPrinted("Friend confirmed the account import.") == 2)
 uptime = uptime + 10
 Tick(0.3)
 assert(not transportFrame.shown)
+
+-- A long reply stays alive while new chunks arrive, and its request no longer
+-- reports a missing reply once receiving has started.
+Sync.Start("Friend")
+SendUntil("Finished sending to Friend", 3)
+local longTransferId = string.match(sentMessages[#sentMessages].message, "^D:(%x+):")
+Whisper("Friend", "A:" .. longTransferId)
+local third = math.floor(#wire / 3)
+assert(third > 0 and #wire - third * 2 <= 200)
+Whisper("Friend", "D:abc124:1:3:" .. string.sub(wire, 1, third))
+uptime = uptime + 899
+Tick(0.3)
+Whisper("Friend", "D:abc124:2:3:" .. string.sub(wire, third + 1, third * 2))
+uptime = uptime + 899
+Tick(0.3)
+assert(CountPrinted("No account reply from Friend.") == 1)
+assert(CountPrinted("An incomplete account transfer timed out.") == 0)
+Whisper("Friend", "D:abc124:3:3:" .. string.sub(wire, third * 2 + 1))
+assert(CountPrinted("Received Friend's account") == 2)
+Tick(0.3)
+assert(not transportFrame.shown)
+
+-- Repeated copies of the same chunk must not keep an abandoned transfer alive.
+Whisper("Friend", "D:abc125:1:2:x")
+uptime = uptime + 899
+Tick(0.3)
+Whisper("Friend", "D:abc125:1:2:x")
+uptime = uptime + 2
+Tick(0.3)
+assert(CountPrinted("An incomplete account transfer timed out.") == 1)
+assert(not transportFrame.shown)
+
+-- Ebonhold observations received before identity is complete are retried
+-- without another game event, preserving each snapshot's observation time.
+local callbacks, saved = {}, {}
+local identityReady = false
+local originalData, originalIntegration, originalCollectors = addon.Data, addon.Integrations.ProjectEbonhold, addon.Collectors
+addon.Data = {
+    SetProgressionRules = function() end,
+    SaveAccountPrestige = function(snapshot) saved.prestige = snapshot end,
+    SaveCharacterTorment = function(_, _, _, snapshot) saved.torment = snapshot end,
+    SaveCharacterContracts = function(_, _, _, snapshot) saved.contracts = snapshot end,
+    SaveCharacterEchoBuild = function(_, _, _, snapshot) saved.echoBuild = snapshot end,
+}
+addon.Collectors = { Character = { Collect = function()
+    if identityReady then return "Realm", "Main", "main-guid" end
+end } }
+addon.Integrations.ProjectEbonhold = {
+    GetProgressionRules = function() return {} end,
+    WatchPrestige = function(callback) callbacks.prestige = callback end,
+    WatchTorment = function(callback) callbacks.torment = callback end,
+    WatchContracts = function(callback) callbacks.contracts = callback end,
+    WatchEchoBuild = function(callback) callbacks.echoBuild = callback end,
+}
+Load("AddOns\\Ashoholic\\Collectors\\Ebonhold.lua")
+local ebonholdFrame = frames[#frames]
+addon.Data, addon.Integrations.ProjectEbonhold, addon.Collectors = originalData, originalIntegration, originalCollectors
+callbacks.prestige({ updatedAt = 101 })
+callbacks.torment({ updatedAt = 102 })
+callbacks.contracts({ updatedAt = 103 })
+callbacks.echoBuild({ updatedAt = 104 })
+assert(not saved.prestige and not ebonholdFrame.scripts.OnUpdate)
+ebonholdFrame.scripts.OnEvent(ebonholdFrame, "PLAYER_LOGIN")
+assert(saved.prestige.updatedAt == 101 and ebonholdFrame.scripts.OnUpdate)
+Tick(1)
+assert(not saved.torment and not saved.contracts and not saved.echoBuild)
+identityReady = true
+Tick(1)
+assert(saved.torment.updatedAt == 102 and saved.contracts.updatedAt == 103 and saved.echoBuild.updatedAt == 104)
+assert(not ebonholdFrame.scripts.OnUpdate)
 
 assert(#errors == 2, "Unexpected reported errors: " .. tostring(errors[3]))
 print("Data layer checks passed.")

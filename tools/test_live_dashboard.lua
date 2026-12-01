@@ -186,18 +186,32 @@ function Data.GetEncounterWatchlist() return watchlist end
 function Data.SaveEncounterWatchlist(value) watchlist = value end
 function Data.GetMinimapSettings() return { angle = 225, hidden = false } end
 function Data.SaveMinimapSettings() end
-function Data.GetTrustedPeers() return {} end
-function Data.SetTrustedPeer() end
+local trustedPeers, syncTargets, syncFailure = {}, {}, false
+function Data.GetTrustedPeers() return trustedPeers end
+function Data.SetTrustedPeer(key, name) trustedPeers[key] = name end
 function Data.SetAccountName(id, name)
     for _, account in ipairs(roster) do if account.id == id then account.name = name end end
     if listener then listener() end
 end
 Data.RestoreAccountName = Data.SetAccountName
+local function PeerKey(name)
+    if not name:find("-", 1, true) then name = name .. "-Realm" end
+    return string.lower(name)
+end
 local addon = {
     Data = Data,
     Collectors = { Currencies = { RequestBalancesIfNeeded = Noop } },
-    Integrations = { FastSwap = { Swap = Noop } },
-    Sync = { Trust = Noop, Untrust = Noop, Start = Noop, StartAll = Noop,
+    Integrations = { FastSwap = { Swap = Noop, GetStatus = function()
+        return "Loaded.", "Marker not detected; the hook may still work."
+    end } },
+    Sync = { PeerKey = PeerKey,
+        Trust = function(name) trustedPeers[PeerKey(name)] = name end,
+        Untrust = function(name) trustedPeers[PeerKey(name)] = nil end,
+        Start = function(name)
+            if syncFailure then error("Cannot start sync") end
+            syncTargets[#syncTargets + 1] = name
+        end,
+        StartAll = Noop,
         GetStatus = function() return "Idle" end, Codec = { Encode = function() return "00" end } },
     Minimap = { SetIcon = Noop, Refresh = Noop },
     CloseColorPicker = Noop,
@@ -592,6 +606,118 @@ assert(Card("TOTAL GOLD").value:GetText() == "Unknown")
 UI.SetAccountVisible(UI.model.accounts[1], true)
 UI.SetAccountVisible(UI.model.accounts[2], true)
 UI.Refresh()
+
+-- The Soul Ash tooltip sums last-observed run earnings separately per account,
+-- marking a partial total rather than treating an unknown character as zero.
+local originalCharacters = roster[1].characters
+local first = UI.Clone(originalCharacters[1])
+local second = UI.Clone(first)
+local unknownRun = UI.Clone(first)
+first.runAsh, second.runAsh, unknownRun.runAsh = 3698381, 37, nil
+second.name, unknownRun.name = "Second run", "Unknown run"
+second.isPlayer, unknownRun.isPlayer = false, false
+roster[1].characters = { first, second, unknownRun }
+listener()
+UI.Refresh()
+local ashCard = Card("SOUL ASH")
+ashCard.scripts.OnEnter(ashCard)
+local function TooltipHas(text)
+    for _, line in ipairs(env.GameTooltip.lines) do
+        if line == text then return true end
+    end
+    return false
+end
+assert(TooltipHas("  Run Ash: 3,698,418 *"))
+assert(TooltipHas("  Run Ash: Unknown")) -- account two has no run observation
+unknownRun.runAsh = 0
+listener()
+UI.Refresh()
+assert(TooltipHas("  Run Ash: 3,698,418"))
+UI.SetAccountVisible(UI.model.accounts[2], false)
+UI.Refresh()
+assert(not TooltipHas("  Run Ash: Unknown"))
+local shardCard = Card("SOUL SHARDS")
+shardCard.scripts.OnEnter(shardCard)
+assert(not TooltipHas("  Run Ash: 3,698,418"))
+shardCard.scripts.OnLeave(shardCard)
+roster[1].characters = originalCharacters
+UI.SetAccountVisible(UI.model.accounts[2], true)
+listener()
+UI.Refresh()
+
+-- The sync manager groups known characters without inferring trust or
+-- assigning an ambiguous name to either account.
+local originalOtherCharacters = roster[2].characters
+local alt = UI.Clone(originalOtherCharacters[1])
+local beta, zed = UI.Clone(alt), UI.Clone(alt)
+beta.name, zed.name = "Beta", "Zed"
+roster[2].characters = { alt, zed, beta }
+local otherAlt, fresh = UI.Clone(alt), UI.Clone(alt)
+fresh.name = "Fresh"
+roster[#roster + 1] = { id = "three", name = "Alpha", isCurrent = false, characters = { otherAlt, fresh } }
+trustedPeers[PeerKey("Alt")] = "Alt"
+trustedPeers[PeerKey("Stranger")] = "Stranger"
+listener()
+UI.ShowSettings("Sync")
+local function FindVisibleButton(text)
+    for _, object in ipairs(objects) do
+        if object.scripts.OnClick and object.text and object.text:GetText() == text and object:IsVisible() then
+            return object
+        end
+    end
+    error("Visible button not found: " .. text)
+end
+local manage = FindVisibleButton("Manage sync characters...")
+manage.scripts.OnClick(manage)
+local function SyncRow(target)
+    for _, object in ipairs(objects) do
+        if object.sync and object.target == target and object:IsVisible() then return object end
+    end
+end
+local function Header(key)
+    for _, object in ipairs(objects) do
+        if object.groupKey == key and object.scripts.OnClick and object:IsVisible() then return object end
+    end
+end
+assert(Header("two") and Header("three") and Header(false))
+assert(Header("two").points[3] > Header("three").points[3]) -- Account two before Alpha
+assert(SyncRow("Alt").displayAccount == "Unknown account")
+assert(SyncRow("Stranger").displayAccount == "Unknown account")
+assert(SyncRow("Fresh-Realm").displayAccount == "Alpha" and not SyncRow("Fresh-Realm").trusted)
+assert(SyncRow("Beta-Realm").points[3] > SyncRow("Zed-Realm").points[3])
+local header = Header("two")
+header.scripts.OnClick(header)
+assert(not SyncRow("Beta-Realm"))
+header.scripts.OnClick(header)
+local row = SyncRow("Beta-Realm")
+assert(row and not row.sync:IsShown())
+row.action.scripts.OnClick(row.action)
+row = SyncRow("Beta-Realm")
+assert(row.trusted and row.sync:IsShown())
+row.sync.scripts.OnClick(row.sync)
+assert(syncTargets[#syncTargets] == "Beta-Realm")
+syncFailure = true
+row.sync.scripts.OnClick(row.sync)
+syncFailure = false
+local foundError = false
+for _, object in ipairs(objects) do
+    if object:GetText():find("Error: Cannot start sync", 1, true) then foundError = true end
+end
+assert(foundError)
+row.action.scripts.OnClick(row.action)
+assert(not trustedPeers[PeerKey("Beta")])
+roster[2].characters = originalOtherCharacters
+table.remove(roster, #roster)
+trustedPeers[PeerKey("Alt")], trustedPeers[PeerKey("Stranger")] = nil, nil
+listener()
+UI.Refresh()
+
+UI.ShowSettings("Help")
+local foundSwapStatus = false
+for _, object in ipairs(objects) do
+    if object:GetText():find("Hook: Marker not detected", 1, true) then foundSwapStatus = true end
+end
+assert(foundSwapStatus, "Help should show the FastSwap diagnostic status")
 
 -- Closing an edited theme prompts rather than silently discarding it.
 UI.ShowSettings("Customize Theme")

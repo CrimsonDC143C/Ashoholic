@@ -7,9 +7,10 @@ The rolling PTR prerelease is refreshed automatically after successful pushes to
 ## Setting up Swap
 
 Swap requires the included FastSwap addon and its character-selection hook in
-each game installation. With WoW closed, open the installed
-`Interface\AddOns\FastSwap` folder. Click the File Explorer address bar, type
-`powershell`, press Enter, and run:
+each game installation. Close WoW and the Ebonhold launcher, open the installed
+`Interface\AddOns\FastSwap` folder, and double-click `Repair-FastSwap.cmd`.
+Follow its instructions and read the result. Alternatively, open PowerShell in
+that folder and run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Sync-FastSwapGlue.ps1 -Force
@@ -17,7 +18,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Sync-FastSwapGlue.ps1 -For
 
 Restart WoW with FastSwap enabled. Ebonhold updates can replace the hook; if
 Swap stops at character selection, close WoW and repeat the steps above. See
-**Settings > Help** in Ashoholic for these instructions in game.
+**Settings > Help** in Ashoholic for diagnostics and these instructions. Hook
+detection is only a hint: the marker may be hidden or left over from an older
+session, so a detected marker does not guarantee that the current hook works.
 
 <!-- [![Download Latest Release](https://img.shields.io/github/v/release/CrimsonDC143C/Ashoholic?label=Download&style=for-the-badge&color=blue)](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip)
 
@@ -84,7 +87,9 @@ If you play on multiple WoW accounts and want to see all your characters in one 
 Use `/ash` or `/ashoholic` to open the live window.
 
 - **Roster:** saved character basics, run Ash/Shards, and spendable account
-  currency cards. Equipped item level comes from the latest Call Board reply,
+  currency cards. The Soul Ash tooltip also totals each visible account's
+  last-observed, unbanked Run Ash separately; `*` marks a partial total.
+  Equipped item level comes from the latest Call Board reply,
   so it remains Unknown until observed and may be stale after a gear change.
   Click a character for its parked-run details: offering bonus,
   offerings remaining this run, Soul Anchor, active live Echo loadout, and
@@ -189,7 +194,8 @@ the character. Follow [Setting up Swap](#setting-up-swap) to restore it.
 `-InstallTask` points the Ebonhold
 shortcuts at a watcher that re-syncs automatically whenever `ebonhold.dll` or
 `ebonhold_glue.lua` changes. The hook waits for the requested name while the
-character list finishes loading.
+character list finishes loading and checks it again before entering. If the
+character cannot be selected safely, it stops at character selection.
 If Nexus is enabled, its Character Roster tab opens the live roster
 beside its panel; drag the roster to detach it.
 
@@ -200,18 +206,19 @@ Both WoW accounts must be online with the same Ashoholic schema version. On
 under trusted sync; click **Trust**. Use `Character-Realm` when necessary (realm
 spaces are removed); a plain character name means the current realm. Same-realm
 whispers use bare names, including peers previously saved with a realm suffix.
-Then click
-**Sync** for that peer or **Sync all**. The chat reports sending, receiving,
-confirmation or errors; keep both characters online until both directions have
-finished.
+Open **Manage sync characters** and click **Sync** beside the trusted character,
+or use **Sync all trusted** on the main page. The status area and chat report
+progress and the latest result; keep both characters online until both
+directions have finished.
 
-After the first exchange, **Settings > Sync > Review known characters** lists
-characters from other saved account snapshots, including offline imports. On
-each account, explicitly trust the characters you recognize; use Remove there
-to revoke trust. The list is not proof of ownership and does not automatically
-trust new names. To discover a new character, log into it first, then sync again
-using an already trusted character. Both accounts must still trust each other's
-currently online characters.
+**Manage sync characters** groups trusted peers and characters from other saved
+account snapshots, including offline imports. A trusted peer without a unique
+known account appears under **Unknown account**. On each account, explicitly
+trust the characters you recognize; use Remove there to revoke trust. Grouping
+is not proof of ownership and never automatically trusts a name. To discover a
+new character, log into it first, then sync again using an already trusted
+character. Both accounts must still trust each other's currently online
+characters.
 
 Equivalent commands are `/ash sync trust Character`, `/ash sync remove Character`,
 `/ash sync list`, `/ash sync Character` and `/ash sync all`. Trust is local and

@@ -30,6 +30,9 @@ PREFIXES = (
 REQUIRED_ZIP_ENTRIES = (
     "Ashoholic/Ashoholic.toc",
     "FastSwap/FastSwap.toc",
+    "FastSwap/FastSwap_Glue.lua",
+    "FastSwap/Sync-FastSwapGlue.ps1",
+    "FastSwap/Repair-FastSwap.cmd",
     "SharedMedia/SharedMedia.toc",
 )
 

@@ -6,6 +6,21 @@ addon.Integrations = addon.Integrations or {}
 local Integration = {}
 addon.Integrations.FastSwap = Integration
 
+-- The GlueXML marker can be hidden or left over from an earlier session, so
+-- it is diagnostic evidence only and must never decide whether to swap.
+function Integration.GetStatus()
+    if type(_G.FastSwap_PerformSwap) ~= "function" then
+        return "Not loaded (enable FastSwap at character selection).", "Unknown while FastSwap is not loaded."
+    end
+    if type(_G.FastSwap_IsHookReady) ~= "function" then
+        return "Loaded.", "Unknown (this FastSwap version has no hook check)."
+    end
+    if _G.FastSwap_IsHookReady() then
+        return "Loaded.", "Marker detected; this does not guarantee the hook is installed."
+    end
+    return "Loaded.", "Marker not detected; the hook may still work."
+end
+
 function Integration.CanSwap(account, character)
     if not account.isCurrent then return false, "Characters on other accounts require a separate login." end
     local realm = GetRealmName()

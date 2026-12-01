@@ -96,6 +96,20 @@ local function FormatTotal(amount, known, missing, format)
     return format(amount) .. (missing > 0 and " *" or "")
 end
 
+-- Run Ash is saved per character, not in the account's banked balance.
+local function RunAshTotal(account)
+    local total, known, missing = 0, 0, 0
+    for _, character in ipairs(account.characters) do
+        local amount = character.source.runAsh
+        if amount ~= nil then
+            total, known = total + amount, known + 1
+        else
+            missing = missing + 1
+        end
+    end
+    return FormatTotal(total, known, missing, UI.FormatNumber)
+end
+
 local function CardTip(card)
     local definition = card.definition
     UI.TipTitle(definition.title)
@@ -112,12 +126,19 @@ local function CardTip(card)
                 UI.TipLine(account.name, available ~= nil and UI.FormatNumber(available) or "Unknown", GOLD)
                 if available ~= nil and committed ~= nil then
                     UI.TipLine("  Banked", UI.FormatNumber(committed))
-                    UI.TipLine("  Updated", UI.FormatLastSeen(balances.updatedAt), MUTED)
+                    UI.TipLine("  Balance updated", UI.FormatLastSeen(balances.updatedAt), MUTED)
+                end
+                if definition.field == "ash" then
+                    UI.TipLine("  Run Ash", RunAshTotal(account))
                 end
             end
         end
         if missing > 0 then UI.TipLine("Partial total: some account balances are unknown.", nil, MUTED) end
-        UI.TipLine("Run earnings are separate from shared account balances.", nil, MUTED)
+        if definition.field == "ash" then
+            UI.TipLine("Run Ash is unbanked and uses each character's last saved observation.", nil, MUTED)
+        else
+            UI.TipLine("Run earnings are separate from shared account balances.", nil, MUTED)
+        end
     else
         local allPockets, allWarband, allPocketsKnown, allBanksKnown, allMissing = GoldTotals("all")
         UI.TipLine("All accounts / Total", FormatTotal(allPockets + allWarband,

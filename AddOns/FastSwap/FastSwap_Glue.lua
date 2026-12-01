@@ -15,6 +15,7 @@ local fastSwapPollElapsed = 0
 local fastSwapDelayElapsed = 0
 local fastSwapClock = 0
 local fastSwapPendingIndex = nil
+local fastSwapPendingName = nil
 local fastSwapPrimaryEnterCalled = false
 local fastSwapQueuedTarget = nil
 local fastSwapQueuedAt = nil
@@ -34,8 +35,7 @@ local monitorTraces = {}
 local monitorHiddenByUser = false
 local monitorStatusState = "Idle (waiting for swap target)"
 
--- Register a default, not just a transient value: it remains readable after
--- entering the world, so the addon can refuse a blind logout without a hook.
+-- This marker is only a hint: the game may hide it or retain an old value.
 if RegisterCVar then RegisterCVar("fastSwapGlueRevision", "2") end
 
 local function GlueLog(message)
@@ -177,8 +177,49 @@ end
 local function FastSwap_StartEnterWorldTimer(targetIndex, targetName)
     fastSwapDelayElapsed = 0
     fastSwapPendingIndex = targetIndex
+    fastSwapPendingName = targetName
     fastSwapPrimaryEnterCalled = false
     monitorStatusState = "|cff00ff00Selected #" .. tostring(targetIndex) .. " (" .. tostring(targetName) .. ") — entering in 0.35s...|r"
+end
+
+local function FastSwap_SameName(left, right)
+    if type(left) ~= "string" or type(right) ~= "string" then return false end
+    return string.lower((string.gsub(left, "^%s*(.-)%s*$", "%1")))
+        == string.lower((string.gsub(right, "^%s*(.-)%s*$", "%1")))
+end
+
+-- A character-list update can move a name after its original slot was chosen.
+-- Check again before both the initial enter and the later fallback.
+local function FastSwap_SelectPendingTarget()
+    if not GetNumCharacters or not GetCharacterInfo
+        or (not CharacterSelect_SelectCharacter and not SelectCharacter) then return nil end
+    local count = GetNumCharacters() or 0
+    for index = 1, count do
+        if FastSwap_SameName(GetCharacterInfo(index), fastSwapPendingName) then
+            FastSwap_ApplySelection(index)
+            -- Selection itself may cause another character-list update.
+            if FastSwap_SameName(GetCharacterInfo(index), fastSwapPendingName)
+                and (not GetCharacterSelection or GetCharacterSelection() == index) then
+                fastSwapPendingIndex = index
+                return index
+            end
+            return nil
+        end
+    end
+end
+
+local function FastSwap_CancelPendingTarget()
+    local target = fastSwapPendingName or "requested character"
+    fastSwapPendingIndex, fastSwapPendingName = nil, nil
+    fastSwapDelayElapsed, fastSwapPrimaryEnterCalled = 0, false
+    local message = "FastSwap could not safely select " .. target .. ". Please select manually."
+    FastSwap_Trace(message, "|cffff4040" .. message .. "|r")
+    if CharacterSelect and CharacterSelect.CreateFontString then
+        local notice = CharacterSelect:CreateFontString(nil, "OVERLAY", "GlueFontNormal")
+        notice:SetPoint("TOP", CharacterSelect, "TOP", 0, -80)
+        notice:SetWidth(500)
+        notice:SetText("|cffff4040" .. message .. "|r")
+    end
 end
 
 local function FastSwap_CheckSlotCVars()
@@ -353,9 +394,9 @@ fastSwapGlueFrame:SetScript("OnUpdate", function(self, elapsed)
     if fastSwapPendingIndex then
         fastSwapDelayElapsed = fastSwapDelayElapsed + dt
         if not fastSwapPrimaryEnterCalled and fastSwapDelayElapsed >= FASTSWAP_ENTER_DELAY then
+            local idx = FastSwap_SelectPendingTarget()
+            if not idx then FastSwap_CancelPendingTarget(); return end
             fastSwapPrimaryEnterCalled = true
-            local idx = fastSwapPendingIndex
-            FastSwap_ApplySelection(idx)
             if CharacterSelect_EnterWorld then
                 FastSwap_Trace(
                     "calling CharacterSelect_EnterWorld() for slot #" .. tostring(idx),
@@ -370,18 +411,17 @@ fastSwapGlueFrame:SetScript("OnUpdate", function(self, elapsed)
                 EnterWorld()
             end
         elseif fastSwapPrimaryEnterCalled and fastSwapDelayElapsed >= FASTSWAP_FALLBACK_DELAY then
-            local idx = fastSwapPendingIndex
-            fastSwapPendingIndex = nil
-            fastSwapDelayElapsed = 0
-            fastSwapPrimaryEnterCalled = false
             if CharacterSelect and CharacterSelect:IsShown() and EnterWorld then
-                FastSwap_ApplySelection(idx)
+                local idx = FastSwap_SelectPendingTarget()
+                if not idx then FastSwap_CancelPendingTarget(); return end
                 FastSwap_Trace(
                     "fallback calling EnterWorld() for slot #" .. tostring(idx),
                     "|cff00ff00Fallback EnterWorld() (slot #" .. tostring(idx) .. ")...|r"
                 )
                 EnterWorld()
             end
+            fastSwapPendingIndex, fastSwapPendingName = nil, nil
+            fastSwapDelayElapsed, fastSwapPrimaryEnterCalled = 0, false
         end
         return
     end

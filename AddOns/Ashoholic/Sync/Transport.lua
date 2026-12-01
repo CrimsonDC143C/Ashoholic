@@ -30,6 +30,7 @@ local MAX_WARNINGS = 50
 local outgoing, incoming, lastRequest, warned = {}, {}, {}, {}
 local awaiting, requests = {}, {}
 local ready, elapsed = false, 0
+local lastMessage
 local nextTransferId = 0
 local frame = CreateFrame("Frame")
 -- The updater (OnUpdate below) sends queued messages and expires old
@@ -50,6 +51,7 @@ local function HasWork()
 end
 
 local function Say(message)
+    lastMessage = message
     print("|cffffca63Ashoholic sync:|r " .. message)
 end
 
@@ -148,8 +150,12 @@ function Sync.GetStatus()
     end
     for _, request in pairs(requests) do lines[#lines + 1] = "Waiting for " .. request.target end
     for _, transfer in pairs(awaiting) do lines[#lines + 1] = "Waiting for confirmation from " .. transfer.target end
-    if #lines == 0 then return "Idle. Receipt and import confirmations are reported in chat." end
-    return table.concat(lines, "\n", 1, math.min(3, #lines))
+    if #lines == 0 then lines[1] = "Idle." end
+    local shown = math.min(2, #lines)
+    local status = table.concat(lines, "\n", 1, shown)
+    if #lines > shown then status = status .. "\n" .. (#lines - shown) .. " more transfer(s)." end
+    if lastMessage then status = status .. "\nLast: " .. lastMessage end
+    return status
 end
 
 function Sync.Start(name)
@@ -240,7 +246,7 @@ local function ReceiveData(senderKey, sender, message)
         local active = 0
         for _ in pairs(incoming) do active = active + 1 end
         if active >= 8 then error("Too many incomplete account transfers.") end
-        record = { sender = sender, total = total, parts = {}, count = 0, bytes = 0, startedAt = GetTime() }
+        record = { sender = sender, total = total, parts = {}, count = 0, bytes = 0, lastProgressAt = GetTime() }
         incoming[key] = record
         -- Wake the updater so this transfer times out if it never completes.
         WakeUpdater()
@@ -257,14 +263,17 @@ local function ReceiveData(senderKey, sender, message)
         record.parts[index] = part
         record.count = record.count + 1
         record.bytes = record.bytes + #part
-    end
-    if record.bytes > MAX_ENCODED then
-        incoming[key] = nil
-        error("Incoming account snapshot is too large.")
+        if record.bytes > MAX_ENCODED then
+            incoming[key] = nil
+            error("Incoming account snapshot is too large.")
+        end
+        -- A reply has started; the incoming inactivity timer now tracks it.
+        -- Duplicate chunks do not count as progress or keep a transfer alive.
+        record.lastProgressAt = GetTime()
+        requests[senderKey] = nil
     end
     if record.count == record.total then
         incoming[key] = nil
-        requests[senderKey] = nil
         local ok, changed = pcall(function()
             local packet = Codec.DecodeWire(table.concat(record.parts, "", 1, record.total))
             if packet.accountId == Data.GetLocalAccountId() then
@@ -367,7 +376,7 @@ frame:SetScript("OnUpdate", function(_, delta)
     if ready then SendNext() end
     local now = GetTime()
     for key, record in pairs(incoming) do
-        if now - record.startedAt > TIMEOUT then
+        if now - record.lastProgressAt > TIMEOUT then
             incoming[key] = nil
             Say("An incomplete account transfer timed out.")
         end

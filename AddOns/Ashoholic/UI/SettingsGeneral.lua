@@ -341,10 +341,13 @@ local function BuildProfiles(body)
 end
 
 local function BuildSync(body)
-    UI.Label(body, "TRUSTED CHARACTER SYNC", 0, 0, 650, 11, GOLD)
-    UI.Label(body, "Both online characters must trust each other. Only account observations are exchanged; settings stay local.",
+    UI.Label(body, "IN-GAME SYNC", 0, 0, 650, 11, GOLD)
+    UI.Label(body, "Both characters must be online and trust each other. Settings stay local.",
         0, 24, 650, 11, MUTED)
-    local inputBg = UI.Surface(body, 0, 72, 240, 28, { 0.02, 0.025, 0.035, 1 })
+    local peers = UI.Label(body, "", 0, 54, 650, 11)
+    UI.Label(body, "ADD A CHARACTER", 0, 132, 650, 11, GOLD)
+    UI.Label(body, "Enter Character or Character-Realm.", 0, 154, 650, 10, MUTED)
+    local inputBg = UI.Surface(body, 0, 176, 340, 28, { 0.02, 0.025, 0.035, 1 })
     local input = CreateFrame("EditBox", nil, inputBg)
     input:SetPoint("TOPLEFT", 8, -4)
     input:SetPoint("BOTTOMRIGHT", -8, 4)
@@ -352,102 +355,180 @@ local function BuildSync(body)
     input:SetAutoFocus(false)
     input:SetMaxLetters(120)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    local peers = UI.Label(body, "", 0, 120, 650, 11)
-    peers:SetHeight(60)
     local review, RefreshReview
+    local progress, actionError
     local function RefreshPeers()
-        local names = {}
-        for _, name in pairs(Data.GetTrustedPeers()) do names[#names + 1] = name end
-        table.sort(names)
-        peers:SetText("Trusted: " .. (#names > 0 and table.concat(names, ", ") or "None"))
+        local count = 0
+        for _ in pairs(Data.GetTrustedPeers()) do count = count + 1 end
+        peers:SetText(count .. (count == 1 and " trusted character" or " trusted characters"))
+    end
+    local function RefreshStatus()
+        local text = Sync.GetStatus()
+        if actionError then text = text .. "\nError: " .. actionError end
+        progress:SetText(text)
     end
     local function Run(action, argument)
+        actionError = nil
         local ok, problem = pcall(action, argument)
         if not ok then
-            Settings.Say(Settings.CleanError(problem))
+            actionError = Settings.CleanError(problem)
+            Settings.Say(actionError)
             print("|cffff6060Ashoholic settings:|r " .. tostring(problem))
+            RefreshStatus()
             return
         end
         input:ClearFocus()
         RefreshPeers()
         if review and review:IsShown() then RefreshReview() end
-        Settings.Say("Action submitted; progress and confirmations appear in chat.")
+        RefreshStatus()
+        Settings.Say("See sync status and chat for updates.")
     end
-    UI.Button(body, "Trust", 250, 72, 90, 28, function() Run(Sync.Trust, input:GetText()) end)
-    UI.Button(body, "Remove", 348, 72, 90, 28, function() Run(Sync.Untrust, input:GetText()) end)
-    UI.Button(body, "Sync character", 446, 72, 180, 28, function() Run(Sync.Start, input:GetText()) end)
-    UI.Button(body, "Sync all trusted", 0, 192, 210, 30, function() Run(Sync.StartAll) end)
-    UI.Button(body, "Review known characters...", 220, 192, 250, 30, function()
+    UI.Button(body, "Trust", 350, 176, 100, 28, function() Run(Sync.Trust, input:GetText()) end)
+    UI.Button(body, "Manage sync characters...", 0, 80, 260, 30, function()
         if not review then
             review = UI.Popup("AshoholicSyncReview", 660, 480)
-            UI.Label(review, "REVIEW KNOWN CHARACTERS", 18, 16, 620, 15, GOLD)
-            local instructions = UI.Label(review, "These names come from saved account snapshots, not proof of ownership. "
-                .. "Only trust characters you recognize. Click a name to use it for sync.",
+            UI.Label(review, "MANAGE SYNC CHARACTERS", 18, 16, 620, 15, GOLD)
+            local instructions = UI.Label(review, "Account groupings come from saved snapshots, not proof of ownership. "
+                .. "Only trust characters you recognize; both sides must trust each other.",
                 18, 42, 620, 11, MUTED)
             instructions:SetHeight(40)
             local scroll, list = UI.Scroll(review, "AshoholicSyncReviewScroll", 18, 90, 624, 318)
             scroll:EnableMouseWheel(true)
             scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-            local empty = UI.Label(list, "No characters from other accounts are known yet. Sync first.", 8, 8, 570, 11, MUTED)
-            local rows = {}
-            local function NewRow(index)
-                local row = UI.Button(list, "", 0, (index - 1) * 38, 590, 34, function(self)
-                    if self.target then
-                        input:SetText(self.target)
-                        review:Hide()
-                    end
+            local empty = UI.Label(list, "No trusted or known characters yet. Add a character on the Sync page.",
+                8, 8, 570, 11, MUTED)
+            local headers, rows, collapsed = {}, {}, {}
+            local function NewHeader()
+                local header = UI.Button(list, "", 0, 0, 590, 30, function(self)
+                    collapsed[self.groupKey] = not collapsed[self.groupKey]
+                    RefreshReview()
                 end)
-                row.text:SetWidth(476)
+                return header
+            end
+            local function NewRow()
+                local row = UI.Surface(list, 0, 0, 590, 34)
+                row.text = UI.Label(row, "", 12, 8, 350, 11)
                 row.text:SetHeight(20)
                 UI.NoWrap(row.text)
-                row.action = UI.Button(row, "", 492, 3, 92, 28, function()
+                row.sync = UI.Button(row, "Sync", 390, 3, 90, 28, function()
+                    if row.target then Run(Sync.Start, row.target) end
+                end)
+                row.action = UI.Button(row, "", 490, 3, 92, 28, function()
                     if row.target then Run(row.trusted and Sync.Untrust or Sync.Trust, row.target) end
                 end)
                 local function ReviewTip()
-                    UI.TipTitle("Saved character")
+                    UI.TipTitle("Sync character")
                     UI.TipLine("Character", row.displayTarget)
-                    UI.TipLine("Account", row.displayAccount)
-                    UI.TipLine("A saved name does not prove account ownership.", nil, MUTED)
+                    UI.TipLine("Account", row.displayAccount, MUTED)
+                    UI.TipLine("A saved name does not prove account ownership or online status.", nil, MUTED)
                     if not row.target then UI.TipLine("This name is not a valid sync target.", nil, MUTED) end
                 end
                 UI.TipProvider(row, ReviewTip)
+                UI.TipProvider(row.sync, ReviewTip)
                 UI.TipProvider(row.action, ReviewTip)
                 return row
             end
             RefreshReview = function()
                 local trustedPeers = Data.GetTrustedPeers()
-                local count = 0
+                local groups, byAccount, entries = {}, {}, {}
                 for _, account in ipairs(UI.ReadModel().accounts) do
                     if not account.isCurrent then
-                        for _, character in ipairs(account.characters) do
-                            count = count + 1
-                            local row = rows[count] or NewRow(count)
-                            rows[count] = row
-                            local target = character.name .. "-" .. character.realm
-                            local ok, key = pcall(Sync.PeerKey, target)
-                            -- Imported snapshots can contain names that are not
-                            -- valid whisper targets; show rather than trust them.
-                            if character.name:find("[%s%-]") then ok = false end
-                            row.target = ok and target or nil
-                            row.trusted = ok and trustedPeers[key] ~= nil
-                            row.displayTarget = target:gsub("|", "||")
-                            row.displayAccount = account.name:gsub("|", "||")
-                            row.text:SetText(row.displayTarget .. " / " .. row.displayAccount
-                                .. (ok and "" or "  (invalid name)"))
-                            UI.SetVisible(row.action, ok)
-                            if ok then row.action.text:SetText(row.trusted and "Remove" or "Trust") end
-                            row:Show()
-                            UI.RefreshTip(row)
-                            UI.RefreshTip(row.action)
+                        local group = { key = account.id, name = account.name, entries = {} }
+                        groups[#groups + 1] = group
+                        byAccount[account.id] = group
+                    end
+                    for _, character in ipairs(account.characters) do
+                        local target = character.name .. "-" .. character.realm
+                        local ok, key = pcall(Sync.PeerKey, target)
+                        if character.name:find("[%s%-]") then ok = false end
+                        if ok then
+                            local entry = entries[key]
+                            if not entry then
+                                entry = { owners = {}, ownerCount = 0 }
+                                entries[key] = entry
+                            end
+                            if not entry.owners[account.id] then
+                                entry.owners[account.id] = true
+                                entry.ownerCount = entry.ownerCount + 1
+                                entry.owner = account.id
+                            end
+                            if not account.isCurrent then
+                                entry.known = true
+                                entry.target = entry.target or target
+                            end
+                        elseif not account.isCurrent then
+                            local group = byAccount[account.id]
+                            group.entries[#group.entries + 1] = { display = target, invalid = true }
                         end
                     end
                 end
-                for index = count + 1, #rows do
-                    rows[index].target = nil
-                    rows[index]:Hide()
+                local unknown = { key = false, name = "Unknown account", entries = {} }
+                for key, name in pairs(trustedPeers) do
+                    local entry = entries[key] or { owners = {}, ownerCount = 0 }
+                    entry.target, entry.trusted = name, true
+                    entries[key] = entry
                 end
-                UI.SetVisible(empty, count == 0)
-                local height = math.max(318, count * 38)
+                for _, entry in pairs(entries) do
+                    if entry.known or entry.trusted then
+                        -- A name found on multiple accounts cannot identify its owner.
+                        local group = entry.ownerCount == 1 and byAccount[entry.owner] or nil
+                        group = group or unknown
+                        entry.display = entry.target
+                        group.entries[#group.entries + 1] = entry
+                    end
+                end
+                table.sort(groups, function(left, right)
+                    local a, b = string.lower(left.name), string.lower(right.name)
+                    if a == b then return left.key < right.key end
+                    return a < b
+                end)
+                groups[#groups + 1] = unknown
+                local headerCount, rowCount, y = 0, 0, 0
+                for _, group in ipairs(groups) do
+                    if #group.entries > 0 then
+                        table.sort(group.entries, function(left, right)
+                            local a, b = string.lower(left.display), string.lower(right.display)
+                            if a == b then return left.display < right.display end
+                            return a < b
+                        end)
+                        headerCount = headerCount + 1
+                        local header = headers[headerCount] or NewHeader()
+                        headers[headerCount] = header
+                        header.groupKey = group.key
+                        header.text:SetText((collapsed[group.key] and "+ " or "- ") .. group.name:gsub("|", "||"))
+                        header:ClearAllPoints()
+                        header:SetPoint("TOPLEFT", 0, -y)
+                        header:Show()
+                        y = y + 34
+                        if not collapsed[group.key] then
+                            for _, entry in ipairs(group.entries) do
+                                rowCount = rowCount + 1
+                                local row = rows[rowCount] or NewRow()
+                                rows[rowCount] = row
+                                row.target = not entry.invalid and entry.target or nil
+                                row.trusted = entry.trusted
+                                row.displayTarget = entry.display:gsub("|", "||")
+                                row.displayAccount = group.name:gsub("|", "||")
+                                row.text:SetText(row.displayTarget .. (entry.invalid and "  (invalid name)"
+                                    or (entry.trusted and "  (Trusted)" or "  (Not trusted)")))
+                                row.action.text:SetText(entry.trusted and "Remove" or "Trust")
+                                UI.SetVisible(row.action, row.target ~= nil)
+                                UI.SetVisible(row.sync, row.target ~= nil and entry.trusted)
+                                row:ClearAllPoints()
+                                row:SetPoint("TOPLEFT", 0, -y)
+                                row:Show()
+                                UI.RefreshTip(row)
+                                UI.RefreshTip(row.sync)
+                                UI.RefreshTip(row.action)
+                                y = y + 38
+                            end
+                        end
+                    end
+                end
+                for index = headerCount + 1, #headers do headers[index]:Hide() end
+                for index = rowCount + 1, #rows do rows[index]:Hide() end
+                UI.SetVisible(empty, headerCount == 0)
+                local height = math.max(318, y)
                 list:SetHeight(height)
                 UI.ClampScroll(scroll, height, 318)
             end
@@ -459,21 +540,21 @@ local function BuildSync(body)
         RefreshReview()
         review:Raise()
     end)
-    UI.Label(body, "Large snapshots take several minutes; both sides report receipt and confirmation.",
-        0, 238, 650, 11, MUTED)
-    UI.Label(body, "OFFLINE MERGE", 0, 298, 650, 11, GOLD)
+    UI.Button(body, "Sync all trusted", 270, 80, 210, 30, function() Run(Sync.StartAll) end)
+    UI.Label(body, "STATUS", 0, 222, 650, 11, GOLD)
+    progress = UI.Label(body, "", 0, 246, 650, 10, TEAL)
+    progress:SetHeight(80)
+    UI.Label(body, "OFFLINE MERGE", 0, 342, 650, 11, GOLD)
     UI.Label(body, "Exit the game fully, run OfflineMerge.ps1, then log in to import the inbox.",
-        0, 322, 650, 11, MUTED)
-    local progress = UI.Label(body, "", 0, 370, 650, 10, TEAL)
-    progress:SetHeight(46)
+        0, 366, 650, 11, MUTED)
     local elapsed = 0
     body:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
-        if elapsed >= 0.5 then elapsed = 0; progress:SetText(Sync.GetStatus()) end
+        if elapsed >= 0.5 then elapsed = 0; RefreshStatus() end
     end)
     body.Refresh = function()
         RefreshPeers()
-        progress:SetText(Sync.GetStatus())
+        RefreshStatus()
         if review and review:IsShown() then RefreshReview() end
     end
 end
@@ -483,16 +564,18 @@ local function BuildHelp(body)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local swapHeading = UI.Label(content, "SETTING UP SWAP", 0, 0, 620, 11, GOLD)
+    local swapStatus = UI.Label(content, "", 0, 0, 620, 11, TEAL)
+    swapStatus:ClearAllPoints()
+    swapStatus:SetPoint("TOPLEFT", swapHeading, "BOTTOMLEFT", 0, -14)
     local swapText = UI.Label(content, "Swap needs FastSwap enabled and its character-selection hook "
         .. "installed in each game installation.\n\n"
-        .. "Close WoW. In the installed Interface\\AddOns\\FastSwap folder, click the address bar, "
-        .. "type powershell and press Enter. Run:\n\n"
-        .. "powershell -NoProfile -ExecutionPolicy Bypass -File .\\Sync-FastSwapGlue.ps1 -Force\n\n"
-        .. "Restart WoW and try Swap. Ebonhold updates can replace the hook; repeat these steps if "
+        .. "Close WoW and the Ebonhold launcher. In the installed Interface\\AddOns\\FastSwap folder, "
+        .. "double-click Repair-FastSwap.cmd and follow its instructions.\n\n"
+        .. "Restart the game and try Swap. Ebonhold updates can replace the hook; repeat these steps if "
         .. "Swap stops at character selection. See the README for more details.",
         0, 0, 620, 11)
     swapText:ClearAllPoints()
-    swapText:SetPoint("TOPLEFT", swapHeading, "BOTTOMLEFT", 0, -14)
+    swapText:SetPoint("TOPLEFT", swapStatus, "BOTTOMLEFT", 0, -14)
     local heading = UI.Label(content, "SAVED OBSERVATIONS", 0, 0, 620, 11, GOLD)
     heading:ClearAllPoints()
     heading:SetPoint("TOPLEFT", swapText, "BOTTOMLEFT", 0, -20)
@@ -512,11 +595,11 @@ local function BuildHelp(body)
         .. "to one character on each account.\n\n"
         .. "2. On each account, open Settings > Sync, enter the other online character's name and click Trust. "
         .. "Use Character-Realm if needed; a name alone means your current realm.\n\n"
-        .. "3. On either account, enter the trusted character's name and click Sync character "
-        .. "(or click Sync all trusted).\n\n"
+        .. "3. On either account, open Manage sync characters and click Sync beside the trusted "
+        .. "character (or click Sync all trusted).\n\n"
         .. "4. Keep both characters online until both transfers finish. Watch chat for confirmations or errors; "
         .. "large transfers can take several minutes.\n\n"
-        .. "After syncing, use Review known characters on each account to approve other characters individually. "
+        .. "After syncing, use Manage sync characters on each account to approve other characters individually. "
         .. "New characters must first be observed and synced through an already trusted character.\n\n"
         .. "Only trust characters you know. Sync shares this account's observations and explicitly chosen "
         .. "account aliases, not settings or automatically detected login names.",
@@ -525,7 +608,10 @@ local function BuildHelp(body)
     syncText:SetPoint("TOPLEFT", syncHeading, "BOTTOMLEFT", 0, -14)
     -- Recalculate the scrollable height when a theme changes the font size.
     body.Refresh = function()
+        local addonStatus, hookStatus = addon.Integrations.FastSwap.GetStatus()
+        swapStatus:SetText("FastSwap: " .. addonStatus .. "\nHook: " .. hookStatus)
         local height = math.max(420, math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
+            + swapStatus:GetStringHeight() + 14
             + heading:GetStringHeight() + text:GetStringHeight()
             + syncHeading:GetStringHeight() + syncText:GetStringHeight() + 92))
         content:SetHeight(height)

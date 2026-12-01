@@ -36,12 +36,10 @@ function Sync-FastSwapGlue {
     param([switch]$ForceSync)
 
     if (-not (Test-Path $DllPath)) {
-        Write-Warning "ebonhold.dll not found at $DllPath"
-        return $false
+        throw "ebonhold.dll not found at $DllPath"
     }
     if (-not (Test-Path $HookPath)) {
-        Write-Warning "FastSwap_Glue.lua not found at $HookPath"
-        return $false
+        throw "FastSwap_Glue.lua not found at $HookPath"
     }
 
     $dllHash  = (Get-FileHash -Path $DllPath -Algorithm SHA256).Hash
