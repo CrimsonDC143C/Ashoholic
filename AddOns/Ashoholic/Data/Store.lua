@@ -23,6 +23,7 @@ local Data = {}
 addon.Data = Data
 
 local database
+local currentCharacter
 local progressionRules
 local encounterCatalog
 local rosterListeners = {}
@@ -66,6 +67,129 @@ local function RequireObservation(snapshot, description)
     if not IsNonNegativeInteger(snapshot.updatedAt) or snapshot.updatedAt == 0 then
         error("Ashoholic " .. description .. " needs an observation time.")
     end
+end
+
+local function RequireName(value, description)
+    if type(value) ~= "string" or value == "" or #value > 128
+        or string.match(value, "^%s*$")
+        or string.find(value, "[%c]") then
+        error("Ashoholic received an invalid " .. description .. ".")
+    end
+end
+
+-- Count UTF-8 characters, not bytes, and reject malformed sequences before
+-- notes are stored or shown. Newlines and tabs are allowed in the editor.
+function Data.ValidateCharacterNote(text)
+    if type(text) ~= "string" then return "Enter a text note." end
+    if #text > 1024 then return "Notes can contain at most 256 characters." end
+    local index, count = 1, 0
+    while index <= #text do
+        local first = string.byte(text, index)
+        local length, secondMin, secondMax = 1, 128, 191
+        if first < 128 then
+            if (first < 32 and first ~= 9 and first ~= 10 and first ~= 13) or first == 127 then
+                return "Notes cannot contain control characters."
+            end
+        elseif first >= 194 and first <= 223 then
+            length = 2
+        elseif first >= 224 and first <= 239 then
+            length = 3
+            if first == 224 then secondMin = 160 end
+            if first == 237 then secondMax = 159 end
+        elseif first >= 240 and first <= 244 then
+            length = 4
+            if first == 240 then secondMin = 144 end
+            if first == 244 then secondMax = 143 end
+        else
+            return "Notes must contain valid UTF-8 text."
+        end
+        if length > 1 then
+            local second = string.byte(text, index + 1)
+            if not second or second < secondMin or second > secondMax then
+                return "Notes must contain valid UTF-8 text."
+            end
+            for offset = 2, length - 1 do
+                local byte = string.byte(text, index + offset)
+                if not byte or byte < 128 or byte > 191 then
+                    return "Notes must contain valid UTF-8 text."
+                end
+            end
+        end
+        index, count = index + length, count + 1
+        if count > 256 then return "Notes can contain at most 256 characters." end
+    end
+    return nil
+end
+
+local function CopyCharacterNotes(source)
+    if source == nil then return {} end
+    RequireTable(source, "character notes")
+    local copy, count = {}, 0
+    for guid, note in pairs(source) do
+        count = count + 1
+        if count > 500 then error("Ashoholic has too many character notes.") end
+        RequireName(guid, "character note GUID")
+        RequireObservation(note, "character note")
+        local problem = Data.ValidateCharacterNote(note.text)
+        if problem then error("Ashoholic received an invalid character note: " .. problem) end
+        if not IsNonNegativeInteger(note.revision) or note.revision < 1
+            or note.revision >= 9007199254740991 then
+            error("Ashoholic received an invalid character note revision.")
+        end
+        copy[guid] = { text = note.text, revision = note.revision, updatedAt = note.updatedAt }
+    end
+    return copy
+end
+
+local function NewerCharacterNote(incoming, existing)
+    if not existing then return true end
+    if incoming.updatedAt ~= existing.updatedAt then return incoming.updatedAt > existing.updatedAt end
+    if incoming.revision ~= existing.revision then return incoming.revision > existing.revision end
+    -- Concurrent edits in the same second converge without inventing a clock.
+    return incoming.text > existing.text
+end
+
+-- Deletion histories travel only with their owning account. Keep restored
+-- revisions too: an old deletion must not erase a character played again.
+local function CopyCharacterRevisions(source)
+    if source == nil then return {} end
+    RequireTable(source, "character revisions")
+    local copy, count = {}, 0
+    for guid, record in pairs(source) do
+        count = count + 1
+        if count > 500 then error("Ashoholic has too many character deletion records.") end
+        RequireName(guid, "character revision GUID")
+        RequireObservation(record, "character revision")
+        if not IsNonNegativeInteger(record.revision) or record.revision < 1
+            or record.revision >= 9007199254740991 or type(record.deleted) ~= "boolean" then
+            error("Ashoholic received an invalid character revision.")
+        end
+        copy[guid] = { revision = record.revision, deleted = record.deleted, updatedAt = record.updatedAt }
+    end
+    return copy
+end
+
+local function NextCharacterRevision(previous, deleted)
+    local revision = previous and previous.revision + 1 or 1
+    if revision >= 9007199254740991 then error("Ashoholic character revision limit reached.") end
+    local updatedAt = time()
+    if previous and updatedAt < previous.updatedAt then
+        error("Ashoholic cannot change a character deletion while the clock is behind its last update.")
+    end
+    return { revision = revision, deleted = deleted, updatedAt = updatedAt }
+end
+
+local function CompareCharacterRevisions(left, right)
+    if left.updatedAt ~= right.updatedAt then
+        return left.updatedAt > right.updatedAt and 1 or -1
+    end
+    if left.revision ~= right.revision then
+        return left.revision > right.revision and 1 or -1
+    end
+    if left.deleted ~= right.deleted then
+        error("Ashoholic received conflicting character revisions.")
+    end
+    return 0
 end
 
 -- A login-time observation can wait for character identity while an import
@@ -259,6 +383,64 @@ function Data.Initialize()
     RequireTable(account.realms, "current account realms")
 end
 
+-- Only the owning account can publish a deletion. Identity is checked again
+-- after confirmation because a pooled roster row may have changed meanwhile.
+function Data.RemoveCharacter(accountId, realmName, characterName, guid)
+    if not database then error("Ashoholic cannot remove a character before initialization.") end
+    RequireName(accountId, "account ID")
+    RequireName(realmName, "realm name")
+    RequireName(characterName, "character name")
+    RequireName(guid, "character GUID")
+    if accountId ~= database.myAccountId then
+        error("Ashoholic can only remove characters on the current account.")
+    end
+    if not currentCharacter then error("Ashoholic cannot remove a character before login.") end
+    if currentCharacter.guid == guid then error("Ashoholic cannot remove the currently played character.") end
+    local account = RequireTable(database.accounts[accountId], "current account")
+    local realm = RequireTable(account.realms[realmName], "character realm")
+    local character = RequireTable(realm[characterName], "character to remove")
+    local basics = RequireTable(character.basics, "character basics")
+    if basics.guid ~= guid then error("Ashoholic cannot remove a character whose identity changed.") end
+
+    local revisions = CopyCharacterRevisions(account.characterRevisions)
+    revisions[guid] = NextCharacterRevision(revisions[guid], true)
+    revisions = CopyCharacterRevisions(revisions)
+    account.characterRevisions = revisions
+    realm[characterName] = nil
+    NotifyRosterChanged()
+end
+
+-- Notes are edited only on the owning account and survive character removal.
+function Data.SaveCharacterNote(accountId, realmName, characterName, guid, text)
+    if not database then error("Ashoholic cannot save a note before initialization.") end
+    RequireName(accountId, "account ID")
+    RequireName(realmName, "realm name")
+    RequireName(characterName, "character name")
+    RequireName(guid, "character GUID")
+    if accountId ~= database.myAccountId then
+        error("Ashoholic can only edit notes on the current account.")
+    end
+    local problem = Data.ValidateCharacterNote(text)
+    if problem then error(problem) end
+    local account = RequireTable(database.accounts[accountId], "current account")
+    local realm = RequireTable(account.realms[realmName], "character realm")
+    local character = RequireTable(realm[characterName], "character for note")
+    local basics = RequireTable(character.basics, "character basics")
+    if basics.guid ~= guid then error("Ashoholic cannot edit a note whose character identity changed.") end
+    local notes = CopyCharacterNotes(account.characterNotes)
+    local previous = notes[guid]
+    if (previous and previous.text == text) or (not previous and text == "") then return end
+    local updatedAt = time()
+    if previous and updatedAt < previous.updatedAt then
+        error("Ashoholic cannot edit a note while the clock is behind its last update.")
+    end
+    local revision = previous and previous.revision + 1 or 1
+    if revision >= 9007199254740991 then error("Ashoholic character note revision limit reached.") end
+    notes[guid] = { text = text, updatedAt = updatedAt, revision = revision }
+    account.characterNotes = CopyCharacterNotes(notes)
+    NotifyRosterChanged()
+end
+
 -- Save the basic facts about one character. The collector does not get the
 -- SavedVariables table itself; it passes a snapshot through this function.
 function Data.SaveCharacterBasics(realmName, characterName, snapshot)
@@ -276,6 +458,15 @@ function Data.SaveCharacterBasics(realmName, characterName, snapshot)
     end
 
     local account = database.accounts[database.myAccountId]
+    local revisions = CopyCharacterRevisions(account.characterRevisions)
+    local revision = revisions[snapshot.guid]
+    if revision and revision.deleted then
+        if not currentCharacter or currentCharacter.realm ~= realmName or currentCharacter.name ~= characterName
+            or currentCharacter.guid ~= snapshot.guid then
+            error("Ashoholic cannot restore a removed character without logging in to it.")
+        end
+        revisions[snapshot.guid] = NextCharacterRevision(revision, false)
+    end
     local realm = account.realms[realmName]
     if realm == nil then
         realm = {}
@@ -298,8 +489,8 @@ function Data.SaveCharacterBasics(realmName, characterName, snapshot)
     -- A name can be reused after a character is deleted. A different GUID
     -- means this is a new character, so do not attach the old character's
     -- later data groups to it.
-    if oldBasics and oldBasics.guid and snapshot.guid
-        and oldBasics.guid ~= snapshot.guid then
+    if (revision and revision.deleted) or (oldBasics and oldBasics.guid and snapshot.guid
+        and oldBasics.guid ~= snapshot.guid) then
         character = Schema.NewCharacter()
         realm[characterName] = character
     end
@@ -315,6 +506,7 @@ function Data.SaveCharacterBasics(realmName, characterName, snapshot)
         updatedAt = time(),
     }
 
+    if revision and revision.deleted then account.characterRevisions = revisions end
     NotifyRosterChanged()
     return character.basics
 end
@@ -809,14 +1001,6 @@ local CURRENCY_FIELDS = {
     "essenceSpendable", "essenceBanked", "artisanSpendable", "artisanBanked", "updatedAt",
 }
 
-local function RequireName(value, description)
-    if type(value) ~= "string" or value == "" or #value > 128
-        or string.match(value, "^%s*$")
-        or string.find(value, "[%c]") then
-        error("Ashoholic received an invalid " .. description .. ".")
-    end
-end
-
 local function CopySyncAccountGroup(group, snapshot)
     RequireObservation(snapshot, group)
     if group == "currencies" then
@@ -902,6 +1086,8 @@ local function CopySyncAccount(account)
     RequireTable(account, "shared account")
     RequireName(account.name, "account name")
     local copy = { name = account.name, realms = {} }
+    copy.characterRevisions = CopyCharacterRevisions(account.characterRevisions)
+    copy.characterNotes = CopyCharacterNotes(account.characterNotes)
     for _, group in ipairs(Schema.ACCOUNT_GROUPS) do
         if account[group] ~= nil then copy[group] = CopySyncAccountGroup(group, account[group]) end
     end
@@ -924,6 +1110,10 @@ local function CopySyncAccount(account)
             end
             if not characterCopy.basics then
                 error("Ashoholic cannot share a character without its identity.")
+            end
+            local revision = copy.characterRevisions[characterCopy.basics.guid]
+            if revision and revision.deleted then
+                error("Ashoholic cannot share a removed character in the same snapshot.")
             end
             characterCopy.trials = CopyCharacterTrials(character)
             copy.realms[realmName][name] = characterCopy
@@ -1046,7 +1236,9 @@ function Data.ImportAccount(packet)
     -- one from their account name: it may be a login name or local-only alias.
     if packet.schemaVersion == 5 or packet.schemaVersion == 6
         or packet.schemaVersion == 7 or packet.schemaVersion == 8
-        or packet.schemaVersion == 9 or packet.schemaVersion == 10 then
+        or packet.schemaVersion == 9 or packet.schemaVersion == 10
+        or packet.schemaVersion == 11 or packet.schemaVersion == 12
+        or packet.schemaVersion == 13 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = CopyTree(packet.account) },
@@ -1068,13 +1260,13 @@ function Data.ImportAccount(packet)
     local account = database.accounts[packet.accountId]
     local changed, isNew = false, account == nil
     if not account then
-        account = incoming
+        account = { name = incoming.name, realms = {}, characterRevisions = {}, characterNotes = {} }
         changed = true
     else
         -- Work on a validated copy, so invalid data cannot leave a partial merge.
         account = CopySyncAccount(account)
     end
-    for _, group in ipairs(not isNew and Schema.ACCOUNT_GROUPS or {}) do
+    for _, group in ipairs(Schema.ACCOUNT_GROUPS) do
         if group == "torment" and account.torment and incoming.torment then
             for tier in pairs(incoming.torment.unlockedTiers) do
                 if not account.torment.unlockedTiers[tier] then
@@ -1088,15 +1280,52 @@ function Data.ImportAccount(packet)
             end
         elseif MergeGroup(account, incoming, group) then changed = true end
     end
-    for realmName, incomingRealm in pairs(not isNew and incoming.realms or {}) do
+    for guid, note in pairs(incoming.characterNotes) do
+        if NewerCharacterNote(note, account.characterNotes[guid]) then
+            account.characterNotes[guid] = note
+            changed = true
+        end
+    end
+    account.characterNotes = CopyCharacterNotes(account.characterNotes)
+    -- Revisions are merged before characters, and an older generation can
+    -- never bring back a removed character or its old observation groups.
+    for guid, incomingRevision in pairs(incoming.characterRevisions) do
+        local existing = account.characterRevisions[guid]
+        if not existing or CompareCharacterRevisions(incomingRevision, existing) > 0 then
+            local active = packet.accountId == database.myAccountId and currentCharacter
+                and currentCharacter.guid == guid
+            if active and incomingRevision.deleted then
+                account.characterRevisions[guid] = NextCharacterRevision(incomingRevision, false)
+            else
+                account.characterRevisions[guid] = incomingRevision
+            end
+            -- A new generation starts without groups from the old one. Keep
+            -- active basics so collectors can continue while logged in.
+            for _, realm in pairs(account.realms) do
+                for name, character in pairs(realm) do
+                    if character.basics.guid == guid then
+                        realm[name] = active and { basics = character.basics } or nil
+                    end
+                end
+            end
+            changed = true
+        end
+    end
+    account.characterRevisions = CopyCharacterRevisions(account.characterRevisions)
+    for realmName, incomingRealm in pairs(incoming.realms) do
         if not account.realms[realmName] then account.realms[realmName] = {} end
         local realm = RequireTable(account.realms[realmName], "existing realm")
         for name, incomingCharacter in pairs(incomingRealm) do
-            local character = realm[name]
-            if not character then
+            local guid = incomingCharacter.basics.guid
+            local revision = account.characterRevisions[guid]
+            local incomingRevision = incoming.characterRevisions[guid]
+            local currentGeneration = not revision or (not revision.deleted and incomingRevision
+                and CompareCharacterRevisions(incomingRevision, revision) == 0)
+            local character = currentGeneration and realm[name] or nil
+            if currentGeneration and not character then
                 realm[name] = incomingCharacter
                 changed = true
-            else
+            elseif currentGeneration then
                 RequireTable(character, "existing character")
                 local oldBasics = RequireTable(character.basics, "existing character basics")
                 local sameCharacter = oldBasics.guid == incomingCharacter.basics.guid
@@ -1186,18 +1415,6 @@ function Data.SetTrustedPeer(key, name)
     if settings.peers == nil then settings.peers = {} end
     RequireTable(settings.peers, "trusted peers")
     settings.peers[key] = name
-end
-
-function Data.SetOfflineExport(encoded)
-    if type(encoded) ~= "string" or encoded == "" or string.find(encoded, "[^%x]") then
-        error("Ashoholic cannot save an invalid offline export.")
-    end
-    SyncSettings(true).ashoholicOfflineExport = encoded
-end
-
-function Data.ClearOfflineExport()
-    local settings = SyncSettings(false)
-    if settings then settings.ashoholicOfflineExport = nil end
 end
 
 local function SetAccountName(accountId, name, reset)
@@ -1341,8 +1558,6 @@ end
 -- Return a display-safe copy of the saved roster.
 -- The UI receives only the fields it needs and cannot change AshoholicDB by
 -- editing the tables returned here.
-local currentCharacter
-
 function Data.SetCurrentCharacter(realm, name, guid)
     RequireName(realm, "current realm")
     RequireName(name, "current character")
@@ -1390,6 +1605,7 @@ function Data.GetRoster()
     local roster = {}
     for accountId, account in pairs(database.accounts) do
         RequireTable(account, "account " .. tostring(accountId))
+        local notes = CopyCharacterNotes(account.characterNotes)
 
         local accountEntry = {
             id = accountId,
@@ -1425,6 +1641,8 @@ function Data.GetRoster()
                             name = characterName,
                             realm = realmName,
                             guid = basics.guid,
+                            note = notes[basics.guid] and notes[basics.guid].text ~= ""
+                                and notes[basics.guid].text or nil,
                             isPlayer = accountId == database.myAccountId and currentCharacter
                                 and currentCharacter.realm == realmName and currentCharacter.name == characterName
                                 and currentCharacter.guid == basics.guid or false,
@@ -1518,6 +1736,41 @@ function Data.SaveEncounterWatchlist(watched)
     end
     local raids = RequireTable(ui.raids, "encounter settings")
     raids.watched = copy
+end
+
+local function CopyEncounterPresets(presets)
+    RequireTable(presets, "encounter presets")
+    local copy = {}
+    for name, watched in pairs(presets) do
+        if type(name) ~= "string" or name == "" or #name > 40 or name:find("[%c|]")
+            or name ~= name:match("^%s*(.-)%s*$") then
+            error("Ashoholic received an invalid encounter preset name.")
+        end
+        copy[name] = CopyWatchlist(watched)
+    end
+    return copy
+end
+
+function Data.GetEncounterPresets()
+    if not database then error("Ashoholic encounter presets were requested before Data.Initialize().") end
+    local ui = database.settings.ui
+    if ui == nil then return {} end
+    RequireTable(ui, "UI settings")
+    local raids = ui.raids
+    if raids == nil then return {} end
+    RequireTable(raids, "encounter settings")
+    if raids.presets == nil then return {} end
+    return CopyEncounterPresets(raids.presets)
+end
+
+function Data.SaveEncounterPresets(presets)
+    if not database then error("Ashoholic encounter presets were saved before Data.Initialize().") end
+    local copy = CopyEncounterPresets(presets)
+    local settings = database.settings
+    if settings.ui == nil then settings.ui = {} end
+    local ui = RequireTable(settings.ui, "UI settings")
+    if ui.raids == nil then ui.raids = {} end
+    RequireTable(ui.raids, "encounter settings").presets = copy
 end
 
 -- Return a small copy of the saved window position, never the settings table

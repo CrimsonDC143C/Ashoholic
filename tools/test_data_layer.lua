@@ -110,6 +110,207 @@ local addon = environment.Ashoholic
 local Schema, Data, Codec, Sync = addon.Schema, addon.Data, addon.Sync.Codec, addon.Sync
 local Integration = addon.Integrations.ProjectEbonhold
 
+if arg[1] == "--character-notes" then
+    Data.Initialize()
+    local accountId = Data.GetLocalAccountId()
+    local function Basics(guid)
+        return { guid = guid, class = "MAGE", level = 80, gold = 100, location = "Dalaran" }
+    end
+    local function Character(id, name)
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.id == id then
+                for _, character in ipairs(account.characters) do
+                    if character.name == name then return character end
+                end
+            end
+        end
+    end
+    Data.SetCurrentCharacter("Realm", "Main", "main-guid")
+    Data.SaveCharacterBasics("Realm", "Main", Basics("main-guid"))
+    Data.SaveCharacterBasics("Realm", "Alt", Basics("alt-guid"))
+
+    local unicode = string.char(195, 164)
+    local fourByte = string.char(240, 159, 152, 128)
+    assert(Data.ValidateCharacterNote(string.rep(unicode, 256)) == nil)
+    assert(Data.ValidateCharacterNote(string.rep(unicode, 257)))
+    assert(Data.ValidateCharacterNote(string.rep(fourByte, 256)) == nil)
+    assert(Data.ValidateCharacterNote(string.rep(fourByte, 257)))
+    assert(Data.ValidateCharacterNote(string.rep("x", 256)) == nil)
+    assert(Data.ValidateCharacterNote(string.rep("x", 257)))
+    assert(Data.ValidateCharacterNote(string.char(192, 128)))
+    assert(Data.ValidateCharacterNote(string.char(237, 160, 128)))
+    assert(Data.ValidateCharacterNote(string.char(244, 144, 128, 128)))
+    ExpectError("current account", function()
+        Data.SaveCharacterNote("other", "Realm", "Alt", "alt-guid", "No")
+    end)
+    ExpectError("identity changed", function()
+        Data.SaveCharacterNote(accountId, "Realm", "Alt", "wrong-guid", "No")
+    end)
+    Data.SaveCharacterNote(accountId, "Realm", "Alt", "alt-guid", "Keep | this\nnote")
+    local old = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
+    assert(old.account.characterNotes["alt-guid"].text == "Keep | this\nnote")
+    assert(Character(accountId, "Alt").note == "Keep | this\nnote")
+
+    Data.RemoveCharacter(accountId, "Realm", "Alt", "alt-guid")
+    assert(Data.ExportCurrentAccount().account.characterNotes["alt-guid"].text == "Keep | this\nnote")
+    Data.SetCurrentCharacter("Realm", "Alt", "alt-guid")
+    Data.SaveCharacterBasics("Realm", "Alt", Basics("alt-guid"))
+    assert(Character(accountId, "Alt").note == "Keep | this\nnote")
+    Data.SetCurrentCharacter("Realm", "Alt", "new-guid")
+    Data.SaveCharacterBasics("Realm", "Alt", Basics("new-guid"))
+    assert(Character(accountId, "Alt").note == nil, "A new GUID must not inherit the note")
+    Data.SetCurrentCharacter("Realm", "Alt", "alt-guid")
+    Data.SaveCharacterBasics("Realm", "Alt", Basics("alt-guid"))
+
+    Data.SaveCharacterNote(accountId, "Realm", "Alt", "alt-guid", "")
+    local cleared = Data.ExportCurrentAccount()
+    assert(cleared.account.characterNotes["alt-guid"].text == "")
+    assert(cleared.account.characterNotes["alt-guid"].revision == 2)
+    Data.ImportAccount(old)
+    assert(Character(accountId, "Alt").note == nil, "Old snapshots must not undo a clear")
+    local remoteOld = Codec.Decode(Codec.Encode(old))
+    local remoteClear = Codec.Decode(Codec.Encode(cleared))
+    remoteOld.accountId, remoteClear.accountId = "remote-clear", "remote-clear"
+    Data.ImportAccount(remoteOld)
+    Data.ImportAccount(remoteClear)
+    Data.ImportAccount(remoteOld)
+    assert(Character("remote-clear", "Alt").note == nil, "A synced clear must resist old snapshots")
+
+    local first = Codec.Decode(Codec.Encode(old))
+    local second = Codec.Decode(Codec.Encode(old))
+    first.account.characterNotes["alt-guid"].text = "A"
+    second.account.characterNotes["alt-guid"].text = "Z"
+    first.accountId, second.accountId = "remote-a", "remote-a"
+    Data.ImportAccount(first)
+    Data.ImportAccount(second)
+    Data.ImportAccount(first)
+    assert(Character("remote-a", "Alt").note == "Z")
+    first.accountId, second.accountId = "remote-b", "remote-b"
+    Data.ImportAccount(second)
+    Data.ImportAccount(first)
+    assert(Character("remote-b", "Alt").note == "Z")
+    local invalid = Codec.Decode(Codec.Encode(second))
+    invalid.account.characterNotes["alt-guid"].text = string.rep("x", 257)
+    invalid.account.realms.Realm.Alt.basics.level = 12
+    invalid.account.realms.Realm.Alt.basics.updatedAt = clock + 1
+    ExpectError("invalid character note", function() Data.ImportAccount(invalid) end)
+    assert(Character("remote-b", "Alt").level == 80)
+    local legacy = Codec.Decode(Codec.Encode(old))
+    legacy.schemaVersion, legacy.accountId, legacy.account.characterNotes = 12, "legacy", nil
+    Data.ImportAccount(legacy)
+    assert(Character("legacy", "Alt").note == nil)
+    print("Character notes and sync checks passed.")
+    return
+end
+
+if arg[1] == "--character-deletion" then
+    Data.Initialize()
+    local accountId = Data.GetLocalAccountId()
+    Data.SetCurrentCharacter("Realm", "Main", "main-guid")
+    local function Basics(guid)
+        return { guid = guid, class = "MAGE", level = 80, gold = 100, location = "Dalaran" }
+    end
+    Data.SaveCharacterBasics("Realm", "Main", Basics("main-guid"))
+    Data.SaveCharacterBasics("Realm", "Alt", Basics("alt-guid"))
+    Data.SaveCharacterRun("Realm", "Alt", "alt-guid", { soulAsh = 50, soulShards = 2, updatedAt = clock })
+    local old = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
+
+    ExpectError("currently played", function()
+        Data.RemoveCharacter(accountId, "Realm", "Main", "main-guid")
+    end)
+    ExpectError("current account", function()
+        Data.RemoveCharacter("other", "Realm", "Alt", "alt-guid")
+    end)
+    ExpectError("identity changed", function()
+        Data.RemoveCharacter(accountId, "Realm", "Alt", "other-guid")
+    end)
+    Data.RemoveCharacter(accountId, "Realm", "Alt", "alt-guid")
+    local deleted = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
+    assert(deleted.account.characterRevisions["alt-guid"].deleted)
+    assert(deleted.account.realms.Realm.Alt == nil)
+
+    old.accountId, deleted.accountId = "remote-account", "remote-account"
+    Data.ImportAccount(old)
+    Data.ImportAccount(deleted)
+    local function RemoteCharacter()
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.id == "remote-account" then
+                for _, character in ipairs(account.characters) do
+                    if character.name == "Alt" then return character end
+                end
+            end
+        end
+    end
+    assert(RemoteCharacter() == nil)
+    old.schemaVersion = 11
+    Data.ImportAccount(old)
+    assert(RemoteCharacter() == nil, "An old export must not resurrect a removed character")
+
+    -- Restore in the same second as removal; revisions distinguish the two.
+    Data.SetCurrentCharacter("Realm", "Alt", "alt-guid")
+    Data.SaveCharacterBasics("Realm", "Alt", Basics("alt-guid"))
+    local restored = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
+    assert(restored.account.characterRevisions["alt-guid"].revision == 2)
+    assert(restored.account.characterRevisions["alt-guid"].deleted == false)
+    assert(restored.account.realms.Realm.Alt.run == nil)
+    restored.accountId = "remote-account"
+    Data.ImportAccount(restored)
+    assert(RemoteCharacter() and RemoteCharacter().runAsh == nil)
+    Data.ImportAccount(old)
+    Data.ImportAccount(deleted)
+    assert(RemoteCharacter() and RemoteCharacter().runAsh == nil)
+    local oldFork = Codec.Decode(Codec.Encode(restored))
+    oldFork.account.characterRevisions["alt-guid"].updatedAt = clock - 1
+    oldFork.account.characterRevisions["alt-guid"].revision = 99
+    oldFork.account.realms.Realm.Alt.run = { soulAsh = 999, soulShards = 2, updatedAt = clock }
+    Data.ImportAccount(oldFork)
+    assert(RemoteCharacter().runAsh == nil, "An older fork must not override a newer deletion or restoration")
+
+    -- A new character reusing the name is not blocked by the old GUID.
+    local oldOther = Codec.Decode(Codec.Encode(old))
+    local deletedOther = Codec.Decode(Codec.Encode(deleted))
+    oldOther.accountId, deletedOther.accountId = "remote-recreated", "remote-recreated"
+    Data.ImportAccount(oldOther)
+    Data.ImportAccount(deletedOther)
+    local replacement = Codec.Decode(Codec.Encode(oldOther))
+    replacement.account.realms.Realm.Alt.basics.guid = "new-guid"
+    replacement.account.realms.Realm.Alt.basics.updatedAt = clock + 1
+    replacement.account.realms.Realm.Alt.run = nil
+    Data.ImportAccount(replacement)
+    Data.ImportAccount(oldOther)
+    local replacementGuid
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "remote-recreated" then
+            for _, character in ipairs(account.characters) do
+                if character.name == "Alt" then replacementGuid = character.guid end
+            end
+        end
+    end
+    assert(replacementGuid == "new-guid")
+
+    -- A newer deletion from another copy cannot remove the active character.
+    Data.SaveCharacterRun("Realm", "Alt", "alt-guid", { soulAsh = 7, soulShards = 2, updatedAt = clock })
+    local activeDeletion = Codec.Decode(Codec.Encode(deleted))
+    activeDeletion.accountId = accountId
+    activeDeletion.account.characterRevisions["alt-guid"].revision = 3
+    Data.ImportAccount(activeDeletion)
+    local active = Data.ExportCurrentAccount()
+    assert(active.account.characterRevisions["alt-guid"].revision == 4)
+    assert(active.account.characterRevisions["alt-guid"].deleted == false)
+    assert(active.account.realms.Realm.Alt.basics.guid == "alt-guid")
+    assert(active.account.realms.Realm.Alt.run == nil)
+
+    local invalid = Codec.Decode(Codec.Encode(restored))
+    invalid.account.characterRevisions["alt-guid"].revision = 0
+    ExpectError("invalid character revision", function() Data.ImportAccount(invalid) end)
+    invalid = Codec.Decode(Codec.Encode(restored))
+    invalid.account.characterRevisions["alt-guid"].deleted = true
+    ExpectError("removed character", function() Data.ImportAccount(invalid) end)
+    assert(RemoteCharacter() and RemoteCharacter().runAsh == nil)
+    print("Character deletion and sync checks passed.")
+    return
+end
+
 if arg[1] == "--trial-leaderboard" then
     local listener, events, requests, shouldFail = nil, {}, {}, false
     local trials = {
@@ -187,6 +388,7 @@ environment.AshoholicDB = {
     myAccountId = "account",
     accounts = { account = { name = "Account", realms = {} } },
     settings = {
+        sync = { ashoholicOfflineExport = "legacy-snapshot", peers = {} },
         ui = {
             dashboard = { state = { tab = "Roster", mock = loginWindow } },
             profiles = {
@@ -205,7 +407,7 @@ environment.AshoholicDB = {
 }
 Data.Initialize()
 local database = environment.AshoholicDB
-assert(Schema.VERSION == 11 and database.schemaVersion == 11)
+assert(Schema.VERSION == 14 and database.schemaVersion == 14)
 local dashboardState = database.settings.ui.dashboard.state
 assert(dashboardState.mock == nil and dashboardState.window == loginWindow and dashboardState.tab == "Roster")
 local profiles = database.settings.ui.profiles.saved
@@ -215,6 +417,8 @@ assert(profiles.Malformed.options.mock == nil and profiles.Malformed.options.win
 assert(profiles.Replaced.options.mock == nil and profiles.Replaced.options.window.escClose == false)
 assert(next(profiles.NoOptions) == nil and profiles.NotATable == "broken")
 assert(database.accounts.account.name == "Account")
+assert(database.settings.sync.ashoholicOfflineExport == "legacy-snapshot",
+    "Disabling offline merge must not delete existing saved exports")
 -- Missing or unexpected tables on the way are normal and never an error.
 for _, settings in ipairs({
     {}, { ui = {} }, { ui = "broken" }, { ui = { dashboard = {}, profiles = {} } },
@@ -222,11 +426,11 @@ for _, settings in ipairs({
 }) do
     local old = { schemaVersion = 6, accounts = {}, settings = settings }
     Schema.Migrate(old)
-    assert(old.schemaVersion == 11)
+    assert(old.schemaVersion == 14)
 end
 local packetShaped = { schemaVersion = 6, accounts = {} }
 Schema.Migrate(packetShaped)
-assert(packetShaped.schemaVersion == 11)
+assert(packetShaped.schemaVersion == 14)
 
 -- Theme icons move into profiles, while existing theme snapshots drop them.
 local oldTheme = { options = { iconStyle = "text", classIcons = false, logo = "old-logo" } }
@@ -238,7 +442,7 @@ local oldIcons = { schemaVersion = 10, accounts = {}, settings = { ui = {
     profiles = { saved = { Existing = oldProfile } },
 } } }
 Schema.Migrate(oldIcons)
-assert(oldIcons.schemaVersion == 11 and oldTheme.options.iconStyle == nil and oldTheme.options.classIcons == nil)
+assert(oldIcons.schemaVersion == 14 and oldTheme.options.iconStyle == nil and oldTheme.options.classIcons == nil)
 assert(oldIcons.settings.ui.dashboard.appearance.options.classIcons == nil)
 assert(oldProfile.options.iconStyle == "text" and oldProfile.options.classIcons == false)
 assert(oldProfile.options.classIconSize == 20 and oldProfile.options.statusStyle == "icons")
@@ -510,7 +714,8 @@ assert(CurrentAccount().warband.gold == 150 and rosterChanges == 3)
 -- 5. Sync exports the new data, accepts older packets and merges the warband
 -- group by observation time.
 local exported = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
-assert(exported.schemaVersion == 11 and exported.account.warband.gold == 150)
+assert(exported.schemaVersion == 14 and exported.account.warband.gold == 150)
+assert(exported.settings == nil and exported.account.ashoholicOfflineExport == nil)
 assert(exported.account.realms.Realm.Main.activities.rail[1].items[1].name == string.rep("n", 64))
 local function OtherPacket(version, warbandGroup)
     return {
@@ -544,7 +749,8 @@ assert(otherWarband.gold == 888 and otherWarband.unlocked == false and otherWarb
 ExpectError("invalid Warband bank gold", function()
     Data.ImportAccount(OtherPacket(8, { gold = -5, updatedAt = 1700 }))
 end)
-ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(12)) end)
+assert(Data.ImportAccount(OtherPacket(13)) == false)
+ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(15)) end)
 assert(OtherAccount().warband.gold == 888)
 
 -- Only explicit renames are shared. They can describe another account, even

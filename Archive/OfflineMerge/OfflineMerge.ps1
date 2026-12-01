@@ -1,3 +1,4 @@
+# Archived reference only. The live addon no longer creates or imports these exports.
 param(
     [string]$GameRoot = (Join-Path $PSScriptRoot "..\..\..")
 )

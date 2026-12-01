@@ -1,3 +1,4 @@
+-- Archived reference only; this file is not loaded by the live addon.
 -- OfflineMerge.ps1 gathers data-only exports from saved files into one inbox.
 -- Every account imports through Data; neither script nor this module edits
 -- character records directly.

@@ -1,5 +1,5 @@
 -- A small data-only format for trusted account snapshots. It never evaluates
--- Lua received from another player or read from an offline file.
+-- Lua received from another player or a shared theme string.
 local addonName = ...
 local addon = _G[addonName]
 addon.Sync = addon.Sync or {}
@@ -53,7 +53,7 @@ local function EncodeRaw(packet)
     return raw
 end
 
--- Offline exports are stored as plain hexadecimal text in SavedVariables.
+-- Theme strings use hexadecimal text; account sync uses the wire format below.
 function Codec.Encode(packet)
     return (string.gsub(EncodeRaw(packet), ".", function(character)
         return string.format("%02x", string.byte(character))

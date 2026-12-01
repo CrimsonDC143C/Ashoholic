@@ -10,8 +10,8 @@ Ashoholic is a World of Warcraft addon for Project Ebonhold on WotLK 3.3.5. Its 
 - `AddOns/Ashoholic/Ashoholic.toc` is the active load manifest and shows the main Lua load order.
 - `UI/Widgets.lua`, `UI/Theme.lua`, `UI/Model.lua` and `UI/Window.lua` provide the live dashboard's shared widgets, appearance, data adapter and window. Each tab and Settings section has its own file. `UI/Dashboard.lua` coordinates lifecycle and updates.
 - `AddOns/Ashoholic/Data/Schema.lua` defines the approved saved-data contract; `Data/Store.lua` initializes, reads, writes, validates, and merges the database. `Data/Encounters.lua` provides dungeon names and expansion mappings. Collectors save basics, run and account currencies, Ebonhold progression and contracts, complete raid loot, Call Board observations, and Trials. All companion access stays in `Integrations/ProjectEbonhold.lua`.
-- `AddOns/Ashoholic/Sync/` holds the bounded data-only codec, trusted in-game sharing, and offline inbox. `AddOns/Ashoholic/OfflineMerge.ps1` backs up local account saves and prepares that inbox without editing the saved files; imports always go through `Data/Store.lua`. The generated inbox in a game installation may contain private account snapshots and must not be committed.
-- `Archive/` contains the old Ashoholic implementation and the design preview. They are references, not part of the active addon.
+- `AddOns/Ashoholic/Sync/` holds the bounded data-only codec and trusted in-game sharing; imports always go through `Data/Store.lua`.
+- `Archive/` contains the old Ashoholic implementation, offline merge, and design preview. They are references, not part of the active addon.
 - `AddOns/FastSwap/` is a separate addon and character-selection hook. Keep its installation helper separate from character-data syncing.
 - `AddOns/SharedMedia/` supplies the bundled media addon.
 
@@ -24,12 +24,12 @@ Use these internal layers as files are added or moved:
 - `Core/`: startup, events, and slash commands.
 - `Data/`: field definitions, saved data, migrations, and the read/write API.
 - `Collectors/`: reads WoW and ProjectEbonhold data, then saves it through `Data/`.
-- `Sync/`: offline imports and in-game sharing; writes only through `Data/`.
+- `Sync/`: in-game sharing; writes only through `Data/`.
 - `UI/`: main window, shared widgets, and one file per tab.
 
 Data flows Game -> Collectors -> Data -> UI. UI code must not read game data or `AshoholicDB` directly. Collectors and Sync must not write `AshoholicDB` except through `Data/`.
 
-Store character records as Account -> Realm -> Character -> information plus last-updated time, regardless of whether data came from logging in, in-game sharing, or an offline import.
+Store character records as Account -> Realm -> Character -> information plus last-updated time, regardless of whether data came from logging in or in-game sharing.
 
 `AddOns/Ashoholic/Data/Schema.lua` is the approved data contract: saved layout, field sources, account vs character scope, and rules. Read it before changing saved data, and update it (raising `Schema.VERSION` with a migration when the layout changes) in the same change. Key rules: unknown values are `nil`, never 0; every data group has its own `updatedAt` from `time()` (never save `GetTime()`); merges keep the newer group, not the whole character.
 

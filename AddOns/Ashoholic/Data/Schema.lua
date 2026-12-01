@@ -18,7 +18,7 @@
        Game -> Collectors -> Data (follows this blueprint) -> UI
 
    - Collectors read WoW and ProjectEbonhold, then hand values to Data/.
-   - Sync (imports and in-game sharing) also hands values to Data/.
+   - In-game Sync also hands values to Data/.
    - The UI only asks Data/ for values. It never reads AshoholicDB itself.
 
  WHEN IS IT LOADED?
@@ -33,11 +33,11 @@
  WoW saves AshoholicDB in
      WTF\Account\<ACCOUNT>\SavedVariables\Ashoholic.lua
  so every WoW account has its own copy. Each copy holds its own account and,
- later, copies of your other accounts received through syncing or importing.
+ later, copies of your other accounts received through in-game syncing.
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 11,             -- which version of this blueprint the data uses
+     schemaVersion = 14,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -53,6 +53,12 @@
              prestige   = { ... },   -- GROUP: account-wide Prestige progress
              torment    = { ... },   -- GROUP: account-wide unlock evidence
              warband    = { ... },   -- GROUP: account-wide Warband bank gold
+             characterRevisions = {  -- deletion/restore history, keyed by GUID
+                 ["<guid>"] = { revision = 1, deleted = true, updatedAt = time() },
+             },
+             characterNotes = {      -- user-written notes, keyed by GUID
+                 ["<guid>"] = { text = "...", revision = 1, updatedAt = time() },
+             },
              realms = {
                  ["<realm name>"] = {
                      ["<character name>"] = {
@@ -98,7 +104,7 @@
    a "seconds left" value, convert it: resetAt = time() + secondsLeft.
 
  Rule 3 - When merging, the newer group wins, one group at a time.
-   When data from another account or an imported file arrives, compare each
+   When data from another account arrives, compare each
    group's updatedAt. Keep whichever is newer. Do not replace a whole character
    at once, except when a newer basics group proves it is a different GUID.
    A copied group keeps its original updatedAt, so the UI always shows how old
@@ -107,6 +113,12 @@
    Exception: account Torment unlock evidence is a union of observed true
    unlocks, with the newest observation time. Observing another character's
    smaller achievement set must not erase the account's higher access.
+   Character deletion and restoration revisions belong to the owning account.
+   Newer updatedAt wins, with revision breaking ties in the same second;
+   logging in creates a restored revision without recovering old groups.
+   Character notes are manually entered, shared with the owning account, and
+   retained after character removal. An empty text is a synced clear; newer
+   updatedAt wins, then revision, then text as a deterministic tie-breaker.
 
  Rule 4 - Only Data/ writes AshoholicDB.
    Everything else hands values to Data/. This keeps all saving in one place.
@@ -459,6 +471,8 @@
      ui.raids.watched    table   { [stable encounter key] = true }
                                raid keys use real encounter IDs; dungeon keys
                                use their names, not invented server IDs
+     ui.raids.presets    table   { [preset name] = { [encounter key] = true } }
+                               local snapshots; never included in sync
      ui.minimap          table   { angle = number, hidden = boolean }
                                local icon placement and visibility
      ui.accounts.hidden  table   account IDs hidden from live views and totals
@@ -467,6 +481,7 @@
      ui.dashboard        table   state, columnOrder, appearance, customThemes,
                                nextThemeId, raidView, accountConfig by account ID
                                (colors, collapsed state, original alias)
+     ui.dashboard.raidView.sort number 1-3; groupByExpansion boolean
      ui.dashboard.state.window
                          table   window options, all booleans:
                                { openLogin  = open the window at login,
@@ -490,7 +505,7 @@
      sync.peers          table   { [lowercase character-realm] = whisper name }
                                trusted character names, local settings only
      sync.ashoholicOfflineExport
-                         string  encoded copy of this account for offline import
+                         string  legacy offline export, preserved but unused
      accountSync         table   { [account ID] = last successful local import time }
    Explicitly chosen aliases are shared by account ID, including aliases for
    other known accounts, without sharing their character data. The initial WoW
@@ -527,7 +542,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 11
+Schema.VERSION = 14
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
@@ -818,6 +833,15 @@ function Schema.Migrate(database)
         elseif version == 10 then
             MigrateThemeIcons(database)
             version = 11
+        elseif version == 11 then
+            -- Character deletion revisions are optional until a deletion.
+            version = 12
+        elseif version == 12 then
+            -- Notes are optional until a player writes one.
+            version = 13
+        elseif version == 13 then
+            -- Local presets and raid view preferences are optional.
+            version = 14
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

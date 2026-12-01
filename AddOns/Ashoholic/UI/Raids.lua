@@ -33,7 +33,7 @@ local MATRIX_FIRST = 210                    -- x of the first character column
 local MATRIX_HEIGHT = PAGE_HEIGHT - 194     -- matrix viewport height
 local PICKER_WIDTH = 332
 local PICKER_X = CONTENT_WIDTH - PICKER_WIDTH
-local PICKER_HEIGHT = PAGE_HEIGHT - 169     -- selection viewport height
+local PICKER_HEIGHT = PAGE_HEIGHT - 232     -- selection viewport height
 local PICKER_ROW_WIDTH = PICKER_WIDTH - UI.SCROLLBAR_WIDTH
 local MATRIX_WITH_PICKER = PICKER_X - 24 - UI.SCROLLBAR_WIDTH
 
@@ -142,7 +142,6 @@ local function BuildRaids(parent)
     local visible = {}        -- character views of the visible accounts
     local shown = {}          -- the characters in the columns right now
     local refreshing = false  -- true while Refresh moves the slider itself
-    local raidSort = 1        -- this temporary view choice resets on reload
 
     local focusButton = UI.Button(page, "Focus encounters", PICKER_X - 164, 0, 156, 26, function()
         state.raidsFocus = not state.raidsFocus
@@ -170,6 +169,9 @@ local function BuildRaids(parent)
                     view.collapsed[category.key] = nil
                 end
                 for _, group in ipairs(category.children) do
+                    if view.groupByExpansion and WatchedCount(group, watched) > 0 then
+                        view.collapsed[group.key] = collapsed or nil
+                    end
                     for _, instance in ipairs(group.children) do
                         if WatchedCount(instance, watched) > 0 then
                             view.collapsed[instance.key] = collapsed or nil
@@ -191,12 +193,20 @@ local function BuildRaids(parent)
     UI.Tip(expandAll, "Expand watched instances",
         "Show the boss rows for every watched raid and dungeon. Tracking selections are kept.")
     local sortButton = UI.Button(page, "Sort: Name", 446, 54, 152, 22, function()
-        raidSort = raidSort % #SORT_LABELS + 1
+        view.sort = view.sort % #SORT_LABELS + 1
+        UI.SaveSettings()
         page.Refresh()
     end)
     UI.Tip(sortButton, "Sort watched raids",
         "Cycle name, highest Normal item level first, and lowest first. "
-        .. "Unknown item levels appear last; dungeons stay alphabetical. Resets on reload.")
+        .. "Unknown item levels appear last; dungeons stay alphabetical.")
+    local groupingButton = UI.Button(page, "Group: Off", 606, 54, 138, 22, function()
+        view.groupByExpansion = not view.groupByExpansion
+        UI.SaveSettings()
+        page.Refresh()
+    end)
+    UI.Tip(groupingButton, "Group by expansion",
+        "Show collapsible expansion headings within raids and dungeons. Sorting still applies within each group.")
     local position = UI.Label(page, "", MATRIX_WITH_PICKER - 140, 61, 140, 9, MUTED)
     local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 135,
         MATRIX_WITH_PICKER + UI.SCROLLBAR_WIDTH, MATRIX_HEIGHT)
@@ -334,6 +344,8 @@ local function BuildRaids(parent)
         if row.category then
             UI.TipLine("Click to collapse or expand all watched " .. row.category.name
                 .. ". Tracking selections are kept.")
+        elseif row.group then
+            UI.TipLine("Click to collapse or expand this expansion. Tracking selections are kept.")
         elseif row.instance and not row.boss then
             UI.TipLine("Click to collapse or expand this instance. Tracking selections are kept.")
             if row.instance.kind == "Dungeons" then
@@ -379,7 +391,7 @@ local function BuildRaids(parent)
 
     -- Clicking a category or instance folds it without changing the watchlist.
     local function RowClick(row)
-        local node = row.category or (not row.boss and row.instance)
+        local node = row.category or row.group or (not row.boss and row.instance)
         if node then
             view.collapsed[node.key] = not view.collapsed[node.key] or nil
             page.Refresh()
@@ -409,28 +421,275 @@ local function BuildRaids(parent)
     ---------------------------------------------------------------------------
 
     local pickerTitle = UI.Label(page, "TRACKING SELECTION", PICKER_X, 61, PICKER_WIDTH, 10, GOLD)
-    local watchAll = UI.Button(page, "Watch all", PICKER_X, 84, 105, 28, function()
+    local query, matchingNodes, matchingBosses, searchExpanded = "", {}, {}, {}
+
+    -- Matching a parent includes its descendants. Otherwise keep only
+    -- matching bosses and the ancestors needed to reach them.
+    local function FindMatches()
+        wipe(matchingNodes)
+        wipe(matchingBosses)
+        wipe(searchExpanded)
+        if query == "" or not catalog then return end
+        local function visit(node, inherited)
+            local whole = inherited or string.find(string.lower(node.name), query, 1, true) ~= nil
+            local found = false
+            if node.children then
+                for _, child in ipairs(node.children) do
+                    if visit(child, whole) then found = true end
+                end
+            else
+                for _, boss in ipairs(node.bosses) do
+                    if whole or string.find(string.lower(boss.name), query, 1, true) then
+                        matchingBosses[boss.key] = true
+                        found = true
+                    end
+                end
+            end
+            if found then
+                matchingNodes[node.key] = true
+                searchExpanded[node.key] = true
+            end
+            return found
+        end
+        for _, category in ipairs(catalog) do visit(category, false) end
+    end
+
+    local function ApplicableBoss(boss)
+        return query == "" or matchingBosses[boss.key]
+    end
+    local watchAll = UI.Button(page, "Watch all", PICKER_X, 84, 120, 28, function()
         local watched = UI.Watchlist()
         for _, category in ipairs(catalog) do
             for _, boss in ipairs(category.bosses) do
-                watched[boss.key] = true
+                if ApplicableBoss(boss) then watched[boss.key] = true end
             end
         end
         UI.SaveWatchlist()
         page.Refresh()
     end)
-    local clear = UI.Button(page, "Clear", PICKER_X + 112, 84, 82, 28, function()
-        wipe(UI.Watchlist())
-        UI.SaveWatchlist()
-        page.Refresh()
+    local clear = UI.Button(page, "Clear", PICKER_X + 127, 84, 112, 28, function()
+        -- Freeze the target set before opening the dialog: later search edits
+        -- must not change what the confirmation will remove.
+        local targets, count = {}, 0
+        for key in pairs(UI.Watchlist()) do
+            if query == "" or matchingBosses[key] then
+                targets[key] = true
+                count = count + 1
+            end
+        end
+        if count == 0 then return end
+        UI.Dialog("Clear watchlist", query == ""
+            and ("Clear all " .. count .. " watched encounters?")
+            or ("Clear " .. count .. " watched search results? Other selections remain."), {
+            primary = "Clear",
+            onAccept = function()
+                local watched = UI.Watchlist()
+                for key in pairs(targets) do watched[key] = nil end
+                UI.SaveWatchlist()
+                page.Refresh()
+            end,
+        })
     end)
-    local pickerHint = UI.Label(page, "+ expands groups", PICKER_X + 204, 92, 128, 10, MUTED)
-    local pickerScroll, picker = UI.Scroll(page, "AshoholicLiveRaidPicker", PICKER_X, 127, PICKER_WIDTH, PICKER_HEIGHT)
-    local pickerWidgets = { pickerTitle, watchAll, clear, pickerHint, pickerScroll }
+    local pickerHint = UI.Label(page, "+ expands", PICKER_X + 247, 92, 85, 10, MUTED)
+    local searchBg = UI.Surface(page, PICKER_X, 120, PICKER_WIDTH, 26)
+    local search = CreateFrame("EditBox", nil, searchBg)
+    search:SetPoint("TOPLEFT", 8, -5)
+    search:SetSize(PICKER_WIDTH - 16, 16)
+    search:SetAutoFocus(false)
+    search:SetFontObject(ChatFontNormal)
+    search:SetText("")
+    search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    search:SetScript("OnTextChanged", function(self)
+        query = string.lower(self:GetText():match("^%s*(.-)%s*$"))
+        FindMatches()
+        if page.Refresh then page.Refresh() end
+    end)
+    local searchHint = UI.Label(searchBg, "Search raid, dungeon or boss", 8, 6, PICKER_WIDTH - 16, 10, MUTED)
+    local pickerScroll, picker = UI.Scroll(page, "AshoholicLiveRaidPicker", PICKER_X, 190, PICKER_WIDTH, PICKER_HEIGHT)
+    local noMatches = UI.Label(picker, "No matching encounters.", 8, 8, PICKER_WIDTH - 30, 10, MUTED)
+    local pickerWidgets = { pickerTitle, watchAll, clear, pickerHint, searchBg, pickerScroll }
+
+    ---------------------------------------------------------------------------
+    -- Local preset snapshots. Loading copies a snapshot into the current
+    -- watchlist; subsequent selection changes never mutate the saved preset.
+    ---------------------------------------------------------------------------
+    local presets = addon.Data.GetEncounterPresets()
+    local selectedPreset, presetMenu, presetPopup
+    local presetRows, manageRows = {}, {}
+    local RefreshPresets
+    local function SavePresets()
+        addon.Data.SaveEncounterPresets(presets)
+        RefreshPresets()
+    end
+    local function ValidPresetName(value, except)
+        local name = value:match("^%s*(.-)%s*$")
+        if name == "" or #name > 40 or name:find("[%c|]") then
+            return nil, "Enter a name of 1-40 characters without control characters or |."
+        end
+        for existing in pairs(presets) do
+            if existing ~= except and string.lower(existing) == string.lower(name) then
+                return nil, "A preset with that name already exists."
+            end
+        end
+        return name
+    end
+    local function LoadPreset(name)
+        local watched = UI.Watchlist()
+        wipe(watched)
+        for key in pairs(presets[name]) do watched[key] = true end
+        UI.SaveWatchlist()
+        selectedPreset = name
+        if presetMenu then presetMenu:Hide() end
+        RefreshPresets()
+        page.Refresh()
+    end
+    local function AskPresetName(title, oldName, accept)
+        UI.Dialog(title, "Enter a name for this local watchlist preset.", {
+            box = oldName or "", primary = oldName and "Rename" or "Save",
+            validate = function(value)
+                local _, problem = ValidPresetName(value, oldName)
+                return problem
+            end,
+            onAccept = function(value)
+                local name = ValidPresetName(value, oldName)
+                accept(name)
+            end,
+        })
+    end
+    local presetButton = UI.Button(page, "Choose preset", PICKER_X, 153, 222, 28, function()
+        if not presetMenu then
+            presetMenu = UI.Surface(page, PICKER_X, 182, 222, 220)
+            presetMenu:SetFrameLevel(page:GetFrameLevel() + 15)
+            presetMenu:EnableMouse(true)
+            presetMenu.scroll, presetMenu.body = UI.Scroll(presetMenu, "AshoholicRaidPresetMenu", 4, 4, 214, 212)
+            presetMenu.scroll:EnableMouseWheel(true)
+            presetMenu.scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            presetMenu.empty = UI.Label(presetMenu.body, "No presets. Use Manage to save one.", 6, 8, 175, 10, MUTED)
+            presetMenu:Hide()
+        end
+        if presetMenu:IsShown() then
+            presetMenu:Hide()
+        else
+            RefreshPresets()
+            presetMenu:Show()
+        end
+    end)
+    local manageButton = UI.Button(page, "Manage", PICKER_X + 230, 153, 102, 28, function()
+        if presetMenu then presetMenu:Hide() end
+        if not presetPopup then
+            presetPopup = UI.Popup("AshoholicRaidPresets", 560, 440)
+            UI.Label(presetPopup, "WATCHLIST PRESETS", 18, 18, 400, 15, GOLD)
+            UI.Label(presetPopup, "Saved locally. Loading replaces the current selection.", 18, 44, 520, 10, MUTED)
+            UI.Button(presetPopup, "Save current", 18, 68, 160, 28, function()
+                AskPresetName("Save watchlist preset", nil, function(name)
+                    presets[name] = {}
+                    for key in pairs(UI.Watchlist()) do presets[name][key] = true end
+                    selectedPreset = name
+                    SavePresets()
+                end)
+            end)
+            UI.Button(presetPopup, "Close", 442, 68, 100, 28, function() presetPopup:Hide() end)
+            presetPopup.scroll, presetPopup.body = UI.Scroll(presetPopup, "AshoholicRaidPresetManagement",
+                18, 108, 524, 310)
+            presetPopup.scroll:EnableMouseWheel(true)
+            presetPopup.scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+        end
+        RefreshPresets()
+        presetPopup:Show()
+        presetPopup:Raise()
+    end)
+    UI.Tip(presetButton, "Watchlist presets",
+        "Loading replaces the current watchlist. Later changes do not update a preset until you choose Update.")
+    pickerWidgets[#pickerWidgets + 1] = presetButton
+    pickerWidgets[#pickerWidgets + 1] = manageButton
+
+    RefreshPresets = function()
+        presetButton.text:SetText(selectedPreset and ("Preset: " .. selectedPreset) or "Choose preset")
+        local names = {}
+        for name in pairs(presets) do names[#names + 1] = name end
+        table.sort(names, function(a, b) return string.lower(a) < string.lower(b) end)
+        if presetMenu then
+            UI.SetVisible(presetMenu.empty, #names == 0)
+            for index, name in ipairs(names) do
+                local row = presetRows[index]
+                if not row then
+                    row = UI.Button(presetMenu.body, "", 0, (index - 1) * 30, 180, 28, function(self)
+                        LoadPreset(self.presetName)
+                    end)
+                    presetRows[index] = row
+                end
+                row.presetName = name
+                row.text:SetText(name)
+                row:Show()
+            end
+            for index = #names + 1, #presetRows do presetRows[index]:Hide() end
+            local height = #names * 30
+            presetMenu.body:SetHeight(math.max(212, height))
+            UI.ClampScroll(presetMenu.scroll, height, 212)
+        end
+        if presetPopup then
+            for index, name in ipairs(names) do
+                local row = manageRows[index]
+                if not row then
+                    row = UI.Surface(presetPopup.body, 0, (index - 1) * 36, 490, 33)
+                    row.name = UI.Label(row, "", 6, 9, 190, 10)
+                    UI.NoWrap(row.name)
+                    row.load = UI.Button(row, "Load", 196, 3, 60, 26, function(self)
+                        LoadPreset(self:GetParent().presetName)
+                    end)
+                    row.overwrite = UI.Button(row, "Update", 260, 3, 70, 26, function(self)
+                        local target = self:GetParent().presetName
+                        UI.Dialog("Update preset", "Replace '" .. target .. "' with the current watchlist?", {
+                            primary = "Update", onAccept = function()
+                                local copy = {}
+                                for key in pairs(UI.Watchlist()) do copy[key] = true end
+                                presets[target] = copy
+                                selectedPreset = target
+                                SavePresets()
+                            end,
+                        })
+                    end)
+                    row.rename = UI.Button(row, "Rename", 334, 3, 70, 26, function(self)
+                        local target = self:GetParent().presetName
+                        AskPresetName("Rename watchlist preset", target, function(newName)
+                            presets[newName] = presets[target]
+                            if newName ~= target then presets[target] = nil end
+                            if selectedPreset == target then selectedPreset = newName end
+                            SavePresets()
+                        end)
+                    end)
+                    row.delete = UI.Button(row, "Delete", 408, 3, 70, 26, function(self)
+                        local target = self:GetParent().presetName
+                        UI.Dialog("Delete preset", "Delete '" .. target .. "'? The current watchlist stays unchanged.", {
+                            primary = "Delete", onAccept = function()
+                                presets[target] = nil
+                                if selectedPreset == target then selectedPreset = nil end
+                                SavePresets()
+                            end,
+                        })
+                    end)
+                    manageRows[index] = row
+                end
+                row.presetName = name
+                row.name:SetText(name)
+                row:Show()
+            end
+            for index = #names + 1, #manageRows do manageRows[index]:Hide() end
+            local height = #names * 36
+            presetPopup.body:SetHeight(math.max(310, height))
+            UI.ClampScroll(presetPopup.scroll, height, 310)
+        end
+    end
+    page:HookScript("OnHide", function()
+        if presetMenu then presetMenu:Hide() end
+        if presetPopup then presetPopup:Hide() end
+        search:ClearFocus()
+    end)
 
     local function ExpandClick(button)
         local key = button:GetParent().node.key
-        view.expanded[key] = not view.expanded[key] or nil
+        local expanded = query == "" and view.expanded or searchExpanded
+        expanded[key] = not expanded[key] or nil
         page.Refresh()
     end
     local function SelectClick(button)
@@ -441,9 +700,12 @@ local function BuildRaids(parent)
         else
             -- An unwatched or partly watched group becomes fully watched;
             -- a fully watched group is cleared.
-            local selected = WatchedCount(row.node, watched) < #row.node.bosses
+            local selected = false
             for _, boss in ipairs(row.node.bosses) do
-                watched[boss.key] = selected or nil
+                if ApplicableBoss(boss) and not watched[boss.key] then selected = true end
+            end
+            for _, boss in ipairs(row.node.bosses) do
+                if ApplicableBoss(boss) then watched[boss.key] = selected or nil end
             end
         end
         UI.SaveWatchlist()
@@ -462,8 +724,12 @@ local function BuildRaids(parent)
         else
             local node = row.node
             UI.TipTitle(node.name)
-            UI.TipLine(WatchedCount(node, UI.Watchlist()) .. " / " .. #node.bosses
-                .. " bosses watched. Click to toggle this entire group.")
+            if query == "" then
+                UI.TipLine(WatchedCount(node, UI.Watchlist()) .. " / " .. #node.bosses
+                    .. " bosses watched. Click to toggle this entire group.")
+            else
+                UI.TipLine("Click to toggle the matching bosses in this group, including collapsed matches.")
+            end
             local metadata = RaidMetadata(node)
             if metadata then
                 UI.TipLine(metadata, nil, MUTED)
@@ -505,13 +771,20 @@ local function BuildRaids(parent)
             pickerY = pickerY + 25
         else
             -- A group: + or - folds it, the name selects all of its bosses.
-            local count = WatchedCount(node, watched)
+            local count, total = 0, 0
+            for _, item in ipairs(node.bosses) do
+                if ApplicableBoss(item) then
+                    total = total + 1
+                    if watched[item.key] then count = count + 1 end
+                end
+            end
             row:SetSize(width, 28)
             row.expand:Show()
-            row.expand.text:SetText(view.expanded[node.key] and "-" or "+")
+            local expanded = query == "" and view.expanded or searchExpanded
+            row.expand.text:SetText(expanded[node.key] and "-" or "+")
             row.select:SetPoint("TOPLEFT", 30, 0)
             row.select:SetSize(width - 30, 25)
-            row.select.text:SetText((count == 0 and "[ ] " or (count == #node.bosses and "[x] " or "[-] "))
+            row.select.text:SetText((count == 0 and "[ ] " or (count == total and "[x] " or "[-] "))
                 .. node.name)
             pickerY = pickerY + 28
         end
@@ -522,11 +795,12 @@ local function BuildRaids(parent)
 
     -- Groups without bosses (for example an expansion without raids) are skipped.
     local function PlacePickerNode(node, depth)
-        if #node.bosses == 0 then
+        if #node.bosses == 0 or (query ~= "" and not matchingNodes[node.key]) then
             return
         end
         PlacePickerRow(node, nil, depth)
-        if not view.expanded[node.key] then
+        local expanded = query == "" and view.expanded or searchExpanded
+        if not expanded[node.key] then
             return
         end
         if node.children then
@@ -535,7 +809,7 @@ local function BuildRaids(parent)
             end
         else
             for _, boss in ipairs(node.bosses) do
-                PlacePickerRow(node, boss, depth + 1)
+                if ApplicableBoss(boss) then PlacePickerRow(node, boss, depth + 1) end
             end
         end
     end
@@ -549,15 +823,24 @@ local function BuildRaids(parent)
     local instances = {}
 
     -- text is what the row shows; title is the plain name for its tooltip.
-    local function AddMatrixRow(text, title, category, instance, boss)
+    local function AddMatrixRow(text, title, category, instance, boss, group)
         matrixCount = matrixCount + 1
         local row = MatrixRow(matrixCount)
         local metadata = instance and not boss and RaidMetadata(instance)
-        local height = metadata and 38 or 28
-        row.category, row.instance, row.boss, row.title = category, instance, boss, title
+        local height = metadata and 34 or 28
+        local indent = group and 14 or (instance and not boss and (view.groupByExpansion and 28 or 14) or 0)
+        row.category, row.instance, row.boss, row.group, row.title = category, instance, boss, group, title
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -matrixY)
         row:SetSize(matrixWidth, height)
+        -- Reused rows must move their labels back as well as forward when
+        -- grouping is toggled or a different kind of row occupies the frame.
+        row.name:ClearAllPoints()
+        row.name:SetPoint("TOPLEFT", 7 + indent, -7)
+        row.name:SetWidth(198 - indent)
+        row.metadata:ClearAllPoints()
+        row.metadata:SetPoint("TOPLEFT", 7 + indent, -19)
+        row.metadata:SetWidth(198 - indent)
         row.name:SetText(text)
         row.metadata:SetText(metadata or "")
         UI.SetVisible(row.metadata, metadata)
@@ -612,7 +895,11 @@ local function BuildRaids(parent)
         focusButton.text:SetText(state.raidsFocus and "Exit Focus" or "Focus encounters")
         pickerToggle.text:SetText(view.showPicker and "Hide selection" or "Show selection")
         compactToggle.text:SetText(view.compact and "[x] Compact columns" or "[ ] Compact columns")
-        sortButton.text:SetText("Sort: " .. SORT_LABELS[raidSort])
+        sortButton.text:SetText("Sort: " .. SORT_LABELS[view.sort])
+        groupingButton.text:SetText(view.groupByExpansion and "Group: Expansion" or "Group: Off")
+        watchAll.text:SetText(query == "" and "Watch all" or "Watch results")
+        clear.text:SetText(query == "" and "Clear" or "Clear results")
+        UI.SetVisible(searchHint, search:GetText() == "")
         matrixScroll:SetHeight(matrixHeight)
         matrixScroll:ClearAllPoints()
         matrixScroll:SetPoint("TOPLEFT", 0, -(135 + iconExtra))
@@ -627,6 +914,7 @@ local function BuildRaids(parent)
         for _, widget in ipairs(pickerWidgets) do
             UI.SetVisible(widget, showPicker)
         end
+        if not showPicker and presetMenu then presetMenu:Hide() end
 
         -- The matrix fills the space the selection tree leaves free. Columns
         -- keep a compact (80) or wide (110) minimum width.
@@ -721,40 +1009,57 @@ local function BuildRaids(parent)
                     local collapsed = view.collapsed[category.key]
                     AddMatrixRow((collapsed and "+ " or "- ") .. category.name, category.name, category)
                     if not collapsed then
-                        -- The table has no expansion headings, so sort all of a
-                        -- category's watched instances together, without changing
-                        -- the catalogue or the selection tree.
-                        wipe(instances)
-                        for _, group in ipairs(category.children) do
-                            for _, instance in ipairs(group.children) do
-                                if WatchedCount(instance, watched) > 0 then
-                                    instances[#instances + 1] = instance
+                        local function AddInstances()
+                            table.sort(instances, function(left, right)
+                                if category.key == "Raids" and view.sort ~= 1 and left.ilvl ~= right.ilvl then
+                                    if left.ilvl == nil then return false end
+                                    if right.ilvl == nil then return true end
+                                    if view.sort == 2 then return left.ilvl > right.ilvl end
+                                    return left.ilvl < right.ilvl
                                 end
+                                if left.name ~= right.name then return left.name < right.name end
+                                return left.key < right.key
+                            end)
+                            for _, instance in ipairs(instances) do
+                                local instanceCollapsed = view.collapsed[instance.key]
+                                AddMatrixRow(UI.AMBER .. (instanceCollapsed and "+ " or "- ")
+                                    .. instance.name .. "|r", instance.name, nil, instance)
+                                if not instanceCollapsed then
+                                    for _, boss in ipairs(instance.bosses) do
+                                        if watched[boss.key] then
+                                            AddMatrixRow(boss.name, boss.name, nil, instance, boss)
+                                        end
+                                    end
+                                end
+                                matrixY = matrixY + 3
                             end
                         end
-                        table.sort(instances, function(left, right)
-                            if category.key == "Raids" and raidSort ~= 1 and left.ilvl ~= right.ilvl then
-                                if left.ilvl == nil then return false end
-                                if right.ilvl == nil then return true end
-                                if raidSort == 2 then return left.ilvl > right.ilvl end
-                                return left.ilvl < right.ilvl
-                            end
-                            if left.name ~= right.name then return left.name < right.name end
-                            return left.key < right.key
-                        end)
-                        for _, instance in ipairs(instances) do
-                            local instanceCollapsed = view.collapsed[instance.key]
-                            AddMatrixRow(UI.AMBER .. (instanceCollapsed and "+ " or "- ")
-                                .. instance.name .. "|r", instance.name, nil, instance)
-                            if not instanceCollapsed then
-                                for _, boss in ipairs(instance.bosses) do
-                                    if watched[boss.key] then
-                                        AddMatrixRow(boss.name, boss.name, nil, instance, boss)
+                        wipe(instances)
+                        for _, group in ipairs(category.children) do
+                            if view.groupByExpansion then
+                                if WatchedCount(group, watched) > 0 then
+                                    local groupCollapsed = view.collapsed[group.key]
+                                    AddMatrixRow((groupCollapsed and "+ " or "- ") .. group.name,
+                                        group.name, nil, nil, nil, group)
+                                    if not groupCollapsed then
+                                        wipe(instances)
+                                        for _, instance in ipairs(group.children) do
+                                            if WatchedCount(instance, watched) > 0 then
+                                                instances[#instances + 1] = instance
+                                            end
+                                        end
+                                        AddInstances()
+                                    end
+                                end
+                            else
+                                for _, instance in ipairs(group.children) do
+                                    if WatchedCount(instance, watched) > 0 then
+                                        instances[#instances + 1] = instance
                                     end
                                 end
                             end
-                            matrixY = matrixY + 8
                         end
+                        if not view.groupByExpansion then AddInstances() end
                     end
                 end
             end
@@ -762,7 +1067,7 @@ local function BuildRaids(parent)
         for index = matrixCount + 1, #matrixRows do
             local row = matrixRows[index]
             row:Hide()
-            row.category, row.instance, row.boss = nil, nil, nil
+            row.category, row.instance, row.boss, row.group = nil, nil, nil, nil
         end
         if not catalog then
             empty:SetText("The encounter catalogue is unavailable: ProjectEbonhold did not supply its raid list. "
@@ -784,6 +1089,7 @@ local function BuildRaids(parent)
             for index = pickerCount + 1, #pickerRows do
                 pickerRows[index]:Hide()
             end
+            UI.SetVisible(noMatches, query ~= "" and pickerCount == 0)
             picker:SetHeight(math.max(pickerHeight, pickerY))
             UI.ClampScroll(pickerScroll, pickerY, pickerHeight)
         end

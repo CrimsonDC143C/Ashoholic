@@ -160,7 +160,7 @@ environment.AshoholicDB = {
 }
 local Data = environment.Ashoholic.Data
 Data.Initialize()
-assert(environment.AshoholicDB.schemaVersion == 11)
+assert(environment.AshoholicDB.schemaVersion == 14)
 assert(Character("Legacy").raids.lockedUntil[673] == 1050)
 Fire("PLAYER_LOGIN")
 assert(environment.AshoholicDB.accounts.account.realms.Realm.Main == nil)
@@ -206,4 +206,13 @@ Data.Initialize()
 assert(Data.GetEncounterWatchlist()[raidKey] and Data.GetEncounterWatchlist()[dungeonKey])
 Data.SaveEncounterWatchlist({})
 assert(next(Data.GetEncounterWatchlist()) == nil)
+Data.SaveEncounterPresets({ Weekly = { [raidKey] = true, [dungeonKey] = true } })
+local presets = Data.GetEncounterPresets()
+presets.Weekly[raidKey] = nil
+assert(Data.GetEncounterPresets().Weekly[raidKey])
+Data.Initialize()
+assert(Data.GetEncounterPresets().Weekly[dungeonKey])
+assert(not pcall(Data.SaveEncounterPresets, { ["bad|name"] = {} }))
+assert(not pcall(Data.SaveEncounterPresets, { Weekly = { [raidKey] = false } }))
+assert(Data.GetEncounterPresets().Weekly[raidKey])
 print("Live raid collector and watchlist checks passed.")

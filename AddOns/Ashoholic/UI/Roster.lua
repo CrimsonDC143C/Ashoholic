@@ -35,7 +35,7 @@ local SORT_TIP = "Click: ascending, descending, then unsorted. Add a second colu
     .. "A third distinct column starts a new sort. Sorting stays within each account; "
     .. "^ / v show direction and 1 / 2 show priority."
 local RESIZE_TIP = "Drag this header edge. Right-click to reset its default width. "
-    .. "The minimum fits the widest saved value or header, including hidden accounts."
+    .. "The minimum fits saved values and headers, except that notes have a bounded preview."
 local DETAIL_TITLES = {
     "Run Soul Ash", "Run Soul Shards", "Offering bonus", "Offerings remaining",
     "Echo build", "Soul anchor", "Selected Torment", "Account access",
@@ -113,6 +113,9 @@ local function RowTip(row)
     UI.TipLine("Offerings / Soul Anchor", UI.FormatLastSeen(source.contracts and source.contracts.updatedAt))
     UI.TipLine("Echo build", UI.FormatLastSeen(source.echoBuild and source.echoBuild.updatedAt))
     UI.TipLine("Shared Torment access", UI.FormatLastSeen(source.torment and source.torment.accessUpdatedAt))
+    if source.note then
+        UI.TipLine("Note: " .. source.note:gsub("|", "||"))
+    end
 end
 
 -- Detail line tooltip: when that one value was observed.
@@ -184,7 +187,9 @@ local function BuildRoster(parent)
             UI.ApplyFont(measure, "character", 11)
             for _, character in ipairs(UI.model.characters) do
                 local text = key == "character" and UI.ClassName(character) or character.values[key]
-                minimum = math.max(minimum, MeasureText(text))
+                local width = MeasureText(text)
+                if key == "note" then width = math.min(width, 200) end
+                minimum = math.max(minimum, width)
             end
             minimums[key] = minimum
         end
@@ -359,9 +364,6 @@ local function BuildRoster(parent)
         Swap(UI.SelectedCharacter())
     end)
 
-    page.note = UI.Label(page, "No hourly-entry counter: the new realm's cap has not been established.",
-        0, PAGE_HEIGHT - 29, UI.SCROLL_WIDTH, 10, MUTED)
-
     -- Reused layout tables: one per cell position.
     local layout = {}
     for index = 1, CELL_COUNT do
@@ -388,9 +390,6 @@ local function BuildRoster(parent)
         scroll:SetHeight(viewport)
         hbar:ClearAllPoints()
         hbar:SetPoint("TOPLEFT", 0, -(84 + viewport + 4))
-        page.note:ClearAllPoints()
-        page.note:SetPoint("TOPLEFT", 0, -(84 + viewport + 17))
-
         local selected = UI.SelectedCharacter()
         local width = WINDOW_WIDTH - (state.detail and 430 or 74)
         scroll:SetWidth(width)
@@ -509,7 +508,7 @@ local function BuildRoster(parent)
                         row:ClearAllPoints()
                         row:SetPoint("TOPLEFT", 0, -y)
                         row.swap:ClearAllPoints()
-                        row.swap:SetPoint("TOPRIGHT", -8, -5)
+                        row.swap:SetPoint("RIGHT", -8, 0)
                         -- Rows are pooled, so update visibility for every account.
                         UI.SetVisible(row.swap, state.showSwap and account.isCurrent and not character.isPlayer)
                         row.hint:SetWidth(contentWidth - (state.showSwap and 90 or 18))

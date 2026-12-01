@@ -160,13 +160,23 @@ local function BuildAccounts(body)
     end)
     input:SetScript("OnEnterPressed", function() RenameCurrent(input:GetText()) end)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    UI.Label(body, "ALL ACCOUNTS", 0, 82, 660, 11, GOLD)
+    local heading = UI.Label(body, "ALL ACCOUNTS", 0, 82, 470, 11, GOLD)
+    UI.NoWrap(heading)
     local scroll, list = UI.Scroll(body, "AshoholicSettingsAccounts", 0, 104, 660, 270)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local rows = {}
+    local rows, characterRows = {}, {}
+    local selectedAccountId
+    local back = UI.Button(body, "Back to accounts", 490, 76, 158, 26, function()
+        selectedAccountId = nil
+        scroll:SetVerticalScroll(0)
+        Settings.ShowSection("Accounts")
+    end)
+    local empty = UI.Label(list, "No saved characters for this account.", 12, 12, 600, 11, MUTED)
+    local footer = UI.Label(body, "", 0, 390, 660, 10, MUTED)
+
     local function NewRow(index)
-        local row = UI.Surface(list, 0, (index - 1) * 46, 628, 40)
+        local row = UI.Surface(list, 0, (index - 1) * 80, 628, 74)
         row.name = UI.Label(row, "", 12, 14, 145, 12)
         row.name:SetHeight(16)
         UI.NoWrap(row.name)
@@ -214,7 +224,13 @@ local function BuildAccounts(body)
             function(value)
                 if row.account then UI.SetAccountCollapsed(row.account, value); UI.Refresh() end
             end)
-        row.remove = UI.Button(row, "Remove", 524, 6, 96, 28, function()
+        row.characters = UI.Button(row, "Characters", 422, 40, 94, 28, function()
+            if not row.account then return end
+            selectedAccountId = row.account.id
+            scroll:SetVerticalScroll(0)
+            Settings.ShowSection("Accounts")
+        end)
+        row.remove = UI.Button(row, "Remove", 524, 40, 96, 28, function()
             local account = row.account
             if not account or account.isCurrent then return end
             local id = account.id
@@ -234,27 +250,105 @@ local function BuildAccounts(body)
         end)
         return row
     end
+
+    local function NewCharacterRow(index)
+        local row = UI.Surface(list, 0, (index - 1) * 46, 628, 40)
+        row.name = UI.Label(row, "", 12, 14, 394, 12)
+        row.name:SetHeight(16)
+        UI.NoWrap(row.name)
+        row.note = UI.Button(row, "Note", 422, 6, 94, 28, function()
+            local character, account = row.character, row.account
+            if not character or not account then return end
+            local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
+            local note = character.source.note or ""
+            if not account.isCurrent then
+                UI.Dialog("Character note", "Notes from another account are read-only.", {
+                    box = note ~= "" and note:gsub("|", "||") or "No note saved.", readOnly = true,
+                })
+                return
+            end
+            UI.Dialog("Edit character note", "Up to 256 characters. Notes are shared with trusted sync partners. "
+                .. "Save an empty note to clear it.", {
+                box = note, primary = "Save", validate = Data.ValidateCharacterNote,
+                onAccept = function(text)
+                    Data.SaveCharacterNote(id, realm, name, guid, text)
+                    UI.Refresh()
+                    Settings.ShowSection("Accounts")
+                    Settings.Say(text == "" and "Character note cleared." or "Character note saved.")
+                end,
+            })
+        end)
+        row.remove = UI.Button(row, "Remove", 524, 6, 96, 28, function()
+            local character, account = row.character, row.account
+            if not character or not account or not account.isCurrent or character.isPlayer then return end
+            -- The row can be reused while confirmation is open.
+            local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
+            UI.Dialog("Remove character", "Remove " .. name:gsub("|", "||") .. " from Ashoholic's saved roster? "
+                .. "The deletion syncs to your other installations. Playing this character again restores it. "
+                .. "This does not delete the character in WoW or change trusted characters.", {
+                primary = "Remove",
+                onAccept = function()
+                    Data.RemoveCharacter(id, realm, name, guid)
+                    UI.Refresh()
+                    Settings.ShowSection("Accounts")
+                    Settings.Say("Character removed from Ashoholic.")
+                end,
+            })
+        end)
+        return row
+    end
+
     body.Refresh = function()
         local accounts = UI.ReadModel().accounts
         local current = Current()
         if not input:HasFocus() then input:SetText(current and current.name or "") end
-        for index, account in ipairs(accounts) do
-            local row = rows[index]
-            if not row then row = NewRow(index); rows[index] = row end
-            row.account = account
-            row.name:SetText(account.name .. (account.isCurrent and "  (current)" or ""))
-            row.swatch:SetVertexColor(unpack(account.color or UI.STYLE.accountText))
-            UI.SetVisible(row.remove, not account.isCurrent)
-            row:Show()
+        local selected
+        for _, account in ipairs(accounts) do
+            if account.id == selectedAccountId then selected = account; break end
         end
-        for index = #accounts + 1, #rows do rows[index].account = nil; rows[index]:Hide() end
-        local height = math.max(270, #accounts * 46)
+        if selectedAccountId and not selected then selectedAccountId = nil end
+        UI.SetVisible(back, selected ~= nil)
+        UI.SetVisible(empty, selected ~= nil and #selected.characters == 0)
+        local count
+        if selected then
+            heading:SetText("CHARACTERS / " .. selected.name)
+            footer:SetText(selected.isCurrent and "Edit notes or remove saved characters; the current character is protected."
+                or "Notes are read-only. Log in to this account to edit notes or remove characters.")
+            for _, row in ipairs(rows) do row.account = nil; row:Hide() end
+            for index, character in ipairs(selected.characters) do
+                local row = characterRows[index]
+                if not row then row = NewCharacterRow(index); characterRows[index] = row end
+                row.character, row.account = character, selected
+                row.name:SetText(character.name .. " - " .. character.realm
+                    .. (character.isPlayer and "  (currently playing)" or ""))
+                UI.SetVisible(row.remove, selected.isCurrent and not character.isPlayer)
+                row:Show()
+            end
+            count = #selected.characters
+        else
+            heading:SetText("ALL ACCOUNTS")
+            footer:SetText("Chosen aliases are shared with trusted sync partners. Login names stay local.")
+            for index, account in ipairs(accounts) do
+                local row = rows[index]
+                if not row then row = NewRow(index); rows[index] = row end
+                row.account = account
+                row.name:SetText(account.name .. (account.isCurrent and "  (current)" or ""))
+                row.swatch:SetVertexColor(unpack(account.color or UI.STYLE.accountText))
+                UI.SetVisible(row.remove, not account.isCurrent)
+                row:Show()
+            end
+            for index = #accounts + 1, #rows do rows[index].account = nil; rows[index]:Hide() end
+            count = 0
+        end
+        for index = count + 1, #characterRows do
+            characterRows[index].character, characterRows[index].account = nil, nil
+            characterRows[index]:Hide()
+        end
+        local height = math.max(270, selected and count * 46 or #accounts * 80)
         list:SetHeight(height)
         UI.ClampScroll(scroll, height, 270)
         Settings.UpdateAll()
     end
-    UI.Label(body, "Chosen aliases are shared with trusted sync partners. Login names stay local.",
-        0, 390, 660, 10, MUTED)
 end
 
 local function BuildAlerts(body)
@@ -572,9 +666,6 @@ local function BuildSync(body)
     UI.Label(body, "STATUS", 0, 222, 650, 11, GOLD)
     progress = UI.Label(body, "", 0, 246, 650, 10, TEAL)
     progress:SetHeight(80)
-    UI.Label(body, "OFFLINE MERGE", 0, 342, 650, 11, GOLD)
-    UI.Label(body, "Exit the game fully, run OfflineMerge.ps1, then log in to import the inbox.",
-        0, 366, 650, 11, MUTED)
     local elapsed = 0
     body:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta

@@ -191,6 +191,7 @@ UI.COLUMNS = {
     { key = "build", title = "Echo build" },
     { key = "anchor", title = "Soul anchor" },
     { key = "location", title = "Location" },
+    { key = "note", title = "Notes" },
 }
 UI.COLUMN_TITLES = {}
 for _, column in ipairs(UI.COLUMNS) do
@@ -834,6 +835,7 @@ end
     UI.Dialog(title, text, options) shows a message, optionally with a text box.
     options (all optional):
       box       - starting text; shows the text box when not nil
+      readOnly  - display the scrollable text box without editing or focusing
       primary   - main button text; also shows a Cancel button
       validate  - function(value) returning an error text, or nil when valid
       onAccept  - function(value) called after a valid accept
@@ -853,6 +855,8 @@ function UI.Dialog(title, text, options)
     dialog.title:SetText(title)
     dialog.text:SetText(text)
     UI.SetVisible(dialog.boxBg, options.box ~= nil)
+    dialog.box:EnableMouse(not options.readOnly)
+    dialog.box:EnableKeyboard(not options.readOnly)
     dialog.box:SetText(options.box or "")
     dialog.boxScroll:SetVerticalScroll(0)
     dialog.primary.text:SetText(options.primary or "OK")
@@ -860,7 +864,7 @@ function UI.Dialog(title, text, options)
     dialog.options = options
     dialog:Show()
     dialog:Raise()
-    if options.box then
+    if options.box and not options.readOnly then
         dialog.box:SetFocus()
         dialog.box:HighlightText()
     end

@@ -86,11 +86,13 @@ function methods:ClearFocus() self.focused = false end
 function methods:HasFocus() return self.focused end
 function methods:SetMultiLine(value) self.multiline = value end
 function methods:HighlightText() self.highlighted = true end
+function methods:EnableMouse(value) self.mouseEnabled = value end
+function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 for _, name in ipairs({
     "SetAllPoints", "SetTexture", "SetTexCoord", "SetBackdrop", "SetBackdropColor",
     "SetBackdropBorderColor", "SetTextColor", "SetJustifyH", "SetJustifyV",
     "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetFrameLevel", "SetClampedToScreen",
-    "EnableMouse", "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
+    "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
     "SetOrientation", "SetValueStep", "StartMoving", "StopMovingOrSizing", "SetToplevel",
     "Raise", "SetAutoFocus", "SetMaxLetters",
     "UpdateScrollChildRect", "SetHitRectInsets", "SetAlpha",
@@ -184,6 +186,9 @@ local watchlist = { [raidBoss.key] = true, [dungeonBoss.key] = true }
 function Data.GetEncounterCatalog() return catalog end
 function Data.GetEncounterWatchlist() return watchlist end
 function Data.SaveEncounterWatchlist(value) watchlist = value end
+local encounterPresets = {}
+function Data.GetEncounterPresets() return encounterPresets end
+function Data.SaveEncounterPresets(value) encounterPresets = value end
 function Data.GetMinimapSettings() return { angle = 225, hidden = false } end
 function Data.SaveMinimapSettings() end
 local trustedPeers, syncTargets, syncFailure = {}, {}, false
@@ -226,9 +231,9 @@ for _, name in ipairs({ "Widgets", "Theme", "Model", "Alerts", "Roster", "Progre
     Load(name)
 end
 local UI = addon.UI
-if arg[1] == "--swap-visibility" then
+if arg[1] == "--swap-visibility" or arg[1] == "--remove-character" then
     local alt = UI.Clone(roster[1].characters[1])
-    alt.name, alt.isPlayer = "Second", false
+    alt.name, alt.isPlayer, alt.guid = "Second", false, "second-guid"
     roster[1].characters[#roster[1].characters + 1] = alt
 end
 local rosterScrollCheck = arg[1] == "--roster-scroll" or arg[1] == "--roster-scroll-late"
@@ -250,6 +255,159 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--sync-settings" then
+    local started = false
+    addon.Sync.StartAll = function() started = true end
+    UI.ShowSettings("Sync")
+    local syncAll, manage
+    for _, object in ipairs(objects) do
+        if object:IsVisible() then
+            assert(object:GetText() ~= "OFFLINE MERGE", "The retired offline merge should not appear")
+            if object.text and object.text:GetText() == "Sync all trusted" then syncAll = object end
+            if object.text and object.text:GetText() == "Manage sync characters..." then manage = object end
+        end
+    end
+    assert(syncAll and manage)
+    syncAll.scripts.OnClick(syncAll)
+    assert(started, "In-game sync should remain available")
+    manage.scripts.OnClick(manage)
+    assert(env.AshoholicSyncReview and env.AshoholicSyncReview:IsShown())
+    print("In-game sync settings checks passed.")
+    return
+end
+if arg[1] == "--character-notes" then
+    local hero, other = roster[1].characters[1], roster[2].characters[1]
+    hero.guid, other.guid = "hero-guid", "other-guid"
+    local letter = string.char(195, 164)
+    hero.note, other.note = string.rep(letter, 40) .. "|end", "Other | note"
+    UI.ReadModel(true)
+    UI.Refresh()
+    assert(UI.model.accounts[1].characters[1].values.note == string.rep(letter, 32) .. "...")
+    for _, key in ipairs(UI.columnOrder) do assert(key ~= "note", "Notes should be off by default") end
+    UI.SetColumnOrder({ "note" })
+    UI.Refresh()
+    local heroRow
+    for _, object in ipairs(objects) do
+        if object.swap and object.character and object.character.name == "Hero" and object:IsVisible() then
+            heroRow = object
+            break
+        end
+    end
+    assert(heroRow)
+    assert(heroRow.cells[2]:GetText() == string.rep(letter, 32) .. "...")
+    heroRow.scripts.OnEnter(heroRow)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Note: " .. string.rep(letter, 40) .. "||end", 1, true))
+    heroRow.scripts.OnLeave(heroRow)
+
+    UI.ShowSettings("Accounts")
+    local function AccountRow(id)
+        for _, object in ipairs(objects) do
+            if object.account and object.account.id == id and object.characters and object:IsVisible() then
+                return object
+            end
+        end
+        error("Account row not found")
+    end
+    local function CharacterRow(name)
+        for _, object in ipairs(objects) do
+            if object.character and object.character.name == name and object.note and object:IsVisible() then
+                return object
+            end
+        end
+        error("Character row not found")
+    end
+    AccountRow("two").characters.scripts.OnClick()
+    CharacterRow("Alt").note.scripts.OnClick()
+    local dialog = assert(env.AshoholicLiveDialog)
+    assert(dialog.title:GetText() == "Character note" and dialog.boxBg:IsShown() and not dialog.box.focused)
+    assert(dialog.box.mouseEnabled == false and dialog.box.keyboardEnabled == false)
+    assert(dialog.box:GetText() == "Other || note")
+    dialog.primary.scripts.OnClick()
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "Back to accounts" and object:IsVisible() then
+            object.scripts.OnClick()
+            break
+        end
+    end
+    AccountRow("one").characters.scripts.OnClick()
+    local saved
+    function Data.ValidateCharacterNote(text)
+        if #text > 256 then return "Too long" end
+    end
+    function Data.SaveCharacterNote(id, realm, name, guid, text)
+        saved = { id, realm, name, guid, text }
+        hero.note = text ~= "" and text or nil
+        listener()
+    end
+    CharacterRow("Hero").note.scripts.OnClick()
+    assert(dialog.title:GetText() == "Edit character note" and dialog.boxBg:IsShown())
+    assert(dialog.box.mouseEnabled and dialog.box.keyboardEnabled)
+    dialog.box:SetText(string.rep("x", 257))
+    dialog.primary.scripts.OnClick()
+    assert(dialog:IsShown() and not saved and dialog.text:GetText() == "Too long")
+    dialog.box:SetText("New note")
+    dialog.primary.scripts.OnClick()
+    assert(saved[1] == "one" and saved[2] == "Realm" and saved[3] == "Hero")
+    assert(saved[4] == "hero-guid" and saved[5] == "New note")
+    assert(UI.model.accounts[1].characters[1].values.note == "New note")
+    print("Character note UI checks passed.")
+    return
+end
+if arg[1] == "--remove-character" then
+    for _, object in ipairs(objects) do
+        if object.swap and object.character then
+            assert(not object.remove, "Roster rows must not have a removal button")
+        end
+    end
+    UI.ShowSettings("Accounts")
+    local function FindAccountRow(id)
+        for _, object in ipairs(objects) do
+            if object.account and object.account.id == id and object.characters
+                and object.characters.text and object:IsVisible() then return object end
+        end
+        error("Account row not found: " .. id)
+    end
+    local function FindCharacterRow(name)
+        for _, object in ipairs(objects) do
+            if object.character and object.character.name == name and object.remove
+                and object:IsVisible() then return object end
+        end
+        error("Character settings row not found: " .. name)
+    end
+    local function Back()
+        for _, object in ipairs(objects) do
+            if object.text and object.text:GetText() == "Back to accounts" and object:IsVisible() then
+                object.scripts.OnClick(object)
+                return
+            end
+        end
+        error("Back button not found")
+    end
+    FindAccountRow("two").characters.scripts.OnClick()
+    assert(not FindCharacterRow("Alt").remove:IsShown())
+    Back()
+    FindAccountRow("one").characters.scripts.OnClick()
+    local own, player = FindCharacterRow("Second"), FindCharacterRow("Hero")
+    assert(own.remove:IsShown() and not player.remove:IsShown())
+    local removed
+    function Data.RemoveCharacter(accountId, realm, name, guid)
+        removed = { accountId, realm, name, guid }
+        table.remove(roster[1].characters, 2)
+        listener()
+    end
+    own.remove.scripts.OnClick(own.remove)
+    local dialog = assert(env.AshoholicLiveDialog)
+    assert(dialog:IsShown() and dialog.title:GetText() == "Remove character")
+    dialog.secondary.scripts.OnClick(dialog.secondary)
+    assert(not removed)
+    own.remove.scripts.OnClick(own.remove)
+    dialog.primary.scripts.OnClick(dialog.primary)
+    assert(removed[1] == "one" and removed[2] == "Realm")
+    assert(removed[3] == "Second" and removed[4] == "second-guid")
+    assert(not own:IsShown(), "Removed character must disappear from the list")
+    print("Account character removal checks passed.")
+    return
+end
 if arg[1] == "--builtin-themes" then
     UI.ShowSettings("Themes")
     UI.state.iconStyle = "text"
@@ -364,6 +522,11 @@ if arg[1] == "--swap-visibility" then
         if object.character and object.character.name == "Second" and object.swap then altRow = object; break end
     end
     assert(altRow and altRow.swap:IsShown())
+    for _, density in ipairs({ "compact", "comfortable", "spacious" }) do
+        UI.state.density = density
+        UI.Refresh()
+        assert(altRow.swap.points[1] == "RIGHT" and altRow.swap.points[3] == 0)
+    end
     altRow.scripts.OnClick(altRow)
     local detailSwap
     for _, object in ipairs(objects) do
@@ -828,6 +991,13 @@ local function MatrixRow(instance, boss)
     end
 end
 local raidRow = assert(MatrixRow(raidInstance, nil))
+local categoryRow
+for _, object in ipairs(objects) do
+    if object.category == catalog[1] and object:IsVisible() then categoryRow = object end
+end
+assert(categoryRow and raidRow.name.points[2] > categoryRow.name.points[2])
+local ungroupedIndent = raidRow.name.points[2]
+local characterColumn = raidRow.cells[1].points[2]
 assert(raidRow.cells[1]:GetText() == "1/2" and raidRow.cells[2]:GetText() == "Unknown")
 cursorX = 211
 env.GameTooltip:SetOwner(raidRow)
@@ -912,6 +1082,132 @@ assert(Before(alpha, beta) and Before(beta, raidInstance) and Before(raidInstanc
 sortButton.scripts.OnClick(sortButton)
 assert(sortButton.text:GetText() == "Sort: Name" and Before(alpha, beta))
 assert(watchlist[raidBoss.key] and watchlist[dungeonBoss.key])
+
+local function ButtonWithText(text)
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == text and object:IsVisible() then
+            return object
+        end
+    end
+    error("Button not found: " .. text)
+end
+local groupButton = ButtonWithText("Group: Off")
+groupButton.scripts.OnClick(groupButton)
+assert(UI.raidView.groupByExpansion and dashboard.raidView.groupByExpansion)
+assert(Before(raidInstance, alpha))
+local expansionRow
+for _, object in ipairs(objects) do
+    if object.group == raids.children[1] and object:IsVisible() then expansionRow = object end
+end
+assert(expansionRow)
+assert(expansionRow.name.points[2] > categoryRow.name.points[2])
+assert(MatrixRow(raidInstance, nil).name.points[2] > expansionRow.name.points[2])
+assert(MatrixRow(raidInstance, nil).metadata.points[2] == MatrixRow(raidInstance, nil).name.points[2])
+assert(MatrixRow(raidInstance, nil).cells[1].points[2] == characterColumn)
+expansionRow.scripts.OnClick(expansionRow)
+assert(not MatrixRow(raidInstance, nil) and MatrixRow(alpha, nil))
+expandAll.scripts.OnClick(expandAll)
+assert(MatrixRow(raidInstance, nil))
+sortButton.scripts.OnClick(sortButton)
+assert(dashboard.raidView.sort == 2 and Before(beta, alpha))
+dashboard.raidView = { sort = 2, groupByExpansion = true }
+UI.raidView.sort, UI.raidView.groupByExpansion = 1, false
+UI.loaded = false
+UI.LoadSettings()
+assert(UI.raidView.sort == 2 and UI.raidView.groupByExpansion)
+UI.Refresh()
+groupButton.scripts.OnClick(groupButton)
+assert(not UI.raidView.groupByExpansion)
+assert(MatrixRow(raidInstance, nil).name.points[2] == ungroupedIndent)
+assert(MatrixRow(raidInstance, nil).cells[1].points[2] == characterColumn)
+sortButton.scripts.OnClick(sortButton)
+sortButton.scripts.OnClick(sortButton)
+
+local search
+for _, object in ipairs(objects) do
+    if object.kind == "EditBox" and object.parent and object.parent.points
+        and object.parent.points[3] == -120 and object.scripts.OnTextChanged then search = object end
+end
+assert(search)
+UI.raidView.expanded[raids.children[1].key] = nil
+search:SetText("UNWATCHED RAID BOSS")
+search.scripts.OnTextChanged(search)
+assert(ButtonWithText("Watch results") and MatrixRow(raidInstance, raidBoss))
+assert(not watchlist[otherRaidBoss.key])
+local matchingInstance
+for _, object in ipairs(objects) do
+    if object.node == raidInstance and not object.boss and object.select and object:IsVisible() then
+        matchingInstance = object
+    end
+end
+assert(matchingInstance)
+matchingInstance.select.scripts.OnClick(matchingInstance.select)
+assert(watchlist[otherRaidBoss.key] and watchlist[raidBoss.key])
+local oldDialog, confirmation = UI.Dialog
+UI.Dialog = function(_, text, options) confirmation = { text = text, options = options } end
+ButtonWithText("Clear results").scripts.OnClick(ButtonWithText("Clear results"))
+assert(confirmation and confirmation.text:find("search results", 1, true))
+assert(watchlist[otherRaidBoss.key])
+confirmation.options.onAccept()
+UI.Dialog = oldDialog
+assert(not watchlist[otherRaidBoss.key] and watchlist[raidBoss.key] and watchlist[dungeonBoss.key])
+matchingInstance.expand.scripts.OnClick(matchingInstance.expand)
+ButtonWithText("Watch results").scripts.OnClick(ButtonWithText("Watch results"))
+assert(watchlist[otherRaidBoss.key] and watchlist[raidBoss.key])
+UI.Dialog = function(_, text, options) confirmation = { text = text, options = options } end
+ButtonWithText("Clear results").scripts.OnClick(ButtonWithText("Clear results"))
+confirmation.options.onAccept()
+UI.Dialog = oldDialog
+assert(not watchlist[otherRaidBoss.key] and watchlist[raidBoss.key])
+search:SetText("")
+search.scripts.OnTextChanged(search)
+assert(not UI.raidView.expanded[raids.children[1].key])
+search:SetText("TEST RAID")
+search.scripts.OnTextChanged(search)
+ButtonWithText("Watch results").scripts.OnClick(ButtonWithText("Watch results"))
+assert(watchlist[raidBoss.key] and watchlist[otherRaidBoss.key],
+    "An instance name match must include every boss")
+search:SetText("no such encounter")
+search.scripts.OnTextChanged(search)
+assert(VisibleText("No matching encounters."))
+search:SetText("")
+search.scripts.OnTextChanged(search)
+watchlist[otherRaidBoss.key] = nil
+UI.SaveWatchlist()
+UI.Refresh()
+
+ButtonWithText("Manage").scripts.OnClick(ButtonWithText("Manage"))
+UI.Dialog = function(_, text, options) confirmation = { text = text, options = options } end
+ButtonWithText("Save current").scripts.OnClick(ButtonWithText("Save current"))
+assert(not confirmation.options.validate("Weekly"))
+confirmation.options.onAccept("Weekly")
+assert(encounterPresets.Weekly[raidBoss.key] and encounterPresets.Weekly[dungeonBoss.key])
+assert(confirmation.options.validate("weekly"))
+watchlist[raidBoss.key] = nil
+UI.SaveWatchlist()
+assert(encounterPresets.Weekly[raidBoss.key], "A saved preset must be an independent snapshot")
+ButtonWithText("Load").scripts.OnClick(ButtonWithText("Load"))
+assert(watchlist[raidBoss.key] and watchlist[dungeonBoss.key])
+ButtonWithText("Rename").scripts.OnClick(ButtonWithText("Rename"))
+confirmation.options.onAccept("Weekly raids")
+assert(not encounterPresets.Weekly and encounterPresets["Weekly raids"])
+ButtonWithText("Close").scripts.OnClick(ButtonWithText("Close"))
+watchlist[raidBoss.key] = nil
+UI.SaveWatchlist()
+ButtonWithText("Preset: Weekly raids").scripts.OnClick(ButtonWithText("Preset: Weekly raids"))
+ButtonWithText("Weekly raids").scripts.OnClick(ButtonWithText("Weekly raids"))
+assert(watchlist[raidBoss.key], "The preset dropdown must load a snapshot")
+ButtonWithText("Manage").scripts.OnClick(ButtonWithText("Manage"))
+ButtonWithText("Update").scripts.OnClick(ButtonWithText("Update"))
+assert(confirmation.text:find("Replace", 1, true))
+confirmation.options.onAccept()
+ButtonWithText("Delete").scripts.OnClick(ButtonWithText("Delete"))
+assert(confirmation.text:find("Delete", 1, true))
+confirmation.options.onAccept()
+assert(not encounterPresets["Weekly raids"] and watchlist[raidBoss.key])
+UI.Dialog = oldDialog
+ButtonWithText("Close").scripts.OnClick(ButtonWithText("Close"))
+
 local function Card(title)
     for _, object in ipairs(objects) do
         if object.definition and object.definition.title == title then return object end

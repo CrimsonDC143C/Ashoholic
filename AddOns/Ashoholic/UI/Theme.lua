@@ -125,7 +125,8 @@ UI.nextThemeId = 0
 -- Per account display preferences: [accountId] = { color, originalName, collapsed }
 UI.accountConfig = {}
 -- Raids page layout. The watchlist itself is saved separately through Data.
-UI.raidView = { compact = true, showPicker = true, matrixOffset = 0, expanded = { Raids = true, Dungeons = true }, collapsed = {} }
+UI.raidView = { compact = true, showPicker = true, matrixOffset = 0, sort = 1,
+    groupByExpansion = false, expanded = { Raids = true, Dungeons = true }, collapsed = {} }
 
 -------------------------------------------------------------------------------
 -- Capturing and validating appearances
@@ -647,6 +648,13 @@ local function LoadRaidView(saved)
     end
     if type(saved.showPicker) == "boolean" then
         view.showPicker = saved.showPicker
+    end
+    if type(saved.sort) == "number" and saved.sort == math.floor(saved.sort)
+        and saved.sort >= 1 and saved.sort <= 3 then
+        view.sort = saved.sort
+    end
+    if type(saved.groupByExpansion) == "boolean" then
+        view.groupByExpansion = saved.groupByExpansion
     end
     if IsNumberBetween(saved.matrixOffset, 0, 10000) then
         view.matrixOffset = math.floor(saved.matrixOffset)

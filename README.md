@@ -41,7 +41,7 @@ Ashoholic was originally a fork of [Altoholic](https://www.wowace.com/projects/a
     *   **World Tour Lockouts:** Instantly see if your characters are locked to 10-man or 25-man raids (Naxxramas, Obsidian Sanctum, Eye of Eternity) with clear icons and detailed tooltips.
     *   **Reset Costs & Gold:** Automatically scrapes your current Raid Reset Cost from the game client and tracks total gold across all characters.
     *   **Location & Last Seen:** Know exactly where you left your alts and how long ago you played them.
-*   **Multi-Account Sync:** Includes custom PowerShell scripts to merge the SavedVariables of multiple WoW accounts before launch. See all your characters, across all your accounts, in one list.
+*   **Multi-Account Sync:** Share account snapshots in game with trusted characters. See all your characters, across all your accounts, in one list.
 *   **Fully Customizable UI:** 
     *   15+ built-in themes.
     *   Full RGBA color picker for every element.
@@ -73,13 +73,6 @@ Ashoholic was originally a fork of [Altoholic](https://www.wowace.com/projects/a
 4.  Make sure you have the **ProjectEbonhold** addon enabled.
 5.  Log in and type `/ash` or `/ashoholic`, or left-click on the minimap icon, to open the roster! -->
 
-<!-- ## Multi-Account Syncing (Optional)
-
-If you play on multiple WoW accounts and want to see all your characters in one list:
-1. Log into each account once and play briefly so the addon generates/updates the `SavedVariables/Ashoholic.lua` file for that account.
-2. Locate the `Ashoholic.bat` file in the addon folder.
-3. Use it to launch the game instead of `Wow.exe`. It will automatically merge all your account data before launching.
- -->
 ## Commands
 
 ### Live roster, raids and progression
@@ -110,6 +103,11 @@ Use `/ash` or `/ashoholic` to open the live window.
   boss loot lock; it does not prevent entering the raid. **Available** means
   no active loot lock was reported, not that the raid is accessible. Hover a
   status for its observation age and, when looted, remaining lock time.
+  Search the selection tree by group, instance, or boss; during a search,
+  selection buttons act on matches, including collapsed matches. Save named
+  local watchlist presets and load them to replace the current selection.
+  Clearing the watchlist or updating or deleting a preset requires confirmation. Sort order and
+  optional collapsible expansion grouping are remembered across reloads.
   Selection is saved across reloads. Dungeon names come from Ashoholic's
   catalogue; **Tracked** means a planning/watchlist reference only, not a kill,
   loot, completion, accessibility or weekly-lockout claim.
@@ -167,6 +165,21 @@ and tooltip breakdowns. Currency and gold cards show the current account;
 their tooltips also show totals across all accounts, including hidden ones.
 The current character is selected on first opening each session; later clicks
 keep their selection.
+
+In **Settings > Accounts**, choose **Characters** beside an account to see its
+saved members. Use **Remove** beside an offline character on the current account
+to delete its saved Ashoholic record after confirmation. This does not delete
+the WoW character or remove trust. The deletion travels with that account's
+next sync; older snapshots cannot restore it. Playing the
+character again creates a fresh record. To remove a character from another
+account, log in to that account first.
+
+Use **Note** beside a character to write or clear a note of up to 256
+characters on the current account, or view notes from other accounts. Notes
+are shared with trusted sync partners. They
+remain saved if a character is removed and return for the same character
+identity. Hover a roster row to read its full note; enable the optional
+**Notes** column in **Settings > Roster Columns** for a short preview.
 
 In **Customize Theme**, the font dropdowns preview each font by name. Scroll
 the list with the mouse wheel or its scrollbar; enable SharedMedia for its
@@ -229,7 +242,7 @@ progress and the latest result; keep both characters online until both
 directions have finished.
 
 **Manage sync characters** groups trusted peers and characters from other saved
-account snapshots, including offline imports. A trusted peer without a unique
+account snapshots. A trusted peer without a unique
 known account appears under **Unknown account**. On each account, explicitly
 trust the characters you recognize; use Remove there to revoke trust. Grouping
 is not proof of ownership and never automatically trusts a name. To discover a
@@ -256,25 +269,11 @@ original observation time, and an older group never overwrites a newer one.
 Keep the computers' clocks reasonably synchronized, since freshness comparisons
 use their wall-clock times.
 
-### Offline account merge
-
-This is separate from the FastSwap installation helper:
-
-1. Install the same Ashoholic version, log into each account at least once, and
-   log out normally so each account writes an offline export.
-2. Close all WoW and Ebonhold game/launcher processes. In PowerShell, run the
-   script from the installed addon, adjusting the path to your game folder:
-
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Games\Ebonhold\Interface\AddOns\Ashoholic\OfflineMerge.ps1" -GameRoot "C:\Games\Ebonhold"
-   ```
-
-3. Log into each account to import the prepared snapshots. Repeat the process
-   after collecting newer data. The script warns about accounts without an
-   export, backs up source saves under `WTF\AshoholicBackups`, and never edits
-   those saves. It replaces the installed addon's `Sync\OfflineInbox.lua`; keep
-   that generated file private and do not commit it. The addon validates and
-   merges its contents through the same data API used for in-game sync.
+The old offline merge is no longer supported. Existing offline exports in
+SavedVariables are preserved but ignored. When updating an existing
+installation, old `OfflineMerge.ps1`, `Sync\Offline.lua`, and
+`Sync\OfflineInbox.lua` files can be removed; the old inbox may contain private
+account snapshots. The FastSwap installation helper remains separate.
 
 ### Developer checks
 

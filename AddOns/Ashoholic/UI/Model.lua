@@ -87,6 +87,25 @@ end
 -- Character text
 -------------------------------------------------------------------------------
 
+-- A small preview keeps notes from forcing a wide column. Data has already
+-- validated UTF-8, so continuation bytes do not count as separate characters.
+local function NotePreview(note)
+    if not note then return "-" end
+    local index, count = 1, 0
+    while index <= #note and count < 32 do
+        local byte = string.byte(note, index)
+        if byte < 128 or byte >= 192 then count = count + 1 end
+        index = index + 1
+        while index <= #note do
+            byte = string.byte(note, index)
+            if byte < 128 or byte >= 192 then break end
+            index = index + 1
+        end
+    end
+    local preview = string.sub(note, 1, index - 1):gsub("[%c]", " "):gsub("|", "||")
+    return index <= #note and preview .. "..." or preview
+end
+
 local function CharacterView(account, character, rules, now)
     local contracts, build, torment = character.contracts, character.echoBuild, character.torment
     local view = {
@@ -112,6 +131,7 @@ local function CharacterView(account, character, rules, now)
     values.bonus, values.offerings = "Unknown", "Unknown"
     values.anchor, values.build = "Unknown", "Unknown"
     values.location = character.location or "Unknown"
+    values.note = NotePreview(character.note)
 
     -- Offerings and the Soul Anchor come from one server reply (contracts).
     local remaining
@@ -154,6 +174,7 @@ local function CharacterView(account, character, rules, now)
     sortValues.build = build and string.lower(values.build)
     sortValues.anchor = contracts and string.lower(values.anchor)
     sortValues.location = character.location and string.lower(character.location)
+    sortValues.note = character.note and string.lower(character.note)
 
     -- The detail panel: run values, contracts, Echo build, then Torment.
     -- Selected Torment is per character; access is shared by the account.
