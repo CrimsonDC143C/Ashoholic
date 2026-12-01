@@ -150,6 +150,12 @@ local ECHO_STAT_VALUE = {
 
 local function GetEchoStats(spellId, description)
     local found = {}
+    -- Battle Conditioning carries Agility, Strength and Intellect auras; the server keeps only the
+    -- class's main stat (bug #4678: the line showed Agility on an Intellect character).
+    if spellId and utils.BATTLE_CONDITIONING and utils.BATTLE_CONDITIONING[spellId] then
+        found[({ [1] = "STR", [2] = "AGI", [4] = "INT" })[utils.MainStatIndex()] or "AGI"] = true
+        return found
+    end
     local fromData = spellId and ECHO_STATS_BY_SPELL[spellId]
     if fromData then
         for key in fromData:gmatch("[^,]+") do found[key] = true end
@@ -816,19 +822,19 @@ local perkTour = ProjectEbonhold.GuidedTour.Create({
         return {
             {
                 title = L["Echo Choices"],
-                text = L["Every level up during a run offers a draw of echoes: temporary powers that last until the run ends. Click a |cffffd700card|r to claim it; the card's color shows its quality.\n\n|cffffd700Freeze|r holds a card for your next draw, |cffffd700Banish|r removes it from this run's pool."],
+                text = L["Each level up offers echoes: powers that last until the run ends. Click a |cffffd700card|r to take it.\n\n|cffffd700Freeze|r keeps a card for your next draw. |cffffd700Banish|r removes it from this run."],
                 zone = GetCardsZone,
                 boxAnchor = { "CENTER", "CENTER", 0, 0 },
             },
             {
                 title = L["Reroll"],
-                text = L["Not happy with the draw? |cffffd700Reroll|r swaps every card for a fresh set. The number shows how many rerolls you have left this run."],
+                text = L["|cffffd700Reroll|r swaps every card for new ones. The number is how many you have left this run."],
                 zone = function() return rerollButton end,
                 boxAnchor = { "LEFT", "RIGHT", 14, 0 },
             },
             {
                 title = L["Wishlist Highlights"],
-                text = L["Playing toward a |cffa080e0wishlist|r or a |cff60a0e0build|r (Echo Journal, Loadouts menu)? Cards that belong to it wear a |cffffd700golden glow and star|r. Pick those to grow into your dream build."],
+                text = L["Cards from your active |cffa080e0wishlist|r or |cff60a0e0build|r wear a |cffffd700golden glow and star|r."],
                 zone = GetWishlistZone,
                 boxAnchor = { "CENTER", "CENTER", 0, 0 },
             },
@@ -2926,6 +2932,10 @@ local function InitializePerkUI()
         if _G.EbonholdAutoShowCheck then _G.EbonholdAutoShowCheck:Show() end
 
         chooseButton:Hide()
+        -- the echo cards are on screen now: loot cards step aside (echo choices first, cache_cards.lua)
+        if ProjectEbonhold.LootCards and ProjectEbonhold.LootCards.YieldToEcho then
+            ProjectEbonhold.LootCards.YieldToEcho()
+        end
 
         ShowMemoryStageWidgets(true)
         ShowSpecDrawWidgets(true)
@@ -3013,6 +3023,12 @@ local function InitializePerkUI()
             end
         end
         hideButton.text:SetTextColor(1, 1, 1) -- the cursor is still on it
+        -- folded: the loot cards held back for it come now; shown again: they step aside (cache_cards.lua, bug 4765)
+        local cards = ProjectEbonhold.LootCards
+        if cards then
+            local f = perkMainFrame.perksHidden and cards.EchoDone or cards.YieldToEcho
+            if f then f() end
+        end
     end)
 
     hideButton:SetScript("OnEnter", function()
@@ -3077,6 +3093,8 @@ ShowPerkFamilyHint = function()
         perkFamilyHintFrame:SetFrameStrata("DIALOG")
         perkFamilyHintFrame:SetFrameLevel(200)
         perkFamilyHintFrame:EnableMouse(true)
+        -- one bubble on screen at a time: it waits behind the echo choice tour
+        ProjectEbonhold.GuidedTour.Bubbles.Add(perkFamilyHintFrame, 15)
 
         local closeBtn = CreateFrame("Button", nil, perkFamilyHintFrame, "UIPanelCloseButton")
         closeBtn:SetSize(26, 26)
@@ -3091,7 +3109,7 @@ ShowPerkFamilyHint = function()
         hintText:SetJustifyV("TOP")
         hintText:SetSize(210, 0)
         hintText:SetPoint("TOPLEFT", perkFamilyHintFrame, "TOPLEFT", 18, -36)
-        hintText:SetText(L["Picking an echo from a family boosts chances of more from that same family."])
+        hintText:SetText(L["Taking an echo makes more of its family likely to show up."])
         perkFamilyHintFrame.hintText = hintText
     end
 

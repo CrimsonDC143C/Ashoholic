@@ -788,7 +788,8 @@ end
 -- class, hybrids by the talent tree with the most points (a tie goes to the left-most tree),
 -- untalented hybrids by the higher of their two stats (tie: paladin Strength, shaman / druid
 -- Intellect). Used by Endless Growth (skillTree.lua) and the Battle Conditioning echo.
-function utils.MainStatName()
+-- The same rule as a UnitStat index: 1 Strength, 2 Agility, 4 Intellect.
+function utils.MainStatIndex()
     local function mainStatIndex()
         local _, class = UnitClass("player")
         if class == "WARRIOR" or class == "DEATHKNIGHT" then return 1 end
@@ -811,19 +812,30 @@ function utils.MainStatName()
         return UnitStat("player", 2) > UnitStat("player", 4) and 2 or 4
     end
 
-    return _G["SPELL_STAT" .. mainStatIndex() .. "_NAME"] or ""
+    return mainStatIndex()
+end
+
+function utils.MainStatName()
+    return _G["SPELL_STAT" .. utils.MainStatIndex() .. "_NAME"] or ""
 end
 
 -- Battle Conditioning (echo pass 2026-11-24): the one main-stat echo of every class. The spell text
 -- says "your primary attribute"; the server gives the main stat above (spell_echoes_battle_conditioning).
 local BATTLE_CONDITIONING = { [200001] = true, [200452] = true, [200493] = true }
+utils.BATTLE_CONDITIONING = BATTLE_CONDITIONING
 local function PersonalizeEchoText(spellId, text)
     if not BATTLE_CONDITIONING[spellId] then return text end
     local statName = utils.MainStatName()
-    local phrase = L["your primary attribute"]
-    local s, e = text:find(phrase, 1, true)
-    if not s then return text end
-    return text:sub(1, s - 1) .. statName .. text:sub(e + 1)
+    -- The spell text may still be the English one on a localized client (spell translations ship
+    -- later than the add-on's), so the English words are tried first ("your Strength"), then the
+    -- client's translation of the phrase.
+    for _, phrase in ipairs({ "primary attribute", L["your primary attribute"] }) do
+        local s, e = text:find(phrase, 1, true)
+        if s then
+            return text:sub(1, s - 1) .. statName .. text:sub(e + 1)
+        end
+    end
+    return text
 end
 utils.PersonalizeEchoText = PersonalizeEchoText
 

@@ -59,12 +59,13 @@ local C_LINE_DONE    = { 0.50, 0.50, 0.50 }
 local C_COMPLETE     = { 0.40, 0.85, 0.40 }
 local C_FAILED       = { 1.00, 0.30, 0.30 }
 
--- The level-80 journey (server: Ashendor::EndgameJourney, quests 610010-610016)
+-- The level-80 journey (server: Ashendor::EndgameJourney, quests 610010-610016,
+-- and the Torment climb 610017-610025 right after them)
 -- stands out from ordinary quests: its own colour and a still orange wash in
 -- the tracker and the quest log (no frame, no "!" badge: owner, 13/10), always
 -- shown on top, and no Abandon button (the server refuses it too). Keep the
 -- range in step with EndgameJourney.h.
-local JOURNEY_FIRST, JOURNEY_LAST = 610010, 610016
+local JOURNEY_FIRST, JOURNEY_LAST = 610010, 610025
 -- Orange (owner, 12/10: "pas en bleu mais en orange"), brighter than the quest
 -- log's "hard quest" orange (1, 0.5, 0.25). No frame around it (owner, 13/10:
 -- the border was "ultra moche").

@@ -1680,6 +1680,13 @@ local ANVIL_NAMES = {
     ["附魔鐵砧"] = true,                    -- zhTW
 }
 
+-- True when the player owns the Portable Affix-Anvil (Toolbelt state from the server)
+local function OwnsPortableAnvil()
+    local svc = ProjectEbonhold.ToolbeltService
+    local state = svc and svc.GetState and svc.GetState()
+    return state and state.owned and state.owned.anvil and true or false
+end
+
 local gossipEventFrame = CreateFrame("Frame")
 gossipEventFrame:RegisterEvent("GOSSIP_SHOW")
 gossipEventFrame:RegisterEvent("GOSSIP_CLOSED")
@@ -1715,7 +1722,9 @@ gossipEventFrame:SetScript("OnEvent", function(self, event)
             GossipFrame:ClearAllPoints()
             GossipFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
         end
-        if wasInExtractionGossip then
+        -- An owner of the Portable Affix-Anvil keeps the window when he walks away from the
+        -- physical anvil: the server accepts his anvil actions anywhere (#4751).
+        if wasInExtractionGossip and not OwnsPortableAnvil() then
             frame:Hide()
         end
     end
@@ -1783,9 +1792,34 @@ local AFFIX_LINE  = "|cffff8000"    -- orange
 local AFFIX_VALUE = "|cff4aa3ff"    -- blue  : the value this item rolled
 local AFFIX_RANGE = "|cff9d9d9d"    -- grey  : the family's full range
 local TITAN_GRIP_SPELL = 46917
+local TITAN_GRIP_ECHO  = 201274
 
+-- Mirrors the server's Player::HasTitanGrip (Fury talent OR the echo). IsSpellKnown alone
+-- misses both: a passive talent and the echo's hidden marker never enter the spellbook (#4710).
 local function ViewerHasTitanGrip()
-    return IsSpellKnown and IsSpellKnown(TITAN_GRIP_SPELL) or false
+    if IsSpellKnown and IsSpellKnown(TITAN_GRIP_SPELL) then return true end
+    local tgName = GetSpellInfo(TITAN_GRIP_SPELL)
+    if tgName then
+        for tab = 1, GetNumTalentTabs() do
+            for i = 1, GetNumTalents(tab) do
+                local name, _, _, _, rank = GetTalentInfo(tab, i)
+                if name == tgName and rank and rank > 0 then return true end
+            end
+        end
+    end
+    local svc = ProjectEbonhold.PerkService
+    if svc then
+        local echoName = GetSpellInfo(TITAN_GRIP_ECHO)
+        local granted = svc.GetGrantedPerks and svc.GetGrantedPerks()
+        if echoName and granted and granted[echoName] and #granted[echoName] > 0 then return true end
+        local locked = svc.GetLockedPerks and svc.GetLockedPerks()
+        if locked then
+            for _, p in ipairs(locked) do
+                if p.spellId == TITAN_GRIP_ECHO then return true end
+            end
+        end
+    end
+    return false
 end
 
 local function DoubleNumbers(text)

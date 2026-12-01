@@ -181,9 +181,10 @@ local function AnimateDataChanges(newData, oldData, uiElements)
 
 
             if uiElements and stat.uiKey and uiElements[stat.uiKey] then
+                -- FormatThousands, never the raw number: tostring() turns scientific past 14 digits
                 local uiText = isPositive and
-                    ("+|cff00FF00" .. difference .. "|r") or
-                    ("|cffFF0000" .. difference .. "|r")
+                    ("+|cff00FF00" .. ProjectEbonhold.FormatThousands(difference) .. "|r") or
+                    ("|cffFF0000" .. ProjectEbonhold.FormatThousands(difference) .. "|r")
                 table.insert(uiAnimations, {
                     text = uiText,
                     isPositive = isPositive,

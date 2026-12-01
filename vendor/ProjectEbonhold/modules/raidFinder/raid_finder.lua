@@ -103,7 +103,7 @@ local state = {
   known = false,
   release = 5,
   maxQueueable = 1,
-  maxTier = 11,
+  maxTier = 31,   -- Torment XXX, LFGMgr::MAX_FINDER_TIER
   roles = ROLE_DAMAGE,
   classRoles = ROLE_DAMAGE,
   raids = {},             -- [map] = { lootable, total }, from the server
@@ -128,14 +128,15 @@ end
 
 local function MaxTier()
   local data = ProjectEbonhold.TormentTierData
-  return math.min(state.maxTier, LADDER_TOP, data and #data or LADDER_TOP)
+  return math.min(state.maxTier, data and #data or state.maxTier)
 end
 
 local function IsLocked(tier) return tier > state.maxQueueable end
 
 local function TierColor(tier)
   if tier <= 1 then return 1, 1, 1 end
-  local p = (tier - 1) / math.max(1, MaxTier() - 1)
+  -- The ramp tops out at Torment X, as on the Torment frame: the rungs above stay deep red.
+  local p = (math.min(tier, LADDER_TOP) - 1) / math.max(1, LADDER_TOP - 1)
   return 1.0, 1.0 - p * 0.8, 1.0 - p * 0.8
 end
 
@@ -458,7 +459,7 @@ local function CreatePanel()
   panel.selector = TS.Create(panel, {
     width      = WIDTH,
     rungs      = LADDER_TOP,
-    cosmetic   = false,
+    cosmetic   = MaxTier() > LADDER_TOP,   -- Torment XI-XXX behind the XI+ skull (owner, 2026-11-28)
     GetMax     = MaxTier,
     GetName    = function(tier)
       local name = TierName(tier)

@@ -507,12 +507,55 @@ local function SortGroups()
             local sub = select(7, GetItemInfo(bag.itemId))
             if not sub then ItemName(bag.itemId); return nil end
             local g = regular
-            if sub ~= "Bag" then g = {}; groups[#groups + 1] = g end
+            -- special = holds one bag family only (the subclass name is localized, the mask is not)
+            if (GetItemFamily(bag.itemId) or 0) ~= 0 then g = {}; groups[#groups + 1] = g end
             for s = 0, (bag.size or 0) - 1 do g[#g + 1] = { bag = b, slot = s } end
         end
     end
     if #regular > 0 then table.insert(groups, 1, regular) end
     return groups
+end
+
+-- 4633: items that fit a profession bag (herbs, gems, enchanting, mining, leather,
+-- engineering, inscription, soul shards, ammo...) are moved from the regular bags into a
+-- special bag of their family with room, before anything is sorted. GetItemFamily gives the
+-- item's bag-family mask, and for a container what it holds. Bags themselves never move
+-- (the server would refuse a bag in a bag). Empty slots are taken on a copy, so one round
+-- plans them all; nil while item info is still loading.
+local function PlanRoutes()
+    if not SortGroups() then return nil end
+    local specials, moves = {}, {}
+    for b = 0, unlockedBags - 1 do
+        local bag = bags[b]
+        local fam = bag and GetItemFamily(bag.itemId) or 0
+        if fam ~= 0 then
+            local slots = {}
+            for s = 0, (bag.size or 0) - 1 do
+                if not (cells[b] and cells[b][s]) then slots[#slots + 1] = s end
+            end
+            if #slots > 0 then specials[#specials + 1] = { bag = b, family = fam, slots = slots } end
+        end
+    end
+    if #specials == 0 then return moves end
+    for b = 0, unlockedBags - 1 do
+        local bag = bags[b]
+        if bag and (GetItemFamily(bag.itemId) or 0) == 0 then
+            for s = 0, (bag.size or 0) - 1 do
+                local d = cells[b] and cells[b][s]
+                local fam = d and GetItemFamily(d.itemId)
+                local equipLoc = fam and fam ~= 0 and select(9, GetItemInfo(d.itemId))
+                if equipLoc and equipLoc ~= "INVTYPE_BAG" and equipLoc ~= "INVTYPE_QUIVER" then
+                    for _, sp in ipairs(specials) do
+                        if #sp.slots > 0 and bit.band(fam, sp.family) ~= 0 then
+                            moves[#moves + 1] = { b, s, sp.bag, table.remove(sp.slots, 1) }
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return moves
 end
 
 -- Swaps that turn the current contents into the sorted order, applied to a
@@ -596,13 +639,18 @@ local function NextRound()
         StopSort(L["Some items could not be sorted."])
         return
     end
-    -- Merges first, as long as each round leaves fewer to do (a server that
-    -- swaps instead of merging would otherwise plan the same merges forever).
-    local moves = PlanMerges()
-    if moves and (#moves == 0 or #moves >= sorter.merges) then
-        moves = PlanSort()
+    -- Profession items into their special bags first, then merges, each as long as
+    -- every round leaves fewer to do (a refused move would otherwise be planned forever).
+    local moves = PlanRoutes()
+    if moves and #moves > 0 and #moves < sorter.routes then
+        sorter.routes = #moves
     elseif moves then
-        sorter.merges = #moves
+        moves = PlanMerges()
+        if moves and (#moves == 0 or #moves >= sorter.merges) then
+            moves = PlanSort()
+        elseif moves then
+            sorter.merges = #moves
+        end
     end
     if not moves then                      -- bag info still loading: look again shortly
         sorter.queue, sorter.qi, sorter.hold = {}, 1, 0.5
@@ -641,7 +689,7 @@ local function StartSort()
     if sorter.running or not CanSend() then return end
     ExtBank.pickSrc = nil
     sorter.running, sorter.rounds, sorter.pending, sorter.hold = true, 0, 0, 0
-    sorter.merges = math.huge
+    sorter.merges, sorter.routes = math.huge, math.huge
     NextRound()
     if sorter.running then sortFrame:Show() end
     ExtBank_Redraw()

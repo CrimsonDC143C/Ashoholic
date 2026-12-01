@@ -163,6 +163,9 @@ local CS = {
     REQUEST_CALLBOARD_CLAIM                   = 1242, -- body: questId, "0" = every completed board quest
     REQUEST_CALLBOARD_START_ZONE              = 1243, -- body: StartZone id 1-8, only inside a start valley
     REQUEST_RAID_RENEWAL                      = 1244, -- body: map id - drink one Elixir of Renewal on that raid (answered by SEND_RAID_RENEWAL)
+    REQUEST_LOOT_CARDS_PICK                   = 1246, -- body: card index, 0-based - keep that card of the first loot card choice
+    REQUEST_LOOT_CARDS_OFFER                  = 1247, -- body: empty - the first waiting loot card choice again (login, /reload, /cache, after a pick)
+    REQUEST_LOOT_CARDS_MODE                   = 1249, -- body: loot mode 0 always choose / 1 choose in raids, auto in dungeons / 2 auto, empty = ask (answered "MODE|<n>")
 
     -- Dungeon Finder (modules/dungeonFinder/dungeon_finder.lua): the Torment of the next run.
     REQUEST_LFG_TORMENT_DATA                  = 1250, -- body: "" - selected tier + highest queueable tier
@@ -327,6 +330,7 @@ local SS = {
     -- Elixir of Renewal: "LIST|<mapId>~<name>~<looted>~<total>;..." (right-click on the elixir: open the raid picker),
     -- "OK|<mapId>|<name>" (renewed, the elixir is spent), "FAIL|<reason>" (combat|inside|nothing|noitem).
     SEND_RAID_RENEWAL                         = 1245,
+    SEND_LOOT_CARDS_OFFER                     = 1248, -- "OFFER|<entry>~<map>~<map name>~<count>~<affix>;...|<bonus>|<waiting>" / "OK|<entry>|<bonus>" / "FAIL|<reason>"
 
     -- Dungeon Finder. DATA: "<selected>|<maxQueueable>|<maxTier>|<orbsPerTier>|<minGroupSize>" (login, level up, request).
     -- DATA ends with "|<release>|<mood>" (mood 0 = Fast, 1 = Slow).

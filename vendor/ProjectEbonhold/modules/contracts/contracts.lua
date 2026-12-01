@@ -656,8 +656,17 @@ local function CreateContractsFrame()
     frame.info = info
 
     -- placed as the talent window's Apply / Cancel: against the right edge, 8 from the bottom
-    local offer = RedButton(frame, L["Offer your soul"], function() CT.Bank() end, 170, 33)
+    -- confirmed first (tickets #21333 / #21338, 2026-11: clicked while looking for a contract, then
+    -- thought the run was lost): the popup says what goes to the account and that the run goes on
+    local offer = RedButton(frame, L["Offer your soul"], function() CT.ConfirmBank() end, 170, 33)
     offer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, 8)
+    offer:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["Offer your soul"], 1, 0.82, 0)
+        GameTooltip:AddLine(L["Banks your run's Soul Ashes and Soul Shards on your account, with your contract bonus. This is not a Prestige: your run goes on, and your level, gear and Echoes stay."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    offer:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.offer = offer
 
     local anchor = RedButton(frame, L["Anchor your soul"], function() CT.Anchor() end, 170, 33)
@@ -831,49 +840,49 @@ local function ContractsTour()
             return {
                 {
                     title = L["Death contracts"],
-                    text = L["Death pays for risk. Fulfil a contract and your |cffffd700contract bonus|r rises: the bar on your run frame. That bonus multiplies everything your run has earned when you offer your soul here."],
+                    text = L["Fulfil a contract and your |cffffd700contract bonus|r rises (the bar on your run frame). It multiplies what your run earned when you offer your soul here."],
                     zone = function() return frame.scroll end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["Two kinds"],
-                    text = L["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. A contract pays for the time it asks: the longer its hourglass, the bigger its bonus, and the newest raids pay best. At level 80 the spirit picks their Torment from your gear: the higher your best item level against the open raid phase, the higher the Torment, never above what you have unlocked. A contract only counts at that Torment or higher, once per run."],
+                    text = L["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. The longer the hourglass, the bigger the bonus. At level 80, a contract counts only at its Torment or higher."],
                     zone = function() return cards[1] end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["Take one"],
-                    text = L["Click a row to take it. You hold |cffffd700one at a time|r. Each one is fulfilled once per run. Your |cffffd700first kill|r turns its hourglass: each contract shows its time next to its name. |cffffd700Cancel|r frees the place and puts the contract back on the list."],
+                    text = L["Click a row to take it. You hold |cffffd700one at a time|r, and each one counts once per run. Its hourglass starts at your |cffffd700first kill|r. |cffffd700Cancel|r puts it back on the list."],
                     zone = function() return cards[1] end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["Death keeps its due"],
-                    text = L["If you |cffff4040die|r, the contract you hold is lost and the bonus in the bar drops to zero. Fulfilled contracts stay fulfilled: you cannot take them again this run. Win the Wintergrasp siege to get the |cffffd700Reaper's Reprieve|r: for 2 hours, dying keeps your bonus."],
+                    text = L["If you |cffff4040die|r, you lose the contract you hold and your bonus. Win the Wintergrasp siege for the |cffffd700Reaper's Reprieve|r: for 2 hours, dying keeps your bonus."],
                     zone = function() return cards[1] and cards[1].bonus end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["What your run is worth"],
-                    text = L["Top line: the Soul Ashes and Soul Shards your run holds. Below: what they become on your account if you offer your soul now, with the bonus applied."],
+                    text = L["Top: the Soul Ashes and Shards your run holds. Below: what you bank if you offer your soul now, bonus included."],
                     zone = function() return frame.run, frame.total end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["Offer your soul"],
-                    text = L["A |cffffd70012 second|r channel toward the spirit, out of combat, without moving. Your run's Ashes and Shards then go to your account with the bonus, the bonus starts over, and your run goes on. |cffff4040Accepting death|r banks them without the bonus."],
+                    text = L["A |cffffd70012 second|r channel, out of combat, standing still. Your run's Ashes and Shards go to your account with the bonus, then the bonus starts over. Your run goes on."],
                     zone = function() return frame.offer end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["Anchor your soul"],
-                    text = L["Pay the run's |cffffd700Soul Ashes|r and this spirit becomes the place death sends you back to, wherever you die. It holds until you move it; releasing it is free."],
+                    text = L["Pay |cffffd700Soul Ashes|r from your run and you come back at this spirit after every death. Releasing it is free."],
                     zone = function() return frame.anchor end,
                     boxAnchor = { "TOPLEFT", "TOPRIGHT", 14, 0 },
                 },
                 {
                     title = L["Five a week"],
-                    text = L["Five offerings a week; Skill Tree nodes add more. The first of the week costs 5 silver, the next ones 5 gold. Offerings and contracts come back on the weekly reset."],
+                    text = L["Five offerings a week, more with Skill Tree nodes. The first costs 5 silver, the next ones 5 gold."],
                     zone = function() return frame.info end,
                     boxAnchor = { "BOTTOMLEFT", "TOPRIGHT", 14, 0 },
                 },
@@ -997,6 +1006,25 @@ function CT.Act(key, action)
     end
 end
 
+StaticPopupDialogs["EBONHOLD_SOUL_BANK"] = {
+    text = "%s",
+    button1 = L["Offer"],
+    button2 = L["Not now"],
+    OnAccept = function() CT.Bank() end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+-- What the offering does, in the numbers of the window (same bonus maths as CT.Refresh).
+function CT.ConfirmBank()
+    local mult = 1 + (CT.gauge or 0) / 100
+    local left = math.max(0, (CT.max or 0) - (CT.used or 0))
+    local text = T("|cffffd700Offer your soul?|r\n\n{ASHICON} {ashes}   {SHARDICON} {shards}\ngo to your account.\n\nYour run goes on: your level, gear and Echoes stay. Your contract bonus starts over at 0%.\n\n|cffa0a0a0Uses 1 of your {left} offerings left this week ({price}).|r", {
+        ASHICON = ASH_ICON, ashes = fmtNumber(math.floor((CT.ashes or 0) * mult + 0.5)),
+        SHARDICON = SHARD_ICON, shards = fmtNumber(math.floor((CT.shards or 0) * mult + 0.5)),
+        left = left, price = fmtMoney(CT.price or 0) })
+    StaticPopup_Show("EBONHOLD_SOUL_BANK", text)
+end
+
 function CT.Bank()
     if ProjectEbonhold.sendToServer and ProjectEbonhold.CS and ProjectEbonhold.CS.REQUEST_SOUL_BANK then
         ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_SOUL_BANK, "")
@@ -1013,12 +1041,17 @@ function CT.Anchor(clear)
 end
 
 -- Lines for the run frame's bar tooltip: { text, r, g, b [, right] }.
-function CT.Lines()
+-- compact (the bar tooltip, owner 2026-11-26: too long): the fulfilled contracts pile up over a
+-- run, so they are one count line there; /contracts still lists them all.
+function CT.Lines(compact)
     local lines = {}
+    local fulfilled = 0
     for _, c in ipairs(Sorted()) do
-        if c.state ~= 0 then
+        if compact and c.state == 2 then
+            fulfilled = fulfilled + 1
+        elseif c.state ~= 0 then
             local mark = c.state == 2 and "|cff80d6a0" or "|cffe6e1d3"
-            local right = c.state == 2 and "|cff80d6a0done|r" or (c.kind == 1 and (c.progress .. " / " .. c.required) or "taken")
+            local right = c.state == 2 and ("|cff80d6a0" .. L["done"] .. "|r") or (c.kind == 1 and (c.progress .. " / " .. c.required) or L["in progress"])
             if CT.IsRunning(c) then
                 local tc = CT.TimeColor(c)
                 right = right .. string.format("  |cff%02x%02x%02x%s|r", tc[1] * 255, tc[2] * 255, tc[3] * 255, CT.FormatTime(CT.TimeLeft(c)))
@@ -1026,6 +1059,9 @@ function CT.Lines()
             if c.state == 1 and CT.Outgrown(c) then right = T("|cffe23b3bpast level {levelMax}|r", { levelMax = c.levelMax }) end
             table.insert(lines, { mark .. CT.Describe(c) .. "|r", 1, 1, 1, "|cffffd100+" .. c.bonus .. "%|r  " .. right })
         end
+    end
+    if fulfilled > 0 then
+        table.insert(lines, { L["Contracts done this run"], 0.5, 0.84, 0.63, "|cff80d6a0" .. fulfilled .. "|r" })
     end
     if #lines == 0 then
         table.insert(lines, { L["None yet. Talk to a Spirit Healer at any graveyard to take one."], 0.6, 0.6, 0.6 })

@@ -244,17 +244,25 @@ local function GetUpgradeTarget(perkSpellId)
   local quality = data.quality or 0
   if quality >= 2 then return nil end -- Rare is the top of a stat echo
 
+  -- Mirrors PerksHandler::GetOrbUpgradeTarget: this class's copy first (a group can hold one copy
+  -- per class), else any next-quality copy - class is no limit on an upgrade (a Pack Bond held
+  -- from before its class list was narrowed still upgrades). Disabled copies never count.
   local playerClassMask = 2 ^ ((select(3, UnitClass("player")) or 1) - 1)
-  local level = UnitLevel("player") or 1
+  local anyId, anyData = nil, nil
   for spellId, other in pairs(db) do
-    if other.groupId == data.groupId and (other.quality or 0) == quality + 1 then
-      local mask = other.classMask or 0
-      if bit.band(mask, playerClassMask) ~= 0 and level >= (other.minLevel or 1) then
-        return spellId, other
+    if other.groupId == data.groupId and (other.quality or 0) == quality + 1 and not other.disabled then
+      if bit.band(other.classMask or 0, playerClassMask) ~= 0 then
+        anyId, anyData = spellId, other
+        break
       end
+      -- pairs() order is random, the server walks ids in load order: keep the lowest id.
+      if not anyId or spellId < anyId then anyId, anyData = spellId, other end
     end
   end
-  return nil
+  -- The server refuses an out-of-level target, so the button hides rather than offering a click
+  -- that silently does nothing.
+  if anyData and (UnitLevel("player") or 1) < (anyData.minLevel or 1) then return nil end
+  return anyId, anyData
 end
 
 --- Stacks of @p spellId the character holds this run, and whether it is a locked (permanent) one.
@@ -539,7 +547,10 @@ local function RefreshUpgradeButton(f, perkSpellId)
   local reason = nil
   if (charges or 0) < cost then
     reason = T("You need {cost} Orbs of Lost Memories.", { cost = cost })
-  elseif targetLocked or (target.maxStack and target.maxStack > 0 and held >= target.maxStack) then
+  elseif targetLocked then
+    -- Permanent echoes are capped by their slots, so the server refuses an upgrade into one.
+    reason = L["That version is one of your permanent Echoes. An upgrade cannot add a stack to it."]
+  elseif target.maxStack and target.maxStack > 0 and held >= target.maxStack then
     reason = L["That version is already at its maximum stacks."]
   end
   f.upgrade.reason = reason
@@ -909,6 +920,8 @@ local function CreateAlert(anchor)
   f:SetFrameLevel(30)
   f:EnableMouse(true)
   f:Hide()
+  -- one bubble on screen at a time: the armed orb goes first
+  ProjectEbonhold.GuidedTour.Bubbles.Add(f, 1)
 
   local text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLeft")
   text:SetJustifyV("TOP")
@@ -920,7 +933,7 @@ local function CreateAlert(anchor)
   -- guided tour: by the time this alert is up the orb is already armed, so advice on WHEN to
   -- spend arrives too late and only pushes the box down over the grid.
   text:SetText(
-    L["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several to forget them together, one Orb each.\n\nEach draws a new Echo choice. You can |cffFFD100banish|r or |cffFFD100freeze|r its cards; your |cffFF8080reroll|r does not apply, |cffFFD100another Orb|r redraws them."])
+    L["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several, one Orb each. Each gives a new Echo choice."])
 
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 6, 6)

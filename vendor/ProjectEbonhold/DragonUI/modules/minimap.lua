@@ -1825,6 +1825,8 @@ local BLIZZARD_MINIMAP_BUTTONS = {
     ['DragonUI_MinimapSettingsButton'] = true,
     -- Our Raid Finder queue eye (raid_finder.lua): collected, it vanished into the drawer (bug 4521).
     ['ProjectEbonholdRaidFinderStatus'] = true,
+    -- The loot cards' bag (callboard/cache_cards.lua): collected, it vanished when the cards were closed (2026-11-29).
+    ['EbonholdLootCardsBag'] = true,
 }
 
 local function GetAllMinimapButtons()

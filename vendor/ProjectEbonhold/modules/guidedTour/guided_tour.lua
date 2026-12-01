@@ -94,6 +94,8 @@ function Tour:EnsureFrames()
     close:SetScript("OnClick", function() self:Stop(true) end)
 
     self.box = box
+    -- one bubble on screen at a time: the box and its highlight wait together
+    GuidedTour.Bubbles.Add(box, 10, { companions = { hl } })
 end
 
 function Tour:GetSteps()
@@ -228,54 +230,107 @@ function GuidedTour.AnyActive()
     return false
 end
 
--- -- Bubbles of the bottom bar ---------------------------------------------------
--- 220 wide on buttons 24 apart: any two of them overlap. Only the first one wanted (lowest
--- rank) is on screen, and none while an echo choice is up (the talent bubble covered its
--- button). Their owners keep calling Show and Hide as if alone: a bubble that waits is
--- parked under a hidden frame, so it still says IsShown and comes back by itself.
-local barAlerts = {}
-local barAlertBlocker
-local barAlertHold = CreateFrame("Frame")
-barAlertHold:Hide()
+-- -- One bubble on screen at a time ---------------------------------------------
+-- Every GlowBox of the add-on registers here: the tours' boxes (with their gold highlight),
+-- the bubbles of the bottom bar, the journal's and the orb's helpers, the Torment unlock, the
+-- Prestige callout. Only the wanted bubble with the LOWEST rank is on screen (with the other
+-- members of its group, laid out not to overlap). Their owners keep calling Show and Hide as
+-- if alone: a bubble that waits is parked under a hidden frame, so it still says IsShown and
+-- comes back by itself when the one in front closes.
+--   rank 1-9    helpers of an action the player just started (orb armed, lock, wishlist)
+--   rank 10     tours (one at a time already, see MaybeStart)
+--   rank 15-19  hints on a window that is open (echo family)
+--   rank 20-29  bubbles of the bar: Echo 21, Talents 22, Skill Tree 23, Dungeons 24
+--   rank 30+    notices (Torment unlocked, Prestige ready)
+-- blockable: not shown at all while the echo choice is up (the talent bubble covered its
+-- button), nor parked: it simply waits.
+local bubbles = {}
+local bubbleSeq = 0
+local blocker
+local hold = CreateFrame("Frame")
+hold:Hide()
+local hookedHomes = {}
+local arbitrating, again
 
-local function ArbitrateBarAlerts()
-    local active
-    if not (barAlertBlocker and barAlertBlocker:IsShown()) then
-        for _, a in ipairs(barAlerts) do
-            if a.frame:IsShown() then
-                active = a.frame
-                break
+-- shown by its owner AND its window open (a bubble parented to a closed window is not on
+-- screen and must not hold the place)
+local function Raised(b)
+    if not b.frame:IsShown() then return false end
+    return b.home == UIParent or b.home:IsVisible()
+end
+
+local function Wanted(b)
+    return Raised(b) and not (b.blockable and blocker and blocker:IsShown())
+end
+
+local function Arbitrate()
+    if arbitrating then again = true return end
+    arbitrating = true
+    repeat
+        again = false
+        local winner
+        for _, b in ipairs(bubbles) do
+            if Wanted(b) then winner = b break end
+        end
+        for _, b in ipairs(bubbles) do
+            local onScreen = winner and (b == winner or (winner.group and b.group == winner.group))
+            local park = Raised(b) and not onScreen
+            for _, f in ipairs(b.frames) do
+                local parent = park and hold or b.home
+                if f:GetParent() ~= parent then
+                    if park then
+                        f._homeStrata, f._homeLevel = f:GetFrameStrata(), f:GetFrameLevel()
+                    end
+                    f:SetParent(parent)
+                    if f._homeStrata then
+                        f:SetFrameStrata(f._homeStrata)
+                        f:SetFrameLevel(f._homeLevel)
+                    end
+                end
             end
         end
+    until not again
+    arbitrating = false
+end
+
+GuidedTour.Bubbles = {}
+
+-- opts: group (bubbles of one group show together), blockable, companions (frames parked with it)
+function GuidedTour.Bubbles.Add(frame, rank, opts)
+    opts = opts or {}
+    bubbleSeq = bubbleSeq + 1
+    local home = frame:GetParent() or UIParent
+    local b = { frame = frame, rank = rank, seq = bubbleSeq, home = home,
+        group = opts.group, blockable = opts.blockable, frames = { frame } }
+    for _, c in ipairs(opts.companions or {}) do table.insert(b.frames, c) end
+    table.insert(bubbles, b)
+    table.sort(bubbles, function(x, y)
+        if x.rank ~= y.rank then return x.rank < y.rank end
+        return x.seq < y.seq
+    end)
+    hooksecurefunc(frame, "Show", Arbitrate)
+    hooksecurefunc(frame, "Hide", Arbitrate)
+    if home ~= UIParent and not hookedHomes[home] then
+        hookedHomes[home] = true
+        home:HookScript("OnShow", Arbitrate)
+        home:HookScript("OnHide", Arbitrate)
     end
-    for _, a in ipairs(barAlerts) do
-        local parent = (a.frame == active) and UIParent or barAlertHold
-        if a.frame:GetParent() ~= parent then
-            a.frame:SetParent(parent)
-            a.frame:SetFrameStrata(a.strata)
-            a.frame:SetFrameLevel(a.level)
-        end
-    end
+    Arbitrate()
 end
 
 GuidedTour.BarAlerts = {}
 
 -- rank: 1 goes first. Echo 1, Talents 2, Skill Tree 3, Dungeons 4.
 function GuidedTour.BarAlerts.Add(frame, rank)
-    table.insert(barAlerts, { frame = frame, rank = rank,
-        strata = frame:GetFrameStrata(), level = frame:GetFrameLevel() })
-    table.sort(barAlerts, function(a, b) return a.rank < b.rank end)
-    hooksecurefunc(frame, "Show", ArbitrateBarAlerts)
-    hooksecurefunc(frame, "Hide", ArbitrateBarAlerts)
-    ArbitrateBarAlerts()
+    GuidedTour.Bubbles.Add(frame, 20 + rank, { blockable = true })
 end
 
 -- The echo choice. Its frame is created at PLAYER_ENTERING_WORLD.
 function GuidedTour.BarAlerts.SetBlocker(frame)
-    barAlertBlocker = frame
-    hooksecurefunc(frame, "Show", ArbitrateBarAlerts)
-    hooksecurefunc(frame, "Hide", ArbitrateBarAlerts)
-    ArbitrateBarAlerts()
+    blocker = frame
+    hooksecurefunc(frame, "Show", Arbitrate)
+    hooksecurefunc(frame, "Hide", Arbitrate)
+    Arbitrate()
 end
 
 -- fn(tour) runs each time a tour that was on screen closes (finished, X, or paused)

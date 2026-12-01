@@ -94,6 +94,7 @@ modules\characterFrame\character_stat_conversions.lua
 modules\versatility\versatility_tooltip.lua
 modules\versatility\versatility_paperdoll.lua
 modules\versatility\mastery_paperdoll.lua
+modules\versatility\spellpen_paperdoll.lua
 
 # Fenetre des metiers : agrandie (liste a gauche, details a droite) + barre de
 # recherche toujours visible. Se branche sur le chargement de Blizzard_TradeSkillUI.
@@ -116,6 +117,8 @@ modules\callboard\CallboardWaystones.lua
 modules\callboard\callboard_ui.lua
 modules\callboard\callboard_startzone.lua
 modules\callboard\callboard_renewal.lua
+# Gear caches open on three cards, keep one (CallboardMgr::OpenCacheItem); /cache shows a pending choice again
+modules\callboard\cache_cards.lua
 
 modules\trials\trials_service.lua
 modules\trials\trials_ui.lua
@@ -274,6 +277,8 @@ modules\collections\core\opener.lua
 # frame creation, nothing here depends on their exact load position).
 modules\skillTree\skillTree.lua
 modules\skillTree\skillTree_classes.lua
+# Rebuild button: the tree saved before the last Prestige, bought back as the ashes return.
+modules\skillTree\skillTree_rebuild.lua
 modules\contracts\content_icons.lua
 modules\reaper\reaper.lua
 modules\contracts\contracts.lua

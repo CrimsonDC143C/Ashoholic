@@ -30,7 +30,7 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 --   CS.REQUEST_LFG_TORMENT_SET  (1251) "<tier>" -> SS.SEND_LFG_TORMENT_RESULT (1251) "OK,<tier>" / "FAIL,<reason>"
 --   CS.REQUEST_LFG_MODE_SET     (1253) "<mode>" -> SS.SEND_LFG_TORMENT_DATA (1250); a refusal comes as RESULT "FAIL,<reason>"
 --   SS.SEND_LFG_QUEUE_STATE (1252) "<players>|<secondsLeft>|<min>|<max>|<proposed>|<tier>|<mode>" every queue tick
---   SS.SEND_LFG_TIER_COUNTS (1268) "<waiting at tier 1>|...|<tier 11>" (Group mode) after every DATA and every queue tick
+--   SS.SEND_LFG_TIER_COUNTS (1268) "<waiting at tier 1>|...|<tier 31>" (Group mode) after every DATA and every queue tick
 -- ==============================================================================
 local DF = {}
 ProjectEbonhold = ProjectEbonhold or {}
@@ -51,7 +51,7 @@ local state = {
   known = false,          -- SEND_LFG_TORMENT_DATA received this UI session
   selected = 1,           -- tier the server holds for the next run (1 = Normal)
   maxQueueable = 1,       -- highest tier the server lets this character queue at
-  maxTier = 11,           -- highest tier the finder queues (Torment X)
+  maxTier = 31,           -- highest tier the finder queues (Torment XXX, LFGMgr::MAX_FINDER_TIER)
   firstRunDone = false,   -- the first (10x) run of the day was already claimed today
   weeklyCacheDone = false, -- the cache (and its emblems) of the week was already claimed
   weeklyResetIn = 0,      -- seconds to the weekly reset, as the server counted them...
@@ -102,7 +102,7 @@ local function RunTier()
   return state.selected
 end
 
--- Orbs of Lost Memories per finished run, by tier (1 = Normal .. 11 = Torment X). Static on
+-- Orbs of Lost Memories per finished run, by tier (1 = Normal .. 11 = Torment X, the same above). Static on
 -- purpose: display data only. The server pays round(3 x 1.3 ^ Torment) - compounding, see
 -- OrbsHandler::DungeonOrbsFor - and ten times that for the first run of the day; retune the
 -- two together.
@@ -229,7 +229,7 @@ end
 -- The stock random-dungeon panel, in our words: the tier
 -- selector shared with the Torment frame (modules/torment/tier_selector.lua: tier name on
 -- the dialog banner between the spellbook page arrows, a ladder N / I..X of panel buttons;
--- the finder stops at Torment X), the creature modifiers of the tier as character-sheet
+-- the finder goes up to Torment XXX, the rungs above X behind the XI+ skull), the creature modifiers of the tier as character-sheet
 -- rows - here the DUNGEON figures, since that is what the run meets - and the orbs as
 -- random-dungeon reward rows. The tier data is the table hardmode.lua exports
 -- (ProjectEbonhold.TormentTierData).
@@ -250,13 +250,14 @@ end
 
 local function MaxTier()
   local data = ProjectEbonhold.TormentTierData
-  return math.min(state.maxTier, LADDER_TOP, data and #data or LADDER_TOP)
+  return math.min(state.maxTier, data and #data or state.maxTier)
 end
 
 --- White for Normal, then a ramp to deep red: the same language as the Torment frame.
 local function TierColor(tier)
   if tier <= 1 then return 1, 1, 1 end
-  local progress = (tier - 1) / (MaxTier() - 1)
+  -- The ramp tops out at Torment X, as on the Torment frame: the rungs above stay deep red.
+  local progress = (math.min(tier, LADDER_TOP) - 1) / (LADDER_TOP - 1)
   return 1.0, 1.0 - progress * 0.8, 1.0 - progress * 0.8
 end
 
@@ -301,17 +302,39 @@ local function LockReason(tier)
   return L["Locked"]
 end
 
+-- Each wheel step used to send its own request: a fast scroll sent a burst of self-whispers
+-- and the client was disconnected (owner, 2026-11-29). Now the bar follows the wheel at once,
+-- and only the tier it stops on is sent, after SEND_DELAY seconds without input.
+local SEND_DELAY  = 0.4
+local sendGen     = 0       -- bumped on every pick; a timer only sends if it is still the last one
+local sendPending = false   -- a pick waits to be sent: server pushes leave viewTier alone meanwhile
+
+local function SendViewedTier(gen)
+  if gen ~= sendGen then return end
+  sendPending = false
+  local tier = viewTier
+  if IsLocked(tier) or tier == state.selected then return end
+  if IsQueueBusy() then
+    UIErrorsFrame:AddMessage(L["Leave the queue before changing the difficulty."], 1.0, 0.1, 0.1, 1.0)
+    viewTier = state.selected
+    DF.RefreshSelector()
+    return
+  end
+  Send(CS.REQUEST_LFG_TORMENT_SET, tostring(tier))
+end
+
 --- Ask the server for @p tier when it is open; a locked tier is only looked at.
 local function Select(tier)
   tier = math.max(1, math.min(MaxTier(), tier))
   viewTier = tier
-  if not IsLocked(tier) and tier ~= state.selected then
-    if IsQueueBusy() then
-      UIErrorsFrame:AddMessage(L["Leave the queue before changing the difficulty."], 1.0, 0.1, 0.1, 1.0)
-      viewTier = state.selected
-    else
-      Send(CS.REQUEST_LFG_TORMENT_SET, tostring(tier))
-    end
+  if IsQueueBusy() and not IsLocked(tier) and tier ~= state.selected then
+    UIErrorsFrame:AddMessage(L["Leave the queue before changing the difficulty."], 1.0, 0.1, 0.1, 1.0)
+    viewTier = state.selected
+  else
+    sendGen = sendGen + 1
+    sendPending = true
+    local gen = sendGen
+    C_Timer.After(SEND_DELAY, function() SendViewedTier(gen) end)
   end
   DF.RefreshSelector()
 end
@@ -370,7 +393,7 @@ local function CreateTormentSelector()
   panel.selector = TS.Create(panel, {
     width      = PANEL_W,
     rungs      = LADDER_TOP,
-    cosmetic   = false,
+    cosmetic   = MaxTier() > LADDER_TOP,   -- Torment XI-XXX behind the XI+ skull (owner, 2026-11-28)
     GetMax     = MaxTier,
     GetName    = function(tier)
       local name = TierName(tier)
@@ -415,7 +438,10 @@ local function CreateTormentSelector()
   panel.waiting = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   panel.waiting:SetPoint("TOP", panel.selector.banner, "BOTTOM", 0, -4)
   panel.selector.ladder:ClearAllPoints()
-  panel.selector.ladder:SetPoint("TOP", body, "TOP", 0, y + 20)   -- 20 px above the body, more air before the sections
+  -- 6 px above the body: the bar sits well under "No one waiting" (owner, twice on 2026-11-26), the
+  -- box tucked between its labels and the sections. The body grows upward (bottom-anchored, height
+  -- = -y), so the room comes from that gap, never from a taller body.
+  panel.selector.ladder:SetPoint("TOP", body, "TOP", 0, y + 6)
   y = y - TS.RUNG_HEIGHT - 14
 
   -- "Fill empty spots": one box in the air between the ladder and the sections, so the frame
@@ -423,8 +449,8 @@ local function CreateTormentSelector()
   -- ticked = other players fill the run up to 5 (Group). The client's own check button.
   local fill = CreateFrame("CheckButton", "ProjectEbonholdLFDFillCheck", body, "UICheckButtonTemplate")
   fill:SetSize(24, 24)
-  -- On the left edge of the section titles, between the ladder (ends at -2) and the first header.
-  fill:SetPoint("LEFT", body, "TOPLEFT", 0, -23)
+  -- On the left edge of the section titles, between the bar's labels (end at -33) and the first header (-59).
+  fill:SetPoint("LEFT", body, "TOPLEFT", 0, -45)
   fill.label = _G[fill:GetName() .. "Text"]
   fill.label:SetFontObject("GameFontNormal")
   fill.label:SetText(L["Fill empty spots"])
@@ -888,7 +914,7 @@ if ProjectEbonhold.onEventReceived and SS then
     state.weeklyResetIn = tonumber(weeklyIn) or 0
     state.weeklyReceivedAt = GetTime()
     state.known = true
-    viewTier = state.selected
+    if not sendPending then viewTier = state.selected end
     RefreshSelector()
   end)
 
@@ -903,7 +929,7 @@ if ProjectEbonhold.onEventReceived and SS then
     else
       DEFAULT_CHAT_FRAME:AddMessage(T("|cffFF0000[Dungeon Finder]|r {payload}", { payload = tostring(payload) }))
     end
-    viewTier = state.selected
+    if not sendPending then viewTier = state.selected end
     RefreshSelector()
   end)
 

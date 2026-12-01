@@ -322,6 +322,9 @@ local SYSTEMS = {
     -- position (player_run_ui.lua, ProjectEbonholdDB.playerRunUIPosition); Edit Mode leaves it alone.
     { key = "ProjectEbonholdEmpowermentFrame", label = L["Echoes"],        unmanaged = true },
     { key = "ProjectEbonholdTrialHUD",         label = L["Trial Tracker"], unmanaged = true },
+    -- the loot toast of an affix not learned yet (affix_toast.xml): the toasts are children of
+    -- this anchor and stack from it; hidden, no toast is queued at all
+    { key = "EbonholdAffixToastAnchor",        label = L["Affix Toasts"], always = true, unmanaged = true },
     -- the echo choice (perks.lua, created at PLAYER_ENTERING_WORLD); its buttons hang
     -- under it. Scaled by its own option (perkUIScale, capped at 100%), not here.
     -- no Hide: hidden, the echoes could no longer be chosen

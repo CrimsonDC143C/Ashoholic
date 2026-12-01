@@ -16,6 +16,8 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 --     title, quest text, then Objectives / Rewards and the red action button;
 --   * one character-sheet tab per category under the window; "Claim All" and "Close" in
 --     the bottom bar.
+-- A second, compact window (2026-11-28) takes its place when the player picks it with the button
+-- left of the close cross; see "compact view" below.
 -- A card done for its period, or a one-shot already completed, is not shown (his rule of
 -- 2026-09-14). Everything shown comes from ProjectEbonhold.Callboard (the last server
 -- payload); clicks only send requests, the server answers with a fresh board.
@@ -275,6 +277,8 @@ end
 -- ------------------------------------------------------------- helpers ----
 
 local mainFrame
+local compactFrame            -- the compact window (built on first use, see "compact view" below)
+local switchingMode = false   -- set while one window hides for the other: the hidden gossip stays open
 local isInBoardGossip = false
 local selectedCategory = Callboard.CATEGORY.OPEN_WORLD   -- the first tab
 local selectedQuest = {}      -- category -> questId shown in the panel
@@ -439,6 +443,56 @@ local function CloseBoard()
     if mainFrame then
         mainFrame:Hide()
     end
+    if compactFrame then
+        compactFrame:Hide()
+    end
+end
+
+-- Either window closing ends the hidden gossip session, except while one swaps for the other.
+local function OnBoardHide()
+    if switchingMode then return end
+    if isInBoardGossip then
+        isInBoardGossip = false
+        ResetGossipFrame()
+        if GossipFrameCloseButton then
+            GossipFrameCloseButton:Click()
+        end
+    end
+end
+
+-- The view the player picked last (the button left of the close cross), kept across sessions.
+local function IsCompact()
+    return ProjectEbonholdDB ~= nil and ProjectEbonholdDB.callboardCompact == true
+end
+
+local function IsBoardShown()
+    return (mainFrame and mainFrame:IsShown()) or (compactFrame and compactFrame:IsShown()) or false
+end
+
+-- The full / compact switch, left of a window's close cross: the skill tree's maximize button art.
+local function CreateViewButton(frame, closeBtn, toCompact)
+    local btn = CreateFrame("Button", nil, frame)
+    btn:SetWidth(32)
+    btn:SetHeight(32)
+    btn:SetHitRectInsets(5, 5, 5, 5)
+    btn:SetPoint("RIGHT", closeBtn, "LEFT", 8, 0)
+    btn:SetFrameLevel(closeBtn:GetFrameLevel())
+    local art = toCompact and "Interface\\Buttons\\UI-Panel-SmallerButton-" or "Interface\\Buttons\\UI-Panel-BiggerButton-"
+    btn:SetNormalTexture(art .. "Up")
+    btn:SetPushedTexture(art .. "Down")
+    btn:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+    btn:SetScript("OnClick", function()
+        PlaySound("igMainMenuOptionCheckBoxOn")
+        GameTooltip:Hide()
+        UI.SetCompact(toCompact)
+    end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(toCompact and L["Compact view"] or L["Full view"])
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return btn
 end
 
 -- A card done for its period, or a one-shot already completed, leaves the board.
@@ -642,22 +696,20 @@ local function RowSubText(q)
     return count .. (q.accountWide and L["  -  account"] or "")
 end
 
-local function RefreshRow(row, q)
-    row.quest = q
-    SetRoundIcon(row.icon, ArtOf(q).icon)
-    -- ! to take (blue = daily), ? in progress, green check ready to claim
-    local badge = row.badge
+-- ! to take (blue = daily), ? in progress, green check ready to claim; `size` = the ! icon's side
+local function SetStateBadge(badge, q, size)
+    size = size or 16
     badge:SetDesaturated(false)
     if q.state == Callboard.STATE.COMPLETE then
         badge:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Criteria-Check")
         badge:SetTexCoord(0, 0.5625, 0, 1)
-        badge:SetWidth(18)
-        badge:SetHeight(16)
+        badge:SetWidth(size * 18 / 16)
+        badge:SetHeight(size)
     else
         local daily = q.cadence == Callboard.CADENCE.DAILY
         badge:SetTexCoord(0, 1, 0, 1)
-        badge:SetWidth(16)
-        badge:SetHeight(16)
+        badge:SetWidth(size)
+        badge:SetHeight(size)
         if q.state == Callboard.STATE.ACCEPTED then
             badge:SetTexture(daily and "Interface\\GossipFrame\\DailyActiveQuestIcon" or "Interface\\GossipFrame\\ActiveQuestIcon")
             badge:SetDesaturated(true)
@@ -665,6 +717,12 @@ local function RefreshRow(row, q)
             badge:SetTexture(daily and "Interface\\GossipFrame\\DailyQuestIcon" or "Interface\\GossipFrame\\AvailableQuestIcon")
         end
     end
+end
+
+local function RefreshRow(row, q)
+    row.quest = q
+    SetRoundIcon(row.icon, ArtOf(q).icon)
+    SetStateBadge(row.badge, q)
     row.title:SetText(LevelTag(q) .. q.title)
     row.sub:SetText(RowSubText(q))
 end
@@ -1329,6 +1387,23 @@ local function CreatePanel()
     return panel
 end
 
+-- The Hero's Call Cache figures (the full view's bar, the compact view's counter).
+local function CacheTooltip(self)
+    local b = Callboard.board
+    if not b then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(L["Hero's Call Cache"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Every claimed contract fills this bar. When it is full you get a Hero's Call Cache: one piece for your class and spec, above the best item level you ever wore."], 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine(L["Highest item level reached"], tostring(b.highestIlvl), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Equipped item level"], tostring(b.equippedIlvl), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Contracts per cache"], tostring(b.cacheRequired), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Caches opened"], tostring(b.cachesOpened), 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["The higher the item level you have ever worn, the more contracts a cache asks for."], 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+end
+
 local function CreateMainFrame()
     if mainFrame then return mainFrame end
 
@@ -1359,6 +1434,7 @@ local function CreateMainFrame()
 
     local closeBtn = CreateFrame("Button", nil, mainFrame, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", mainFrame, "TOPRIGHT", 0, -8)
+    mainFrame.viewBtn = CreateViewButton(mainFrame, closeBtn, true)
 
     -- ---- the cache bar, in the middle of the band
     local bar = CreateFrame("StatusBar", nil, mainFrame)
@@ -1382,21 +1458,7 @@ local function CreateMainFrame()
     barText:SetPoint("CENTER", bar, "CENTER", 0, 0)
     bar.text = barText
     bar:EnableMouse(true)
-    bar:SetScript("OnEnter", function(self)
-        local b = Callboard.board
-        if not b then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine(L["Hero's Call Cache"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["Every claimed contract counts toward a cache. When the bar fills you receive a Hero's Call Cache: open it to take one piece of gear for your class and spec, above the item level you wear at that moment."], 1, 1, 1, true)
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine(L["Highest item level reached"], tostring(b.highestIlvl), 0.8, 0.8, 0.8, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L["Equipped item level"], tostring(b.equippedIlvl), 0.8, 0.8, 0.8, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L["Contracts per cache"], tostring(b.cacheRequired), 0.8, 0.8, 0.8, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L["Caches opened"], tostring(b.cachesOpened), 0.8, 0.8, 0.8, 1, 1, 1)
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L["The higher the item level you have ever worn, the more contracts a cache asks for."], 0.6, 0.6, 0.6, true)
-        GameTooltip:Show()
-    end)
+    bar:SetScript("OnEnter", CacheTooltip)
     bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
     mainFrame.cacheBar = bar
 
@@ -1473,15 +1535,7 @@ local function CreateMainFrame()
     end)
 
     tinsert(UISpecialFrames, FRAME_NAME)
-    mainFrame:SetScript("OnHide", function()
-        if isInBoardGossip then
-            isInBoardGossip = false
-            ResetGossipFrame()
-            if GossipFrameCloseButton then
-                GossipFrameCloseButton:Click()
-            end
-        end
-    end)
+    mainFrame:SetScript("OnHide", OnBoardHide)
 
     return mainFrame
 end
@@ -1559,18 +1613,10 @@ local GROUPS = {
     { cadence = 2, label = L["Once Per Account"] },
 }
 
--- Lays out the list; returns the quest the panel shows.
-local function RefreshList()
-    local list = VisibleQuests(selectedCategory)
-    local content = mainFrame.content
-    local y = 0
-    local nRows, nGroups = 0, 0
-    local wanted = selectedQuest[selectedCategory]
-    local shown, first
-
-    -- One header per group; the open-world dailies get one per zone instead (no zone of the
-    -- day since 08/10: every zone of the player's level is on the board), lowest level first,
-    -- each with its level range. Only the zone the player stands in is open (2026-11-05).
+-- The list's sections, for both views. One header per group; the open-world dailies get one per
+-- zone instead (no zone of the day since 08/10: every zone of the player's level is on the board),
+-- lowest level first, each with its level range. Only the zone the player stands in is open (2026-11-05).
+local function BuildSections(list)
     local sections = {}
     -- grouped on the camp's map id, not on a name parsed from the (translated) objectives
     local here, hereArea = GetRealZoneText(), HereArea()
@@ -1614,6 +1660,30 @@ local function RefreshList()
             table.insert(sections, { key = tostring(g.cadence), label = g.label, quests = mine, open = true })
         end
     end
+    return sections
+end
+
+-- The text of a list that shows no card (the same in both views); nil while it has cards.
+local function EmptyListText(list)
+    if #list > 0 then return nil end
+    local board = Callboard.board
+    if not board then return "" end     -- still loading: the header says so
+    local catName = CategoryOf(selectedCategory).name
+    if #(board.byCategory[selectedCategory] or {}) > 0 then
+        return T("Every {catName} contract is done for now.\nCome back after the reset.", { catName = catName })
+    end
+    return T("No {catName} contracts posted for your level right now.", { catName = catName })
+end
+
+-- Lays out the list; returns the quest the panel shows.
+local function RefreshList()
+    local list = VisibleQuests(selectedCategory)
+    local content = mainFrame.content
+    local y = 0
+    local nRows, nGroups = 0, 0
+    local wanted = selectedQuest[selectedCategory]
+    local shown, first
+    local sections = BuildSections(list)
 
     -- the panel keeps the selected card while it is on view, else the first card on view
     local wantedAnywhere, firstAnywhere
@@ -1660,16 +1730,9 @@ local function RefreshList()
     selectedQuest[selectedCategory] = shown and shown.questId or nil
     for i = 1, nRows do SetRowSelected(rows[i], shown ~= nil and rows[i].quest == shown) end
 
-    if #list == 0 then
-        local catName = CategoryOf(selectedCategory).name
-        local board = Callboard.board
-        if not board then
-            mainFrame.emptyText:SetText("")     -- still loading: the bar says so
-        elseif #(board.byCategory[selectedCategory] or {}) > 0 then
-            mainFrame.emptyText:SetText(T("Every {catName} contract is done for now.\nCome back after the reset.", { catName = catName }))
-        else
-            mainFrame.emptyText:SetText(T("No {catName} contracts posted for your level right now.", { catName = catName }))
-        end
+    local emptyText = EmptyListText(list)
+    if emptyText then
+        mainFrame.emptyText:SetText(emptyText)
         mainFrame.emptyText:Show()
     else
         mainFrame.emptyText:Hide()
@@ -1915,7 +1978,682 @@ StaticPopupDialogs["EBONHOLD_CALLBOARD_ABANDON"] = {
     hideOnEscape = 1,
 }
 
+-- ---------------------------------------------------------- compact view ----
+-- The board as a small window to keep open while playing (a player's suggestion, owner's go of
+-- 2026-11-28). No picture and no map: one card per contract - its name on up to two lines, its
+-- rewards next to it (hover = the amounts), the action button (accept / abandon / claim) and the
+-- waystone travel. Above the list: the cache counter, the resets, a thin bar of the weekly rail
+-- and one icon per category. Hovering a card says what the full view's panel says.
+-- The button left of the close cross swaps the views; the pick is ProjectEbonholdDB.callboardCompact,
+-- the window's place ProjectEbonholdDB.callboardCompactPos. Unlike the full view, another panel
+-- opening or an NPC's gossip does not close it. The Starting Zone tab stays in the full view.
+
+local COMPACT_NAME  = "EbonholdCallboardCompactFrame"
+local C_FRAME_W     = 420
+local C_PAD         = 18
+local C_WEEK_TOP    = 62
+local C_TABS_TOP    = 90
+local C_LIST_TOP    = 124
+local C_LIST_H      = 262
+local C_LIST_W      = C_FRAME_W - 2 * C_PAD - 26   -- room for the scroll bar
+local C_ROW_W       = C_LIST_W - 4
+local C_ROW_H       = 40
+local C_ROW_GAP     = 2
+local C_FRAME_H     = C_LIST_TOP + C_LIST_H + 46
+local C_BAR_W       = C_FRAME_W - 2 * C_PAD
+local C_TAB         = 26
+local C_BUTTON      = 22
+local C_CELL_W      = 52                             -- one reward: icon + short count, two per line
+local C_REWARD_W    = 2 * C_CELL_W
+local C_TITLE_X     = 40
+local C_TITLE_W     = C_ROW_W - C_TITLE_X - C_REWARD_W - (2 * C_BUTTON + 3 + 7) - 6
+local ICON_TRAVEL   = "Interface\\Icons\\Spell_Arcane_PortalDalaran"
+local ICON_CACHE    = "Interface\\Icons\\INV_Box_02"
+
+local cRows, cGroups, cTabs = {}, {}, {}
+
+-- A contract's rewards in the panel's order, gold last: { icon, short count, kind, amount }.
+local function RewardList(q)
+    local out = {}
+    local function add(icon, count, kind, amount)
+        table.insert(out, { icon = icon, count = count, kind = kind, amount = amount })
+    end
+    if q.ashes > 0 then add(ICON_ASH, ShortCount(q.ashes), "ash", q.ashes) end
+    if (q.shards or 0) > 0 then add(ICON_SHARD, ShortCount(q.shards), "shard", q.shards) end
+    if q.artisan > 0 then add(ICON_ARTISAN, ShortCount(q.artisan), "artisan", q.artisan) end
+    if (q.orbs or 0) > 0 then add(ICON_ORB, ShortCount(q.orbs), "orb", q.orbs) end
+    if q.xp > 0 then add(ICON_XP, ShortCount(q.xp), "xp", q.xp) end
+    if (q.item or 0) > 0 then
+        add(GetItemIcon(q.item) or "Interface\\Icons\\INV_Misc_QuestionMark",
+            (q.itemCount or 1) > 1 and tostring(q.itemCount) or "", "item", q.item)
+    end
+    if q.copper >= 10000 then
+        add("Interface\\MoneyFrame\\UI-GoldIcon", ShortCount(math.floor(q.copper / 10000)), "money", q.copper)
+    elseif q.copper >= 100 then
+        add("Interface\\MoneyFrame\\UI-SilverIcon", tostring(math.floor(q.copper / 100)), "money", q.copper)
+    elseif q.copper > 0 then
+        add("Interface\\MoneyFrame\\UI-CopperIcon", tostring(q.copper), "money", q.copper)
+    end
+    return out
+end
+
+-- One reward line of a tooltip: "[icon] 21,800 Soul Ashes", the gold as coins, the item as its link.
+local function AddRewardLine(r, q)
+    if r.kind == "money" then
+        GameTooltip:AddLine(GetCoinTextureString(r.amount), 1, 1, 1)
+    elseif r.kind == "item" then
+        local name, link = GetItemInfo(r.amount)
+        local count = (q.itemCount or 1) > 1 and (" x" .. q.itemCount) or ""
+        GameTooltip:AddLine("|T" .. r.icon .. ":14:14|t " .. (link or name or "?") .. count, 1, 1, 1)
+    else
+        GameTooltip:AddLine("|T" .. r.icon .. ":14:14|t " .. FormatThousands(r.amount) .. " " .. REWARD_HELP[r.kind][1], 1, 1, 1)
+    end
+end
+
+-- Hovering a card: what the full view's panel shows - title, counter, text, objectives, rewards.
+local function CompactRowTooltip(row)
+    local q = row.quest
+    if not q then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(LevelTag(q) .. q.title, 1, 0.82, 0, true)
+    GameTooltip:AddLine(RowSubText(q), 0.8, 0.8, 0.8)
+    if q.description ~= nil and q.description ~= "" then
+        GameTooltip:AddLine(q.description, 1, 1, 1, true)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Objectives"], 1, 0.82, 0)
+    local lines = (q.state ~= Callboard.STATE.AVAILABLE) and LogObjectives(q.questId) or nil
+    if lines and #lines > 0 then
+        for i = 1, #lines do
+            local c = lines[i].done and 0.62 or 1
+            GameTooltip:AddLine("- " .. lines[i].text, c, c, c, true)
+        end
+    else
+        GameTooltip:AddLine("- " .. (q.objectives ~= "" and q.objectives or q.title), 1, 1, 1, true)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Rewards"], 1, 0.82, 0)
+    local rewards = RewardList(q)
+    for _, r in ipairs(rewards) do AddRewardLine(r, q) end
+    if #rewards == 0 then
+        GameTooltip:AddLine(q.paysNothing and OutleveledText(q) or L["|cff888888No reward|r"])
+    end
+    if q.paysNothing then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(T("|cffff4040You are above level {outleveledAbove}, the top of this contract: claiming it pays nothing.|r", { outleveledAbove = string.format("%d", q.outleveledAbove) }), 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end
+
+local function CompactCellTooltip(self)
+    if not self.reward then return end
+    local r, q = self.reward, self.quest
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if r.kind == "item" then
+        GameTooltip:SetHyperlink("item:" .. r.amount)
+    elseif r.kind == "money" then
+        GameTooltip:AddLine(GetCoinTextureString(r.amount), 1, 1, 1)
+        GameTooltip:AddLine(L["Paid at the board when you claim the contract."], 0.6, 0.6, 0.6, true)
+    else
+        local h = REWARD_HELP[r.kind]
+        local help = ProjectEbonhold.CurrencyHelp or {}
+        local text = h[2] and help[h[2]] and help[h[2]].buys or h[3]
+        GameTooltip:AddLine(FormatThousands(r.amount) .. " " .. h[1], 1, 0.82, 0)
+        GameTooltip:AddLine(text, 1, 1, 1, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L["Paid at the board when you claim the contract."], 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:Show()
+end
+
+local function CompactButtonTooltip(self)
+    if not self.tip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(self.tip, 1, 0.82, 0)
+    if self.tip2 then GameTooltip:AddLine(self.tip2, self.tip2r or 1, self.tip2g or 1, self.tip2b or 1, true) end
+    GameTooltip:Show()
+end
+
+-- A square icon button: dark slot, thin gold edge, the button highlight.
+local function CreateCompactButton(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetWidth(size)
+    b:SetHeight(size)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetTexture(0, 0, 0, 0.6)
+    Outline(b, 0, 0.84, 0.67, 0.35, 0.7)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b.icon = icon
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("OnEnter", CompactButtonTooltip)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+local function CreateCompactRow(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetWidth(C_ROW_W)
+    row:SetHeight(C_ROW_H)
+    row:EnableMouse(true)
+    row.bg = NineSlice(row, "Interface\\AchievementFrame\\UI-Achievement-Category-Background", 256, 32, 2, 1, 165, 27, 9, "BACKGROUND")
+    for _, t in ipairs(row.bg) do t:SetVertexColor(0.8, 0.8, 0.8) end
+    local glow = row:CreateTexture(nil, "BORDER")
+    glow:SetPoint("TOPLEFT", 4, -4)
+    glow:SetPoint("BOTTOMRIGHT", -4, 4)
+    glow:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
+    glow:SetBlendMode("ADD")
+    glow:SetVertexColor(1, 0.75, 0.2)
+    glow:SetAlpha(0.5)
+    glow:Hide()
+
+    local icon = row:CreateTexture(nil, "BORDER")
+    icon:SetWidth(24)
+    icon:SetHeight(24)
+    icon:SetPoint("LEFT", row, "LEFT", 9, 0)
+    row.icon = icon
+    local ring = row:CreateTexture(nil, "ARTWORK")
+    ring:SetWidth(32)
+    ring:SetHeight(32)
+    ring:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    ring:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-REWARDRING")
+    ring:SetTexCoord(0, 40 / 64, 0, 40 / 64)
+    local badge = row:CreateTexture(nil, "OVERLAY")
+    badge:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", -5, -2)
+    row.badge = badge
+
+    -- the name on two lines at most: a fixed box, the client cuts what does not fit
+    local title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    title:SetPoint("LEFT", row, "LEFT", C_TITLE_X, 0)
+    title:SetWidth(C_TITLE_W)
+    title:SetHeight(30)
+    title:SetJustifyH("LEFT")
+    title:SetJustifyV("MIDDLE")
+    row.title = title
+
+    row.cells = {}
+    for i = 1, 4 do
+        local cell = CreateFrame("Frame", nil, row)
+        cell:SetWidth(C_CELL_W)
+        cell:SetHeight(15)
+        cell:SetPoint("TOPLEFT", row, "TOPLEFT", C_TITLE_X + C_TITLE_W + 4 + ((i - 1) % 2) * C_CELL_W,
+            i <= 2 and -5 or -21)
+        cell:EnableMouse(true)
+        local ic = cell:CreateTexture(nil, "ARTWORK")
+        ic:SetWidth(14)
+        ic:SetHeight(14)
+        ic:SetPoint("LEFT", cell, "LEFT", 0, 0)
+        cell.icon = ic
+        local count = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        count:SetPoint("LEFT", ic, "RIGHT", 2, 0)
+        count:SetJustifyH("LEFT")
+        cell.count = count
+        cell:SetScript("OnEnter", CompactCellTooltip)
+        cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        cell:Hide()
+        row.cells[i] = cell
+    end
+
+    local action = CreateCompactButton(row, C_BUTTON)
+    action:SetPoint("RIGHT", row, "RIGHT", -7, 0)
+    row.action = action
+    local travel = CreateCompactButton(row, C_BUTTON)
+    travel:SetPoint("RIGHT", action, "LEFT", -3, 0)
+    travel.icon:SetTexture(ICON_TRAVEL)
+    travel.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.travel = travel
+
+    row:SetScript("OnEnter", function(self) glow:Show(); CompactRowTooltip(self) end)
+    row:SetScript("OnLeave", function() glow:Hide(); GameTooltip:Hide() end)
+    row:Hide()
+    return row
+end
+
+local function AskPay(q, cost)
+    StaticPopupDialogs["EBONHOLD_CALLBOARD_PAY"].text = T("Pay {cost} to the Call Board for \"{title}\"?\n\nYou have {money}. The gold is not given back.",
+        { cost = cost, title = q.title, money = GetCoinTextureString(GetMoney()) })
+    local popup = StaticPopup_Show("EBONHOLD_CALLBOARD_PAY")
+    if popup then popup.data = q.questId end
+end
+
+local function RefreshCompactRow(row, q)
+    row.quest = q
+    SetRoundIcon(row.icon, ArtOf(q).icon)
+    SetStateBadge(row.badge, q, 14)
+    -- the name alone: the level window is in the tooltip (and on the zone headers of Open World)
+    row.title:SetText(q.title)
+    if q.state == Callboard.STATE.COMPLETE then row.title:SetTextColor(0.12, 1, 0) else row.title:SetTextColor(1, 1, 1) end
+
+    local rewards = RewardList(q)
+    for i, cell in ipairs(row.cells) do
+        local r = rewards[i]
+        if r then
+            cell.reward, cell.quest = r, q
+            cell.icon:SetTexture(r.icon)
+            cell.count:SetText(r.count)
+            cell:Show()
+        else
+            cell.reward = nil
+            cell:Hide()
+        end
+    end
+    if (q.item or 0) > 0 and not GetItemInfo(q.item) then
+        -- ask the client for the item so its icon and tooltip are known next refresh
+        GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+        GameTooltip:SetHyperlink("item:" .. q.item)
+        GameTooltip:Hide()
+    end
+
+    -- the panel's red button as one icon: ! accept, cross abandon, check claim (a paid claim asks first)
+    local action = row.action
+    local cost = (q.cost or 0) > 0 and CostText(q.cost) or nil
+    action.tip2 = nil
+    if q.state == Callboard.STATE.COMPLETE then
+        action.icon:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+        action.tip = cost and T("Pay {cost}", { cost = cost }) or L["Claim Reward"]
+        action:SetScript("OnClick", function()
+            if cost then AskPay(q, cost) else Callboard.Claim(q.questId) end
+        end)
+    elseif q.state == Callboard.STATE.ACCEPTED then
+        action.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+        action.tip = L["Abandon"]
+        action:SetScript("OnClick", function()
+            local popup = StaticPopup_Show("EBONHOLD_CALLBOARD_ABANDON", q.title)
+            if popup then popup.data = q.questId end
+        end)
+    else
+        action.icon:SetTexture(q.cadence == Callboard.CADENCE.DAILY and "Interface\\GossipFrame\\DailyQuestIcon" or "Interface\\GossipFrame\\AvailableQuestIcon")
+        action.tip = cost and T("Accept (costs {cost})", { cost = cost }) or ACCEPT
+        action:SetScript("OnClick", function() Callboard.Accept(q.questId) end)
+    end
+
+    local travel = row.travel
+    local waystone = Callboard.GetWaystone(q.questId)
+    if waystone then
+        travel.tip = T("Waystone: {name}", { name = L[waystone.name] })
+        travel.icon:SetDesaturated(not waystone.known)
+        if waystone.known then
+            travel.tip2, travel.tip2r, travel.tip2g, travel.tip2b = L["Travel to the waystone nearest to this contract."], 1, 1, 1
+            travel:Enable()
+            travel:SetScript("OnClick", function() Callboard.Travel(waystone.id) end)
+        else
+            travel.tip2, travel.tip2r, travel.tip2g, travel.tip2b = L["Undiscovered. Walk onto this waystone to discover it."], 1, 0.35, 0.35
+            travel:Disable()
+            travel:SetScript("OnClick", nil)
+        end
+        travel:Show()
+    else
+        travel:Hide()
+    end
+end
+
+-- The weekly rail as one thin bar: the green fill, a notch per step (gold once reached).
+local function WeekTooltip(self)
+    local week = compactFrame.week
+    if not week.steps then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(L["This Week"], 1, 0.82, 0)
+    local nextShown = false
+    for _, step in ipairs(week.steps) do
+        local names = {}
+        for _, entry in ipairs(step.entries) do table.insert(names, RailItemLink(entry)) end
+        local r, g, b = 0.5, 0.5, 0.5
+        if week.count >= step.count then
+            r, g, b = 0.12, 1, 0
+        elseif not nextShown then
+            r, g, b = 1, 1, 1
+            nextShown = true
+        end
+        local label = step.count == 1 and L["1 contract"] or T("{n} contracts", { n = step.count })
+        GameTooltip:AddDoubleLine(label, table.concat(names, " + "), r, g, b, 1, 1, 1)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Your contract count goes back to 0 at the weekly reset, and every weekly reward can be earned again."], 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+end
+
+local function CreateCompactTab(index, cat)
+    local t = CreateFrame("Button", nil, compactFrame)
+    t:SetWidth(C_TAB)
+    t:SetHeight(C_TAB)
+    local icon = t:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture(cat.icon)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t.icon = icon
+    t.edge = Outline(t, -1, 1, 0.82, 0, 1, "OVERLAY")
+    t:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local ready = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    ready:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", 2, -2)
+    ready:SetTextColor(0.12, 1, 0)
+    t.ready = ready
+    t:SetScript("OnClick", function()
+        PlaySound("igCharacterInfoTab")
+        selectedCategory = cat.id
+        UI.Refresh()
+    end)
+    t:SetScript("OnEnter", function(self)
+        local list = VisibleQuests(cat.id)
+        local n = 0
+        for _, q in ipairs(list) do if q.state == Callboard.STATE.COMPLETE then n = n + 1 end end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(cat.name, 1, 1, 1)
+        GameTooltip:AddLine(T("{list} contract{s} posted", { list = #list, s = (#list == 1 and "" or "s") }), 0.8, 0.8, 0.8)
+        if n > 0 then GameTooltip:AddLine(T("{ready} ready to claim", { ready = n }), 0.12, 1, 0) end
+        GameTooltip:Show()
+    end)
+    t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return t
+end
+
+local function SaveCompactPosition(f)
+    local point, _, relPoint, x, y = f:GetPoint(1)
+    ProjectEbonholdDB = ProjectEbonholdDB or {}
+    ProjectEbonholdDB.callboardCompactPos = { point, relPoint, x, y }
+end
+
+local function CreateCompactFrame()
+    if compactFrame then return compactFrame end
+
+    local f = CreateFrame("Frame", COMPACT_NAME, UIParent)
+    compactFrame = f
+    f:SetWidth(C_FRAME_W)
+    f:SetHeight(C_FRAME_H)
+    local pos = ProjectEbonholdDB and ProjectEbonholdDB.callboardCompactPos
+    if pos and pos[1] then
+        f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    else
+        f:SetPoint("LEFT", UIParent, "LEFT", 40, 60)
+    end
+    f:SetFrameStrata("MEDIUM")
+    f:SetToplevel(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SaveCompactPosition(self)
+    end)
+    f:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = { left = 11, right = 12, top = 12, bottom = 11 },
+    })
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", C_PAD, -17)
+    title:SetText(BOARD_GOSSIP_NAME)
+
+    local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    f.viewBtn = CreateViewButton(f, closeBtn, false)
+
+    -- ---- the cache counter (hover = the full view's cache figures), the resets on the right
+    local cache = CreateFrame("Frame", nil, f)
+    cache:SetWidth(120)
+    cache:SetHeight(20)
+    cache:SetPoint("TOPLEFT", f, "TOPLEFT", C_PAD, -36)
+    cache:EnableMouse(true)
+    cache:SetScript("OnEnter", CacheTooltip)
+    cache:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local cacheIcon = cache:CreateTexture(nil, "ARTWORK")
+    cacheIcon:SetWidth(18)
+    cacheIcon:SetHeight(18)
+    cacheIcon:SetPoint("LEFT", cache, "LEFT", 0, 0)
+    f.cacheIcon = cacheIcon
+    local cacheText = cache:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    cacheText:SetPoint("LEFT", cacheIcon, "RIGHT", 5, 0)
+    f.cacheText = cacheText
+
+    local resets = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    resets:SetPoint("TOPRIGHT", f, "TOPRIGHT", -C_PAD, -34)
+    resets:SetJustifyH("RIGHT")
+    f.resets = resets
+
+    -- ---- the weekly rail, as one bar
+    local week = CreateFrame("Frame", nil, f)
+    week:SetWidth(C_BAR_W)
+    week:SetHeight(24)
+    week:SetPoint("TOPLEFT", f, "TOPLEFT", C_PAD, -C_WEEK_TOP)
+    week:EnableMouse(true)
+    week:SetScript("OnEnter", WeekTooltip)
+    week:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local weekLabel = week:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    weekLabel:SetPoint("TOPLEFT", week, "TOPLEFT", 0, 0)
+    weekLabel:SetText(L["This Week"])
+    local weekCount = week:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    weekCount:SetPoint("TOPRIGHT", week, "TOPRIGHT", 0, 0)
+    week.countText = weekCount
+    local bar = CreateFrame("StatusBar", nil, week)
+    bar:SetWidth(C_BAR_W)
+    bar:SetHeight(8)
+    bar:SetPoint("BOTTOMLEFT", week, "BOTTOMLEFT", 0, 0)
+    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    bar:SetStatusBarColor(0.07, 0.71, 0.11)   -- the cache bar's green, as the rail of the full view
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    local track = bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetTexture(0, 0, 0, 0.75)
+    Outline(bar, -1, 0.42, 0.32, 0.20, 1)
+    week.bar = bar
+    -- the notches sit on their own frame, over the fill
+    local notchFrame = CreateFrame("Frame", nil, bar)
+    notchFrame:SetAllPoints(bar)
+    notchFrame:SetFrameLevel(bar:GetFrameLevel() + 2)
+    week.ticks = {}
+    for i = 1, RAIL_MAX_STEPS do
+        local tick = notchFrame:CreateTexture(nil, "OVERLAY")
+        tick:SetWidth(2)
+        tick:SetHeight(12)
+        tick:Hide()
+        week.ticks[i] = tick
+    end
+    week.count = 0
+    week:Hide()
+    f.week = week
+
+    -- ---- one icon per category, the selected one's name after them
+    for i, cat in ipairs(Callboard.CATEGORIES) do
+        cTabs[i] = CreateCompactTab(i, cat)
+    end
+    local catName = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    catName:SetJustifyH("LEFT")
+    f.catName = catName
+
+    -- ---- the list
+    local scroll = CreateFrame("ScrollFrame", COMPACT_NAME .. "Scroll", f, "UIPanelScrollFrameTemplate")
+    utils.UseDragonScrollBar(scroll)
+    scroll:SetWidth(C_LIST_W)
+    scroll:SetHeight(C_LIST_H)
+    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", C_PAD - 3, -C_LIST_TOP)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetWidth(C_LIST_W)
+    content:SetHeight(1)
+    scroll:SetScrollChild(content)
+    f.scroll = scroll
+    f.content = content
+    local empty = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    empty:SetPoint("TOP", content, "TOP", 0, -30)
+    empty:SetWidth(C_LIST_W - 30)
+    empty:Hide()
+    f.emptyText = empty
+
+    local claimAll = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    claimAll:SetWidth(C_BAR_W)
+    claimAll:SetHeight(22)
+    claimAll:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", C_PAD, 16)
+    claimAll:SetText(L["Claim All"])
+    claimAll:SetScript("OnClick", function() Callboard.ClaimAll() end)
+    claimAll:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["Claim every finished contract of the board, in every tab."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    claimAll:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.claimAll = claimAll
+
+    local acc = 0
+    f:SetScript("OnUpdate", function(self, elapsed)
+        acc = acc + elapsed
+        if acc < 0.5 then return end
+        acc = 0
+        local daily, weekly = Callboard.GetResetTimers()
+        self.resets:SetText(T("Daily reset |cffffffff{daily}|r\nWeekly reset |cffffffff{weekly}|r", { daily = FormatDuration(daily), weekly = FormatDuration(weekly) }))
+    end)
+
+    tinsert(UISpecialFrames, COMPACT_NAME)
+    f:SetScript("OnHide", OnBoardHide)
+    f:Hide()
+    return f
+end
+
+local function RefreshCompactWeek(board)
+    local week = compactFrame.week
+    local steps = board and board.rail
+    if not steps or #steps == 0 then
+        week.steps = nil
+        week:Hide()
+        return
+    end
+    local count = board.weeklyClaims or 0
+    local last = steps[#steps].count
+    week.steps, week.count = steps, count
+    week.countText:SetText(T("{count} / {last}", { count = string.format("%d", count), last = string.format("%d", last) }))
+    week.bar:SetMinMaxValues(0, math.max(1, last))
+    week.bar:SetValue(math.min(count, last))
+    for i, tick in ipairs(week.ticks) do
+        local step = steps[i]
+        -- the last step is the bar's right end: no notch for it
+        if step and step.count < last then
+            tick:ClearAllPoints()
+            tick:SetPoint("CENTER", week.bar, "LEFT", C_BAR_W * step.count / last, 0)
+            if count >= step.count then tick:SetTexture(1, 0.82, 0, 1) else tick:SetTexture(0.55, 0.55, 0.55, 1) end
+            tick:Show()
+        else
+            tick:Hide()
+        end
+    end
+    week:Show()
+end
+
+local function RefreshCompactTabs(board)
+    -- a hideEmpty category (Frostveil) shows only while it has cards; a selection on a hidden
+    -- one (or on the Starting Zone tab of the full view) falls back to the first category
+    local function Shown(cat)
+        return not cat.hideEmpty or (board and #(board.byCategory[cat.id] or {}) > 0)
+    end
+    if selectedCategory == STARTZONE_TAB then selectedCategory = Callboard.CATEGORIES[1].id end
+    for _, cat in ipairs(Callboard.CATEGORIES) do
+        if cat.id == selectedCategory and not Shown(cat) then selectedCategory = Callboard.CATEGORIES[1].id end
+    end
+    local x = C_PAD
+    for i, cat in ipairs(Callboard.CATEGORIES) do
+        local t = cTabs[i]
+        if Shown(cat) then
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", compactFrame, "TOPLEFT", x, -C_TABS_TOP)
+            x = x + C_TAB + 6
+            local ready = 0
+            for _, q in ipairs(VisibleQuests(cat.id)) do
+                if q.state == Callboard.STATE.COMPLETE then ready = ready + 1 end
+            end
+            t.ready:SetText(ready > 0 and tostring(ready) or "")
+            local selected = cat.id == selectedCategory
+            for _, l in ipairs(t.edge) do if selected then l:Show() else l:Hide() end end
+            t.icon:SetDesaturated(not selected)
+            t.icon:SetAlpha(selected and 1 or 0.75)
+            t:Show()
+        else
+            t:Hide()
+        end
+    end
+    compactFrame.catName:ClearAllPoints()
+    compactFrame.catName:SetPoint("LEFT", compactFrame, "TOPLEFT", x + 2, -(C_TABS_TOP + C_TAB / 2))
+    compactFrame.catName:SetText(CategoryOf(selectedCategory).name)
+end
+
+local function RefreshCompactList()
+    local f = compactFrame
+    local list = VisibleQuests(selectedCategory)
+    local content = f.content
+    local y, nRows, nGroups = 0, 0, 0
+    for _, section in ipairs(BuildSections(list)) do
+        if #section.quests > 0 then
+            local key = selectedCategory .. ":" .. section.key
+            local open = sectionOpen[key]
+            if open == nil then open = section.open end
+            nGroups = nGroups + 1
+            if not cGroups[nGroups] then
+                cGroups[nGroups] = CreateGroupHeader(content)
+                cGroups[nGroups]:SetWidth(C_ROW_W)
+            end
+            local header = cGroups[nGroups]
+            header.key, header.open = key, open
+            header.toggle:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+            header.text:SetText(section.label)
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT", content, "TOPLEFT", 3, -y)
+            header:Show()
+            y = y + GROUP_H
+            if open then
+                for _, q in ipairs(section.quests) do
+                    nRows = nRows + 1
+                    if not cRows[nRows] then cRows[nRows] = CreateCompactRow(content) end
+                    local row = cRows[nRows]
+                    row:ClearAllPoints()
+                    row:SetPoint("TOPLEFT", content, "TOPLEFT", 3, -(y + C_ROW_GAP))
+                    RefreshCompactRow(row, q)
+                    row:Show()
+                    y = y + C_ROW_H + C_ROW_GAP
+                end
+            end
+            y = y + 4
+        end
+    end
+    for i = nRows + 1, #cRows do cRows[i]:Hide() end
+    for i = nGroups + 1, #cGroups do cGroups[i]:Hide() end
+    content:SetHeight(math.max(1, y))
+
+    local emptyText = EmptyListText(list)
+    if emptyText then
+        f.emptyText:SetText(emptyText)
+        f.emptyText:Show()
+    else
+        f.emptyText:Hide()
+    end
+end
+
+local function RefreshCompact()
+    local f = compactFrame
+    local board = Callboard.board
+    f.cacheIcon:SetTexture(GetItemIcon(Callboard.CACHE_ITEM) or ICON_CACHE)
+    if board then
+        local required = math.max(1, board.cacheRequired)
+        f.cacheText:SetText(T("{count} / {last}", { count = string.format("%d", math.min(board.cacheProgress, required)), last = string.format("%d", required) }))
+    else
+        f.cacheText:SetText(Callboard.enabled and L["Loading..."] or L["Board disabled"])
+    end
+    RefreshCompactWeek(board)
+    RefreshCompactTabs(board)
+    RefreshCompactList()
+    local claimable = board and board.claimable or 0
+    if claimable > 0 then
+        f.claimAll:SetText(T("Claim All ({claimable})", { claimable = claimable }))
+        f.claimAll:Enable()
+    else
+        f.claimAll:SetText(L["Claim All"])
+        f.claimAll:Disable()
+    end
+end
+
 function UI.Refresh()
+    if compactFrame and compactFrame:IsShown() then RefreshCompact() end
     if not mainFrame or not mainFrame:IsShown() then return end
     local board = Callboard.board
     RefreshHeader(board)
@@ -1943,10 +2681,30 @@ end
 
 function UI.Show()
     if TaxiFrame and TaxiFrame:IsShown() then return end
-    CreateMainFrame()
-    mainFrame:Show()
+    if IsCompact() then
+        CreateCompactFrame()
+        compactFrame:Show()
+    else
+        CreateMainFrame()
+        mainFrame:Show()
+    end
     UI.Refresh()
     Callboard.Request()
+end
+
+-- The full / compact button: the other window takes this one's place (the hidden gossip of the
+-- board, when there is one, stays open), and the pick is kept for the next time.
+function UI.SetCompact(compact)
+    ProjectEbonholdDB = ProjectEbonholdDB or {}
+    ProjectEbonholdDB.callboardCompact = compact and true or nil
+    switchingMode = true
+    if compact then
+        if mainFrame then mainFrame:Hide() end
+    elseif compactFrame then
+        compactFrame:Hide()
+    end
+    switchingMode = false
+    UI.Show()
 end
 
 function UI.Hide()
@@ -2049,7 +2807,7 @@ logWatcher:RegisterEvent("QUEST_LOG_UPDATE")
 logWatcher:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 logWatcher:RegisterEvent("ZONE_CHANGED")
 logWatcher:SetScript("OnEvent", function(self, event)
-    if not (mainFrame and mainFrame:IsShown()) then return end
+    if not IsBoardShown() then return end
     if event == "QUEST_LOG_UPDATE" then
         UI.Refresh()
     else
@@ -2121,7 +2879,7 @@ end
 -- /callboard opens the window read-only (accept/claim still need the board nearby).
 SLASH_EBONHOLDCALLBOARD1 = "/callboard"
 SlashCmdList["EBONHOLDCALLBOARD"] = function()
-    if mainFrame and mainFrame:IsShown() then
+    if IsBoardShown() then
         CloseBoard()
     else
         UI.Show()

@@ -126,10 +126,10 @@ function PrestigeService.IsGateProgressKnown()
 end
 
 --- Eclats pour une essence au PROCHAIN prestige : 50 au premier, 50 de plus a chaque fois,
---- 750 a partir du 15e. C'est aussi ce qu'il faut banquer pour qu'un prestige paie quelque chose.
---- Doit rester en accord avec ShardsPerEssence (PrestigeHandler.h).
+--- 375 a partir du 8e (750 jusqu'au 26/11/2026). C'est aussi ce qu'il faut banquer pour qu'un prestige
+--- paie quelque chose. Doit rester en accord avec ShardsPerEssence (PrestigeHandler.h).
 function PrestigeService.GetShardsPerEssence()
-  return math.min(50 + 50 * (totalPrestiges or 0), 750)
+  return math.min(50 + 50 * (totalPrestiges or 0), 375)
 end
 
 --- Eclats que le prochain prestige convertit : les 15 premiers frappent au plus autant d'essences
@@ -165,6 +165,8 @@ function PrestigeService.RequestPrestigeData()
 end
 
 function PrestigeService.DoPrestige()
+  -- The tree as validated now, for the skill tree's Rebuild button (skillTree_rebuild.lua).
+  if ProjectEbonhold.SkillTreeRebuild then ProjectEbonhold.SkillTreeRebuild.CaptureBeforePrestige() end
   ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_DO_PRESTIGE, "")
 end
 
@@ -223,7 +225,12 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PRESTIGE_RESULT,
     if not body or body == "" then return end
 
     local status, payload = body:match("^(%a+),(.*)$")
+    if ProjectEbonhold.SkillTreeRebuild then ProjectEbonhold.SkillTreeRebuild.OnPrestigeResult(status == "OK") end
     if status == "OK" then
+      -- 4547/4639: take the kept tree (Endless and permanent ranks, now free) straight from
+      -- the server again, so the ranks and the validated state of the tree, and the pools
+      -- built on them, cannot stay on the pre-Prestige build. Same request as opening the tree.
+      if ProjectEbonhold.RequestLoadoutFromServer then ProjectEbonhold.RequestLoadoutFromServer() end
       totalPrestiges = tonumber(payload) or totalPrestiges
       DEFAULT_CHAT_FRAME:AddMessage(
         T("|cff00FF00[Prestige] Prestige complete! Total prestiges: {totalPrestiges}.|r", { totalPrestiges = totalPrestiges }))

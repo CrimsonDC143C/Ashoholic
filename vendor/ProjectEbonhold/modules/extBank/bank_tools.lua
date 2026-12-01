@@ -147,6 +147,32 @@ end
 -- The first move toward the sorted order (source, destination), or nil when sorted.
 local function NextMove()
     local groups = Groups()
+    -- 4633: an item that fits a profession bag (herbs, gems, enchanting, mining, leather,
+    -- engineering, inscription, soul shards, ammo...) first goes from the bank or a regular
+    -- bag into an empty slot of a special bag of its family. GetItemFamily = the item's
+    -- bag-family mask; the second return of GetContainerNumFreeSlots = the bag's. Bags
+    -- themselves never move. Planned again from the real contents after every move.
+    local specials = {}
+    for bag = BANK_BAG_FIRST, BANK_BAG_LAST do
+        local free, family = GetContainerNumFreeSlots(bag)
+        if family and family ~= 0 and (free or 0) > 0 then specials[#specials + 1] = { bag = bag, family = family } end
+    end
+    if #specials > 0 then
+        for _, p in ipairs(groups[1]) do
+            local link = GetContainerItemLink(p.bag, p.slot)
+            local fam = link and GetItemFamily(link)
+            local equipLoc = fam and fam ~= 0 and select(9, GetItemInfo(link))
+            if equipLoc and equipLoc ~= "INVTYPE_BAG" and equipLoc ~= "INVTYPE_QUIVER" then
+                for _, sp in ipairs(specials) do
+                    if bit.band(fam, sp.family) ~= 0 then
+                        for s = 1, GetContainerNumSlots(sp.bag) do
+                            if not GetContainerItemLink(sp.bag, s) then return p, { bag = sp.bag, slot = s } end
+                        end
+                    end
+                end
+            end
+        end
+    end
     -- Partial stacks of one item first: the later one is dropped onto the first,
     -- which fills it and leaves the rest behind.
     for _, g in ipairs(groups) do

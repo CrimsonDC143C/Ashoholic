@@ -435,7 +435,7 @@ SkillTreeMicroButton.Alert.Text:SetJustifyV("TOP")
 SkillTreeMicroButton.Alert.Text:SetSize(188, 0)
 SkillTreeMicroButton.Alert.Text:SetPoint("TOPLEFT", 16, -24)
 local DEFAULT_ALERT_TEXT =
-    L["You have unspent Skill Points! Open your Skill Tree to empower yourself with new abilities."]
+    L["You have points to spend! Open your Skill Tree."]
 SkillTreeMicroButton.Alert.Text:SetText(DEFAULT_ALERT_TEXT)
 
 SkillTreeMicroButton.Alert.CloseButton = CreateFrame("Button", nil, SkillTreeMicroButton.Alert, "UIPanelCloseButton")

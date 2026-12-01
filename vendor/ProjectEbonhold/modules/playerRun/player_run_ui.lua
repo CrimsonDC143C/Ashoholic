@@ -350,6 +350,10 @@ local function CreatePlayerRunFrame()
         end
     end)
 
+    -- Art design: Soul Ashes and Soul Shards side by side on one row (owner, 2026-11-26: the
+    -- stacked lines of 2026-11-25 were undone). The ash count sits in the box baked into the
+    -- header art; a count too wide for its box turns compact (SetCounterText, maxWidth) instead
+    -- of running into the shard counter.
     local soulAshIcon = headerFrame:CreateTexture(nil, "OVERLAY")
     soulAshIcon:SetSize(16, 16)
     soulAshIcon:SetTexture("Interface\\Icons\\inv_soulash")
@@ -363,6 +367,9 @@ local function CreatePlayerRunFrame()
     local soulPointsText = headerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     soulPointsText:SetPoint("LEFT", soulAshIcon, "RIGHT", 8, 0)
     soulPointsText:SetText("0")
+    -- room before the count leaves the art's box (text starts 36 px in, the box ends ~109 px in);
+    -- the transparent design has no box, only the skull counter further right
+    soulPointsText.maxWidth = IsTransparentDesign() and 150 or 70
     playerRunFrame.soulPointsText = soulPointsText
 
     local multiplierText = headerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -417,8 +424,7 @@ local function CreatePlayerRunFrame()
 
     -- Run Soul Shards (2026-09-12): earned at final encounters, banked with the ashes when the
     -- run ends. Same look as the ash counter - icon half over the left edge of a dark box, white
-    -- count inside - mirrored on the right of the SAME row (the ash box sits 27 px from the left
-    -- edge of the header art, this one 27 px from the right). The box is the ash box lifted out
+    -- count inside - mirrored on the right of the SAME row. The box is the ash box lifted out
     -- of the header art (texture_ui, source px 38-124 x 46-65). Multipliers live in the tooltips.
     local soulShardBox = headerFrame:CreateTexture(nil, "ARTWORK")
     soulShardBox:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\texture_ui")
@@ -445,6 +451,7 @@ local function CreatePlayerRunFrame()
     local soulShardsText = headerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     soulShardsText:SetPoint("LEFT", soulShardIcon, "RIGHT", 8, 0)
     soulShardsText:SetText("|cffffffff0|r")
+    soulShardsText.maxWidth = IsTransparentDesign() and 61 or 65 -- box width - 9
     playerRunFrame.soulShardsText = soulShardsText
 
     local shardHitbox = CreateFrame("Button", nil, headerFrame)
@@ -798,7 +805,7 @@ local function CreatePlayerRunFrame()
         if ct and ct.Lines then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L["Your contracts"], 0.66, 0.86, 1)
-            addLines(ct.Lines())
+            addLines(ct.Lines(true))
             if ct.received then
                 GameTooltip:AddDoubleLine(L["Offerings left this week"], math.max(0, (ct.max or 0) - (ct.used or 0)) .. " / " .. (ct.max or 0), 0.8, 0.8, 0.8, 1, 1, 1)
             end
@@ -1499,16 +1506,25 @@ local function UpdateEmpowermentDisplay(perksData)
         local groupTotalStacks = 0
         local highestQuality = 0
         local primarySpellId = nil
+        -- The orb targets the CHEAPEST copy, like the journal's My Echoes cards: aiming it at the
+        -- best rarity shown spent the Rare on a forget and offered no upgrade at all on an echo
+        -- held in several rarities (bugs #4641 / #4643 / #4669 / #4671).
+        local orbSpellId, orbQuality = nil, nil
         for _, instance in ipairs(instances) do
             groupTotalStacks = groupTotalStacks + (instance.stack or 1)
             if instance.quality > highestQuality then
                 highestQuality = instance.quality
                 primarySpellId = instance.spellId
             end
+            if orbQuality == nil or (instance.quality or 0) < orbQuality then
+                orbQuality = instance.quality or 0
+                orbSpellId = instance.spellId
+            end
         end
         totalEchoes = totalEchoes + groupTotalStacks
         table.insert(perkList, {
             spellName = spellName,
+            orbSpellId = orbSpellId,
             spellId = primarySpellId or instances[1].spellId,
             instances = instances,
             totalStacks = groupTotalStacks,
@@ -1849,7 +1865,7 @@ local function UpdateEmpowermentDisplay(perksData)
             -- ownership, lock state and the charge regardless.
             local orb = ProjectEbonhold.OrbService
             if orb and orb.IsArmed() and button == "LeftButton" and self._perkData then
-                orb.SpendOn(self._perkData.spellId)
+                orb.SpendOn(self._perkData.orbSpellId or self._perkData.spellId)
                 return
             end
 
@@ -1978,6 +1994,15 @@ end
 -- Run HUD tips (defined further down, with the tips themselves): asked on every HUD refresh.
 local EvaluateHudTips
 
+-- A run counter in its box: the full number ("1,959,113") while it fits, the compact one
+-- ("27.8B") only once it would run out of the box (fs.maxWidth, set where the box is made).
+local function SetCounterText(fs, n)
+    fs:SetText(string.format("|cffffffff%s|r", ProjectEbonhold.FormatThousands(n)))
+    if fs.maxWidth and fs:GetStringWidth() > fs.maxWidth then
+        fs:SetText(string.format("|cffffffff%s|r", ProjectEbonhold.FormatCompact(n)))
+    end
+end
+
 local function UpdatePlayerRunData(data)
     if not playerRunFrame then CreatePlayerRunFrame() end
 
@@ -1985,8 +2010,7 @@ local function UpdatePlayerRunData(data)
 
     if playerRunFrame.soulPointsText and data.soulPoints ~= nil then
         playerRunFrame.currentSoulPoints = data.soulPoints
-        playerRunFrame.soulPointsText:SetText(string.format("|cffffffff%s|r",
-            ProjectEbonhold.FormatThousands(data.soulPoints)))
+        SetCounterText(playerRunFrame.soulPointsText, data.soulPoints)
     end
 
     if playerRunFrame.soulShardsText and data.soulShards ~= nil then
@@ -1994,8 +2018,7 @@ local function UpdatePlayerRunData(data)
         local lastShards = playerRunFrame.currentSoulShards
         if lastShards and data.soulShards > lastShards then playerRunFrame.gainedSoulShards = true end
         playerRunFrame.currentSoulShards = data.soulShards
-        playerRunFrame.soulShardsText:SetText(string.format("|cffffffff%s|r",
-            ProjectEbonhold.FormatThousands(data.soulShards)))
+        SetCounterText(playerRunFrame.soulShardsText, data.soulShards)
     end
     if data.soulShardsBonusPct ~= nil then
         playerRunFrame.currentShardBonusPct = data.soulShardsBonusPct
@@ -2217,7 +2240,7 @@ local hudTips = {
         when = function() return true end,
         tour = HudTip("seenHudTipRun", {
             title = L["Your run"],
-            text = L["This frame follows your run: one life, from level 1 until you |cffff4040accept death|r. What you earn here is not safe yet. It reaches your account, and your |cffffd700Skill Tree|r, when you make an offering at a Spirit Healer or when the run ends."],
+            text = L["Your run: one life, from level 1 until you |cffff4040accept death|r. What you earn here reaches your account when you make an offering at a Spirit Healer, or when the run ends."],
             zone = function() return playerRunFrame end,
         }),
     },
@@ -2225,7 +2248,7 @@ local hudTips = {
         when = function() return (playerRunFrame.currentSoulPoints or 0) > 0 end,
         tour = HudTip("seenHudTipAshes", {
             title = L["Soul Ashes"],
-            text = L["Earned from every kill that gives experience. Hover the counter to see your multiplier: |cffffd700achievements|r and |cffffd700Prestige|r raise it for good."],
+            text = L["Earned from every kill that gives experience. They buy your |cffffd700Skill Tree|r. Hover to see your multiplier."],
             zone = function()
                 return playerRunFrame.soulAshIcon, playerRunFrame.soulPointsText
             end,
@@ -2239,7 +2262,7 @@ local hudTips = {
             -- server sources: ContentCatalogueMgr::PayClear (the clear: every boss dead, via
             -- InstanceClear), TormentChampionMgr (Champion's Standards held, Torment only), CallboardMgr
             -- (contract rewards). Same facts as constants.lua tooltips.soulShards.
-            text = L["Paid when |cffffd700every boss|r of a dungeon or raid is dead, by |cffffd700Champion's Standards|r held in Torment, and by some Hero's Call Board contracts. Like your Soul Ashes, they stay in the run until you make an offering or the run ends."],
+            text = L["Earned when |cffffd700every boss|r of a dungeon or raid is dead. Banked with your Soul Ashes."],
             zone = function()
                 return playerRunFrame.soulShardIcon, playerRunFrame.soulShardsText
             end,
@@ -2252,7 +2275,7 @@ local hudTips = {
         end,
         tour = HudTip("seenHudTipDeath", {
             title = L["Death and resurrection"],
-            text = L["You can come back by paying part of your run: the first resurrection costs |cffffd70025%|r of its Soul Ashes and Shards, |cffff4040each next one 25% more|r. Another player can also resurrect you, once per run. The number is how many you paid this run. |cffff4040Accepting death|r ends the run."],
+            text = L["Pay part of your run to come back: |cffffd70025%|r of its Ashes and Shards, |cffff4040more each time|r. A player can also resurrect you once per run. The number counts your paid resurrections."],
             zone = function() return playerRunFrame.hearthIcon, playerRunFrame.freeRezText end,
         }),
     },
@@ -2265,7 +2288,7 @@ local hudTips = {
         end,
         tour = HudTip("seenHudTipContracts", {
             title = L["Spirit Healer, contracts and offering"],
-            text = L["Every Spirit Healer offers |cffffd700Death contracts|r: kill 50 creatures in a zone, or every boss of a dungeon or a raid. Each one you fulfil raises this bar. Then make an |cffffd700offering|r at any Spirit Healer: your run's Soul Ashes and Shards go to your account multiplied by |cffffd700(1 + bonus)|r. The bonus then starts over and your run goes on. Five offerings a week."],
+            text = L["Spirit Healers offer |cffffd700Death contracts|r. Each one you fulfil raises this bar. Make an |cffffd700offering|r at a Spirit Healer to bank your run with this bonus."],
             -- the track, not gaugeFill: the fill is 1 px wide while the bonus is 0
             zone = function() return playerRunFrame.gaugeTrack end,
         }),
@@ -2284,7 +2307,7 @@ local hudTips = {
         end,
         tour = HudTip("seenHudTipGaze", {
             title = L["The Reaper's Gaze"],
-            text = L["This bar is your |cffffd700contract bonus|r, up to +400%. It only rises when you fulfil a |cffffd700Death contract|r: 50 creatures in a zone (+10%), every boss of a dungeon (+25%) or a raid (+125%). Dying loses the contracts in progress, never the bonus. |cffff4040Accepting death|r banks your ashes without the bonus, and the bonus is gone. Hover the bar any time to see all of this again."],
+            text = L["Your |cffffd700contract bonus|r, up to +400%. Each |cffffd700Death contract|r you fulfil raises it. |cffff4040Dying|r loses it. Hover the bar for details."],
             zone = function() return playerRunFrame.bracketFrame end,
         }),
     },
@@ -2298,7 +2321,7 @@ local hudTips = {
         end,
         tour = HudTip("seenHudTipTorment", {
             title = L["Torment"],
-            text = L["Torment is open to you. This is your difficulty: click it to open the Torment panel. A higher Torment makes monsters stronger and rewards better, and the Spirit Healer offers its Death contracts at your Torment."],
+            text = L["Torment is open. Click here to choose your difficulty: stronger monsters, better rewards."],
             zone = function() return playerRunFrame.hardmodeButton end,
         }),
     },

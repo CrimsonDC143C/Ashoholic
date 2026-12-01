@@ -190,7 +190,7 @@ local function BuildSellRulesBody()
     table.sort(never)
     table.sort(always)
 
-    return string.format(L["q:%d|t:%d|all:%d|never:%s|always:%s"],
+    return string.format("q:%d|t:%d|all:%d|never:%s|always:%s",
         q, t, GetSetting("sellEverything") and 1 or 0,
         table.concat(never, ","), table.concat(always, ","))
 end
@@ -200,37 +200,44 @@ local function SellJunk()
 end
 
 -- ── Alt-click on bag items: toggle protect / always-sell ────────────────────
+-- A marked item is unmarked. An unmarked item the current rules WOULD sell (sell
+-- everything, greys, or its quality and type ticked) is protected; one they would
+-- not sell is marked always-sell. Before, any white/green/blue item was always
+-- marked always-sell, so nothing but greys could be protected and Alt-click on
+-- potions or orbs queued them for the next auto-sale (tickets 4701, 4714).
 local function ToggleItemRule(link)
     local itemID = GetItemID(link)
     if not itemID then return end
 
-    local quality = select(3, GetItemInfo(link))
+    local _, _, quality, _, _, itemType = GetItemInfo(link)
     if not quality then return end
 
     local db = GetScrapDB()
+    local msg
 
-    if quality == 0 then
-        db.neverSell[itemID] = not db.neverSell[itemID] or nil
-        if DEFAULT_CHAT_FRAME then
-            if db.neverSell[itemID] then
-                DEFAULT_CHAT_FRAME:AddMessage(T("{CHATPREFIX}{link} is now |cff00ff00protected|r and will never be sold.", { CHATPREFIX = CHAT_PREFIX, link = link }))
-            else
-                DEFAULT_CHAT_FRAME:AddMessage(T("{CHATPREFIX}{link} is no longer protected.", { CHATPREFIX = CHAT_PREFIX, link = link }))
-            end
-        end
-    elseif quality <= 3 then
-        db.alwaysSell[itemID] = not db.alwaysSell[itemID] or nil
-        if DEFAULT_CHAT_FRAME then
-            if db.alwaysSell[itemID] then
-                DEFAULT_CHAT_FRAME:AddMessage(T("{CHATPREFIX}{link} will now |cffff5555always be sold|r with your junk.", { CHATPREFIX = CHAT_PREFIX, link = link }))
-            else
-                DEFAULT_CHAT_FRAME:AddMessage(T("{CHATPREFIX}{link} removed from the always-sell list.", { CHATPREFIX = CHAT_PREFIX, link = link }))
-            end
-        end
+    if db.neverSell[itemID] then
+        db.neverSell[itemID] = nil
+        msg = T("{CHATPREFIX}{link} is no longer protected.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif db.alwaysSell[itemID] then
+        db.alwaysSell[itemID] = nil
+        msg = T("{CHATPREFIX}{link} removed from the always-sell list.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif GetSetting("sellEverything")
+        or (quality == 0 and SellsPoorQuality())
+        or MatchesSellFilters(quality, itemType) then
+        db.neverSell[itemID] = true
+        msg = T("{CHATPREFIX}{link} is now |cff00ff00protected|r and will never be sold.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif quality >= 1 and quality <= 3 then
+        db.alwaysSell[itemID] = true
+        msg = T("{CHATPREFIX}{link} will now |cffff5555always be sold|r with your junk.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif quality == 0 then
+        db.neverSell[itemID] = true      -- greys while grey selling is off: protect, as before
+        msg = T("{CHATPREFIX}{link} is now |cff00ff00protected|r and will never be sold.", { CHATPREFIX = CHAT_PREFIX, link = link })
     else
-        if DEFAULT_CHAT_FRAME then
-            DEFAULT_CHAT_FRAME:AddMessage(T("{CHATPREFIX}Epic and higher quality items cannot be marked for automatic sale.", { CHATPREFIX = CHAT_PREFIX }))
-        end
+        msg = T("{CHATPREFIX}Epic and higher quality items cannot be marked for automatic sale.", { CHATPREFIX = CHAT_PREFIX })
+    end
+
+    if msg and DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage(msg)
     end
 
     if ProjectEbonholdScrapButton and MerchantFrame and MerchantFrame:IsShown() then

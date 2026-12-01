@@ -512,8 +512,9 @@ local function BuildItems(tab)
         if activeBuild then
             for _, e in ipairs(activeBuild.echoes or {}) do
                 local data = ProjectEbonhold.PerkDatabase[e.spellId]
-                -- A crossed-out echo is not a build target: no ghost, no counter
-                if data and not e.avoid then
+                -- A crossed-out echo is not a build target: no ghost, no counter.
+                -- A disabled echo (world.perks.disabled) is gone from the interface.
+                if data and not e.avoid and not data.disabled then
                     local name = GetSpellInfo(e.spellId)
                     local entry = name and byName[name]
                     local ownedStacks = entry and entry.totalStacks or 0
@@ -560,7 +561,7 @@ local function BuildItems(tab)
             for _, m in ipairs(live and live.memory or {}) do
                 if (m.remaining or 0) > 0 then
                     local data = ProjectEbonhold.PerkDatabase[m.spellId]
-                    if data then
+                    if data and not data.disabled then
                         local name = GetSpellInfo(m.spellId)
                         local entry = name and byName[name]
                         if entry and entry.totalStacks > 0 then
@@ -590,7 +591,8 @@ local function BuildItems(tab)
         for _, entry in pairs(byName) do
             totalPicks = totalPicks + entry.totalStacks
             local data = ProjectEbonhold.PerkDatabase[entry.spellId]
-            if data then
+            -- A disabled echo (world.perks.disabled) is gone from the interface, held copies included.
+            if data and not data.disabled then
                 -- Holding stacks of a tome echo implies its tome is known (the
                 -- catalog draws the same inference from ownership).
                 local isTome = data.isTome == true
@@ -674,8 +676,11 @@ local function BuildItems(tab)
             -- an unlocked (un-dimmed) tome echo = its tome is known: highlight
             -- it, count it in the tome progression and offer unlearning
             local tomeKnown = isTome and isUnlocked
+            -- disabled = world.perks.disabled: the echo left the pool, the
+            -- catalog does not list it (classMask 0 = no class can draw it either).
+            local inPool = not data.disabled and (data.classMask or 0) ~= 0
 
-            if isTome then
+            if isTome and inPool then
                 totalCount = totalCount + 1
                 if isUnlocked then ownedCount = ownedCount + 1 end
             end
@@ -689,7 +694,8 @@ local function BuildItems(tab)
             -- can obtain (a designed build is always for your own class). This
             -- filters by class availability, not ownership, so not-yet-farmed
             -- tome echoes of your class still show (dimmed) as valid goals.
-            if (not selectedTomesOnly or isTome)
+            if inPool
+                and (not selectedTomesOnly or isTome)
                 and (not selectedKnownTomesOnly or tomeKnown)
                 and (not selectedEnabledOnly or (tomeKnown and not tomeOff))
                 and (not selectedDisabledOnly or tomeOff)
@@ -3763,6 +3769,8 @@ local function UpdateLockAlert()
         lockAlert:SetFrameLevel(journalFrame:GetFrameLevel() + 60)
         lockAlert:EnableMouse(false)
         lockAlert:SetPoint("TOPLEFT", myRunInset or journalFrame, "TOPRIGHT", 8, -4)
+        -- one bubble on screen at a time; the wishlist helper stacks under it (same group)
+        ProjectEbonhold.GuidedTour.Bubbles.Add(lockAlert, 2, { group = "journalMode" })
 
         lockAlert.Title = lockAlert:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         lockAlert.Title:SetPoint("TOPLEFT", 16, -14)
@@ -3776,7 +3784,7 @@ local function UpdateLockAlert()
         lockAlert.Text:SetPoint("TOPLEFT", lockAlert.Title, "BOTTOMLEFT", 0, -8)
         lockAlert.Text:SetWidth(188)
         lockAlert.Text:SetText(
-            L["Pick one of your echoes from the |cffffd700left|r to lock it into the slot. It becomes |cffffd700permanent|r and stays across runs.\n\nClick the slot again to cancel."])
+            L["Pick an echo on the |cffffd700left|r to make it |cffffd700permanent|r.\n\nClick the slot again to cancel."])
 
         lockAlert:SetHeight(14 + lockAlert.Title:GetStringHeight() + 8
             + lockAlert.Text:GetStringHeight() + 16)
@@ -3819,6 +3827,7 @@ local function UpdateBuilderAlert()
         builderAlert:SetFrameLevel(journalFrame:GetFrameLevel() + 60)
         builderAlert:EnableMouse(false)
         builderAlert:SetPoint("TOPLEFT", journalFrame, "TOPRIGHT", 18, -140)
+        ProjectEbonhold.GuidedTour.Bubbles.Add(builderAlert, 2, { group = "journalMode" })
 
         builderAlert.Title = builderAlert:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         builderAlert.Title:SetPoint("TOPLEFT", 16, -14)
@@ -3969,7 +3978,7 @@ local echoesTour = ProjectEbonhold.GuidedTour.Create({
         return {
             {
                 title = L["Permanent Echo Slots"],
-                text = L["Lock an echo into one of these slots and it stays with you |cffffd700across runs|r, even through death. More slots unlock at Soul Ash milestones in your Skill Tree."],
+                text = L["An echo locked here stays |cffffd700across runs|r, even through death. More slots unlock with your Skill Tree."],
                 zone = function() return slotButtons[1], slotButtons[#slotButtons] end,
                 boxAnchor = { "TOPLEFT", "BOTTOMLEFT", 0, -12 },
             },
@@ -3978,7 +3987,7 @@ local echoesTour = ProjectEbonhold.GuidedTour.Create({
                 -- The bubble is on screen from the very first orb, long before the player
                 -- has a build worth refining, so the "what is this for" answer lives here
                 -- rather than in its tooltip: it is read once, at the right moment.
-                text = L["An |cffffd700Orb of Lost Memories|r lets you forget an echo you already own and draw a new choice in its place. Click the orb, then click the echo to forget: one stack of it is removed and a fresh draw opens.\n\nYou can |cffffd700banish|r or |cffffd700freeze|r its cards, but your run's |cffff8080reroll|r does not apply: spending |cffffd700one more orb|r on the choice screen is what redraws it. Permanent echoes cannot be forgotten.\n\nSpend |cffffd700more than one orb|r on the same echo to raise the chance the replacement comes back at a higher quality.\n\n|cff9ec8ffWorth keeping for level 80|r: on a build you are refining, each orb trades an echo that no longer fits for a fresh draw.\n\nEarned from the |cffffd700Dungeon Finder|r, the |cffffd700Lich King|r and the |cffffd700Hero's Call Board|r contracts."],
+                text = L["Click the orb, then an echo: one stack is forgotten and a new choice opens. Several orbs on one echo give a better quality.\n\nFrom the |cffffd700Dungeon Finder|r, the |cffffd700Lich King|r and |cffffd700Call Board|r contracts."],
                 -- Anchored on the bubble itself, which sits just right of the last permanent
                 -- slot. Nil until the orb module has built it, and a step whose zone resolves
                 -- to nil is skipped by the tour rather than stranding the highlight.
@@ -3987,25 +3996,25 @@ local echoesTour = ProjectEbonhold.GuidedTour.Create({
             },
             {
                 title = L["My Echoes"],
-                text = L["Every echo you are holding in the |cffffd700current run|r. Echoes are temporary powers picked as you level up; they fade when the run ends.\n\nRight-click a locked echo to free its slot."],
+                text = L["The echoes of your |cffffd700current run|r. They fade when the run ends. Right-click a locked echo to free its slot."],
                 zone = function() return myRunInset end,
                 boxAnchor = { "CENTER", "CENTER", 0, 0 },
             },
             {
                 title = L["All Echoes"],
-                text = L["The complete catalog. Echoes you currently hold are not repeated here: they already sit on the left.\n\nEchoes with a |cffffd700book badge|r are sealed inside Tomes: greyed until you loot and learn their tome, then permanently yours."],
+                text = L["Every echo you do not hold. A |cffffd700book badge|r means it comes from a Tome: learn the Tome to unlock it for good."],
                 zone = function() return catalogInset end,
                 boxAnchor = { "CENTER", "CENTER", 0, 0 },
             },
             {
                 title = L["Loadouts"],
-                text = L["This menu manages your builds. |cff60a0e0Loadouts|r are independent echo builds, each with its own echoes, locked echoes, banishes, rerolls and freezes. Switch between them at any level: the one you arrive on is handed every draw your level owes it. Death empties them all, locked echoes excepted.\n\n|cffa080e0Wishlists|r are for |cffffd700designing|r: the echoes you wish to collect, assembled into your dream build. Create one with |cffffd700New Wishlist|r, pick its echoes in the catalog, then |cffffd700Done|r. While it is active, its echoes are highlighted in your draws to guide you toward it."],
+                text = L["Your builds. A |cff60a0e0Loadout|r is a separate set of echoes you can switch to at any level. A |cffa080e0Wishlist|r is a goal: its echoes glow in your draws."],
                 zone = function() return loadoutDD end,
                 boxAnchor = { "TOPRIGHT", "BOTTOMRIGHT", 0, -12 },
             },
             {
                 title = L["Search & Filters"],
-                text = L["Search the catalog by name or effect. Filter it by |cffffd700quality|r or |cffffd700family|r; the |cffffd700Tomes|r submenu narrows it to tome echoes: all of them, only the ones you know, or those you have enabled or disabled.\n\n|cffffd700My class only|r is on by default. Untick it to browse every class's echoes."],
+                text = L["Search by name or effect, filter by |cffffd700quality|r, |cffffd700family|r or |cffffd700Tome|r. Untick |cffffd700My class only|r to see every class."],
                 zone = function() return searchBox, filterButton end,
                 boxAnchor = { "TOPRIGHT", "BOTTOMRIGHT", 0, -12 },
             },
@@ -4038,7 +4047,7 @@ local function UpdateIntroOverlays()
     -- the gold highlight stranded over whatever ended up underneath.
     if currentTab == TAB_ALL and not ProjectEbonholdDB.seenEchoesTabIntro
         and not builderDraft and not lockModeActive then
-        echoesTour:Start()
+        echoesTour:MaybeStart()
     else
         -- Unconditional, NOT "elseif echoesTour:IsActive()": if the tour's step
         -- state ever desyncs from its frames (an error thrown mid-step, a Stop

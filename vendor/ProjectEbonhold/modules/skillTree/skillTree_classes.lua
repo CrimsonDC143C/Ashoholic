@@ -141,7 +141,7 @@ function CT.AddTooltipLines(tooltip, btn, ashPool)
     tooltip:AddLine(" ")
     tooltip:AddLine(T("{classId} constellation", { classId = CT.ClassName(classId) }), r, g, b)
     if CT.owned[btn.id] then
-        tooltip:AddLine(L["Owned - permanent, active on every character of your account."], 0.6, 0.85, 0.6, true)
+        tooltip:AddLine(L["Owned, on every character of your account."], 0.6, 0.85, 0.6, true)
     elseif CT.pending[btn.id] then
         tooltip:AddLine(L["Selected - bought when you Apply your changes."], 0.6, 0.85, 0.6, true)
         tooltip:AddLine(L["|cffFFFF00Right-click to take it back|r"], 1, 1, 1, true)
@@ -153,7 +153,7 @@ function CT.AddTooltipLines(tooltip, btn, ashPool)
             1, 1, 1, levelOk and 0.1 or 1, levelOk and 1 or 0.3, levelOk and 0.1 or 0.3)
         local afford = (ashPool or 0) >= cost
         tooltip:AddLine(T("Cost: {cost} Soul Ashes", { cost = FormatThousands(cost) }), afford and 0.1 or 1, afford and 1 or 0.3, afford and 0.1 or 0.3)
-        tooltip:AddLine(L["Bought for good: the ashes leave your pool on Apply, the node stays through prestige and applies to every character of your account."], 0.8, 0.8, 0.8, true)
+        tooltip:AddLine(L["Once bought, it is yours for good, on every character."], 0.8, 0.8, 0.8, true)
         if btn.state == "ready" then
             tooltip:AddLine(L["|cff00FF00Left-click to select, then Apply|r"], 1, 1, 1, true)
         elseif btn.state == "locked" then
@@ -269,7 +269,7 @@ local function hubTooltip(self)
         GameTooltip:AddDoubleLine(L["Next level at"], FormatThousands(CT.AshesForLevel(level + 1)), 1, 1, 1, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(T("Every Soul Ash you earn while playing a {classId} raises this bar. Each class level lets you own one more node of this constellation, bought for good with Soul Ashes.", { classId = CT.ClassName(classId) }), 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(T("Earn Soul Ashes as a {classId} to raise this bar. Each level lets you buy one more node of this class.", { classId = CT.ClassName(classId) }), 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
 end
 

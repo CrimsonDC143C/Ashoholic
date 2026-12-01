@@ -64,6 +64,9 @@ local EXCLUDED_BUTTONS = {
     ["MBB_MinimapButtonFrame"] = true,
     -- Our Raid Finder queue eye must stay on the minimap while queued (bug 4521).
     ["ProjectEbonholdRaidFinderStatus"] = true,
+    -- The loot cards' bag (modules/callboard/cache_cards.lua) must stay on the minimap while choices wait: collected, it
+    -- vanished the moment the cards were closed with the cross (owner, 2026-11-29).
+    ["EbonholdLootCardsBag"] = true,
 }
 
 -- ----------------------------------------------------------------------------

@@ -167,6 +167,8 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_LEARNED_AFFIXES, functio
     if ExtractionUI and ExtractionUI.OnLearnedAffixesReceived then
         ExtractionUI.OnLearnedAffixesReceived()
     end
+    -- the bag marks of unknown affixes (affix_toast.lua) read this list
+    if AffixToast and AffixToast.RefreshMarks then AffixToast.RefreshMarks() end
 end)
 
 -- Handle SEND_AFFIX_APPLY_RESULT (event 512)

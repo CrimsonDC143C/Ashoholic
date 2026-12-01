@@ -336,6 +336,35 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_TOOLBELT_RESULT, functio
 end)
 
 -- ── Automatic sale / repair when combat ends ─────────────────────────────────
+local function RunAutoSell()
+    if not State.received or not State.owned.vendor or not GetSetting("vendorAutoSell") then return end
+    if InCombatLockdown() or UnitAffectingCombat("player") then return end
+    local count = Service.GetSellPreview()
+    if count > 0 then
+        Service._silentSell = true
+        Service.Sell()
+    end
+end
+
+-- A second pass a moment later: what landed in the bags with the kill (a boss's loot taken by the loot cards' Auto
+-- mode, a card picked out of combat) is not known to the client yet when combat ends, and the rules skip an item
+-- whose info is not cached (owner, 2026-11-29: "fait que le loot bot auto sell fonctionne").
+local AUTO_SELL_DELAY = 1.5
+local autoSellTimer = CreateFrame("Frame")
+autoSellTimer:Hide()
+autoSellTimer:SetScript("OnUpdate", function(self, elapsed)
+    self.left = (self.left or 0) - elapsed
+    if self.left > 0 then return end
+    self:Hide()
+    RunAutoSell()
+end)
+
+--- Runs the automatic sale (Vendor owned, "Sell when combat ends" on) once the items just received are cached.
+function Service.AutoSellSoon()
+    autoSellTimer.left = AUTO_SELL_DELAY
+    autoSellTimer:Show()
+end
+
 local auto = CreateFrame("Frame")
 auto:RegisterEvent("PLAYER_REGEN_ENABLED")
 auto:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -346,13 +375,8 @@ auto:SetScript("OnEvent", function(self, event)
     end
     if not State.received or not State.owned.vendor then return end
 
-    if GetSetting("vendorAutoSell") then
-        local count = Service.GetSellPreview()
-        if count > 0 then
-            Service._silentSell = true
-            Service.Sell()
-        end
-    end
+    RunAutoSell()
+    if GetSetting("vendorAutoSell") then Service.AutoSellSoon() end
     if GetSetting("vendorAutoRepair") then
         local pct = Service.GetDurabilityPct()
         if pct and pct < 100 then

@@ -109,8 +109,12 @@ local function AddCategory(prefix, titleText, rowCount)
     return category
 end
 
+-- Spell : une 7e ligne, la penetration des sorts, une stat de degats sur Ashendor
+-- (spellpen_paperdoll.lua la remplit ; UpdatePaperdollStats ne touche que les lignes 1 a 6).
+local SPELL_CATEGORY_KEY = "PLAYERSTAT_SPELL_COMBAT"
 for index, key in ipairs(PLAYERSTAT_DROPDOWN_OPTIONS) do
-    AddCategory("ProjectEbonholdStat" .. index .. "_", _G[key] or key, ROWS_PER_CATEGORY).key = key
+    local rowCount = key == SPELL_CATEGORY_KEY and ROWS_PER_CATEGORY + 1 or ROWS_PER_CATEGORY
+    AddCategory("ProjectEbonholdStat" .. index .. "_", _G[key] or key, rowCount).key = key
 end
 
 -- Resistances : les cinq MagicResFrame du FrameXML (ordre Arcane, Feu, Nature, Givre, Ombre,
@@ -185,6 +189,14 @@ local function RefreshStats()
     for _, category in ipairs(categories) do
         if category.key then
             UpdatePaperdollStats(category.prefix, category.key)
+            local extraRow = category.rows[ROWS_PER_CATEGORY + 1]
+            if extraRow then
+                if ProjectEbonhold.SetSpellPenetrationStat then
+                    ProjectEbonhold.SetSpellPenetrationStat(extraRow)
+                else
+                    extraRow:Hide()
+                end
+            end
         end
     end
     RefreshResistances()

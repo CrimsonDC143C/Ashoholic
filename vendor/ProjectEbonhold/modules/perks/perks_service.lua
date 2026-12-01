@@ -129,6 +129,10 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PLAYER_PERK_CHOICE,
             if ProjectEbonhold.PerkUI and ProjectEbonhold.PerkUI.Hide then
                 ProjectEbonhold.PerkUI.Hide()
             end
+            -- no echo choice left: the loot cards held back come now (echo choices always go first)
+            if ProjectEbonhold.LootCards and ProjectEbonhold.LootCards.EchoDone then
+                ProjectEbonhold.LootCards.EchoDone()
+            end
             return
         end
 
@@ -182,6 +186,9 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PLAYER_PERK_CHOICE,
 
         if count == 0 then
             Perks.currentChoice = nil
+            if ProjectEbonhold.LootCards and ProjectEbonhold.LootCards.EchoDone then
+                ProjectEbonhold.LootCards.EchoDone()
+            end
             return
         end
 
@@ -190,6 +197,10 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PLAYER_PERK_CHOICE,
         end
 
         Perks.currentChoice = choices
+        -- an echo choice always goes before the loot cards: the ones on screen step aside until it is made
+        if ProjectEbonhold.LootCards and ProjectEbonhold.LootCards.YieldToEcho then
+            ProjectEbonhold.LootCards.YieldToEcho()
+        end
 
         -- Auto-accept: when enabled and a choice belongs to the active echo
         -- loadout, pick it immediately (highest quality first) instead of
@@ -343,8 +354,11 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PLAYER_PERK_GRANTED,
                 local maxStack = tonumber(maxStackStr)
                 local quality = qualityStr and tonumber(qualityStr) or 0
                 local isLocked = lockedStr and tonumber(lockedStr) == 1 or false
+                -- A disabled echo (world.perks.disabled) is gone from the interface, held copies included.
+                local dbEntry = spellId and ProjectEbonhold.PerkDatabase and ProjectEbonhold.PerkDatabase[spellId]
+                local isDisabled = dbEntry and dbEntry.disabled or false
 
-                if spellId and stack and maxStack then
+                if spellId and stack and maxStack and not isDisabled then
                     if isLocked then
                         table.insert(Perks.lockedPerks, {
                             spellId = spellId,

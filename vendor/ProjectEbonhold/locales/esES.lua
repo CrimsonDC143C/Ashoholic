@@ -117,12 +117,16 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["'Smart' mode allows nameplates to bypass the stacking push if there is sufficient space below."] = "El modo 'Inteligente' permite que las placas de nombre eviten el empuje del apilamiento si hay espacio suficiente debajo.",
     -- addon:data.petdesc.10679:text
     ["'The queen had three kittens. The first gave her a juicy rat. The second, a tasty hare. And the white, her favorite, presented the head of her rival.'"] = "'La reina tenía tres gatitos. El primero le regaló una rata jugosa. El segundo, una sabrosa liebre. Y el blanco, su favorito, le ofreció la cabeza de su rival.'",
+    -- addon:core.new:text
+    ["(new)"] = "(nuevo)",
     -- addon:questTracker.more_objectives:text
     ["+ {overflow} more objectives"] = "+ {overflow} objetivos más",
     -- addon:perks.plus_defense:text
     ["+%d defense"] = "+%d de defensa",
     -- addon:achievementBonus.soul_ashes:text
     ["+{bonus}% Soul Ashes"] = "+{bonus}% de Cenizas de alma",
+    -- addon:core.count_more:text
+    ["+{count} more"] = "+{count} más",
     -- addon:playerRun.until_your_account_catches_up_2:text
     ["+{currentCatchupPct}% until your account catches up with the previous patches."] = "+{currentCatchupPct}% hasta que tu cuenta se ponga al día con los parches anteriores.",
     -- addon:torment.pct_per_horde_monster_slain_during_the:text
@@ -239,6 +243,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["A {yd}-yard circle is drawn around the standard. Stay inside it for {s} seconds while the horde comes in waves from every side, faster and faster. Each horde kill gives Massacre (+1% damage, up to 50)."] = "Se dibuja un círculo de {yd} m alrededor del estandarte. Permanece dentro durante {s} segundos mientras la horda llega en oleadas desde todos los lados, cada vez más rápido. Cada baja de la horda otorga Masacre (+1% de daño, hasta 50).",
     -- addon:contracts.a_12_second_channel_toward:text
     ["A |cffffd70012 second|r channel toward the spirit, out of combat, without moving. Your run's Ashes and Shards then go to your account with the bonus, the bonus starts over, and your run goes on. |cffff4040Accepting death|r banks them without the bonus."] = "Una canalización de |cffffd70012 segundos|r hacia el espíritu, fuera de combate y sin moverte. Las Cenizas y los Fragmentos de tu expedición pasan entonces a tu cuenta con la bonificación, la bonificación se reinicia y tu expedición continúa. |cffff4040Aceptar la muerte|r los ingresa sin la bonificación.",
+    -- addon:core.a_12_second_channel_out_of_combat_standi:text
+    ["A |cffffd70012 second|r channel, out of combat, standing still. Your run's Ashes and Shards go to your account with the bonus, then the bonus starts over. Your run goes on."] = "Una canalización de |cffffd70012 segundos|r, fuera de combate y sin moverte. Las Cenizas y Fragmentos de tu expedición pasan a tu cuenta con la bonificación y luego la bonificación se reinicia. Tu expedición continúa.",
     -- addon:extraction.col_after:text
     ["AFTER"] = "DESPUÉS",
     -- addon:data.petdesc.17708:text
@@ -311,6 +317,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Affix"] = "Afijo",
     -- addon:extraction.tab_affix_book:text
     ["Affix Book"] = "Libro de afijos",
+    -- addon:core.affix_toasts:text
+    ["Affix Toasts"] = "Alertas de afijos",
     -- addon:affixToast.affix_already_known:text
     ["Affix already known."] = "Afijo ya conocido.",
     -- addon:affixToast.affix_not_learned:text
@@ -399,6 +407,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Allies under your Power Word: Shield move @value@30%@value@ @range@[10%-30%]@range@ faster and cannot be slowed (Does not stack)"] = "Los aliados protegidos por tu Palabra de poder: escudo se mueven un @value@30%@value@ @range@[10%-30%]@range@ más rápido y no se les puede ralentizar (No se acumula)",
     -- addon:data.mountdesc.579:text
     ["Almost none remain in the whole of Azeroth; only the most experienced will have seen one."] = "Casi no quedan en todo Azeroth; solo los más experimentados habrán visto uno.",
+    -- addon:core.already_known:text
+    ["Already known"] = "Ya conocido",
     -- addon:echoTome.already_learned:text
     ["Already learned"] = "Ya aprendido",
     -- addon:extraction.already_on_your_equipped_gear:text
@@ -425,6 +435,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Although small, pugs are very dangerous when provoked."] = "Aunque son pequeños, los carlinos son muy peligrosos cuando se les provoca.",
     -- addon:options.always_raise_occluded:text
     ["Always Raise Occluded"] = "Elevar siempre las ocultas",
+    -- addon:core.always_choose:text
+    ["Always choose"] = "Elegir siempre",
     -- addon:scrap.always_sold_with_junk_alt:text
     ["Always sold with junk (Alt-click to unmark)"] = "Se vende siempre con la basura (Alt + clic para desmarcar)",
     -- addon:data.mountdesc.59567:text
@@ -473,6 +485,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["An alpha member of the herd, this kodo is a prime example of the mighty creatures which thunder through the Northern Barrens."] = "Miembro alfa de la manada, este kodo es un ejemplo excelente de las poderosas criaturas que hacen temblar el norte de Los Baldíos.",
     -- addon:data.mountdesc.65641:text
     ["An alpha member of the herd, this kodo is a prime example of the mighty creatures which thunder through the Southern Barrens."] = "Miembro alfa de la manada, este kodo es un claro ejemplo de las poderosas criaturas que hacen temblar los Baldíos del Sur.",
+    -- addon:core.an_echo_locked_here_stays_across_runs_ev:text
+    ["An echo locked here stays |cffffd700across runs|r, even through death. More slots unlock with your Skill Tree."] = "Un eco bloqueado aquí se queda |cffffd700entre expediciones|r, incluso tras la muerte. Se desbloquean más ranuras con tu Árbol de Cenizas.",
     -- addon:journal.an_independent_echo_build_its:text
     ["An independent echo build: its own echoes, locked echoes, banishes, rerolls and freezes."] = "Una build de ecos independiente: sus propios ecos, ecos bloqueados, destierros, nuevas tiradas y congelaciones.",
     -- addon:collections.gs_transmog_outfit_already_exists:text
@@ -689,6 +703,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Automatic repair"] = "Reparación automática",
     -- addon:toolbelt.tip_auto_sell_title:text
     ["Automatic sale"] = "Venta automática",
+    -- addon:core.automatic_the_best_piece_goes_to_my_bags:text
+    ["Automatic: the best piece goes to my bags"] = "Automático: la mejor pieza va a mis bolsas",
     -- addon:scrap.automatically_sells_everything_matching_your:text
     ["Automatically sells everything matching your filters as soon as you open a merchant window."] = "Vende automáticamente todo lo que coincida con tus filtros en cuanto abres la ventana de un vendedor.",
     -- addon:data.boss.avatar_of_hakkar:text
@@ -701,6 +717,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Awarded to only the most skilled champions from the Trial of the Crusader, these steeds were chosen for Horde members from Tirion Fordring's own personal stable."] = "Concedidos solo a los campeones más habilidosos de la Prueba del Cruzado, estos corceles fueron escogidos para los miembros de la Horda de entre las caballerizas personales de Tirion Vadín.",
     -- addon:data.boss.ayamiss_the_hunter:text
     ["Ayamiss the Hunter"] = "Ayamiss el Cazador",
+    -- addon:core.azeroth:text
+    ["Azeroth"] = "Azeroth",
     -- addon:data.boss.azgalor:text
     ["Azgalor"] = "Azgalor",
     -- addon:data.affix_family.azgalor_s_inferno:text
@@ -765,8 +783,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Bank"] = "Banco",
     -- addon:prestige.bank_enough_soul_shards_first:text
     ["Bank enough Soul Shards first: a prestige has to mint at least one Soul Essence, or it would give you nothing at all."] = "Deposita antes suficientes Fragmentos de alma: un prestigio debe generar al menos una Esencia de alma, o no te daría nada en absoluto.",
+    -- addon:core.bank_enough_soul_shards_for_at_least_one:text
+    ["Bank enough Soul Shards for at least one Soul Essence."] = "Deposita suficientes Fragmentos de alma para al menos una Esencia de alma.",
     -- addon:guildBank.bank_tabs_first_last:text
     ["Bank tabs {first} - {last}"] = "Pestañas del banco {first} - {last}",
+    -- addon:core.banked_soul_shards_shards_needed:text
+    ["Banked Soul Shards: {shards} / {needed}"] = "Fragmentos de alma depositados: {shards} / {needed}",
     -- addon:data.affix_text.barkskin_also_covers_the_ally_your_lifeb:text
     ["Barkskin also covers the ally your Lifebloom is on, at @value@75%@value@ @range@[30%-75%]@range@ of its effect (Does not stack)"] = "Piel de corteza también protege al aliado que tiene tu Flor de vida, con un @value@75%@value@ @range@[30%-75%]@range@ de su efecto (No se acumula)",
     -- addon:data.affix_text.barkskin_reduces_damage_taken_by_an_extr:text
@@ -809,6 +831,10 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Bestial Wrath calls 3 skittering swarmers that fight beside your pet for 15 sec, each dealing @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power every second (Does not stack)"] = "Cólera de las bestias invoca a 3 enjambradores escurridizos que luchan junto a tu mascota durante 15 s; cada uno inflige daño equivalente al @value@150%@value@ @range@[30%-150%]@range@ de tu poder de ataque cada segundo (No se acumula)",
     -- addon:data.affix_text.bestial_wrath_makes_your_pet_breathe_fel:text
     ["Bestial Wrath makes your pet breathe fel fire in a line: @value@600%@value@ @range@[120%-600%]@range@ of your Attack Power as Fire damage to every enemy in it (Does not stack)"] = "Cólera de las bestias hace que tu mascota exhale fuego vil en línea recta: daño de Fuego equivalente al @value@600%@value@ @range@[120%-600%]@range@ de tu poder de ataque a todos los enemigos alcanzados (No se acumula)",
+    -- addon:core.better_rank:text
+    ["Better rank"] = "Rango superior",
+    -- addon:core.better_rank_name_you_know_rank_rank:text
+    ["Better rank: {name} (you know rank {rank})"] = "Rango superior: {name} (conoces el rango {rank})",
     -- addon:data.affix_family.big_bad_wolf_s_hunger:text
     ["Big Bad Wolf's Hunger"] = "Hambre del Lobo Feroz",
     -- addon:collections.illusion_black_magic:text
@@ -1049,6 +1075,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Buy the previous node of this series first."] = "Compra primero el nodo anterior de esta serie.",
     -- addon:toolbelt.buy_sell_any_item:text
     ["Buy, sell any item,"] = "Compra, vende cualquier objeto,",
+    -- addon:core.buys_the_skill_tree_s_bonuses_to_your_ge:text
+    ["Buys the Skill Tree's % bonuses to your gear's stats, and the first experience bonuses."] = "Compra las bonificaciones en % a las estadísticas de tu equipo del Árbol de Cenizas y las primeras bonificaciones de experiencia.",
     -- addon:data.boss.c_thun:text
     ["C'thun"] = "C'Thun",
     -- addon:options.ct_enemy_raise_friend:text
@@ -1117,6 +1145,10 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Captain Skarloc"] = "Capitán Skarloc",
     -- addon:data.mountdesc.74918:text
     ["Captured by Toby \"Mother Goose\" Ironbolt on the Borean Tundra, this shaggy beast carries an enormous grudge after being bridled by a gnome."] = "Capturada por Toby \"Papá pato\" Tornillo de Hierro en la Tundra Boreal, esta bestia lanuda guarda un rencor enorme desde que un gnomo le puso la brida.",
+    -- addon:core.card_loot_setting:text
+    ["Card Loot Setting"] = "Ajuste del botín en cartas",
+    -- addon:core.cards_from_your_active_wishlist_or_build:text
+    ["Cards from your active |cffa080e0wishlist|r or |cff60a0e0build|r wear a |cffffd700golden glow and star|r."] = "Las cartas de tu |cffa080e0lista de deseos|r o |cff60a0e0build|r activa lucen un |cffffd700brillo dorado y una estrella|r.",
     -- addon:editMode.cast_bar:text
     ["Cast Bar"] = "Barra de lanzamiento",
     -- addon:data.echo_family.caster_dps:text
@@ -1199,6 +1231,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Choose an option:"] = "Elige una opción:",
     -- addon:editMode.choose_another_layout_name:text
     ["Choose another layout name."] = "Elige otro nombre de diseño.",
+    -- addon:core.choose_in_raids_automatic_in_dungeons:text
+    ["Choose in raids, automatic in dungeons"] = "Elegir en bandas, automático en mazmorras",
+    -- addon:core.choose_one_piece_of_equipment_the_other:text
+    ["Choose one piece of equipment. The other two are lost."] = "Elige una pieza de equipo. Las otras dos se pierden.",
+    -- addon:core.choose_one_the_others_are_lost:text
+    ["Choose one. The others are lost."] = "Elige una. Las demás se pierden.",
     -- addon:worldChannel.choose_the_chat_channel_s:text
     ["Choose the chat channel(s) you would like to join to talk with the community"] = "Elige los canales de chat a los que quieres unirte para hablar con la comunidad",
     -- addon:core.choose_the_raid_to_renew_its_bosses_can:text
@@ -1245,8 +1283,14 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Classic"] = "Clásico",
     -- addon:journal.clear_highlight:text
     ["Clear highlight"] = "Quitar resaltado",
+    -- addon:core.click_a_node_to_take_a_rank_then_cffffd7:text
+    ["Click a node to take a rank, then |cffffd700Apply Changes|r. Once applied, a rank is |cffff4040final|r: it can never be unlearned or refunded. Only a |cffff4444Prestige|r clears the tree."] = "Haz clic en un nodo para tomar un rango y luego en |cffffd700Aplicar cambios|r. Una vez aplicado, un rango es |cffff4040definitivo|r: no se puede olvidar ni reembolsar nunca. Solo un |cffff4444Prestigio|r vacía el árbol.",
     -- addon:skillTree.click_a_node_to_take:text
     ["Click a node to take a rank, then |cffffd700Apply Changes|r. Once applied, a rank is |cffff4040permanent|r: it can never be unlearned or refunded. Only a |cffff4444Prestige|r clears the tree."] = "Haz clic en un nodo para tomar un rango y luego en |cffffd700Aplicar cambios|r. Una vez aplicado, un rango es |cffff4040permanente|r: no se puede olvidar ni reembolsar nunca. Solo un |cffff4444Prestigio|r vacía el árbol.",
+    -- addon:core.click_a_node_then_apply_changes_an_appli:text
+    ["Click a node, then |cffffd700Apply Changes|r. An applied rank is |cffff4040final|r: only a |cffff4444Prestige|r clears the tree."] = "Haz clic en un nodo y luego en |cffffd700Aplicar cambios|r. Un rango aplicado es |cffff4040definitivo|r: solo un |cffff4444Prestigio|r vacía el árbol.",
+    -- addon:core.click_a_row_to_take_it_you_hold_one_at_a:text
+    ["Click a row to take it. You hold |cffffd700one at a time|r, and each one counts once per run. Its hourglass starts at your |cffffd700first kill|r. |cffffd700Cancel|r puts it back on the list."] = "Haz clic en una fila para aceptarlo. Solo puedes tener |cffffd700uno a la vez|r y cada uno cuenta una vez por expedición. Su reloj de arena empieza con tu |cffffd700primera víctima|r. |cffffd700Cancelar|r lo devuelve a la lista.",
     -- addon:contracts.click_a_row_to_take:text
     ["Click a row to take it. You hold |cffffd700one at a time|r. Each one is fulfilled once per run. Your |cffffd700first kill|r turns its hourglass: each contract shows its time next to its name. |cffffd700Cancel|r frees the place and puts the contract back on the list."] = "Haz clic en una fila para aceptar el contrato. Solo puedes tener |cffffd700uno a la vez|r. Cada uno se cumple una vez por expedición. Con tu |cffffd700primera víctima|r se da la vuelta a su reloj de arena: cada contrato muestra su tiempo junto a su nombre. |cffffd700Cancelar|r libera el hueco y devuelve el contrato a la lista.",
     -- addon:perks.orb_tip_click_again:text
@@ -1257,6 +1301,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Click echoes in the catalog to add them to this wishlist.\n\n|cffffd700Left-click|r adds a stack.\n|cffffd700Right-click|r removes one.\n|cffff4040Ctrl-click|r never take this echo.\n\nHit |cffffd700Done|r up top when you are finished."] = "Haz clic en los ecos del catálogo para añadirlos a esta lista de deseos.\n\n|cffffd700Clic izquierdo|r: añade una acumulación.\n|cffffd700Clic derecho|r: quita una.\n|cffff4040Ctrl + clic|r: no elegir nunca este eco.\n\nPulsa |cffffd700Hecho|r arriba cuando hayas terminado.",
     -- addon:utils.click_for_details:text
     ["Click for details"] = "Haz clic para ver detalles",
+    -- addon:core.click_the_orb_then_an_echo_one_stack_is:text
+    ["Click the orb, then an echo: one stack is forgotten and a new choice opens. Several orbs on one echo give a better quality.\n\nFrom the |cffffd700Dungeon Finder|r, the |cffffd700Lich King|r and |cffffd700Call Board|r contracts."] = "Haz clic en el orbe y luego en un eco: se olvida un acumulado y se abre una nueva elección. Varios orbes en un mismo eco dan una calidad mejor.\n\nSe obtienen en el |cffffd700Buscador de mazmorras|r, del |cffffd700Rey Exánime|r y con los contratos del |cffffd700Tablón de Llamada del Héroe|r.",
     -- addon:extraction.item_placeholder_sub:text
     ["Click the slot to choose an item,\nor drag one here."] = "Haz clic en la ranura para elegir un objeto\no arrastra uno aquí.",
     -- addon:extraction.click_the_slot_to_choose_an_item_or_drag:text
@@ -1283,6 +1329,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Click to play with this loadout."] = "Haz clic para jugar con esta configuración.",
     -- addon:trials.click_to_see_its_standings:text
     ["Click to see its standings."] = "Haz clic para ver su clasificación.",
+    -- addon:core.click_to_see_your_waiting_choices:text
+    ["Click to see your waiting choices."] = "Haz clic para ver tus elecciones en espera.",
     -- addon:playerRun.click_to_select_an_echo:text
     ["Click to select an Echo to carry into your next run at maximum of stack 1. This echo is in addition to all the Echoes you'll unlock during that run."] = "Haz clic para elegir un Eco que llevar a tu próxima expedición con un máximo de 1 acumulación. Este eco se suma a todos los Ecos que desbloquees durante esa expedición.",
     -- addon:playerRun.click_to_sell:text
@@ -1433,6 +1481,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Contract"] = "Contrato",
     -- addon:reaper.contract_bonus:text
     ["Contract bonus"] = "Bonificación de contrato",
+    -- addon:core.contracts_done_this_run:text
+    ["Contracts done this run"] = "Contratos cumplidos en esta expedición",
     -- addon:callboard.contracts_per_cache:text
     ["Contracts per cache"] = "Contratos por alijo",
     -- addon:options.controls_how_fast_nameplates_animate:text
@@ -1789,6 +1839,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Discipline"] = "Disciplina",
     -- addon:collections.gs_battle_pet_source_11:text
     ["Discovery"] = "Descubrimiento",
+    -- addon:core.disenchant:text
+    ["Disenchant"] = "Desencantar",
     -- addon:data.affix_text.disengage_leaves_a_gust_behind_you_absor:text
     ["Disengage leaves a gust behind you: absorbs @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power for 6 sec, and enemies in the gust are knocked down for 1 sec (not bosses) (Does not stack)"] = "Separación deja una ráfaga de viento tras de ti: absorbe daño equivalente al @value@150%@value@ @range@[30%-150%]@range@ de tu poder de ataque durante 6 s, y los enemigos en la ráfaga quedan derribados durante 1 s (no afecta a jefes) (No se acumula)",
     -- addon:data.affix_family.dissolution:text
@@ -1975,6 +2027,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Dustwallow Marsh, Theramore Isle"] = "Marjal Revolcafango, Isla Theramore",
     -- addon:data.mountdesc.43900:text
     ["Dwarves attribute this breed's even temperament to rigorous training, but other races argue that a daily diet of strong ale has something to do with it."] = "Los enanos atribuyen el temperamento sereno de esta raza a un adiestramiento riguroso, pero otras razas sostienen que una dieta diaria de cerveza fuerte tiene algo que ver.",
+    -- addon:core.dying_loses_the_bonus_and_the_contract_i:text
+    ["Dying loses the bonus and the contract in progress, unless you have the Reaper's Reprieve. Accepting death banks your ashes without the bonus."] = "Al morir pierdes la bonificación y el contrato en curso, a menos que tengas el Indulto del Segador. Aceptar la muerte ingresa tus cenizas sin la bonificación.",
     -- addon:core.dying_loses_the_contracts_in_progress_an:text
     ["Dying loses the contracts in progress and the bonus, unless you hold the Reaper's Pact. Accepting death ends the run: its ashes are banked without the bonus."] = "Al morir pierdes los contratos en curso y la bonificación, a menos que tengas el Reaper's Pact. Aceptar la muerte termina la expedición: sus cenizas se ingresan sin la bonificación.",
     -- addon:core.dying_loses_the_contracts_in:text
@@ -1991,6 +2045,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Each Killing Spree strike restores @value@16@value@ @range@[6-16]@range@ energy (Does not stack)"] = "Cada golpe de Asesinato múltiple restaura @value@16@value@ @range@[6-16]@range@ p. de energía (No se acumula)",
     -- addon:data.affix_text.each_lightning_shield_charge_that_strike:text
     ["Each Lightning Shield charge that strikes an attacker also reduces your damage taken by @value@6%@value@ @range@[2%-6%]@range@ for 4 sec (Does not stack)"] = "Cada carga de Escudo de relámpagos que golpea a un atacante también reduce un @value@6%@value@ @range@[2%-6%]@range@ el daño que recibes durante 4 s (No se acumula)",
+    -- addon:core.each_prestige_fills_this_bar_milestones:text
+    ["Each Prestige fills this bar. Milestones give mounts, transmog sets, titles and a chat icon. Hover one for details."] = "Cada Prestigio llena esta barra. Los hitos dan monturas, conjuntos de transfiguración, títulos y un icono de chat. Pasa el ratón sobre uno para ver los detalles.",
     -- addon:core.each_soul_ash_resurrection_costs:text
     ["Each Soul Ash resurrection costs more than the last. Counters reset on accept death."] = "Cada resurrección con Cenizas de alma cuesta más que la anterior. Los contadores se reinician al aceptar la muerte.",
     -- addon:data.affix_text.each_starfall_ends_with_a_meteor_on_your:text
@@ -2027,6 +2083,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Each jump of Chain Heal reduces the remaining cooldown of your Riptide by @value@0,8@value@ @range@[0,3-0,8]@range@ sec (Does not stack)"] = "Cada salto de Sanación en cadena reduce el tiempo de reutilización restante de Mareas Vivas en @value@0,8@value@ @range@[0,3-0,8]@range@ s (No se acumula)",
     -- addon:data.affix_text.each_jump_of_prayer_of_mending_reduces_t:text
     ["Each jump of Prayer of Mending reduces the remaining cooldown of Circle of Healing by @value@0,6@value@ @range@[0,2-0,6]@range@ sec (Does not stack)"] = "Cada salto de Rezo de alivio reduce el tiempo de reutilización restante de Círculo de sanación en @value@0,6@value@ @range@[0,2-0,6]@range@ s (No se acumula)",
+    -- addon:core.each_level_up_offers_echoes_powers_that:text
+    ["Each level up offers echoes: powers that last until the run ends. Click a |cffffd700card|r to take it.\n\n|cffffd700Freeze|r keeps a card for your next draw. |cffffd700Banish|r removes it from this run."] = "Cada subida de nivel ofrece ecos: poderes que duran hasta que termina la expedición. Haz clic en una |cffffd700carta|r para quedártela.\n\n|cffffd700Congelar|r reserva una carta para tu siguiente tirada. |cffffd700Desterrar|r la retira de esta expedición.",
     -- addon:data.affix_text.each_poison_or_disease_your_cleansing_to:text
     ["Each poison or disease your Cleansing Totem removes also heals the ally for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power (Does not stack)"] = "Cada veneno o enfermedad que elimina tu Tótem de limpieza también sana al aliado por un valor equivalente al @value@200%@value@ @range@[40%-200%]@range@ de tu poder con hechizos (No se acumula)",
     -- addon:prestige.each_prestige_fills_this_bar:text
@@ -2051,18 +2109,30 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Each time your Lightning Bolt forks, the rhino loa charges the new target: @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power as Nature damage, and non-boss enemies are knocked back (Does not stack)"] = "Cada vez que tu Descarga de relámpagos se bifurca, el loa rinoceronte embiste al nuevo objetivo: daño de Naturaleza equivalente al @value@150%@value@ @range@[30%-150%]@range@ de tu poder con hechizos, y los enemigos que no son jefes salen despedidos hacia atrás (No se acumula)",
     -- addon:data.boss.eadric_the_pure:text
     ["Eadric the Pure"] = "Eadric el Puro",
+    -- addon:core.earn_soul_ashes_as_a_classid_to_raise_th:text
+    ["Earn Soul Ashes as a {classId} to raise this bar. Each level lets you buy one more node of this class."] = "Gana Cenizas de alma jugando como {classId} para subir esta barra. Cada nivel te permite comprar un nodo más de esta clase.",
     -- addon:skillTree.earn_soul_ashes_to_advance:text
     ["Earn Soul Ashes to advance toward your next milestone."] = "Gana Cenizas de alma para avanzar hacia tu próximo hito.",
     -- addon:skillTree.earned_at_the_hero_s:text
     ["Earned at the Hero's Call Board: every crafting contract you claim pays one. Never reset."] = "Se obtiene en el Tablón de Llamada del Héroe: cada contrato de artesanía que reclamas da una. Nunca se reinicia.",
     -- addon:playerRun.earned_from_every_kill_that:text
     ["Earned from every kill that gives experience. Hover the counter to see your multiplier: |cffffd700achievements|r and |cffffd700Prestige|r raise it for good."] = "Se obtienen al matar cualquier criatura que otorgue experiencia. Pasa el ratón por el contador para ver tu multiplicador: los |cffffd700logros|r y el |cffffd700Prestigio|r lo aumentan para siempre.",
+    -- addon:core.earned_from_every_kill_that_gives_experi:text
+    ["Earned from every kill that gives experience. They buy your |cffffd700Skill Tree|r. Hover to see your multiplier."] = "Se obtienen al matar cualquier criatura que otorgue experiencia. Compran tu |cffffd700Árbol de Cenizas|r. Pasa el ratón por encima para ver tu multiplicador.",
+    -- addon:core.earned_from_every_kill_you_can_spend_the:text
+    ["Earned from every kill. You can spend them after an offering at a Spirit Healer, or when you accept death. A Prestige takes them all."] = "Se obtienen con cada enemigo derrotado. Puedes gastarlas tras una ofrenda a un Ángel de la Resurrección, o cuando eliges Aceptar la muerte. Un Prestigio se las lleva todas.",
+    -- addon:core.earned_from_the_crafting_contracts_of_th:text
+    ["Earned from the crafting contracts of the Hero's Call Board. Never lost."] = "Se obtienen con los contratos de artesanía del Tablón de Llamada del Héroe. Nunca se pierden.",
     -- addon:extraction.earned_in_label:text
     ["Earned in {label}."] = "Obtenido en {label}.",
     -- addon:core.earned_this_run_banked_when:text
     ["Earned this run. Banked when you make an offering at a Spirit Healer or accept death."] = "Ganado en esta expedición. Se ingresa cuando haces una ofrenda a un Ángel de la Resurrección o eliges Aceptar la muerte.",
     -- addon:core.earned_this_run_banked_with:text
     ["Earned this run. Banked with your Soul Ashes."] = "Ganado en esta expedición. Se ingresa con tus Cenizas de alma.",
+    -- addon:core.earned_when_every_boss_of_a_dungeon_or_r:text
+    ["Earned when every boss of a dungeon or raid is dead. You can spend them after an offering at a Spirit Healer, or when you accept death. A Prestige turns them into Soul Essence."] = "Se obtienen cuando mueren todos los jefes de una mazmorra o banda. Puedes gastarlos tras una ofrenda a un Ángel de la Resurrección, o cuando eliges Aceptar la muerte. Un Prestigio los convierte en Esencia de alma.",
+    -- addon:core.earned_when_every_boss_of_a_dungeon_or_r_tutorial:text
+    ["Earned when |cffffd700every boss|r of a dungeon or raid is dead. Banked with your Soul Ashes."] = "Se obtienen cuando |cffffd700todos los jefes|r de una mazmorra o banda han muerto. Se depositan con tus Cenizas de alma.",
     -- addon:data.graveyard.eastern_plaguelands_blackwood_lake:text
     ["Eastern Plaguelands, Blackwood Lake"] = "Tierras de la Peste del Este, Lago del Bosque Negro",
     -- addon:data.graveyard.eastern_plaguelands_darrowshire:text
@@ -2285,12 +2355,16 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Every Spirit Healer offers |cffffd700Death contracts|r: kill 50 creatures in a zone, or every boss of a dungeon or a raid. Each one you fulfil raises this bar. Then make an |cffffd700offering|r at any Spirit Healer: your run's Soul Ashes and Shards go to your account multiplied by |cffffd700(1 + bonus)|r. The bonus then starts over and your run goes on. Five offerings a week."] = "Todos los Ángeles de la Resurrección ofrecen |cffffd700contratos de muerte|r: matar a 50 criaturas en una zona, o a todos los jefes de una mazmorra o una banda. Cada uno que cumplas hace subir esta barra. Después haz una |cffffd700ofrenda|r a cualquier Ángel de la Resurrección: las Cenizas de alma y los Fragmentos de alma de tu expedición pasan a tu cuenta multiplicados por |cffffd700(1 + bonificación)|r. Luego la bonificación vuelve a empezar y tu expedición continúa. Cinco ofrendas por semana.",
     -- addon:callboard.every_claimed_contract_counts_toward:text
     ["Every claimed contract counts toward a cache. When the bar fills you receive a Hero's Call Cache: open it to take one piece of gear for your class and spec, above the item level you wear at that moment."] = "Cada contrato reclamado cuenta para un alijo. Cuando se llena la barra, recibes un Alijo de Llamada del Héroe: ábrelo para obtener una pieza de equipo para tu clase y especialización, por encima del nivel de objeto que lleves en ese momento.",
+    -- addon:core.every_claimed_contract_fills_this_bar_wh:text
+    ["Every claimed contract fills this bar. When it is full you get a Hero's Call Cache: one piece for your class and spec, above the best item level you ever wore."] = "Cada contrato reclamado llena esta barra. Cuando está llena recibes un Alijo de Llamada del Héroe: una pieza para tu clase y especialización, por encima del mejor nivel de objeto que hayas llevado nunca.",
     -- addon:contracts.every_contract_fulfilled:text
     ["Every contract fulfilled"] = "Todos los contratos cumplidos",
     -- addon:core.every_dungeon_you_complete_through:text
     ["Every dungeon you complete through the Dungeon Finder earns Orbs of Lost Memories."] = "Cada mazmorra que completes a través del Buscador de mazmorras te otorga Orbes de los recuerdos perdidos.",
     -- addon:journal.every_echo_you_are_holding:text
     ["Every echo you are holding in the |cffffd700current run|r. Echoes are temporary powers picked as you level up; they fade when the run ends.\n\nRight-click a locked echo to free its slot."] = "Todos los ecos que tienes en la |cffffd700expedición actual|r. Los Ecos son poderes temporales que eliges al subir de nivel; se desvanecen cuando termina la expedición.\n\nHaz clic derecho en un eco bloqueado para liberar su ranura.",
+    -- addon:core.every_echo_you_do_not_hold_a_book_badge:text
+    ["Every echo you do not hold. A |cffffd700book badge|r means it comes from a Tome: learn the Tome to unlock it for good."] = "Todos los ecos que no tienes. Una |cffffd700insignia de libro|r indica que viene de un Tomo: aprende el Tomo para desbloquearlo para siempre.",
     -- addon:data.affix_text.every_fifth_swipe_ends_with_onyxia_s_tai:text
     ["Every fifth Swipe ends with Onyxia's Tail Sweep: @value@200%@value@ @range@[40%-200%]@range@ of your Attack Power to every enemy within 8 yd of you, and they are knocked back (Does not stack)"] = "Cada quinto Flagelo termina con el Barrido de cola de Onyxia: daño equivalente al @value@200%@value@ @range@[40%-200%]@range@ de tu poder de ataque a todos los enemigos en un radio de 8 m, que además salen despedidos hacia atrás (No se acumula)",
     -- addon:perks.every_level_up_during_a_run_offers_a_dra:text
@@ -2315,6 +2389,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Every {catName} contract is done for now.\nCome back after the reset."] = "Todos los contratos de {catName} están terminados por ahora.\nVuelve tras el reinicio.",
     -- addon:prestige.everything_else_is_untouched_your:text
     ["Everything else is untouched. Your level and your current run, your Echoes, permanent or not, your saved builds, your gear, your talents and professions, your Tomes, and every milestone reward you have earned."] = "Todo lo demás queda intacto. Tu nivel y tu expedición actual, tus Ecos, permanentes o no, tus builds guardadas, tu equipo, tus talentos y profesiones, tus Tomos y todas las recompensas de hito que hayas ganado.",
+    -- addon:core.everything_else_your_level_your_run_your:text
+    ["Everything else: your level, your run, your Echoes and builds, your gear, talents, professions, Tomes and milestone rewards."] = "Todo lo demás: tu nivel, tu expedición, tus Ecos y builds, tu equipo, talentos, profesiones, Tomos y recompensas de hito.",
     -- addon:data.affix_text.eviscerate_leaves_a_shadowflame_cut_the:text
     ["Eviscerate leaves a Shadowflame cut: the target burns for @value@40%@value@ @range@[15%-40%]@range@ of the Eviscerate damage over 6 sec. If it dies while burning, the cut jumps to the nearest enemy and all your combo points are refunded (Does not stack)"] = "Eviscerar deja un corte de Llama de las Sombras: el objetivo arde y recibe un @value@40%@value@ @range@[15%-40%]@range@ del daño de Eviscerar durante 6 s. Si muere mientras arde, el corte salta al enemigo más cercano y recuperas todos tus puntos de combo (No se acumula)",
     -- addon:data.boss.exarch_maladaar:text
@@ -2357,6 +2433,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Extended Bank"] = "Banco ampliado",
     -- addon:torment.extra_items_2:text
     ["Extra Items"] = "Objetos adicionales",
+    -- addon:skillTree.extra_craft_chance:text
+    ["Extra craft chance"] = "Probabilidad de creación adicional",
     -- addon:torment.extra_items:text
     ["Extra items"] = "Objetos adicionales",
     -- addon:extraction.btn_extract:text
@@ -2365,6 +2443,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Extract  {cost}"] = "Extraer  {cost}",
     -- addon:affixToast.extract_it_enchanted_anvil_dalaran:text
     ["Extract it: Enchanted Anvil, Dalaran"] = "Extráelo: Yunque encantado, Dalaran",
+    -- addon:core.extract_the_item_at_the_enchanted_anvil:text
+    ["Extract the item at the |cffffd700Enchanted Anvil in Dalaran|r, or with the |cffffd700Portable Affix-Anvil|r of your Toolbelt, to learn its affix on all your characters. Extraction |cffff4040destroys the item|r."] = "Extrae el objeto en el |cffffd700Yunque encantado de Dalaran|r, o con el |cffffd700Yunque de afijos portátil|r de tu Estuche de herramientas, para aprender su afijo en todos tus personajes. La extracción |cffff4040destruye el objeto|r.",
+    -- addon:core.extract_the_item_at_the_cffffd700enchant:text
+    ["Extract the item at the |cffffd700Enchanted Anvil|r to learn it"] = "Extrae el objeto en el |cffffd700Yunque encantado|r para aprenderlo",
+    -- addon:core.extract_this_item_at_the_enchanted_anvil:text
+    ["Extract this item at the Enchanted Anvil in Dalaran to learn it on all your characters. The item is destroyed."] = "Extrae este objeto en el Yunque encantado de Dalaran para aprenderlo en todos tus personajes. El objeto se destruye.",
     -- addon:extraction.st_extract_failed:text
     ["Extraction failed."] = "Error al extraer.",
     -- addon:data.affix_family.eye_of_c_thun:text
@@ -2513,6 +2597,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Fist Weapons"] = "Armas de puño",
     -- addon:contracts.five_a_week:text
     ["Five a week"] = "Cinco por semana",
+    -- addon:core.five_offerings_a_week_more_with_skill_tr:text
+    ["Five offerings a week, more with Skill Tree nodes. The first costs 5 silver, the next ones 5 gold."] = "Cinco ofrendas por semana, más con los nodos del Árbol de Cenizas. La primera cuesta 5 de plata y las siguientes, 5 de oro.",
     -- addon:contracts.five_offerings_a_week_skill:text
     ["Five offerings a week; Skill Tree nodes add more. The first of the week costs 5 silver, the next ones 5 gold. Offerings and contracts come back on the weekly reset."] = "Cinco ofrendas por semana; los nodos del Árbol de Cenizas añaden más. La primera de la semana cuesta 5 de plata y las siguientes, 5 de oro. Las ofrendas y los contratos vuelven con el reinicio semanal.",
     -- addon:data.waystone.fizzcrank_airstrip_borean_tundra:text
@@ -2567,6 +2653,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Forget one stack of an Echo, and draw a new choice in its place."] = "Olvida una acumulación de un Eco y obtén una nueva elección en su lugar.",
     -- addon:perks.orb_popup_multi:text
     ["Forget one stack of |cffFFD100%d Echoes|r?\n\nEach one is removed and a new Echo choice is offered in its place. Your run's reroll, freeze and banish do not apply to those draws; one more Orb redraws them.\n\nThis spends |cffFFD100%d Orbs of Lost Memories|r."] = "¿Olvidar una acumulación de |cffFFD100%d Ecos|r?\n\nCada uno se retira y en su lugar se ofrece una nueva elección de Eco. Los relanzamientos, congelaciones y destierros de tu expedición no se aplican a esas tiradas; un Orbe más las vuelve a tirar.\n\nEsto gasta |cffFFD100%d Orbes de los recuerdos perdidos|r.",
+    -- addon:core.forget_the_tree_saved_before_your_last_p:text
+    ["Forget the tree saved before your last Prestige? The Rebuild button will go away."] = "¿Olvidar el árbol guardado antes de tu último Prestigio? El botón Reconstruir desaparecerá.",
     -- addon:perks.forget_count_echo_es_count_orb_s:text
     ["Forget {count} Echo{es} ({count} orb{s})"] = "Olvidar {count} poder{es} de Eco ({count} orbe{s})",
     -- addon:data.waystone.fort_wildervar_howling_fjord:text
@@ -2603,6 +2691,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Friendly Nameplate Hitbox Height"] = "Altura del área de clic de las placas de nombre aliadas",
     -- addon:options.friendly_nameplate_hitbox_width:text
     ["Friendly Nameplate Hitbox Width"] = "Anchura del área de clic de las placas de nombre aliadas",
+    -- addon:core.from_call_board_crafting_contracts_never:text
+    ["From Call Board crafting contracts. Never lost."] = "Se obtienen con los contratos de artesanía del Tablón de Llamada del Héroe. Nunca se pierden.",
+    -- addon:core.from_dungeon_and_raid_clears_banked_when:text
+    ["From dungeon and raid clears. Banked when your run ends. Turned into Soul Essence at Prestige."] = "Se obtienen al completar mazmorras y bandas. Se ingresan cuando termina tu expedición. Se convierten en Esencia de alma con el Prestigio.",
+    -- addon:core.from_experience_banked_when_your_run_end:text
+    ["From experience. Banked when your run ends. Lost at Prestige."] = "Se obtienen con la experiencia. Se ingresan cuando termina tu expedición. Se pierden con el Prestigio.",
     -- addon:journal.from_your_active_build_not:text
     ["From your active build: not obtained yet (0/%d)"] = "De tu build activa: aún no obtenido (0/%d)",
     -- addon:data.echo_family.frost:text
@@ -2627,8 +2721,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Frozen Pulse"] = "Pulso congelado",
     -- addon:data.affix_family.frugality:text
     ["Frugality"] = "Frugalidad",
+    -- addon:core.fulfil_a_contract_and_your_contract_bonu:text
+    ["Fulfil a contract and your |cffffd700contract bonus|r rises (the bar on your run frame). It multiplies what your run earned when you offer your soul here."] = "Cumple un contrato y tu |cffffd700bonificación de contrato|r aumenta (la barra del marco de tu expedición). Multiplica lo que ganó tu expedición cuando ofreces tu alma aquí.",
     -- addon:contracts.fulfilled:text
     ["Fulfilled"] = "Cumplido",
+    -- addon:core.fulfilled_this_run:text
+    ["Fulfilled this run"] = "Cumplidos en esta expedición",
     -- addon:data.prestige.furious_gladiator_s_battlegear_warrior:text
     ["Furious Gladiator's Battlegear (Warrior)"] = "Equipo de batalla de gladiador furioso (Guerrero)",
     -- addon:data.prestige.furious_gladiator_s_desecration_death_kn:text
@@ -2697,6 +2795,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["General Zarithrian"] = "General Zarithrian",
     -- addon:shop.dp_link:text
     ["Get DPs at projectebonhold.com/shop"] = "Consigue DP en projectebonhold.com/shop",
+    -- addon:core.get_soul_essence_with_a_prestige_a_reset:text
+    ["Get Soul Essence with a Prestige (a reset of your Skill Tree): it turns your Soul Shards into Soul Essence."] = "Consigue Esencia de alma con un Prestigio (un reinicio de tu Árbol de Cenizas): convierte tus Fragmentos de alma en Esencia de alma.",
     -- addon:shop.featured_sub:text
     ["Get this unique pet now !"] = "¡Consigue ahora esta mascota única!",
     -- addon:data.boss.ghamoo_ra:text
@@ -2719,8 +2819,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Give half of your life to open one, then survive the horde {s} seconds with your group or alone. Each survivor opens a cache."] = "Entrega la mitad de tu vida para abrir uno y luego sobrevive a la horda durante {s} segundos, en grupo o solo. Cada superviviente abre un alijo.",
     -- addon:spec.give_this_specialization_your_own:text
     ["Give this specialization your own name."] = "Dale a esta especialización un nombre propio.",
+    -- addon:core.given_for_your_first_contract_claimed_th:text
+    ["Given for your first contract claimed this week. Your contract count goes back to 0 at the weekly reset, and every weekly reward can be earned again."] = "Se otorga por tu primer contrato reclamado esta semana. Tu recuento de contratos vuelve a 0 con el reinicio semanal y cada recompensa semanal se puede volver a obtener.",
     -- addon:data.mountdesc.67466:text
     ["Given only to those who prove themselves a champion in the Argent Tournament."] = "Solo se concede a quienes demuestran ser campeones en el Torneo Argenta.",
+    -- addon:core.given_when_you_reach_n_contracts_claimed:text
+    ["Given when you reach {n} contracts claimed this week. Your contract count goes back to 0 at the weekly reset, and every weekly reward can be earned again."] = "Se otorga al llegar a {n} contratos reclamados esta semana. Tu recuento de contratos vuelve a 0 con el reinicio semanal y cada recompensa semanal se puede volver a obtener.",
     -- addon:data.boss.gizrul_the_slavener:text
     ["Gizrul the Slavener"] = "Gizrul el Esclavista",
     -- addon:data.affix_family.glaciation:text
@@ -3071,6 +3175,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Houndmaster Grebmar"] = "Maestro de canes Grebmar",
     -- addon:data.boss.houndmaster_loksey:text
     ["Houndmaster Loksey"] = "Maestro de canes Loksey",
+    -- addon:core.how_many_times_you_have_prestiged_a_pres:text
+    ["How many times you have prestiged. A Prestige trades your Skill Tree for a currency you keep forever."] = "Cuántas veces has hecho prestigio. Un Prestigio cambia tu Árbol de Cenizas por una moneda que conservas para siempre.",
     -- addon:data.affix_text.howling_blast_traps_non_boss_enemies_it:text
     ["Howling Blast traps non-boss enemies it hits in an Ice Tomb for 3 sec. When a tomb breaks it shatters for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Frost damage to enemies around it (Does not stack)"] = "Explosión aullante atrapa en una Tumba de hielo durante 3 s a los enemigos alcanzados que no sean jefes. Cuando una tumba se rompe, estalla con daño de Escarcha equivalente al @value@150%@value@ @range@[30%-150%]@range@ de tu poder de ataque a los enemigos de alrededor (No se acumula)",
     -- addon:data.graveyard.howling_fjord_central_gy:text
@@ -3171,6 +3277,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["If nobody of your group is alive inside the circle for {empty} seconds, the standard falls and stands again {retry} seconds later. Group members who walk in late join the hold."] = "Si nadie de tu grupo está vivo dentro del círculo durante {empty} segundos, el estandarte cae y se vuelve a alzar {retry} segundos después. Los miembros del grupo que lleguen tarde se unen a la defensa.",
     -- addon:knowledgeBase.if_you_are_experiencing_any:text
     ["If you are experiencing any issue in-game, such as bugs, problems with classes or spells, or items not working properly, please visit our website and report it through the bug tracker.\n\nOnly use the button below if you specifically need to speak with a GM."] = "Si tienes algún problema en el juego, como errores, problemas con clases o hechizos, u objetos que no funcionan correctamente, visita nuestra web y notifícalo a través del rastreador de errores.\n\nUsa el botón de abajo solo si necesitas hablar específicamente con un MJ.",
+    -- addon:core.if_you_die_you_lose_this_bonus_and_the_c:text
+    ["If you die, you lose this bonus and the contract you hold, unless you won the Wintergrasp siege in the last 2 hours. Accepting death keeps your Soul Ashes, but not the bonus."] = "Si mueres, pierdes esta bonificación y el contrato que tienes, a menos que hayas ganado el asedio de Conquista del Invierno en las últimas 2 horas. Aceptar la muerte conserva tus Cenizas de alma, pero no la bonificación.",
     -- addon:data.petdesc.10711:text
     ["If you go chasing snowshoe rabbits, you know you're going to fall."] = "Si te pones a perseguir conejos de las nieves, ya sabes que te vas a caer.",
     -- addon:playerRun.if_you_offer_now:text
@@ -3181,6 +3289,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["If you |cffff4040die|r while holding contracts, they are lost. Fulfilled ones are safe: their bonus is already in the bar, and it stays until you offer your soul or accept death."] = "Si |cffff4040mueres|r con contratos activos, los pierdes. Los cumplidos están a salvo: su bonificación ya está en la barra y se mantiene hasta que ofrezcas tu alma o elijas aceptar la muerte.",
     -- addon:contracts.if_you_cffff4040die_r_the_contracts_you:text
     ["If you |cffff4040die|r, the contracts you hold are lost and the bonus in the bar drops to zero, unless you hold the Reaper's Pact. Fulfilled contracts stay fulfilled: you cannot take them again this run."] = "Si |cffff4040mueres|r, los contratos que tengas se pierden y la bonificación de la barra vuelve a cero, a menos que tengas el Reaper's Pact. Los contratos cumplidos siguen cumplidos: no puedes volver a aceptarlos en esta expedición.",
+    -- addon:core.if_you_die_you_lose_the_contract_you_hol:text
+    ["If you |cffff4040die|r, you lose the contract you hold and your bonus. Win the Wintergrasp siege for the |cffffd700Reaper's Reprieve|r: for 2 hours, dying keeps your bonus."] = "Si |cffff4040mueres|r, pierdes el contrato que tienes y tu bonificación. Gana el asedio de Conquista del Invierno para obtener el |cffffd700Indulto del Segador|r: durante 2 horas, morir conserva tu bonificación.",
     -- addon:data.boss.ignis_the_furnace_master:text
     ["Ignis the Furnace Master"] = "Ignis el Maestro de la Caldera",
     -- addon:data.affix_family.illhoof_s_sacrifice:text
@@ -3451,6 +3561,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Item #{itemID}"] = "Objeto n.º {itemID}",
     -- addon:torment.item_affixes:text
     ["Item Affixes"] = "Afijos de objetos",
+    -- addon:core.item_level_ilvl:text
+    ["Item Level {ilvl}"] = "Nivel de objeto {ilvl}",
     -- addon:knowledgeBase.item_recovery:text
     ["Item Recovery"] = "Recuperación de objetos",
     -- addon:scrap.item_types:text
@@ -3541,6 +3653,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Kel'Thuzad"] = "Kel'Thuzad",
     -- addon:data.boss.keli_dan_the_breaker:text
     ["Keli'dan the Breaker"] = "Keli'dan el Ultrajador",
+    -- addon:core.kept_for_good_on_every_character:text
+    ["Kept for good, on every character."] = "Se conserva para siempre, en todos los personajes.",
     -- addon:data.boss.keristrasza:text
     ["Keristrasza"] = "Keristrasza",
     -- addon:data.affix_family.keristrasza_s_crystal:text
@@ -3809,6 +3923,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Looking for players..."] = "Buscando jugadores...",
     -- addon:raidFinder.looking_for_players_n_total:text
     ["Looking for players... ({n} / {total})"] = "Buscando jugadores... ({n} / {total})",
+    -- addon:core.loot_cards:text
+    ["Loot cards"] = "Cartas de botín",
     -- addon:torment.looted_gold:text
     ["Looted gold"] = "Oro saqueado",
     -- addon:data.boss.lord_alexei_barov:text
@@ -3853,6 +3969,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["M'uru"] = "M'uru",
     -- addon:data.affix_family.m_uru_s_darkfiends:text
     ["M'uru's Darkfiends"] = "Malignos oscuros de M'uru",
+    -- addon:core.made_from_your_soul_shards_when_you_pres:text
+    ["Made from your Soul Shards when you Prestige. Never lost."] = "Se obtiene de tus Fragmentos de alma al hacer Prestigio. Nunca se pierde.",
     -- addon:data.boss.maexxna:text
     ["Maexxna"] = "Maexxna",
     -- addon:data.affix_family.maexxna_s_web:text
@@ -4367,6 +4485,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["No quality bonus"] = "Sin bonificación de calidad",
     -- addon:perks.tip_no_rerolls:text
     ["No rerolls remaining"] = "No quedan relanzamientos",
+    -- addon:core.no_rush_shards_keep_piling_up_and_what_o:text
+    ["No rush. Shards keep piling up, and what one Prestige cannot convert waits for the next."] = "Sin prisa. Los Fragmentos siguen acumulándose, y lo que un Prestigio no pueda convertir espera al siguiente.",
     -- addon:skillTree.no_talents_selected_to_export:text
     ["No talents selected to export!"] = "¡No hay talentos seleccionados para exportar!",
     -- addon:collections.gs_transmog_no_valid_items_equipped:text
@@ -4393,6 +4513,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Normal Mode"] = "Modo normal",
     -- addon:data.mountdesc.59785:text
     ["Normally placid beasts, these intelligent animals form a strong bond with their riders, making them loyal and fearless in battle."] = "Normalmente plácidos, estos inteligentes animales forjan un fuerte vínculo con sus jinetes, lo que los hace leales e intrépidos en la batalla.",
+    -- addon:core.northrend:text
+    ["Northrend"] = "Rasganorte",
     -- addon:data.boss.northrend_beasts:text
     ["Northrend Beasts"] = "Bestias de Rasganorte",
     -- addon:data.zone.northshire_valley:text
@@ -4431,6 +4553,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Noth the Plaguebringer"] = "Noth el Pesteador",
     -- addon:data.affix_family.noth_s_shell:text
     ["Noth's Shell"] = "Caparazón de Noth",
+    -- addon:core.nothing_affordable_yet_earn_more_to_cont:text
+    ["Nothing affordable yet: earn more to continue."] = "Todavía no puedes pagar nada: gana más para continuar.",
     -- addon:prestige.nothing_forces_you_the_moment:text
     ["Nothing forces you the moment the locks open. Shards keep piling up from the dungeons, raids and Call Board contracts you clear, and every 750 of them is one more Soul Essence when you finally reset. Waiting is worth it."] = "Nada te obliga en cuanto se abren los cerrojos. Los Fragmentos siguen acumulándose con las mazmorras, bandas y contratos del Tablón de Llamada del Héroe que completes, y cada 750 de ellos es una Esencia de alma más cuando por fin reinicies. Esperar merece la pena.",
     -- addon:prestige.nothing_forces_you_the_moment_the_locks:text
@@ -4503,12 +4627,16 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Once Per Account"] = "Una vez por cuenta",
     -- addon:data.mountdesc.62048:text
     ["Once a year, a rift in time appears, and strange things occur. The Illidari scouts and Doomwalker were quite surprised to find themselves in Tanaris."] = "Una vez al año aparece una grieta en el tiempo y suceden cosas extrañas. Los exploradores illidari y el Caminante del Destino se llevaron una buena sorpresa al encontrarse en Tanaris.",
+    -- addon:core.once_bought_it_is_yours_for_good_on_ever:text
+    ["Once bought, it is yours for good, on every character."] = "Una vez comprado, es tuyo para siempre, en todos los personajes.",
     -- addon:data.petdesc.10698:text
     ["Once bred and raised by the green dragon Itharius, this unique breed of dragon has settled in the jungles of Feralas."] = "Criada en su día por el dragón verde Itharius, esta singular raza de dragón se ha establecido en las junglas de Feralas.",
     -- addon:checkpoint.once_discovered_it_opens_for:text
     ["Once discovered, it opens for all your characters."] = "Una vez descubierta, se abre para todos tus personajes.",
     -- addon:affixToast.once_learned_an_affix_can:text
     ["Once learned, an affix can be engraved at the anvil onto other items that can carry it."] = "Una vez aprendido, un afijo puede grabarse en el yunque sobre otros objetos que puedan llevarlo.",
+    -- addon:core.once_learned_engrave_the_affix_at_the_an:text
+    ["Once learned, engrave the affix at the anvil onto other items."] = "Una vez aprendido, graba el afijo en el yunque sobre otros objetos.",
     -- addon:callboard.once_per_account:text
     ["Once per account"] = "Una vez por cuenta",
     -- addon:data.petdesc.36027:text
@@ -4631,6 +4759,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Outfit"] = "Conjunto",
     -- addon:collections.gs_transmog_outfit_copy_to_clipboard_notice:text
     ["Outfit link copied to clipboard."] = "Enlace del conjunto copiado al portapapeles.",
+    -- addon:core.outland:text
+    ["Outland"] = "Terrallende",
     -- addon:data.affix_family.overflow:text
     ["Overflow"] = "Desbordamiento",
     -- addon:core.overhealing:text
@@ -4663,6 +4793,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Overwhelming Force"] = "Fuerza abrumadora",
     -- addon:skillTree.owned_permanent_active_on_every:text
     ["Owned - permanent, active on every character of your account."] = "Poseído: permanente, activo en todos los personajes de tu cuenta.",
+    -- addon:core.owned_on_every_character_of_your_account:text
+    ["Owned, on every character of your account."] = "Poseído, en todos los personajes de tu cuenta.",
     -- addon:data.affix_family.ox_s_burden:text
     ["Ox's Burden"] = "Carga del buey",
     -- addon:collections.gs_collection_page_number:text
@@ -4715,6 +4847,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Pathaleon the Calculator"] = "Pathaleon el Calculador",
     -- addon:data.mountdesc.34406:text
     ["Patient and strong, the Elekk exemplify the Draenei attitude towards the hardships of life."] = "Pacientes y fuertes, los elekks son el vivo ejemplo de la actitud de los draenei ante las penurias de la vida.",
+    -- addon:core.pay_part_of_your_run_to_come_back_25_of:text
+    ["Pay part of your run to come back: |cffffd70025%|r of its Ashes and Shards, |cffff4040more each time|r. A player can also resurrect you once per run. The number counts your paid resurrections."] = "Paga parte de tu expedición para volver: el |cffffd70025%|r de sus Cenizas y Fragmentos, |cffff4040más cada vez|r. Un jugador también puede resucitarte una vez por expedición. El número cuenta tus resurrecciones pagadas.",
     -- addon:contracts.pay_the_run_s_soul:text
     ["Pay the run's Soul Ashes and death sends you back to this spirit, wherever you die."] = "Paga las Cenizas de alma de la expedición y la muerte te devolverá a este espíritu, mueras donde mueras.",
     -- addon:contracts.pay_the_run_s_soul_2:text
@@ -4727,6 +4861,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Pay {cost}"] = "Pagar {cost}",
     -- addon:core.pay_cost_to_the_call_board_for_title_you:text
     ["Pay {cost} to the Call Board for \"{title}\"?\n\nYou have {money}. The gold is not given back."] = "¿Pagar {cost} al Tablón de Llamada del Héroe por \"{title}\"?\n\nTienes {money}. El oro no se devuelve.",
+    -- addon:core.pay_soul_ashes_from_your_run_and_you_com:text
+    ["Pay |cffffd700Soul Ashes|r from your run and you come back at this spirit after every death. Releasing it is free."] = "Paga |cffffd700Cenizas de alma|r de tu expedición y volverás junto a este espíritu tras cada muerte. Liberarlo es gratis.",
     -- addon:data.affix_family.permafrost:text
     ["Permafrost"] = "Escarcha permanente",
     -- addon:journal.permanent_echo_slot:text
@@ -4757,6 +4893,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Phoenix Quills"] = "Plumas de fénix",
     -- addon:data.affix_family.phoenix_ward:text
     ["Phoenix Ward"] = "Resguardo del fénix",
+    -- addon:core.pick_an_echo_on_the_left_to_make_it_perm:text
+    ["Pick an echo on the |cffffd700left|r to make it |cffffd700permanent|r.\n\nClick the slot again to cancel."] = "Elige un eco de la |cffffd700izquierda|r para hacerlo |cffffd700permanente|r.\n\nHaz clic de nuevo en la ranura para cancelar.",
     -- addon:journal.pick_as_many_different_echoes:text
     ["Pick as many different Echoes as you like, then confirm from the orb window. One orb each."] = "Elige tantos Ecos diferentes como quieras y luego confirma desde la ventana del orbe. Un orbe por cada uno.",
     -- addon:journal.pick_at_least_one_echo:text
@@ -5057,6 +5195,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Reach the next Soul Ash milestone to unlock this slot."] = "Alcanza el siguiente hito de Cenizas de alma para desbloquear esta ranura.",
     -- addon:questTracker.ready_for_turn_in:text
     ["Ready for turn-in"] = "Lista para entregar",
+    -- addon:core.ready_now_nodes_nodes_ranks_ranks_for_co:text
+    ["Ready now: {nodes} nodes ({ranks} ranks) for {cost}"] = "Listo ahora: {nodes} nodos ({ranks} rangos) por {cost}",
     -- addon:toolbelt.type_reagent:text
     ["Reagent"] = "Componente",
     -- addon:torment.reagents:text
@@ -5067,6 +5207,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Reaping Arc"] = "Arco de siega",
     -- addon:data.waystone.rebel_camp_stranglethorn_vale:text
     ["Rebel Camp, Stranglethorn Vale"] = "Asentamiento Rebelde, Vega de Tuercespina",
+    -- addon:core.rebuild:text
+    ["Rebuild"] = "Reconstruir",
+    -- addon:core.rebuild_count:text
+    ["Rebuild ({count})"] = "Reconstruir ({count})",
+    -- addon:core.rebuild_your_last_tree:text
+    ["Rebuild your last tree"] = "Reconstruir tu último árbol",
     -- addon:core.received_this_week:text
     ["Received this week."] = "Recibida esta semana.",
     -- addon:callboard.received_today_the_next_pair_comes_with:text
@@ -5347,6 +5493,10 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Right-click to unlock: %d |4Coin:Coins; of Forgotten Appearances"] = "Haz clic derecho para desbloquear: %d |4Moneda:Monedas; de apariencias olvidadas",
     -- addon:collections.right_click_to_unlock_requires_item_in_y:text
     ["Right-click to unlock: requires {item} in your bags (kept)"] = "Haz clic derecho para desbloquear: requiere {item} en tus bolsas (se conserva)",
+    -- addon:core.right_click_card_loot_setting:text
+    ["Right-click: Card Loot Setting."] = "Clic derecho: Ajuste del botín en cartas.",
+    -- addon:core.right_click_forget_this_tree:text
+    ["Right-click: forget this tree"] = "Clic derecho: olvidar este árbol",
     -- addon:guildBank.rights_of_the_next_bank_tabs:text
     ["Rights of the next bank tabs"] = "Permisos de las siguientes pestañas del banco",
     -- addon:data.affix_family.rimefang_s_breath:text
@@ -5459,6 +5609,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Search & Filters"] = "Búsqueda y filtros",
     -- addon:extraction.search_affixes:text
     ["Search affixes"] = "Buscar afijos",
+    -- addon:core.search_by_name_or_effect_filter_by_quali:text
+    ["Search by name or effect, filter by |cffffd700quality|r, |cffffd700family|r or |cffffd700Tome|r. Untick |cffffd700My class only|r to see every class."] = "Busca por nombre o efecto, filtra por |cffffd700calidad|r, |cffffd700familia|r o |cffffd700Tomo|r. Desmarca |cffffd700Solo mi clase|r para ver todas las clases.",
     -- addon:playerRun.search_echoes:text
     ["Search echoes..."] = "Buscar ecos...",
     -- addon:collections.gs_wardrobe_no_search:text
@@ -5503,6 +5655,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Select an Echo"] = "Elige un Eco",
     -- addon:skillTree.selected_bought_when_you_apply:text
     ["Selected - bought when you Apply your changes."] = "Seleccionado: se compra al aplicar tus cambios.",
+    -- addon:core.selects_the_nodes_of_the_tree_you_had_be:text
+    ["Selects the nodes of the tree you had before your last Prestige, as far as your Soul Ashes go. Nothing is spent until you press Apply."] = "Selecciona los nodos del árbol que tenías antes de tu último Prestigio, hasta donde te alcancen las Cenizas de alma. No se gasta nada hasta que pulses Aplicar.",
     -- addon:core.self_resurrection_confirmed_custom_call:text
     ["Self resurrection confirmed - Custom call to implement"] = "Autorresurrección confirmada - Llamada personalizada pendiente de implementar",
     -- addon:data.boss.selin_fireheart:text
@@ -5845,6 +5999,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Soul Essence"] = "Esencia de alma",
     -- addon:prestige.soul_essence_shards_each:text
     ["Soul Essence ({shards} shards each)"] = "Esencia de alma ({shards} fragmentos cada una)",
+    -- addon:core.soul_essence_is_made_from_your_soul_shar:text
+    ["Soul Essence is made from your Soul Shards when you Prestige."] = "La Esencia de alma se obtiene de tus Fragmentos de alma al hacer Prestigio.",
     -- addon:data.affix_text.soul_fire_raises_a_crystal_handler_from:text
     ["Soul Fire raises a Crystal Handler from the impact for 10 sec. It casts Shadow Bolt for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power. Up to 2 (Does not stack)"] = "Fuego de alma invoca un Manipulador de cristal en el punto de impacto durante 10 s. Lanza Descarga de las Sombras con un @value@150%@value@ @range@[30%-150%]@range@ de tu poder con hechizos. Hasta 2 (No se acumula)",
     -- addon:data.affix_text.soul_fire_reduces_the_remaining_cooldown:text
@@ -5871,6 +6027,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Soul Shards staying banked"] = "Fragmentos de alma que siguen depositados",
     -- addon:core.soul_shards:text
     ["Soul Shards: {n}"] = "Fragmentos de alma: {n}",
+    -- addon:core.soul_shards_shards_needed:text
+    ["Soul Shards: {shards} / {needed}"] = "Fragmentos de alma: {shards} / {needed}",
     -- addon:contracts.soul_anchor:text
     ["Soul anchor"] = "Ancla de alma",
     -- addon:collections.illusion_soulfrost:text
@@ -5927,6 +6085,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Spirit Healer, contracts and offering"] = "Ángel de la Resurrección, contratos y ofrenda",
     -- addon:graveyards.spirit_healer_entrust_the_soul:text
     ["Spirit Healer: entrust the Soul Ashes and Soul Shards of your run to your account here."] = "Ángel de la Resurrección: confía aquí a tu cuenta las Cenizas de alma y los Fragmentos de alma de tu expedición.",
+    -- addon:core.spirit_healers_offer_death_contracts_eac:text
+    ["Spirit Healers offer |cffffd700Death contracts|r. Each one you fulfil raises this bar. Make an |cffffd700offering|r at a Spirit Healer to bank your run with this bonus."] = "Los Ángeles de la Resurrección ofrecen |cffffd700contratos de muerte|r. Cada uno que cumplas hace subir esta barra. Haz una |cffffd700ofrenda|r a un Ángel de la Resurrección para depositar tu expedición con esta bonificación.",
     -- addon:data.affix_family.spirit_surge:text
     ["Spirit Surge"] = "Oleada de espíritu",
     -- addon:data.affix_family.spirit_of_sjonnir:text
@@ -6007,6 +6167,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Steady Shot heals you for @value@60%@value@ @range@[20%-60%]@range@ of its damage, and your pet takes 10 % less damage for 3 sec (Does not stack)"] = "Disparo firme te sana un @value@60%@value@ @range@[20%-60%]@range@ de su daño, y tu mascota recibe un 10 % menos de daño durante 3 s (No se acumula)",
     -- addon:data.affix_text.steady_shot_reduces_the_remaining_cooldo:text
     ["Steady Shot reduces the remaining cooldown of Aimed Shot and Chimera Shot by @value@1,5@value@ @range@[0,5-1,5]@range@ sec (Does not stack)"] = "Disparo firme reduce el tiempo de reutilización restante de Disparo de puntería y Disparo de quimera en @value@1,5@value@ @range@[0,5-1,5]@range@ s (No se acumula)",
+    -- addon:core.still_missing_from_your_last_tree_nodes:text
+    ["Still missing from your last tree: {nodes} nodes"] = "Aún faltan de tu último árbol: {nodes} nodos",
     -- addon:data.petdesc.40990:text
     ["Stinker uses his aroma to repel predators and attract cats. He's much more successful with the former than the latter."] = "Cuesqui usa su aroma para repeler a los depredadores y atraer a los gatos. Tiene mucho más éxito con lo primero que con lo segundo.",
     -- addon:data.boss.stomper_kreeg:text
@@ -6171,6 +6333,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Takes no affix"] = "No admite afijos",
     -- addon:journal.takes_lowest:text
     ["Takes your lowest rarity: {quality}"] = "Toma tu rareza más baja: {quality}",
+    -- addon:core.taking_an_echo_makes_more_of_its_family:text
+    ["Taking an echo makes more of its family likely to show up."] = "Elegir un eco hace más probable que aparezcan otros de su familia.",
     -- addon:data.affix_text.taking_damage_may_grant_value_10_value_r:text
     ["Taking damage may grant @value@10%@value@ @range@[2%-10%]@range@ Attack Power and spell damage for 12 sec (Does not stack)"] = "Recibir daño puede otorgarte un @value@10%@value@ @range@[2%-10%]@range@ de poder de ataque y de daño de hechizos durante 12 s (No se acumula)",
     -- addon:data.affix_text.taking_damage_may_grant_value_2_value_ra:text
@@ -6305,6 +6469,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["That contract is not posted for you right now."] = "Ese contrato no está publicado para ti en este momento.",
     -- addon:core.that_version_is_already_at_its_maximum_s:text
     ["That version is already at its maximum stacks."] = "Esa versión ya tiene sus acumulaciones máximas.",
+    -- addon:core.that_version_is_one_of_your_permanent_ec:text
+    ["That version is one of your permanent Echoes. An upgrade cannot add a stack to it."] = "Esa versión es uno de tus Ecos permanentes. Una mejora no puede añadirle una acumulación.",
     -- addon:toolbelt.fail_empty:text
     ["That waystone slot is empty."] = "Esa casilla de piedra de paso está vacía.",
     -- addon:collections.gs_transmog_journal_tab_tutorial:text
@@ -6393,6 +6559,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["The Lurker Below"] = "El Rondador de abajo",
     -- addon:data.boss.the_maker:text
     ["The Maker"] = "El Hacedor",
+    -- addon:core.the_milestones_of_the_tree_the_percentag:text
+    ["The Milestones of the tree: the percentage bonuses on the stats of your gear, and the first experience bonuses."] = "Los hitos del árbol: las bonificaciones porcentuales a las estadísticas de tu equipo y las primeras bonificaciones de experiencia.",
     -- addon:callboard.the_milestones_of_the_tree:text
     ["The Milestones of the tree: the percentage bonuses on the stats of your gear."] = "Los hitos del árbol: las bonificaciones porcentuales a las estadísticas de tu equipo.",
     -- addon:data.waystone.the_nexus:text
@@ -6465,6 +6633,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["The button opens when both are met: enough Soul Ashes committed to your Skill Tree, and at least 750 banked Soul Shards, so the reset always pays at least one Soul Essence.\n\nHover the locked button to see which one is still missing."] = "El botón se abre cuando se cumplen ambas condiciones: suficientes Cenizas de alma invertidas en tu Árbol de Cenizas y al menos 750 Fragmentos de alma depositados, para que el reinicio siempre otorgue al menos una Esencia de alma.\n\nPasa el ratón sobre el botón bloqueado para ver cuál falta todavía.",
     -- addon:prestige.the_button_opens_when_both_are_met_enoug:text
     ["The button opens when both are met: enough Soul Ashes committed to your Skill Tree, and enough banked Soul Shards for one Soul Essence, so the reset always pays at least one Soul Essence.\n\nHover the locked button to see which one is still missing."] = "El botón se abre cuando se cumplen ambas condiciones: suficientes Cenizas de alma invertidas en tu Árbol de Cenizas y suficientes Fragmentos de alma depositados para una Esencia de alma, para que el reinicio siempre otorgue al menos una Esencia de alma.\n\nPasa el ratón sobre el botón bloqueado para ver cuál falta todavía.",
+    -- addon:core.the_button_opens_with_enough_soul_ashes:text
+    ["The button opens with enough Soul Ashes committed to your tree and enough banked Shards for one Soul Essence. Hover it to see what is missing."] = "El botón se abre con suficientes Cenizas de alma invertidas en tu árbol y suficientes Fragmentos depositados para una Esencia de alma. Pasa el ratón por encima para ver qué falta.",
     -- addon:skillTree.the_cast_was_interrupted_your_changes_we:text
     ["The cast was interrupted, your changes were not applied."] = "Se ha interrumpido el lanzamiento, tus cambios no se han aplicado.",
     -- addon:data.petdesc.61351:text
@@ -6487,6 +6657,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["The dungeon runs at the difficulty picked in the Dungeon Finder; your own difficulty returns when you leave."] = "La mazmorra se juega con la dificultad elegida en el Buscador de mazmorras; tu propia dificultad vuelve al salir.",
     -- addon:data.mountdesc.22720:text
     ["The dwarves value their ram companions for their fearlessness charging into battle."] = "Los enanos aprecian a sus compañeros carneros por la intrepidez con la que cargan en la batalla.",
+    -- addon:core.the_echoes_of_your_current_run_they_fade:text
+    ["The echoes of your |cffffd700current run|r. They fade when the run ends. Right-click a locked echo to free its slot."] = "Los ecos de tu |cffffd700expedición actual|r. Se desvanecen cuando termina la expedición. Haz clic derecho en un eco bloqueado para liberar su ranura.",
     -- addon:collections.gs_transmogrify_illusion_invalid_item:text
     ["The equipped item cannot be transmogrified with enchants."] = "El objeto equipado no se puede transfigurar con encantamientos.",
     -- addon:data.petdesc.35156:text
@@ -6573,6 +6745,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["The taunka use black polar bear pelts in their religious rites, usually at the funerals of those who hunt black polar bears."] = "Los taunka usan pieles de oso polar negro en sus ritos religiosos, normalmente en los funerales de quienes cazan osos polares negros.",
     -- addon:data.affix_text.the_third_mind_blast_on_the_same_target:text
     ["The third Mind Blast on the same target opens a Portal of Madness under it for 10 sec. A Crusher Tentacle and two Corruptor Tentacles rise and attack nearby enemies for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power. Each tick of your Shadow Word: Pain makes them grow (Does not stack)"] = "La tercera Explosión mental sobre el mismo objetivo abre un Portal de la locura bajo él durante 10 s. Surgen un Tentáculo triturador y dos Tentáculos corruptores que atacan a los enemigos cercanos con un @value@150%@value@ @range@[30%-150%]@range@ de tu poder con hechizos. Cada pulso de tu Palabra de las Sombras: dolor los hace crecer (No se acumula)",
+    -- addon:core.the_tree_spends_the_soul_ashes_banked_on:text
+    ["The tree spends the |cffffd700Soul Ashes|r banked on your account, by an |cffffd700offering|r or at the end of a run. Hover to see what they buy."] = "El árbol gasta las |cffffd700Cenizas de alma|r depositadas en tu cuenta, con una |cffffd700ofrenda|r o al final de una expedición. Pasa el ratón por encima para ver qué compran.",
     -- addon:skillTree.the_tree_spends_the_soul:text
     ["The tree spends the |cffffd700Soul Ashes|r kept on your account. They arrive when you make an |cffffd700offering|r at a Spirit Healer, or when a run ends. This is what you have to spend; hover it to see what it buys."] = "El árbol gasta las |cffffd700Cenizas de alma|r guardadas en tu cuenta. Llegan cuando haces una |cffffd700ofrenda|r a un Ángel de la Resurrección o cuando termina una expedición. Esto es lo que tienes para gastar; pasa el cursor por encima para ver qué puedes comprar con ellas.",
     -- addon:data.petdesc.62513:text
@@ -6635,6 +6809,10 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["This build could not be applied."] = "Esta configuración no se ha podido aplicar.",
     -- addon:data.petdesc.35239:text
     ["This bunny is the cutest thing its opponent will ever see. It'll also be the last."] = "Este conejito es lo más mono que su oponente verá jamás. También será lo último.",
+    -- addon:core.this_cache_choice_is_no_longer_open:text
+    ["This cache choice is no longer open."] = "Esta elección de alijo ya no está disponible.",
+    -- addon:core.this_choice_is_no_longer_open:text
+    ["This choice is no longer open."] = "Esta elección ya no está disponible.",
     -- addon:data.petdesc.26010:text
     ["This clever toy is equipped with a secret switch to disable its 'tranquil' mode. Luckily, even the engineers who built it don't know how to find it."] = "Este ingenioso juguete tiene un interruptor secreto para desactivar su modo 'tranquilo'. Por suerte, ni los ingenieros que lo construyeron saben dónde está.",
     -- addon:prestige.this_counter_shows_how_many:text
@@ -6677,10 +6855,14 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["This is your active loadout."] = "Esta es tu configuración activa.",
     -- addon:collections.gs_transmogrify_tooltip_appearance_uncollectable:text
     ["This item can't be used for transmogrification, but may be worn as equipment"] = "Este objeto no se puede usar para la transfiguración, pero se puede equipar",
+    -- addon:core.this_item_cannot_be_disenchanted:text
+    ["This item cannot be disenchanted."] = "Este objeto no se puede desencantar.",
     -- addon:collections.gs_transmogrify_invalid_destination:text
     ["This item cannot be transmogrified."] = "Este objeto no se puede transfigurar.",
     -- addon:affixToast.this_item_carries_an_affix:text
     ["This item carries an affix. While you wear the item, you benefit from it, but looting it does |cffff8040not|r teach it to you."] = "Este objeto lleva un afijo. Mientras lo lleves equipado, te beneficias de él, pero obtenerlo como botín |cffff8040no|r te lo enseña.",
+    -- addon:core.this_item_carries_an_affix_you_get_it_wh:text
+    ["This item carries an affix. You get it while you wear the item, but looting it does |cffff8040not|r teach it to you."] = "Este objeto lleva un afijo. Lo tienes mientras lo llevas equipado, pero obtenerlo como botín |cffff8040no|r te lo enseña.",
     -- addon:extraction.tip_no_affix:text
     ["This item carries no affix."] = "Este objeto no lleva ningún afijo.",
     -- addon:collections.gs_transmogrify_invalid_not_soulbound:text
@@ -6849,6 +7031,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Top 1%: {title} when the season ends."] = "El 1% mejor: {title} al terminar la temporada.",
     -- addon:contracts.top_line_the_soul_ashes:text
     ["Top line: the Soul Ashes and Soul Shards your run holds. Below: what they become on your account if you offer your soul now, with the bonus applied."] = "Línea superior: las Cenizas de alma y los Fragmentos de alma que tiene tu expedición. Debajo: en qué se convierten en tu cuenta si ofreces tu alma ahora, con la bonificación aplicada.",
+    -- addon:core.top_the_soul_ashes_and_shards_your_run_h:text
+    ["Top: the Soul Ashes and Shards your run holds. Below: what you bank if you offer your soul now, bonus included."] = "Arriba: las Cenizas de alma y Fragmentos de tu expedición. Debajo: lo que depositas si ofreces tu alma ahora, con la bonificación incluida.",
     -- addon:data.boss.toravon_the_ice_watcher:text
     ["Toravon the Ice Watcher"] = "Toravon el Vigía de Hielo",
     -- addon:callboard.torment:text
@@ -6919,6 +7103,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Torment XXX"] = "Tormento XXX",
     -- addon:playerRun.torment_is_open_to_you:text
     ["Torment is open to you. This is your difficulty: click it to open the Torment panel. A higher Torment makes monsters stronger and rewards better, and the Spirit Healer offers its Death contracts at your Torment."] = "El Tormento está a tu alcance. Esta es tu dificultad: haz clic en ella para abrir el panel de Tormento. Un Tormento más alto hace más fuertes a los monstruos y mejora las recompensas, y el Ángel de la Resurrección ofrece sus contratos de muerte a tu nivel de Tormento.",
+    -- addon:core.torment_is_open_click_here_to_choose_you:text
+    ["Torment is open. Click here to choose your difficulty: stronger monsters, better rewards."] = "El Tormento está abierto. Haz clic aquí para elegir tu dificultad: monstruos más fuertes, mejores recompensas.",
     -- addon:torment.torment_lets_you_increase_your:text
     ["Torment lets you increase your |cffFFD100rewards|r, at the cost of a much harder challenge.\n\nTo unlock Torment, you must reach |cffFFD100level 80|r with one of the characters on your account.\n\nThen, |cffFFD100defeat a raid boss|r to open the next Torment.\n\nMonsters hit much harder in Torment. Dying works the same way as in Normal."] = "El Tormento te permite aumentar tus |cffFFD100recompensas|r, a cambio de un desafío mucho más difícil.\n\nPara desbloquear el Tormento, debes alcanzar el |cffFFD100nivel 80|r con uno de los personajes de tu cuenta.\n\nDespués, |cffFFD100derrota a un jefe de banda|r para abrir el siguiente Tormento.\n\nLos monstruos golpean mucho más fuerte en Tormento. Morir funciona igual que en Normal.",
     -- addon:playerRun.torment:text
@@ -7113,6 +7299,10 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Unknown Item"] = "Objeto desconocido",
     -- addon:shop.unknown_item:text
     ["Unknown Item #{id}"] = "Objeto desconocido #{id}",
+    -- addon:core.unknown_affix:text
+    ["Unknown affix"] = "Afijo desconocido",
+    -- addon:core.unknown_affix_name:text
+    ["Unknown affix: {name}"] = "Afijo desconocido: {name}",
     -- addon:skillTree.unknown_error:text
     ["Unknown error"] = "Error desconocido",
     -- addon:skillTree.unknown_node:text
@@ -7473,6 +7663,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Website build"] = "Build de la web",
     -- addon:callboard.weekly:text
     ["Weekly"] = "Semanal",
+    -- addon:core.weekly_contract_reward_you_receive_item:text
+    ["Weekly contract reward: you receive {item}{count}."] = "Recompensa semanal de contratos: recibes {item}{count}.",
     -- addon:core.weekly_reward_reached_contract_n:text
     ["Weekly reward reached: contract {n}"] = "Recompensa semanal alcanzada: contrato {n}",
     -- addon:core.weekly_reward_contract_n:text
@@ -7751,6 +7943,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["You are now spectating."] = "Ahora estás en modo espectador.",
     -- addon:contracts.you_are_past_its_level:text
     ["You are past its level: nothing counts any more"] = "Has superado su nivel: ya nada cuenta",
+    -- addon:core.you_can_prestige_open_the_prestige_tab:text
+    ["You can Prestige! Open the Prestige tab."] = "¡Puedes hacer Prestigio! Abre la pestaña Prestigio.",
     -- addon:worldChannel.you_can_always_join_later:text
     ["You can always join later with /join <channel> (e.g. /join world)"] = "Siempre puedes unirte más tarde con /join <canal> (p. ej. /join world)",
     -- addon:collections.gs_transmog_specs_button_tutorial:text
@@ -7841,6 +8035,10 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["You gained an |cffffd700Orb of Lost Memories|r! Open your Echo Journal to spend it."] = "¡Has obtenido un |cffffd700Orbe de los recuerdos perdidos|r! Abre tu Diario de Ecos para gastarlo.",
     -- addon:journal.alert_orbs_n:text
     ["You gained |cffffd700{count} Orbs of Lost Memories|r! Open your Echo Journal to spend them."] = "¡Has obtenido |cffffd700{count} Orbes de los recuerdos perdidos|r! Abre tu Diario de Ecos para gastarlos.",
+    -- addon:core.you_get_it_with_a_prestige_a_reset_of_yo:text
+    ["You get it with a Prestige (a reset of your Skill Tree): your Soul Shards turn into Soul Essence. Never lost."] = "La obtienes con un Prestigio (un reinicio de tu Árbol de Cenizas): tus Fragmentos de alma se convierten en Esencia de alma. Nunca se pierde.",
+    -- addon:core.you_get_its_enchanting_materials_instead:text
+    ["You get its enchanting materials instead of the item. The other cards are lost."] = "Obtienes sus materiales de encantamiento en lugar del objeto. Las demás cartas se pierden.",
     -- addon:collections.gs_collection_unopened_singular:text
     ["You have an unopened item in your collection."] = "Tienes un objeto sin abrir en tu colección.",
     -- addon:collections.gs_spell_failed_mount_collected_on_other_char:text
@@ -7865,6 +8063,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["You have not looted any raid boss this week."] = "Esta semana no has saqueado a ningún jefe de banda.",
     -- addon:prestige.you_have_not_reached_the:text
     ["You have not reached the final Soul Ashes milestone."] = "No has alcanzado el último hito de Cenizas de alma.",
+    -- addon:core.you_have_points_to_spend_open_your_skill:text
+    ["You have points to spend! Open your Skill Tree."] = "¡Tienes puntos para gastar! Abre tu Árbol de Cenizas.",
     -- addon:levelup.you_have_reached:text
     ["You have reached:"] = "Has alcanzado:",
     -- addon:collections.gs_mount_journal_no_valid_favorites:text
@@ -7887,12 +8087,20 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["You haven't collected this appearance yet."] = "Aún no has conseguido esta apariencia.",
     -- addon:extraction.dd_no_affix:text
     ["You know no affix for this slot yet"] = "Aún no conoces ningún afijo para esta ranura",
+    -- addon:core.you_know_rank_rank:text
+    ["You know rank {rank}"] = "Conoces el rango {rank}",
+    -- addon:core.you_know_rank_rank_old_cffffd100_new_r:text
+    ["You know rank {rank}: {old} -> |cffffd100{new}|r"] = "Conoces el rango {rank}: {old} -> |cffffd100{new}|r",
     -- addon:collections.gs_transmog_set_partially_known:text
     ["You know some of the appearances granted by this set already."] = "Ya conoces algunas de las apariencias que otorga este conjunto.",
+    -- addon:core.you_lose_all_your_soul_ashes_your_soul_s:text
+    ["You lose all your Soul Ashes. Your Soul Shards turn into Soul Essence, which you keep forever."] = "Pierdes todas tus Cenizas de alma. Tus Fragmentos de alma se convierten en Esencia de alma, que conservas para siempre.",
     -- addon:callboard.you_must_stand_next_to:text
     ["You must stand next to the Call Board."] = "Debes estar junto al Tablón de Llamada del Héroe.",
     -- addon:core.you_need_an_elixir_of_renewal:text
     ["You need an Elixir of Renewal."] = "Necesitas un Elixir de renovación.",
+    -- addon:core.you_need_more_soul_shards_enough_for_at:text
+    ["You need more Soul Shards: enough for at least one Soul Essence."] = "Necesitas más Fragmentos de alma: suficientes para al menos una Esencia de alma.",
     -- addon:core.you_need_cost_orbs_of_lost_memories:text
     ["You need {cost} Orbs of Lost Memories."] = "Necesitas {cost} Orbes de los recuerdos perdidos.",
     -- addon:perks.orb_err_only_have:text
@@ -7903,6 +8111,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["You raised this thing from a scaly pup - Mor'vek would be so proud. But he'd still make you clean up the mess it made in the corner."] = "Criaste a esta cosa desde que era un cachorro escamoso; Mor'vek estaría muy orgulloso. Pero aun así te haría limpiar el desastre que dejó en el rincón.",
     -- addon:affixToast.you_receive:text
     ["You receive"] = "Recibes",
+    -- addon:core.you_receive_item_count:text
+    ["You receive {item}{count}."] = "Recibes {item}{count}.",
     -- addon:data.mountdesc.59570:text
     ["You should never listen to minstrels' fancies. A dragon would never hurt a soul, unless they tried to hurt him first."] = "Nunca deberías hacer caso de las fantasías de los juglares. Un dragón jamás haría daño a nadie, a menos que intentaran hacérselo a él primero.",
     -- addon:skillTree.you_tried_to_import_a:text
@@ -7957,8 +8167,14 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Your Shadow damage may send a shadowy bolt dealing @value@100%@value@ @range@[20%-100%]@range@ of your Spell Power or Attack Power as Shadow damage, increased by 20% per Shadow periodic effect you have on the target (Does not stack)"] = "Tu daño de Sombras puede enviar una descarga sombría que inflige daño de Sombras equivalente al @value@100%@value@ @range@[20%-100%]@range@ de tu poder con hechizos o tu poder de ataque, un 20% más por cada efecto periódico de Sombras tuyo que tenga el objetivo (No se acumula)",
     -- addon:skillTree.your_skill_tree:text
     ["Your Skill Tree"] = "Tu Árbol de Cenizas",
+    -- addon:core.your_skill_tree_is_reset_and_every_soul_tutorial:text
+    ["Your Skill Tree is reset and every Soul Ash on the account is destroyed, banked or spent, on every character. Only nodes that |cff00FF00stay when you Prestige|r survive, free for good, like every |cff00FF00Endless|r node."] = "Tu Árbol de Cenizas se reinicia y se destruyen todas las Cenizas de alma de la cuenta, depositadas o gastadas, en todos los personajes. Solo sobreviven los nodos que |cff00FF00se conservan tras el Prestigio|r, gratuitos para siempre, como todo nodo |cff00FF00Sin fin|r.",
+    -- addon:core.your_skill_tree_is_reset_and_every_soul:text
+    ["Your Skill Tree is reset, and every Soul Ash on the account is destroyed: the ones you banked and the ones already spent, on every character. The Ashes buy nothing back. Only nodes that |cff00FF00stay when you Prestige|r survive the reset, and they become free for good. Every |cff00FF00Endless|r node is one of them: all its ranks stay."] = "Tu Árbol de Cenizas se reinicia y se destruyen todas las Cenizas de alma de la cuenta: las que depositaste y las ya gastadas, en todos los personajes. Las Cenizas no te devuelven nada. Solo sobreviven al reinicio los nodos que |cff00FF00se conservan tras el Prestigio|r, y pasan a ser gratuitos para siempre. Todo nodo |cff00FF00Sin fin|r es uno de ellos: se conservan todos sus rangos.",
     -- addon:prestige.your_skill_tree_is_reset:text
     ["Your Skill Tree is reset, and every Soul Ash on the account is destroyed: the ones you banked and the ones already spent, on every character. The Ashes buy nothing back. Only |cff00FF00Carry over Prestige|r nodes survive the reset, and they become free for good. Every |cff00FF00Endless|r node is one of them: all its ranks stay."] = "Tu Árbol de Cenizas se reinicia y se destruyen todas las Cenizas de alma de la cuenta: las que depositaste y las ya gastadas, en todos los personajes. Las Cenizas no te devuelven nada. Solo sobreviven al reinicio los nodos de |cff00FF00Prestigio transferible|r, y pasan a ser gratuitos para siempre. Todo nodo |cff00FF00Sin fin|r es uno de ellos: se conservan todos sus rangos.",
+    -- addon:core.your_soul_ashes_are_destroyed_your_banke:text
+    ["Your Soul Ashes are destroyed. Your banked Soul Shards become Soul Essence, which you never lose."] = "Tus Cenizas de alma se destruyen. Tus Fragmentos de alma depositados se convierten en Esencia de alma, que nunca pierdes.",
     -- addon:data.affix_text.your_spirit_wolves_heal_you_for_value_20:text
     ["Your Spirit Wolves heal you for @value@20%@value@ @range@[20%-60%]@range@ of the damage they deal (Does not stack)"] = "Tus lobos espirituales te sanan un @value@20%@value@ @range@[20%-60%]@range@ del daño que infligen (no se acumula)",
     -- addon:data.affix_text.your_spirit_wolves_heal_you_for_value_30:text
@@ -7979,10 +8195,16 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Your banked Soul Shards are consumed with the Ashes and come back as |cffFFCC00Soul Essence|r, one for every 750 Shards. This card shows the exchange you would make right now.\n\nSoul Essence buys the Prestige branch of the Skill Tree, and it is the only currency a prestige never takes back: it only ever grows."] = "Tus Fragmentos de alma depositados se consumen con las Cenizas y vuelven como |cffFFCC00Esencia de alma|r, una por cada 750 Fragmentos. Esta tarjeta muestra el intercambio que harías ahora mismo.\n\nLa Esencia de alma compra la rama de Prestigio del Árbol de Cenizas, y es la única moneda que un prestigio nunca se lleva: solo puede crecer.",
     -- addon:prestige.your_banked_soul_shards_are_consumed_wit:text
     ["Your banked Soul Shards are consumed with the Ashes and come back as |cffFFCC00Soul Essence|r: one for every 50 Shards on your first Prestige, 50 Shards more each time, up to 750. Your first Prestige mints at most 50 Soul Essence, the next 100, up to 750 on the 15th, then there is no limit. Shards above the limit stay banked. This card shows the exchange you would make right now.\n\nSoul Essence buys the Prestige branch of the Skill Tree, and it is the only currency a prestige never takes back: it only ever grows."] = "Tus Fragmentos de alma depositados se consumen con las Cenizas y vuelven como |cffFFCC00Esencia de alma|r: una por cada 50 Fragmentos en tu primer Prestigio, 50 Fragmentos más cada vez, hasta 750. Tu primer Prestigio genera como máximo 50 Esencias de alma, el siguiente 100, hasta 750 en el decimoquinto; después no hay límite. Los Fragmentos por encima del límite siguen depositados. Esta tarjeta muestra el intercambio que harías ahora mismo.\n\nLa Esencia de alma compra la rama de Prestigio del Árbol de Cenizas, y es la única moneda que un prestigio nunca se lleva: solo puede crecer.",
+    -- addon:core.your_banked_soul_shards_become_soul_esse:text
+    ["Your banked Soul Shards become |cffFFCC00Soul Essence|r, which buys the Prestige branch of the tree and is never lost. Each Prestige costs more Shards per Essence; Shards above its limit stay banked. This card shows the exchange right now."] = "Tus Fragmentos de alma depositados se convierten en |cffFFCC00Esencia de alma|r, que compra la rama de Prestigio del árbol y nunca se pierde. Cada Prestigio pide más Fragmentos por Esencia; los Fragmentos por encima de su límite siguen depositados. Esta carta muestra el intercambio actual.",
     -- addon:trials.your_best:text
     ["Your best: |cffffffff{myBest}|r"] = "Tu mejor marca: |cffffffff{myBest}|r",
     -- addon:perks.tip_refused:text
     ["Your build refuses this echo"] = "Tu build rechaza este eco",
+    -- addon:core.your_builds_a_loadout_is_a_separate_set:text
+    ["Your builds. A |cff60a0e0Loadout|r is a separate set of echoes you can switch to at any level. A |cffa080e0Wishlist|r is a goal: its echoes glow in your draws."] = "Tus builds. Una |cff60a0e0configuración|r es un conjunto de ecos aparte al que puedes cambiar a cualquier nivel. Una |cffa080e0lista de deseos|r es un objetivo: sus ecos brillan en tus tiradas.",
+    -- addon:core.your_cache_cards_are_waiting_type_cache:text
+    ["Your cache cards are waiting: type /cache to see them again."] = "Tus cartas de alijo te esperan: escribe /cache para verlas de nuevo.",
     -- addon:skillTree.your_changes_were_not_applied:text
     ["Your changes were not applied."] = "No se han aplicado tus cambios.",
     -- addon:raidFinder.your_class_cannot_take_this_role:text
@@ -7991,6 +8213,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Your class level does not allow another node yet."] = "Tu nivel de clase aún no permite otro nodo.",
     -- addon:skillTree.your_class_progress_is_not:text
     ["Your class progress is not loaded yet, try again."] = "El progreso de tu clase aún no se ha cargado, inténtalo de nuevo.",
+    -- addon:data.talent.your_consumable_crafts_gain_an_extra_s_c:text
+    ["Your consumable crafts gain an extra %s%% chance to create one more copy."] = "Tus creaciones de consumibles obtienen un %s%% adicional de probabilidad de crear una copia más.",
     -- addon:playerRun.your_contracts:text
     ["Your contracts"] = "Tus contratos",
     -- addon:data.mountdesc.60116:text
@@ -8023,10 +8247,14 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Your item"] = "Tu objeto",
     -- addon:shop.toast_delivered:text
     ["Your item has been delivered."] = "Se ha entregado tu objeto.",
+    -- addon:core.your_loot_cards_are_waiting_type_cache_t:text
+    ["Your loot cards are waiting: type /cache to see them again."] = "Tus cartas de botín te esperan: escribe /cache para verlas de nuevo.",
     -- addon:toolbelt.chat_macro_full:text
     ["Your macro list is full. Delete a macro to place this waystone on an action bar."] = "Tu lista de macros está llena. Borra una macro para colocar esta piedra de paso en una barra de acción.",
     -- addon:prestige.your_next_milestone_reward_is:text
     ["Your next milestone reward is previewed here. Hover any milestone to preview its mount or transmog set."] = "Aquí se muestra una vista previa de la recompensa de tu próximo hito. Pasa el ratón sobre cualquier hito para ver su montura o conjunto de transfiguración.",
+    -- addon:core.your_next_milestone_reward_hover_a_miles:text
+    ["Your next milestone reward. Hover a milestone to preview its own."] = "La recompensa de tu próximo hito. Pasa el ratón sobre un hito para ver la suya.",
     -- addon:dungeonFinder.your_next_run_is_at:text
     ["Your next run is at this difficulty"] = "Tu próxima expedición será con esta dificultad",
     -- addon:dungeonFinder.your_party:text
@@ -8057,6 +8285,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Your run does not hold enough Soul Ashes."] = "Tu expedición no tiene suficientes Cenizas de alma.",
     -- addon:playerRun.your_run_your_collection_and:text
     ["Your run, your collection and all existing echoes"] = "Tu expedición, tu colección y todos los ecos existentes",
+    -- addon:core.your_run_one_life_from_level_1_until_you:text
+    ["Your run: one life, from level 1 until you |cffff4040accept death|r. What you earn here reaches your account when you make an offering at a Spirit Healer, or when the run ends."] = "Tu expedición: una sola vida, desde el nivel 1 hasta |cffff4040aceptar la muerte|r. Lo que ganes aquí llega a tu cuenta cuando haces una ofrenda a un Ángel de la Resurrección o cuando termina la expedición.",
     -- addon:raidFinder.your_seat_role:text
     ["Your seat: {role}"] = "Tu plaza: {role}",
     -- addon:contracts.your_soul_is_anchored_to:text
@@ -8099,6 +8329,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["Your team of {team} stands ready. The trial begins soon."] = "Tu equipo de {team} está listo. La prueba comienza pronto.",
     -- addon:trials.your_whole_team_fell:text
     ["Your whole team fell."] = "Todo tu equipo ha caído.",
+    -- addon:core.your_contract_bonus_up_to_400_each_death:text
+    ["Your |cffffd700contract bonus|r, up to +400%. Each |cffffd700Death contract|r you fulfil raises it. |cffff4040Dying|r loses it. Hover the bar for details."] = "Tu |cffffd700bonificación de contratos|r, hasta un +400%. Cada |cffffd700contrato de muerte|r que cumples la aumenta. |cffff4040Al morir|r la pierdes. Pasa el ratón sobre la barra para ver los detalles.",
     -- addon:data.waystone.zabra_jin_zangarmarsh:text
     ["Zabra'jin, Zangarmarsh"] = "Zabra'jin, Marisma de Zangar",
     -- addon:data.graveyard.zangarmarsh_cenarion_gy:text
@@ -8173,6 +8405,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["daily: claimed"] = "diario: reclamado",
     -- addon:voidStorage.data_from_server:text
     ["data from server..."] = "datos del servidor...",
+    -- addon:core.done:text
+    ["done"] = "cumplido",
     -- addon:trials.each_class_board:text
     ["each class board"] = "cada clasificación de clase",
     -- addon:instanceTracker.earned_this_week:text
@@ -8265,6 +8499,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["start %d ox=%.0f oy=%.0f"] = "start %d ox=%.0f oy=%.0f",
     -- addon:questTracker.supertrack_ebonholdworldtoscreen_missing_pin_disabled:text
     ["supertrack: EbonholdWorldToScreen missing, pin disabled"] = "supertrack: falta EbonholdWorldToScreen, marcador desactivado",
+    -- addon:core.taken:text
+    ["taken"] = "aceptado",
     -- addon:trials.team_of_2:text
     ["team of {teamSize}"] = "equipo de {teamSize}",
     -- addon:trials.the_undying:text
@@ -8345,6 +8581,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["{count} item{s}"] = "{count} objeto{s}",
     -- addon:trials.more:text
     ["{count} more"] = "{count} más",
+    -- addon:core.count_more_choice_s_waiting:text
+    ["{count} more choice(s) waiting"] = "{count} elección(es) más en espera",
     -- addon:collections.count_slot_s:text
     ["{count} slot{s}"] = "{count} ranura{s}",
     -- addon:contracts.from_your_first_kill:text
@@ -9253,6 +9491,8 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["|cffFFD100Left-click to forget one stack now|r"] = "|cffFFD100Clic izquierdo para olvidar una acumulación ahora|r",
     -- addon:perks.orb_help:text
     ["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several to forget them together, one Orb each.\n\nEach draws a new Echo choice. Your |cffFF8080reroll, freeze and banish|r do not apply to those draws; |cffFFD100another Orb|r redraws them."] = "|cffFFD100Orbe de los recuerdos perdidos|r\n\n|cffFFD100Clic izquierdo|r en un Eco para olvidar una acumulación, o |cffFFD100clic derecho|r en varios para olvidarlos a la vez, un Orbe por cada uno.\n\nCada uno ofrece una nueva elección de Eco. Tus |cffFF8080relanzamientos, congelaciones y destierros|r no se aplican a esas tiradas; |cffFFD100otro Orbe|r las vuelve a tirar.",
+    -- addon:core.orb_of_lost_memories_left_click_an_echo:text
+    ["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several, one Orb each. Each gives a new Echo choice."] = "|cffFFD100Orbe de los recuerdos perdidos|r\n\n|cffFFD100Clic izquierdo|r en un Eco para olvidar un acumulado, o |cffFFD100clic derecho|r en varios, un Orbe por cada uno. Cada uno da una nueva elección de Eco.",
     -- addon:spellUnlearn.right_click_an_echo_to:text
     ["|cffFFD100Right-click an Echo to unlearn it|r"] = "|cffFFD100Haz clic derecho en un Eco para desaprenderlo|r",
     -- addon:journal.right_click_to_add_it:text
@@ -9263,12 +9503,16 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["|cffFFD100[Torment]|r {tierName} unlocked!"] = "|cffFFD100[Tormento]|r ¡{tierName} desbloqueado!",
     -- addon:torment.unlocked:text
     ["|cffFFD100{tierName} unlocked!|r\n\n"] = "|cffFFD100¡{tierName} desbloqueado!|r\n\n",
+    -- addon:core.cffffd700full_skill_tree_r_send_every_n:text
+    ["|cffFFD700Full skill tree|r\n\nSend every node at its max rank ({ranks} ranks, {cost})?\n\nIf the server accepts it, these ranks are |cffFF0000final|r and the currencies are spent, exactly like an Apply."] = "|cffFFD700Árbol de Cenizas completo|r\n\n¿Enviar cada nodo a su rango máximo ({ranks} rangos, {cost})?\n\nSi el servidor lo acepta, estos rangos son |cffFF0000definitivos|r y las monedas se gastan, exactamente como al Aplicar.",
     -- addon:skillTree.kept_through_prestige_with_every:text
     ["|cffFFD700Kept through Prestige, with every rank.|r"] = "|cffFFD700Se conserva tras el Prestigio, con todos sus rangos.|r",
     -- addon:skillTree.permanent_node_every_rank_you:text
     ["|cffFFD700Permanent node|r\n\nEvery rank you apply in the Skill Tree is |cffFF0000permanent|r: it can never be unlearned or refunded. A |cffFF4444Prestige|r is the only thing that clears the tree, and it wipes almost all of it.\n\nThe node you are about to take wears an |cffFFD700octagon|r frame: it is one of the few that SURVIVE a Prestige, keeping its ranks for free forever.\n\nChoose those points carefully!"] = "|cffFFD700Nodo permanente|r\n\nTodos los rangos que aplicas en el Árbol de Cenizas son |cffFF0000permanentes|r: nunca se pueden olvidar ni reembolsar. Un |cffFF4444Prestigio|r es lo único que limpia el árbol, y borra casi todo.\n\nEl nodo que vas a elegir tiene un marco |cffFFD700octogonal|r: es uno de los pocos que SOBREVIVEN a un Prestigio y conservan sus rangos gratis para siempre.\n\n¡Elige bien esos puntos!",
     -- addon:playerRun.right_click_to_unlock:text
     ["|cffFFD700Right-click to unlock|r"] = "|cffFFD700Clic derecho para desbloquear|r",
+    -- addon:core.cffffd700stays_when_you_prestige_reset:text
+    ["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"] = "|cffFFD700Se conserva tras el Prestigio (reinicio del árbol), con todos sus rangos.|r",
     -- addon:spec.this_will_refund_all_spent:text
     ["|cffFFD700This will refund all spent talent points, allowing you to redistribute them.|r"] = "|cffFFD700Esto reembolsará todos los puntos de talento gastados para que puedas redistribuirlos.|r",
     -- addon:skillTree.hover_over_this_node_to:text
@@ -9411,10 +9655,14 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["|cffffd700=== All Bosses Defeated! ===|r"] = "|cffffd700=== ¡Todos los jefes derrotados! ===|r",
     -- addon:contracts.cancel_this_contract:text
     ["|cffffd700Cancel this contract?|r\n\n{c}\n{c2}{progress}"] = "|cffffd700¿Cancelar este contrato?|r\n\n{c}\n{c2}{progress}",
+    -- addon:core.reroll_swaps_every_card_for_new_ones_the:text
+    ["|cffffd700Reroll|r swaps every card for new ones. The number is how many you have left this run."] = "|cffffd700Relanzar|r cambia todas las cartas por otras nuevas. El número indica cuántos te quedan en esta expedición.",
     -- addon:contracts.take_this_contract:text
     ["|cffffd700Take this contract?|r\n\n{c}\n{c2}\n\n|cffffd100+{bonus}%|r{time}"] = "|cffffd700¿Aceptar este contrato?|r\n\n{c}\n{c2}\n\n|cffffd100+{bonus}%|r{time}",
     -- addon:contracts.the_cull_kill_50_creatures:text
     ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. A contract pays for the time it asks: the longer its hourglass, the bigger its bonus, and the newest raids pay best. At level 80 the spirit offers them at the highest Torment you have unlocked: a contract only counts at that Torment or higher, once per run."] = "|cffffd700La Purga|r: mata a 50 criaturas en una zona. |cffffd700La Ejecución|r: mata a todos los jefes de una mazmorra o una banda. Un contrato paga el tiempo que pide: cuanto más largo es su reloj de arena, mayor es su bonificación, y las bandas más recientes pagan mejor. Al nivel 80, el espíritu los ofrece en el Tormento más alto que hayas desbloqueado: un contrato solo cuenta en ese Tormento o superior, una vez por expedición.",
+    -- addon:core.the_cull_kill_50_creatures_in_a_zone_the:text
+    ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. The longer the hourglass, the bigger the bonus. At level 80, a contract counts only at its Torment or higher."] = "|cffffd700La Criba|r: mata a 50 criaturas en una zona. |cffffd700La Ejecución|r: mata a todos los jefes de una mazmorra o una banda. Cuanto más largo el reloj de arena, mayor la bonificación. A nivel 80, un contrato solo cuenta en su Tormento o superior.",
     -- addon:journal.d_echo_es_d_d:text
     ["|cffffffff%d|r echo(es), |cffffffff%d/%d|r stacks"] = "|cffffffff%d|r eco(s), |cffffffff%d/%d|r acumulaciones",
     -- addon:scrap.common:text
@@ -9427,6 +9675,12 @@ ProjectEbonhold.RegisterLocale("esES", {
     ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• ALL banked Soul Shards\n   (turned into Soul Essence, 750 to 1)\n• Skill Tree nodes without\n   Carry over Prestige"] = "• TODAS las Cenizas de alma, depositadas o gastadas,\n   en TODOS los personajes\n• TODOS los Fragmentos de alma depositados\n   (convertidos en Esencia de alma, 1 por cada 750)\n• Los nodos del Árbol de Cenizas sin\n   Prestigio transferible",
     -- addon:prestige.all_soul_ashes_banked_or_spent_on_every:text
     ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• Skill Tree nodes without\n   Carry over Prestige"] = "• TODAS las Cenizas de alma, depositadas o gastadas,\n   en TODOS los personajes\n• Tus Fragmentos de alma depositados\n   (convertidos en Esencia de alma)\n• Los nodos del Árbol de Cenizas sin\n   Prestigio transferible",
+    -- addon:core.all_soul_ashes_banked_or_spent_on_every_nocount:text
+    ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• The rest of your Skill Tree nodes"] = "• TODAS las Cenizas de alma, depositadas o gastadas,\n   en TODOS los personajes\n• Tus Fragmentos de alma depositados\n   (convertidos en Esencia de alma)\n• El resto de tus nodos del Árbol de Cenizas",
+    -- addon:core.all_soul_ashes_banked_or_spent_on_every:text
+    ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• {nodes} of your Skill Tree nodes"] = "• TODAS las Cenizas de alma, depositadas o gastadas,\n   en TODOS los personajes\n• Tus Fragmentos de alma depositados\n   (convertidos en Esencia de alma)\n• {nodes} de tus nodos del Árbol de Cenizas",
     -- addon:prestige.your_level_and_your_current:text
     ["• Your level and your current run\n• Your gear, talents and professions\n• ALL your Echoes,\n   permanent or not\n• Your learned Tomes of Echo\n• Carry over Prestige nodes,\n   kept and permanently free\n• Endless nodes and all their ranks\n• Your Echo builds, untouched\n• Your Soul Essence and Artisan Souls\n• Milestone rewards earned"] = "• Tu nivel y tu expedición actual\n• Tu equipo, talentos y profesiones\n• TODOS tus Ecos,\n   permanentes o no\n• Tus Tomos de Eco aprendidos\n• Los nodos de Prestigio transferible,\n   conservados y gratuitos para siempre\n• Los nodos Sin fin y todos sus rangos\n• Tus builds de Ecos, intactas\n• Tu Esencia de alma y tus Almas de artesano\n• Recompensas de hito obtenidas",
+    -- addon:core.your_level_and_your_current_run_your_ge:text
+    ["• Your level and your current run\n• Your gear, talents and professions\n• ALL your Echoes,\n   permanent or not\n• Your learned Tomes of Echo\n• Nodes that stay when you\n   Prestige, free afterwards\n• Endless nodes and all their ranks\n• Your Echo builds, untouched\n• Your Soul Essence and Artisan Souls\n• Milestone rewards earned"] = "• Tu nivel y tu expedición actual\n• Tu equipo, talentos y profesiones\n• TODOS tus Ecos,\n   permanentes o no\n• Tus Tomos de Eco aprendidos\n• Los nodos que se conservan tras\n   el Prestigio, gratuitos después\n• Los nodos Sin fin y todos sus rangos\n• Tus builds de Ecos, intactas\n• Tu Esencia de alma y tus Almas de artesano\n• Recompensas de hito obtenidas",
 })

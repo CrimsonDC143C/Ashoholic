@@ -1,151 +1,119 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/..\FrameXML\UI.xsd">
 	<!--
-		Affix loot toast. Visual kit lifted from pretty_lootalert (s0h2x, MIT) and cut down to two
-		looks: the plain loot toast (affix already owned) and the legendary toast (affix the player
-		does not own yet). Textures/sounds live in assets\loottoast\. Logic is in affix_toast.lua.
+		Unknown-affix loot alert (redesign 2026-11-28, owner's pick on the "Affix toast redesign" canvas).
+		Three lines: what happened (UNKNOWN AFFIX / BETTER RANK), which affix (name + icon + value),
+		what to do (the line under the frame). Frame art = the legendary loot toast of pretty_lootalert
+		(s0h2x, MIT), assets\loottoast\. Sizes are UI units: 322 x 128 = the 453 x 177 px of the mockup
+		at 1080p, UI scale 1. Logic and the lifetime timer are in affix_toast.lua.
 	-->
-	<Button name="EbonholdAffixToastTemplate" parent="UIParent" toplevel="true" frameLevel="120" frameStrata="FULLSCREEN_DIALOG" hidden="true" virtual="true">
-		<Size x="276" y="96"/>
+
+	<!--
+		Where the alerts stack from. Edit Mode moves, scales and hides this frame ("Affix Toasts",
+		edit_mode.lua); the alerts are its children so they follow all three. Default spot = the
+		stock dungeon-completion alert's.
+	-->
+	<Frame name="EbonholdAffixToastAnchor" parent="UIParent" frameStrata="FULLSCREEN_DIALOG">
+		<Size x="322" y="146"/>
+		<Anchors>
+			<Anchor point="BOTTOM" x="0" y="128"/>
+		</Anchors>
+	</Frame>
+
+	<Button name="EbonholdAffixToastTemplate" parent="EbonholdAffixToastAnchor" toplevel="true" frameLevel="120" frameStrata="FULLSCREEN_DIALOG" hidden="true" virtual="true">
+		<Size x="322" y="146"/>
 		<Animations>
+			<!-- drops in from 14 above while it fades in -->
 			<AnimationGroup parentKey="animIn">
-				<Alpha change="0" duration="0" order="1"/>
-				<Alpha change="1" duration="0.2" order="2"/>
-				<Scripts>
-					<OnFinished>
-						-- held on screen while the first-affix tour points at it
-						local toast = self:GetParent()
-						if not toast.holdForTour then toast.waitAndAnimOut:Play() end
-					</OnFinished>
-				</Scripts>
+				<Alpha change="-1" duration="0" order="1"/>
+				<Translation offsetY="14" duration="0" order="1"/>
+				<Alpha change="1" duration="0.3" order="2"/>
+				<Translation offsetY="-14" duration="0.3" smoothing="OUT" order="2"/>
 			</AnimationGroup>
-			<AnimationGroup parentKey="waitAndAnimOut">
-				<Alpha startDelay="5" change="-1" duration="1.5" parentKey="animOut">
-					<Scripts>
-						<OnFinished>
-							self:GetParent():GetParent():Hide()
-						</OnFinished>
-					</Scripts>
-				</Alpha>
-			</AnimationGroup>
+			<!-- no animOut: the fade is done by hand in EbonholdAffixToast_OnUpdate (hiding the toast from an
+			     animation's OnFinished crashed the client on every expiry, 2026-11-29) -->
 		</Animations>
 		<Layers>
 			<Layer level="BACKGROUND">
-				<Texture parentKey="Background" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\loottoast" hidden="false">
-					<Size x="276" y="96"/>
+				<!-- burst of light behind the icon, once (seen around the dragon) -->
+				<Texture parentKey="flare" alpha="0" alphaMode="ADD" hidden="true" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LegendaryToast">
+					<Size x="130" y="130"/>
 					<Anchors>
-						<Anchor point="CENTER"/>
+						<Anchor point="TOPLEFT" x="16" y="3"/>
 					</Anchors>
-					<TexCoords left="0.28222656" right="0.55175781" top="0.57812500" bottom="0.95312500"/>
-				</Texture>
-			</Layer>
-			<Layer level="ARTWORK">
-				<Texture parentKey="LegendaryBackground" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LegendaryToast" hidden="true">
-					<Size x="302" y="119"/>
-					<Anchors>
-						<Anchor point="CENTER" x="-12" y="-4"/>
-					</Anchors>
-					<TexCoords left="0.396484" right="0.986328" top="0.00195312" bottom="0.234375"/>
+					<TexCoords left="0" right="0.400390625" top="0" bottom="0.400390625"/>
+					<Animations>
+						<AnimationGroup parentKey="animIn">
+							<Scale scaleX="0.5" scaleY="0.5" duration="0" order="1"/>
+							<Alpha change="1" duration="0.3" order="2"/>
+							<Scale scaleX="2" scaleY="2" duration="0.3" smoothing="OUT" order="2"/>
+							<Rotation degrees="-20" duration="0.3" order="2"/>
+							<Alpha change="-1" duration="0.7" order="3"/>
+							<Rotation degrees="-25" duration="0.7" order="3"/>
+							<Scripts>
+								<OnPlay>
+									self:GetParent():Show()
+								</OnPlay>
+								<OnFinished>
+									self:GetParent():Hide()
+								</OnFinished>
+							</Scripts>
+						</AnimationGroup>
+					</Animations>
 				</Texture>
 			</Layer>
 			<Layer level="BORDER">
-				<Texture name="$parentIcon" parentKey="Icon">
-					<Size x="52" y="52"/>
+				<Texture parentKey="Frame" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LegendaryToast">
+					<Size x="322" y="128"/>
 					<Anchors>
-						<Anchor point="LEFT" x="23" y="-2"/>
+						<Anchor point="TOPLEFT"/>
 					</Anchors>
+					<TexCoords left="0.396484" right="0.986328" top="0.00195312" bottom="0.234375"/>
 				</Texture>
 			</Layer>
 			<Layer level="ARTWORK">
-				<FontString name="$parentCount" parentKey="Count" inherits="NumberFontNormal" justifyH="RIGHT">
+				<Texture parentKey="Icon">
+					<Size x="53" y="53"/>
 					<Anchors>
-						<Anchor point="BOTTOMRIGHT" relativeTo="$parentIcon" x="-2" y="3"/>
+						<Anchor point="TOPLEFT" x="54" y="-35"/>
 					</Anchors>
-				</FontString>
-				<Texture parentKey="IconBorder" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LootToastAtlas">
-					<Size x="58" y="58"/>
-					<Anchors>
-						<Anchor point="CENTER" relativeTo="$parentIcon" relativePoint="CENTER" x="0" y="0"/>
-					</Anchors>
-					<TexCoords left="0.34082" right="0.397461" top="0.53125" bottom="0.644531"/>
 				</Texture>
 				<FontString parentKey="Label" inherits="GameFontNormal" justifyH="LEFT">
-					<Size x="180" y="14"/>
+					<Size x="160" y="12"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" relativeTo="$parentIcon" relativePoint="TOPRIGHT" x="7" y="4"/>
+						<Anchor point="TOPLEFT" x="119" y="-30"/>
 					</Anchors>
 				</FontString>
-				<FontString parentKey="ItemName" inherits="GameFontHighlight" justifyH="LEFT" justifyV="MIDDLE">
-					<Size x="180" y="26"/>
+				<FontString parentKey="AffixName" inherits="GameFontNormal" justifyH="LEFT">
+					<Size x="186" y="22"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" relativeTo="$parentIcon" relativePoint="TOPRIGHT" x="9" y="-10"/>
+						<Anchor point="TOPLEFT" x="119" y="-44"/>
 					</Anchors>
 				</FontString>
-				<FontString parentKey="AffixName" inherits="GameFontNormalSmall" justifyH="LEFT">
-					<Size x="180" y="14"/>
+				<FontString parentKey="Value" inherits="GameFontHighlight" justifyH="LEFT" justifyV="TOP">
+					<Size x="186" y="24"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" relativeTo="$parentIcon" relativePoint="TOPRIGHT" x="9" y="-37"/>
+						<Anchor point="TOPLEFT" x="119" y="-68"/>
 					</Anchors>
 				</FontString>
-				<FontString parentKey="Hint" inherits="GameFontNormalSmall" justifyH="LEFT" hidden="true">
+				<FontString parentKey="Hint" inherits="GameFontHighlight" justifyH="CENTER">
+					<Size x="322" y="16"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" relativeTo="$parentIcon" relativePoint="TOPRIGHT" x="9" y="-51"/>
+						<Anchor point="TOPLEFT" x="0" y="-129"/>
 					</Anchors>
 				</FontString>
-				<Texture parentKey="legendaryGlow" alpha="0" alphaMode="ADD" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LegendaryToast">
-					<Size x="302" y="119"/>
-					<Anchors>
-						<Anchor point="CENTER" x="-12" y="-4"/>
-					</Anchors>
-					<Animations>
-						<AnimationGroup parentKey="animIn">
-							<Alpha change="1" duration="0.5" order="1"/>
-							<Alpha change="-1" duration="0.5" order="2"/>
-							<Scripts>
-								<OnPlay>
-									self:GetParent():Show()
-								</OnPlay>
-								<OnFinished>
-									self:GetParent():Hide()
-								</OnFinished>
-							</Scripts>
-						</AnimationGroup>
-					</Animations>
-					<TexCoords left="0.396484" right="0.986328" top="0.00195312" bottom="0.234375"/>
-				</Texture>
-				<Texture parentKey="legendaryShine" alpha="0" alphaMode="ADD" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LegendaryToast">
-					<Size x="302" y="119"/>
-					<Anchors>
-						<Anchor point="CENTER" x="-12" y="-4"/>
-					</Anchors>
-					<Animations>
-						<AnimationGroup parentKey="animIn">
-							<Alpha change="1" duration="0.5" order="1"/>
-							<Alpha change="-1" duration="0.5" order="2"/>
-							<Scripts>
-								<OnPlay>
-									self:GetParent():Show()
-								</OnPlay>
-								<OnFinished>
-									self:GetParent():Hide()
-								</OnFinished>
-							</Scripts>
-						</AnimationGroup>
-					</Animations>
-					<TexCoords left="0.396484" right="0.986328" top="0.00195312" bottom="0.234375"/>
-				</Texture>
 			</Layer>
 			<Layer level="OVERLAY">
-				<Texture parentKey="glow" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LootToastAtlas" alphaMode="ADD" hidden="true">
-					<Size x="286" y="109"/>
+				<!-- one gold flash of the whole frame -->
+				<Texture parentKey="glow" alpha="0" alphaMode="ADD" hidden="true" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LegendaryToast">
+					<Size x="322" y="128"/>
 					<Anchors>
-						<Anchor point="CENTER" x="0" y="0"/>
+						<Anchor point="TOPLEFT"/>
 					</Anchors>
-					<TexCoords left="0.000976562" right="0.280273" top="0.00195312" bottom="0.214844"/>
+					<TexCoords left="0.396484" right="0.986328" top="0.00195312" bottom="0.234375"/>
 					<Animations>
 						<AnimationGroup parentKey="animIn">
-							<Alpha change="-1" duration="0" order="1"/>
-							<Alpha change="1" duration="0.2" order="2"/>
-							<Alpha change="-1" duration="0.5" order="3"/>
+							<Alpha change="0.8" duration="0.35" order="1"/>
+							<Alpha change="-0.8" duration="0.6" order="2"/>
 							<Scripts>
 								<OnPlay>
 									self:GetParent():Show()
@@ -157,18 +125,18 @@
 						</AnimationGroup>
 					</Animations>
 				</Texture>
-				<Texture parentKey="shine" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LootToastAtlas" alphaMode="ADD" hidden="true">
-					<Size x="171" y="75"/>
+				<!-- one streak of light across the text -->
+				<Texture parentKey="shine" alpha="0" alphaMode="ADD" hidden="true" file="Interface\AddOns\ProjectEbonhold\assets\loottoast\LootToastAtlas">
+					<Size x="80" y="62"/>
 					<Anchors>
-						<Anchor point="BOTTOMLEFT" x="-10" y="12"/>
+						<Anchor point="TOPLEFT" x="112" y="-28"/>
 					</Anchors>
 					<TexCoords left="0.817383" right="0.984375" top="0.21875" bottom="0.365234"/>
 					<Animations>
 						<AnimationGroup parentKey="animIn">
-							<Alpha change="-1" duration="0" order="1"/>
-							<Alpha change="1" duration="0.1" order="2"/>
-							<Translation offsetX="200" offsetY="0" duration="0.71" order="3"/>
-							<Alpha change="-1" duration="0.25" startDelay="0.175" order="3"/>
+							<Alpha change="0.85" duration="0.12" startDelay="0.25" order="1"/>
+							<Translation offsetX="140" duration="0.6" startDelay="0.25" order="1"/>
+							<Alpha change="-0.85" duration="0.3" startDelay="0.55" order="1"/>
 							<Scripts>
 								<OnPlay>
 									self:GetParent():Show()
@@ -180,15 +148,39 @@
 						</AnimationGroup>
 					</Animations>
 				</Texture>
+				<!-- time left: empties while the alert holds (paused on hover, affix_toast.lua) -->
+				<Texture parentKey="Timer" file="Interface\Buttons\WHITE8X8">
+					<Size x="186" y="2"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="117" y="-91"/>
+					</Anchors>
+				</Texture>
 			</Layer>
 		</Layers>
+		<Frames>
+			<Button parentKey="Close">
+				<Size x="16" y="16"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" x="284" y="-27"/>
+				</Anchors>
+				<NormalTexture file="Interface\Buttons\UI-Panel-MinimizeButton-Up"/>
+				<PushedTexture file="Interface\Buttons\UI-Panel-MinimizeButton-Down"/>
+				<HighlightTexture file="Interface\Buttons\UI-Panel-MinimizeButton-Highlight" alphaMode="ADD"/>
+				<Scripts>
+					<OnClick>
+						self:GetParent():Hide()
+					</OnClick>
+				</Scripts>
+			</Button>
+		</Frames>
 		<Scripts>
 			<OnLoad function="EbonholdAffixToast_OnLoad"/>
 			<OnShow function="EbonholdAffixToast_OnShow"/>
 			<OnHide function="EbonholdAffixToast_OnHide"/>
+			<OnUpdate function="EbonholdAffixToast_OnUpdate"/>
 			<OnClick function="EbonholdAffixToast_OnClick"/>
 			<OnEnter function="EbonholdAffixToast_OnEnter"/>
-			<OnLeave function="GameTooltip_Hide"/>
+			<OnLeave function="EbonholdAffixToast_OnLeave"/>
 		</Scripts>
 	</Button>
 

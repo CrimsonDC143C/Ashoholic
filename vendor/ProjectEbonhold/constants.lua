@@ -93,6 +93,8 @@ end
 ---
 --- Torment 11-30 have NO achievement: they are cosmetic rungs above the ladder, health and
 --- damage only, and are gated by holding Torment 10 rather than by a feat of their own.
+--- Torment 31-254 have none either (owner 2026-11-27): all of them open with Master of Torment XXX
+--- (TORMENT_XXX_GATE_ACHIEVEMENT below, every dungeon and raid meta-achievement on Torment XXX).
 ---
 --- CLIENT-SIDE ONLY, like the Soul Ash table above: the server re-checks its own copy
 --- (HardmodeMgr::GetAchievementGate) on every difficulty-switch path. Unlike Soul Ashes,
@@ -110,12 +112,17 @@ ProjectEbonhold.HARDCORE_ACHIEVEMENT_GATES = {
     [11] = 6487,   -- Unlocking Torment X
 }
 
+-- Master of Torment XXX: the gate of Torment 31-254 (tiers 32-255).
+ProjectEbonhold.TORMENT_XXX_GATE_ACHIEVEMENT = 30284
+
 ---@param tier number difficulty tier (1 = Normal)
 ---@return number achievement id required, 0 when the tier has no achievement requirement
 ProjectEbonhold.GetHardcoreAchievementGate = function(tier)
     tier = tonumber(tier) or 1
     if tier < 2 then return 0 end
 
+    -- Torment 31-254: Master of Torment XXX, as HardmodeMgr::GetAchievementGate does server-side.
+    if tier > 31 then return ProjectEbonhold.TORMENT_XXX_GATE_ACHIEVEMENT end
     -- Torment 11-30 are cosmetic and have no achievement of their own: they are gated by the last
     -- rung of the ladder, exactly as HardmodeMgr::GetAchievementGate does server-side.
     if tier > 11 then tier = 11 end
@@ -139,6 +146,30 @@ ProjectEbonhold.FormatThousands = function(n)
         if replaced == 0 then break end
     end
     return s
+end
+
+-- 27799090328 -> "27.8B", 1959113 -> "1.96M", 999999 -> "999,999" -- the fallback of counters
+-- drawn in a fixed-width box (the run frame's Soul Ash / Soul Shard rows show FormatThousands
+-- while it fits, this once it would not). Full number up to 999,999, then three significant
+-- digits and a unit; tooltips keep FormatThousands for the exact value.
+-- Same unit letters as DragonUI's personal resource bar (K/M/B are not translated there either).
+local COMPACT_UNITS = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" } }
+ProjectEbonhold.FormatCompact = function(n)
+    n = math.floor(tonumber(n) or 0)
+    local a = math.abs(n)
+    if a < 1e6 then return ProjectEbonhold.FormatThousands(n) end
+    for i, u in ipairs(COMPACT_UNITS) do
+        if a >= u[1] then
+            local s = string.format(a >= 100 * u[1] and "%.0f" or a >= 10 * u[1] and "%.1f" or "%.2f", a / u[1])
+            -- 999.96M rounds up to "1000M": say "1B" instead (never above T, the biggest unit)
+            if tonumber(s) >= 1000 and i > 1 then
+                u = COMPACT_UNITS[i - 1]
+                s = string.format("%.2f", a / u[1])
+            end
+            if s:find("%.") then s = (s:gsub("0+$", ""):gsub("%.$", "")) end -- "1.50" -> "1.5", "2.00" -> "2"
+            return (n < 0 and "-" or "") .. s .. u[2]
+        end
+    end
 end
 
 ProjectEbonhold.UITexts = {
@@ -180,7 +211,7 @@ ProjectEbonhold.UITexts = {
         bracket = {
             title = L["The Reaper's Gaze"],
             rules =
-            L["Dying loses the contract in progress and the bonus, unless you have the Reaper's Reprieve (2 hours after a won Wintergrasp siege). Accepting death ends the run: its ashes are banked without the bonus."],
+            L["If you die, you lose this bonus and the contract you hold, unless you won the Wintergrasp siege in the last 2 hours. Accepting death keeps your Soul Ashes, but not the bonus."],
         }
     },
     ui = {

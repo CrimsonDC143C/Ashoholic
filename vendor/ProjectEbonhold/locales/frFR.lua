@@ -117,12 +117,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["'Smart' mode allows nameplates to bypass the stacking push if there is sufficient space below."] = "Le mode « Intelligent » permet aux plaques de nom d'ignorer la poussée d'empilement s'il y a assez de place en dessous.",
     -- addon:data.petdesc.10679:text
     ["'The queen had three kittens. The first gave her a juicy rat. The second, a tasty hare. And the white, her favorite, presented the head of her rival.'"] = "« La reine avait trois chatons. Le premier lui offrit un rat bien gras. Le deuxième, un lièvre savoureux. Et le blanc, son préféré, lui présenta la tête de sa rivale. »",
+    -- addon:core.new:text
+    ["(new)"] = "(nouveau)",
     -- addon:questTracker.more_objectives:text
     ["+ {overflow} more objectives"] = "+ {overflow} objectifs de plus",
     -- addon:perks.plus_defense:text
     ["+%d defense"] = "+%d à la défense",
     -- addon:achievementBonus.soul_ashes:text
     ["+{bonus}% Soul Ashes"] = "+{bonus}% de Cendres d'âme",
+    -- addon:core.count_more:text
+    ["+{count} more"] = "+{count} autres",
     -- addon:playerRun.until_your_account_catches_up_2:text
     ["+{currentCatchupPct}% until your account catches up with the previous patches."] = "+{currentCatchupPct}% jusqu'à ce que votre compte rattrape les patchs précédents.",
     -- addon:torment.pct_per_horde_monster_slain_during_the:text
@@ -143,6 +147,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["1 Healer"] = "1 soigneur",
     -- addon:raidFinder.1_tank:text
     ["1 Tank"] = "1 tank",
+    -- addon:core.1_contract:text
+    ["1 contract"] = "1 contrat",
     -- addon:core.1_more_contract_this_week:text
     ["1 more contract this week."] = "Encore 1 contrat cette semaine.",
     -- addon:torment.1_roll_each:text
@@ -177,6 +183,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["A common sight on trade routes all across Azeroth, this calm, stalwart mount is the favorite of merchants traveling to exotic and distant markets."] = "Spectacle courant sur les routes commerciales d'Azeroth, cette monture calme et robuste est la préférée des marchands qui se rendent sur des marchés lointains et exotiques.",
     -- addon:data.petdesc.10709:text
     ["A complex system of burrows protects the prairie dog from its neighbors' massive hooves."] = "Un réseau complexe de terriers protège le chien de prairie des sabots massifs de ses voisins.",
+    -- addon:core.a_dungeon_counts_once_all_its_bosses_are:text
+    ["A dungeon counts once all its bosses are dead. Classic and Outland dungeons do not count."] = "Un donjon compte une fois tous ses boss vaincus. Les donjons classiques et de l'Outreterre ne comptent pas.",
     -- addon:data.petdesc.10713:text
     ["A favored companion of Kirin Tor magi, this reptile makes one wonder whether it's truly a snake or something else altogether."] = "Compagnon favori des mages du Kirin Tor, ce reptile laisse planer le doute : est-ce vraiment un serpent, ou tout autre chose ?",
     -- addon:data.mountdesc.458:text
@@ -239,6 +247,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["A {yd}-yard circle is drawn around the standard. Stay inside it for {s} seconds while the horde comes in waves from every side, faster and faster. Each horde kill gives Massacre (+1% damage, up to 50)."] = "Un cercle de {yd} mètres est tracé autour de l'étendard. Restez à l'intérieur pendant {s} secondes tandis que la horde arrive par vagues de tous côtés, de plus en plus vite. Chaque créature de la horde tuée confère Massacre (+1% de dégâts, jusqu'à 50).",
     -- addon:contracts.a_12_second_channel_toward:text
     ["A |cffffd70012 second|r channel toward the spirit, out of combat, without moving. Your run's Ashes and Shards then go to your account with the bonus, the bonus starts over, and your run goes on. |cffff4040Accepting death|r banks them without the bonus."] = "Une canalisation de |cffffd70012 secondes|r vers l'esprit, hors combat, sans bouger. Les Cendres et les Eclats de votre expédition sont alors versés sur votre compte avec le bonus, le bonus repart de zéro et votre expédition continue. |cffff4040Accepter la mort|r les verse sans le bonus.",
+    -- addon:core.a_12_second_channel_out_of_combat_standi:text
+    ["A |cffffd70012 second|r channel, out of combat, standing still. Your run's Ashes and Shards go to your account with the bonus, then the bonus starts over. Your run goes on."] = "Une canalisation de |cffffd70012 secondes|r, hors combat et sans bouger. Les Cendres et Eclats de votre expédition sont versés sur votre compte avec le bonus, puis le bonus repart de zéro. Votre expédition continue.",
     -- addon:extraction.col_after:text
     ["AFTER"] = "APRÈS",
     -- addon:data.petdesc.17708:text
@@ -249,6 +259,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Abandon \"%s\"?"] = "Abandonner « %s » ?",
     -- addon:knowledgeBase.abandon_ticket:text
     ["Abandon Ticket"] = "Abandonner le ticket",
+    -- addon:core.above_torment_x_every_torment_pays_15_mo:text
+    ["Above Torment X, every Torment pays 15% more Soul Shards when you clear a dungeon or raid, up to Torment XXX (x16.4). Monsters also hit harder there."] = "Au-delà du Tourment X, chaque Tourment rapporte 15 % d'Eclats d'Âme en plus quand vous terminez un donjon ou un raid, jusqu'au Tourment XXX (x16.4). Les monstres y frappent aussi plus fort.",
     -- addon:core.absorbed:text
     ["Absorbed: {amount}"] = "Absorbé : {amount}",
     -- addon:core.accept_costs_cost:text
@@ -311,6 +323,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Affix"] = "Affixe",
     -- addon:extraction.tab_affix_book:text
     ["Affix Book"] = "Livre des affixes",
+    -- addon:core.affix_toasts:text
+    ["Affix Toasts"] = "Alertes d'affixes",
     -- addon:affixToast.affix_already_known:text
     ["Affix already known."] = "Affixe déjà connu.",
     -- addon:affixToast.affix_not_learned:text
@@ -399,6 +413,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Allies under your Power Word: Shield move @value@30%@value@ @range@[10%-30%]@range@ faster and cannot be slowed (Does not stack)"] = "Allies under your Power Word: Shield move @value@30%@value@ @range@[10%-30%]@range@ faster and cannot be slowed (Does not stack)",
     -- addon:data.mountdesc.579:text
     ["Almost none remain in the whole of Azeroth; only the most experienced will have seen one."] = "Il n'en reste presque plus dans tout Azeroth ; seuls les plus expérimentés en ont déjà vu un.",
+    -- addon:core.already_known:text
+    ["Already known"] = "Déjà connu",
     -- addon:echoTome.already_learned:text
     ["Already learned"] = "Déjà appris",
     -- addon:extraction.already_on_your_equipped_gear:text
@@ -425,6 +441,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Although small, pugs are very dangerous when provoked."] = "Bien que petits, les carlins sont très dangereux lorsqu'on les provoque.",
     -- addon:options.always_raise_occluded:text
     ["Always Raise Occluded"] = "Plaques masquées toujours au premier plan",
+    -- addon:core.always_choose:text
+    ["Always choose"] = "Toujours choisir",
     -- addon:scrap.always_sold_with_junk_alt:text
     ["Always sold with junk (Alt-click to unmark)"] = "Toujours vendu avec la camelote (Alt-clic pour retirer la marque)",
     -- addon:data.mountdesc.59567:text
@@ -473,6 +491,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["An alpha member of the herd, this kodo is a prime example of the mighty creatures which thunder through the Northern Barrens."] = "Mâle dominant du troupeau, ce kodo est un parfait exemple de ces puissantes créatures qui font trembler le sol des Tarides du Nord.",
     -- addon:data.mountdesc.65641:text
     ["An alpha member of the herd, this kodo is a prime example of the mighty creatures which thunder through the Southern Barrens."] = "Membre dominant de la harde, ce kodo est un parfait exemple des puissantes créatures qui parcourent les Tarides du sud dans un bruit de tonnerre.",
+    -- addon:core.an_echo_locked_here_stays_across_runs_ev:text
+    ["An echo locked here stays |cffffd700across runs|r, even through death. More slots unlock with your Skill Tree."] = "Un Echo verrouillé ici reste |cffffd700d'une expédition à l'autre|r, même après la mort. D'autres emplacements se débloquent avec votre Arbre des Cendres.",
     -- addon:journal.an_independent_echo_build_its:text
     ["An independent echo build: its own echoes, locked echoes, banishes, rerolls and freezes."] = "Un build d'Echos indépendant : ses propres Echos, Echos verrouillés, bannissements, relances et gels.",
     -- addon:collections.gs_transmog_outfit_already_exists:text
@@ -689,6 +709,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Automatic repair"] = "Réparation automatique",
     -- addon:toolbelt.tip_auto_sell_title:text
     ["Automatic sale"] = "Vente automatique",
+    -- addon:core.automatic_the_best_piece_goes_to_my_bags:text
+    ["Automatic: the best piece goes to my bags"] = "Automatique : la meilleure pièce va dans mes sacs",
     -- addon:scrap.automatically_sells_everything_matching_your:text
     ["Automatically sells everything matching your filters as soon as you open a merchant window."] = "Vend automatiquement tout ce qui correspond à vos filtres dès que vous ouvrez une fenêtre de marchand.",
     -- addon:data.boss.avatar_of_hakkar:text
@@ -701,6 +723,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Awarded to only the most skilled champions from the Trial of the Crusader, these steeds were chosen for Horde members from Tirion Fordring's own personal stable."] = "Décernés aux seuls champions les plus habiles de l'épreuve du croisé, ces destriers furent choisis pour les membres de la Horde dans les écuries personnelles de Tirion Fordring.",
     -- addon:data.boss.ayamiss_the_hunter:text
     ["Ayamiss the Hunter"] = "Ayamiss le Chasseur",
+    -- addon:core.azeroth:text
+    ["Azeroth"] = "Azeroth",
     -- addon:data.boss.azgalor:text
     ["Azgalor"] = "Azgalor",
     -- addon:data.affix_family.azgalor_s_inferno:text
@@ -765,8 +789,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Bank"] = "Banque",
     -- addon:prestige.bank_enough_soul_shards_first:text
     ["Bank enough Soul Shards first: a prestige has to mint at least one Soul Essence, or it would give you nothing at all."] = "Mettez d'abord assez d'Eclats d'Âme en banque : un prestige doit produire au moins une Essence d'âme, sans quoi il ne vous rapporterait rien du tout.",
+    -- addon:core.bank_enough_soul_shards_for_at_least_one:text
+    ["Bank enough Soul Shards for at least one Soul Essence."] = "Mettez assez d'Eclats d'Âme en banque pour au moins une Essence d'âme.",
     -- addon:guildBank.bank_tabs_first_last:text
     ["Bank tabs {first} - {last}"] = "Onglets de banque {first} - {last}",
+    -- addon:core.banked_soul_shards_shards_needed:text
+    ["Banked Soul Shards: {shards} / {needed}"] = "Eclats d'Âme en banque : {shards} / {needed}",
     -- addon:data.affix_text.barkskin_also_covers_the_ally_your_lifeb:text
     ["Barkskin also covers the ally your Lifebloom is on, at @value@75%@value@ @range@[30%-75%]@range@ of its effect (Does not stack)"] = "Barkskin also covers the ally your Lifebloom is on, at @value@75%@value@ @range@[30%-75%]@range@ of its effect (Does not stack)",
     -- addon:data.affix_text.barkskin_reduces_damage_taken_by_an_extr:text
@@ -809,6 +837,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Bestial Wrath calls 3 skittering swarmers that fight beside your pet for 15 sec, each dealing @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power every second (Does not stack)"] = "Bestial Wrath calls 3 skittering swarmers that fight beside your pet for 15 sec, each dealing @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power every second (Does not stack)",
     -- addon:data.affix_text.bestial_wrath_makes_your_pet_breathe_fel:text
     ["Bestial Wrath makes your pet breathe fel fire in a line: @value@600%@value@ @range@[120%-600%]@range@ of your Attack Power as Fire damage to every enemy in it (Does not stack)"] = "Bestial Wrath makes your pet breathe fel fire in a line: @value@600%@value@ @range@[120%-600%]@range@ of your Attack Power as Fire damage to every enemy in it (Does not stack)",
+    -- addon:core.better_rank:text
+    ["Better rank"] = "Rang supérieur",
+    -- addon:core.better_rank_name_you_know_rank_rank:text
+    ["Better rank: {name} (you know rank {rank})"] = "Rang supérieur : {name} (vous connaissez le rang {rank})",
     -- addon:data.affix_family.big_bad_wolf_s_hunger:text
     ["Big Bad Wolf's Hunger"] = "Faim du Grand Méchant Loup",
     -- addon:collections.illusion_black_magic:text
@@ -1049,6 +1081,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Buy the previous node of this series first."] = "Achetez d'abord le nœud précédent de cette série.",
     -- addon:toolbelt.buy_sell_any_item:text
     ["Buy, sell any item,"] = "Acheter, vendre n'importe quel objet,",
+    -- addon:core.buys_the_skill_tree_s_bonuses_to_your_ge:text
+    ["Buys the Skill Tree's % bonuses to your gear's stats, and the first experience bonuses."] = "Achète les bonus en % aux caractéristiques de votre équipement dans l'Arbre des Cendres, et les premiers bonus d'expérience.",
     -- addon:data.boss.c_thun:text
     ["C'thun"] = "C'thun",
     -- addon:options.ct_enemy_raise_friend:text
@@ -1095,6 +1129,296 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Camp Tunka'lo, The Storm Peaks"] = "Camp Tunka'lo, les pics Foudroyés",
     -- addon:data.waystone.camp_winterhoof_howling_fjord:text
     ["Camp Winterhoof, Howling Fjord"] = "Camp Sabot-d'hiver, fjord Hurlant",
+    -- addon:core.can_be_found_in_the_gunship_battle:text
+    ["Can be found in the Gunship Battle"] = "Se trouve lors de la bataille des canonnières",
+    -- addon:core.can_be_found_on_al_ar:text
+    ["Can be found on Al'ar"] = "Se trouve sur Al'ar",
+    -- addon:core.can_be_found_on_algalon_the_observer:text
+    ["Can be found on Algalon the Observer"] = "Se trouve sur Algalon l'Observateur",
+    -- addon:core.can_be_found_on_anub_rekhan:text
+    ["Can be found on Anub'Rekhan"] = "Se trouve sur Anub'Rekhan",
+    -- addon:core.can_be_found_on_arcane_elemental_type_en:text
+    ["Can be found on Arcane Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire des arcanes",
+    -- addon:core.can_be_found_on_arcane_type_enemies:text
+    ["Can be found on Arcane-type enemies"] = "Se trouve sur les ennemis de type Arcanes",
+    -- addon:core.can_be_found_on_archimonde:text
+    ["Can be found on Archimonde"] = "Se trouve sur Archimonde",
+    -- addon:core.can_be_found_on_archmage_type_enemies:text
+    ["Can be found on Archmage-type enemies"] = "Se trouve sur les ennemis de type Archimage",
+    -- addon:core.can_be_found_on_armor_smith_specialist_t:text
+    ["Can be found on Armor / Smith specialist-type enemies"] = "Se trouve sur les ennemis de type Spécialiste d'armure / Forgeron",
+    -- addon:core.can_be_found_on_assembly_of_iron:text
+    ["Can be found on Assembly of Iron"] = "Se trouve sur l'Assemblée du Fer",
+    -- addon:core.can_be_found_on_auriaya:text
+    ["Can be found on Auriaya"] = "Se trouve sur Auriaya",
+    -- addon:core.can_be_found_on_azgalor:text
+    ["Can be found on Azgalor"] = "Se trouve sur Azgalor",
+    -- addon:core.can_be_found_on_baltharus_the_warborn:text
+    ["Can be found on Baltharus the Warborn"] = "Se trouve sur Baltharus l'Enfant de la guerre",
+    -- addon:core.can_be_found_on_baron_geddon:text
+    ["Can be found on Baron Geddon"] = "Se trouve sur le Baron Geddon",
+    -- addon:core.can_be_found_on_beast_type_enemies_palad:text
+    ["Can be found on Beast-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Bête (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_beast_type_enemies_warri:text
+    ["Can be found on Beast-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Bête (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_blood_queen_lana_thel:text
+    ["Can be found on Blood-Queen Lana'thel"] = "Se trouve sur la Reine de sang Lana'thel",
+    -- addon:core.can_be_found_on_c_thun:text
+    ["Can be found on C'Thun"] = "Se trouve sur C'Thun",
+    -- addon:core.can_be_found_on_chromaggus:text
+    ["Can be found on Chromaggus"] = "Se trouve sur Chromaggus",
+    -- addon:core.can_be_found_on_chrono_lord_deja_chrono:text
+    ["Can be found on Chrono Lord Deja / Chrono Lord Epoch"] = "Se trouve sur le Chronoseigneur Déjà / le Chronoseigneur Epoch",
+    -- addon:core.can_be_found_on_death_knight_type_enemie:text
+    ["Can be found on Death Knight-type enemies"] = "Se trouve sur les ennemis de type Chevalier de la mort",
+    -- addon:core.can_be_found_on_deathbringer_saurfang:text
+    ["Can be found on Deathbringer Saurfang"] = "Se trouve sur le Porte-mort Saurcroc",
+    -- addon:core.can_be_found_on_demon_type_enemies:text
+    ["Can be found on Demon-type enemies"] = "Se trouve sur les ennemis de type Démon",
+    -- addon:core.can_be_found_on_demon_type_enemies_palad:text
+    ["Can be found on Demon-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Démon (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_demon_type_enemies_warri:text
+    ["Can be found on Demon-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Démon (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_disease_spreader_type_en:text
+    ["Can be found on Disease Spreader-type enemies"] = "Se trouve sur les ennemis de type Propagateur de maladies",
+    -- addon:core.can_be_found_on_doom_lord_kazzak:text
+    ["Can be found on Doom Lord Kazzak"] = "Se trouve sur le Seigneur funeste Kazzak",
+    -- addon:core.can_be_found_on_dragon_type_enemies_pala:text
+    ["Can be found on Dragon-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Draconien (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_dragon_type_enemies_warr:text
+    ["Can be found on Dragon-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Draconien (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_druid_type_enemies:text
+    ["Can be found on Druid-type enemies"] = "Se trouve sur les ennemis de type Druide",
+    -- addon:core.can_be_found_on_dual_wielder_type_enemie:text
+    ["Can be found on Dual Wielder-type enemies"] = "Se trouve sur les ennemis de type Ambidextre",
+    -- addon:core.can_be_found_on_earth_elemental_type_ene:text
+    ["Can be found on Earth Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire de terre",
+    -- addon:core.can_be_found_on_elemental_type_enemies_p:text
+    ["Can be found on Elemental-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Élémentaire (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_elemental_type_enemies_w:text
+    ["Can be found on Elemental-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Élémentaire (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_emperor_vek_nilash:text
+    ["Can be found on Emperor Vek'nilash"] = "Se trouve sur l'Empereur Vek'nilash",
+    -- addon:core.can_be_found_on_entangling_roots_caster:text
+    ["Can be found on Entangling Roots caster-type enemies"] = "Se trouve sur les ennemis lanceurs de sorts qui utilisent Sarments",
+    -- addon:core.can_be_found_on_ethereal_nexus_reality_m:text
+    ["Can be found on Ethereal / Nexus / reality-manipulator-type enemies"] = "Se trouve sur les ennemis de type Éthérien / Nexus / manipulateur de la réalité",
+    -- addon:core.can_be_found_on_festergut:text
+    ["Can be found on Festergut"] = "Se trouve sur Pulentraille",
+    -- addon:core.can_be_found_on_fire_elemental_type_enem:text
+    ["Can be found on Fire Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire de feu",
+    -- addon:core.can_be_found_on_flame_leviathan:text
+    ["Can be found on Flame Leviathan"] = "Se trouve sur le Léviathan des flammes",
+    -- addon:core.can_be_found_on_freya:text
+    ["Can be found on Freya"] = "Se trouve sur Freya",
+    -- addon:core.can_be_found_on_frost_armor_caster_type:text
+    ["Can be found on Frost Armor caster-type enemies"] = "Se trouve sur les ennemis lanceurs de sorts qui utilisent Armure de givre",
+    -- addon:core.can_be_found_on_frost_elemental_type_ene:text
+    ["Can be found on Frost Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire de givre",
+    -- addon:core.can_be_found_on_general_vezax:text
+    ["Can be found on General Vezax"] = "Se trouve sur le Général Vezax",
+    -- addon:core.can_be_found_on_general_zarithrian:text
+    ["Can be found on General Zarithrian"] = "Se trouve sur le Général Zarithrian",
+    -- addon:core.can_be_found_on_giant_type_enemies_palad:text
+    ["Can be found on Giant-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Géant (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_giant_type_enemies_warri:text
+    ["Can be found on Giant-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Géant (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_gladiator_type_enemies:text
+    ["Can be found on Gladiator-type enemies"] = "Se trouve sur les ennemis de type Gladiateur",
+    -- addon:core.can_be_found_on_gluth:text
+    ["Can be found on Gluth"] = "Se trouve sur Gluth",
+    -- addon:core.can_be_found_on_gothik_the_harvester:text
+    ["Can be found on Gothik the Harvester"] = "Se trouve sur Gothik le Moissonneur",
+    -- addon:core.can_be_found_on_grand_widow_faerlina:text
+    ["Can be found on Grand Widow Faerlina"] = "Se trouve sur la Grande veuve Faerlina",
+    -- addon:core.can_be_found_on_grobbulus:text
+    ["Can be found on Grobbulus"] = "Se trouve sur Grobbulus",
+    -- addon:core.can_be_found_on_gruul_the_dragonkiller:text
+    ["Can be found on Gruul the Dragonkiller"] = "Se trouve sur Gruul le Tue-dragon",
+    -- addon:core.can_be_found_on_gurtogg_bloodboil:text
+    ["Can be found on Gurtogg Bloodboil"] = "Se trouve sur Gurtogg Fièvresang",
+    -- addon:core.can_be_found_on_hakkar:text
+    ["Can be found on Hakkar"] = "Se trouve sur Hakkar",
+    -- addon:core.can_be_found_on_halion:text
+    ["Can be found on Halion"] = "Se trouve sur Halion",
+    -- addon:core.can_be_found_on_heigan_the_unclean:text
+    ["Can be found on Heigan the Unclean"] = "Se trouve sur Heigan l'Impur",
+    -- addon:core.can_be_found_on_herod:text
+    ["Can be found on Herod"] = "Se trouve sur Hérode",
+    -- addon:core.can_be_found_on_high_inquisitor_whiteman:text
+    ["Can be found on High Inquisitor Whitemane"] = "Se trouve sur la Grande inquisitrice Blanchetête",
+    -- addon:core.can_be_found_on_hodir:text
+    ["Can be found on Hodir"] = "Se trouve sur Hodir",
+    -- addon:core.can_be_found_on_hydross_the_unstable:text
+    ["Can be found on Hydross the Unstable"] = "Se trouve sur Hydross l'Instable",
+    -- addon:core.can_be_found_on_ice_elemental_type_enemi:text
+    ["Can be found on Ice Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire de glace",
+    -- addon:core.can_be_found_on_ignis_the_furnace_master:text
+    ["Can be found on Ignis the Furnace Master"] = "Se trouve sur Ignis le maître de la Fournaise",
+    -- addon:core.can_be_found_on_instructor_razuvious:text
+    ["Can be found on Instructor Razuvious"] = "Se trouve sur l'Instructeur Razuvious",
+    -- addon:core.can_be_found_on_kel_thuzad:text
+    ["Can be found on Kel'Thuzad"] = "Se trouve sur Kel'Thuzad",
+    -- addon:core.can_be_found_on_kil_jaeden:text
+    ["Can be found on Kil'jaeden"] = "Se trouve sur Kil'jaeden",
+    -- addon:core.can_be_found_on_kologarn:text
+    ["Can be found on Kologarn"] = "Se trouve sur Kologarn",
+    -- addon:core.can_be_found_on_lady_deathwhisper:text
+    ["Can be found on Lady Deathwhisper"] = "Se trouve sur Dame Murmemort",
+    -- addon:core.can_be_found_on_loatheb:text
+    ["Can be found on Loatheb"] = "Se trouve sur Horreb",
+    -- addon:core.can_be_found_on_lord_marrowgar:text
+    ["Can be found on Lord Marrowgar"] = "Se trouve sur le Seigneur Gargamoelle",
+    -- addon:core.can_be_found_on_maexxna:text
+    ["Can be found on Maexxna"] = "Se trouve sur Maexxna",
+    -- addon:core.can_be_found_on_mage_type_enemies:text
+    ["Can be found on Mage-type enemies"] = "Se trouve sur les ennemis de type Mage",
+    -- addon:core.can_be_found_on_magmadar:text
+    ["Can be found on Magmadar"] = "Se trouve sur Magmadar",
+    -- addon:core.can_be_found_on_malygos:text
+    ["Can be found on Malygos"] = "Se trouve sur Malygos",
+    -- addon:core.can_be_found_on_mechanical_type_enemies:text
+    ["Can be found on Mechanical-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Mécanique (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_mechanical_type_enemies_melee:text
+    ["Can be found on Mechanical-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Mécanique (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_mimiron:text
+    ["Can be found on Mimiron"] = "Se trouve sur Mimiron",
+    -- addon:core.can_be_found_on_nefarian:text
+    ["Can be found on Nefarian"] = "Se trouve sur Nefarian",
+    -- addon:core.can_be_found_on_netherspite:text
+    ["Can be found on Netherspite"] = "Se trouve sur Dédain-du-Néant",
+    -- addon:core.can_be_found_on_noth_the_plaguebringer:text
+    ["Can be found on Noth the Plaguebringer"] = "Se trouve sur Noth le Porte-peste",
+    -- addon:core.can_be_found_on_ogre_giant_type_enemies:text
+    ["Can be found on Ogre / Giant-type enemies"] = "Se trouve sur les ennemis de type Ogre / Géant",
+    -- addon:core.can_be_found_on_onyxia:text
+    ["Can be found on Onyxia"] = "Se trouve sur Onyxia",
+    -- addon:core.can_be_found_on_ossirian_the_unscarred:text
+    ["Can be found on Ossirian the Unscarred"] = "Se trouve sur Ossirian l'Intouché",
+    -- addon:core.can_be_found_on_patchwerk:text
+    ["Can be found on Patchwerk"] = "Se trouve sur le Recousu",
+    -- addon:core.can_be_found_on_poison_bleed_predator_ty:text
+    ["Can be found on Poison / Bleed Predator-type enemies"] = "Se trouve sur les ennemis de type Prédateur à poison / saignement",
+    -- addon:core.can_be_found_on_professor_putricide:text
+    ["Can be found on Professor Putricide"] = "Se trouve sur le Professeur Putricide",
+    -- addon:core.can_be_found_on_ragnaros:text
+    ["Can be found on Ragnaros"] = "Se trouve sur Ragnaros",
+    -- addon:core.can_be_found_on_razorscale:text
+    ["Can be found on Razorscale"] = "Se trouve sur Tranchécaille",
+    -- addon:core.can_be_found_on_rogue_type_enemies:text
+    ["Can be found on Rogue-type enemies"] = "Se trouve sur les ennemis de type Voleur",
+    -- addon:core.can_be_found_on_rotface:text
+    ["Can be found on Rotface"] = "Se trouve sur Trognepus",
+    -- addon:core.can_be_found_on_sapphiron:text
+    ["Can be found on Sapphiron"] = "Se trouve sur Saphiron",
+    -- addon:core.can_be_found_on_sartharion:text
+    ["Can be found on Sartharion"] = "Se trouve sur Sartharion",
+    -- addon:core.can_be_found_on_saviana_ragefire:text
+    ["Can be found on Saviana Ragefire"] = "Se trouve sur Saviana Ragefeu",
+    -- addon:core.can_be_found_on_seer_spiritcaller_type_e:text
+    ["Can be found on Seer / Spiritcaller-type enemies"] = "Se trouve sur les ennemis de type Voyant / Mande-esprit",
+    -- addon:core.can_be_found_on_shadow_elemental_type_en:text
+    ["Can be found on Shadow Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire d'ombre",
+    -- addon:core.can_be_found_on_shadow_type_enemies:text
+    ["Can be found on Shadow-type enemies"] = "Se trouve sur les ennemis de type Ombre",
+    -- addon:core.can_be_found_on_sindragosa:text
+    ["Can be found on Sindragosa"] = "Se trouve sur Sindragosa",
+    -- addon:core.can_be_found_on_soldier_defender_type_en:text
+    ["Can be found on Soldier / Defender-type enemies"] = "Se trouve sur les ennemis de type Soldat / Défenseur",
+    -- addon:core.can_be_found_on_spellweaver_type_enemies:text
+    ["Can be found on Spellweaver-type enemies"] = "Se trouve sur les ennemis de type Tisse-sort",
+    -- addon:core.can_be_found_on_storm_elemental_type_ene:text
+    ["Can be found on Storm Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire de tempête",
+    -- addon:core.can_be_found_on_tank_type_enemies:text
+    ["Can be found on Tank-type enemies"] = "Se trouve sur les ennemis de type Tank",
+    -- addon:core.can_be_found_on_thaddius:text
+    ["Can be found on Thaddius"] = "Se trouve sur Thaddius",
+    -- addon:core.can_be_found_on_the_four_horsemen:text
+    ["Can be found on The Four Horsemen"] = "Se trouve sur les quatre cavaliers",
+    -- addon:core.can_be_found_on_the_lich_king:text
+    ["Can be found on The Lich King"] = "Se trouve sur le roi-liche",
+    -- addon:core.can_be_found_on_the_reaper:text
+    ["Can be found on The Reaper"] = "Se trouve sur The Reaper",
+    -- addon:core.can_be_found_on_thorim:text
+    ["Can be found on Thorim"] = "Se trouve sur Thorim",
+    -- addon:core.can_be_found_on_undead_type_enemies_pala:text
+    ["Can be found on Undead-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Mort-vivant (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
+    -- addon:core.can_be_found_on_undead_type_enemies_warr:text
+    ["Can be found on Undead-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Mort-vivant (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_valithria_dreamwalker:text
+    ["Can be found on Valithria Dreamwalker"] = "Se trouve sur Valithria Marcherêve",
+    -- addon:core.can_be_found_on_viscidus:text
+    ["Can be found on Viscidus"] = "Se trouve sur Viscidus",
+    -- addon:core.can_be_found_on_warlock_type_enemies:text
+    ["Can be found on Warlock-type enemies"] = "Se trouve sur les ennemis de type Démoniste",
+    -- addon:core.can_be_found_on_warrior_type_enemies:text
+    ["Can be found on Warrior-type enemies"] = "Se trouve sur les ennemis de type Guerrier",
+    -- addon:core.can_be_found_on_water_elemental_type_ene:text
+    ["Can be found on Water Elemental-type enemies"] = "Se trouve sur les ennemis de type Élémentaire d'eau",
+    -- addon:core.can_be_found_on_weapon_master_type_enemi:text
+    ["Can be found on Weapon Master-type enemies"] = "Se trouve sur les ennemis de type Maître d'armes",
+    -- addon:core.can_be_found_on_xt_002_deconstructor:text
+    ["Can be found on XT-002 Deconstructor"] = "Se trouve sur le Déconstructeur XT-002",
+    -- addon:core.can_be_found_on_yogg_saron:text
+    ["Can be found on Yogg-Saron"] = "Se trouve sur Yogg-Saron",
+    -- addon:core.can_be_found_on_enemies_that_can_disarm:text
+    ["Can be found on enemies that can Disarm"] = "Se trouve sur les ennemis capables de désarmer",
+    -- addon:core.can_be_found_on_enemies_that_can_stun:text
+    ["Can be found on enemies that can Stun"] = "Se trouve sur les ennemis capables d'étourdir",
+    -- addon:core.can_be_found_on_enemies_that_cast_entang:text
+    ["Can be found on enemies that cast Entangling Roots"] = "Se trouve sur les ennemis qui lancent Sarments",
+    -- addon:core.can_be_found_on_enemies_that_cast_fear_p:text
+    ["Can be found on enemies that cast Fear / Psychic Scream"] = "Se trouve sur les ennemis qui lancent Peur / Cri psychique",
+    -- addon:core.can_be_found_on_enemies_that_cast_frostb:text
+    ["Can be found on enemies that cast Frostbolt / Slow"] = "Se trouve sur les ennemis qui lancent Eclair de givre / Lenteur",
+    -- addon:core.can_be_found_on_enemies_that_use_arcane:text
+    ["Can be found on enemies that use Arcane Explosion / Blizzard / Flamestrike / Cone of Cold / Dragon's Breath / Blast Wave"] = "Se trouve sur les ennemis qui utilisent Explosion des arcanes / Blizzard / Choc de flammes / Cône de froid / Souffle du dragon / Vague explosive",
+    -- addon:core.can_be_found_on_enemies_that_use_caster:text
+    ["Can be found on enemies that use Caster DoTs"] = "Se trouve sur les ennemis lanceurs de sorts qui utilisent des dégâts sur la durée",
+    -- addon:core.can_be_found_on_enemies_that_use_caster_single_target:text
+    ["Can be found on enemies that use Caster single-target DoTs and HoTs"] = "Se trouve sur les ennemis lanceurs de sorts qui utilisent des dégâts et des soins sur la durée sur une seule cible",
+    -- addon:core.can_be_found_on_enemies_that_use_chain_l:text
+    ["Can be found on enemies that use Chain Lightning / Thunderstorm"] = "Se trouve sur les ennemis qui utilisent Chaîne d'éclairs / Orage",
+    -- addon:core.can_be_found_on_enemies_that_use_death_k:text
+    ["Can be found on enemies that use Death Knight-type spells"] = "Se trouve sur les ennemis qui utilisent des sorts de type Chevalier de la mort",
+    -- addon:core.can_be_found_on_enemies_that_use_druid_s:text
+    ["Can be found on enemies that use Druid / Shaman healing spells"] = "Se trouve sur les ennemis qui utilisent des sorts de soins de druide / chaman",
+    -- addon:core.can_be_found_on_enemies_that_use_execute:text
+    ["Can be found on enemies that use Execute"] = "Se trouve sur les ennemis qui utilisent Exécution",
+    -- addon:core.can_be_found_on_enemies_that_use_exorcis:text
+    ["Can be found on enemies that use Exorcism / Paladin healing spells (Flash of Light / Holy Light)"] = "Se trouve sur les ennemis qui utilisent Exorcisme / des sorts de soins de paladin (Eclair lumineux / Lumière sacrée)",
+    -- addon:core.can_be_found_on_enemies_that_use_finishe:text
+    ["Can be found on enemies that use Finishers / big damage abilities"] = "Se trouve sur les ennemis qui utilisent des coups de grâce / des techniques à gros dégâts",
+    -- addon:core.can_be_found_on_enemies_that_use_hurrica:text
+    ["Can be found on enemies that use Hurricane / Starfall / Swipe"] = "Se trouve sur les ennemis qui utilisent Ouragan / Météores / Balayage",
+    -- addon:core.can_be_found_on_enemies_that_use_lightni:text
+    ["Can be found on enemies that use Lightning Bolt / Chain Lightning / Lava Burst / Shaman healing spells (Healing Wave / Chain Heal)"] = "Se trouve sur les ennemis qui utilisent Eclair / Chaîne d'éclairs / Explosion de lave / des sorts de soins de chaman (Vague de soins / Salve de guérison)",
+    -- addon:core.can_be_found_on_enemies_that_use_paladin:text
+    ["Can be found on enemies that use Paladin-type spells"] = "Se trouve sur les ennemis qui utilisent des sorts de type Paladin",
+    -- addon:core.can_be_found_on_enemies_that_use_priest_paladin_heals:text
+    ["Can be found on enemies that use Priest / Paladin healing spells"] = "Se trouve sur les ennemis qui utilisent des sorts de soins de prêtre / paladin",
+    -- addon:core.can_be_found_on_enemies_that_use_priest:text
+    ["Can be found on enemies that use Priest-type spells"] = "Se trouve sur les ennemis qui utilisent des sorts de type Prêtre",
+    -- addon:core.can_be_found_on_enemies_that_use_rain_of:text
+    ["Can be found on enemies that use Rain of Fire / Hellfire / Shadowflame / Shadowfury"] = "Se trouve sur les ennemis qui utilisent Pluie de feu / Flammes infernales / Ombreflamme / Furie de l'ombre",
+    -- addon:core.can_be_found_on_enemies_that_use_rogue_t:text
+    ["Can be found on enemies that use Rogue-type spells"] = "Se trouve sur les ennemis qui utilisent des techniques de type Voleur",
+    -- addon:core.can_be_found_on_enemies_that_use_smite_h:text
+    ["Can be found on enemies that use Smite / Holy Fire / Mind Blast / Priest healing spells (Flash Heal / Greater Heal / Heal / Binding Heal / Prayer of Healing)"] = "Se trouve sur les ennemis qui utilisent Châtiment / Flammes sacrées / Attaque mentale / des sorts de soins de prêtre (Soins rapides / Soins supérieurs / Soins / Soins de lien / Prière de soins)",
+    -- addon:core.can_be_found_on_enemies_that_use_thunder:text
+    ["Can be found on enemies that use Thunder Clap / Shockwave / Whirlwind / Bladestorm"] = "Se trouve sur les ennemis qui utilisent Coup de tonnerre / Onde de choc / Tourbillon / Tempête de lames",
+    -- addon:core.can_be_found_on_enemies_that_use_volley:text
+    ["Can be found on enemies that use Volley / Multi-Shot"] = "Se trouve sur les ennemis qui utilisent Salve / Flèches multiples",
+    -- addon:core.can_be_found_on_enemies_with_mana_shield:text
+    ["Can be found on enemies with Mana + Shield"] = "Se trouve sur les ennemis dotés de mana et d'un bouclier",
+    -- addon:core.can_be_found_on_enemies_with_abilities_w:text
+    ["Can be found on enemies with abilities with 3+ seconds cast time"] = "Se trouve sur les ennemis dont les techniques ont 3 secondes d'incantation ou plus",
+    -- addon:core.can_be_found_on_plague_themed_enemies:text
+    ["Can be found on plague-themed enemies"] = "Se trouve sur les ennemis liés à la peste",
+    -- addon:core.can_be_found_on_the_blood_prince_council:text
+    ["Can be found on the Blood Prince Council"] = "Se trouve sur le Conseil des princes de sang",
+    -- addon:core.can_be_found_on_the_illidari_council:text
+    ["Can be found on the Illidari Council"] = "Se trouve sur le Conseil illidari",
     -- addon:data.mountdesc.578:text
     ["Can howl loudly enough to be heard for miles."] = "Peut hurler assez fort pour être entendu à des lieues à la ronde.",
     -- addon:data.petdesc.62510:text
@@ -1117,6 +1441,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Captain Skarloc"] = "Capitaine Skarloc",
     -- addon:data.mountdesc.74918:text
     ["Captured by Toby \"Mother Goose\" Ironbolt on the Borean Tundra, this shaggy beast carries an enormous grudge after being bridled by a gnome."] = "Capturée par Toby « Mère l'Oie » Ferboulon dans la toundra Boréenne, cette bête hirsute nourrit une énorme rancune depuis qu'un gnome l'a bridée.",
+    -- addon:core.card_loot_setting:text
+    ["Card Loot Setting"] = "Réglage du butin en cartes",
+    -- addon:core.cards_from_your_active_wishlist_or_build:text
+    ["Cards from your active |cffa080e0wishlist|r or |cff60a0e0build|r wear a |cffffd700golden glow and star|r."] = "Les cartes de votre |cffa080e0liste de souhaits|r ou de votre |cff60a0e0build|r actif portent une |cffffd700lueur dorée et une étoile|r.",
     -- addon:editMode.cast_bar:text
     ["Cast Bar"] = "Barre d'incantation",
     -- addon:data.echo_family.caster_dps:text
@@ -1199,6 +1527,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Choose an option:"] = "Choisissez une option :",
     -- addon:editMode.choose_another_layout_name:text
     ["Choose another layout name."] = "Choisissez un autre nom de disposition.",
+    -- addon:core.choose_in_raids_automatic_in_dungeons:text
+    ["Choose in raids, automatic in dungeons"] = "Choisir en raid, automatique en donjon",
+    -- addon:core.choose_one_piece_of_equipment_the_other:text
+    ["Choose one piece of equipment. The other two are lost."] = "Choisissez une pièce d'équipement. Les deux autres sont perdues.",
+    -- addon:core.choose_one_the_others_are_lost:text
+    ["Choose one. The others are lost."] = "Choisissez-en une. Les autres sont perdues.",
     -- addon:worldChannel.choose_the_chat_channel_s:text
     ["Choose the chat channel(s) you would like to join to talk with the community"] = "Choisissez les canaux de discussion que vous souhaitez rejoindre pour parler avec la communauté",
     -- addon:core.choose_the_raid_to_renew_its_bosses_can:text
@@ -1243,10 +1577,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Class {classId}"] = "Classe {classId}",
     -- addon:collections.gs_expansion_name0:text
     ["Classic"] = "Classique",
+    -- addon:core.clear_northrend_dungeons_at_level_80:text
+    ["Clear Northrend dungeons at level 80"] = "Terminer des donjons du Norfendre au niveau 80",
     -- addon:journal.clear_highlight:text
     ["Clear highlight"] = "Retirer la mise en évidence",
+    -- addon:core.click_a_node_to_take_a_rank_then_cffffd7:text
+    ["Click a node to take a rank, then |cffffd700Apply Changes|r. Once applied, a rank is |cffff4040final|r: it can never be unlearned or refunded. Only a |cffff4444Prestige|r clears the tree."] = "Cliquez sur un nœud pour prendre un rang, puis sur |cffffd700Appliquer|r. Une fois appliqué, un rang est |cffff4040définitif|r : il ne peut jamais être désappris ni remboursé. Seul un |cffff4444Prestige|r réinitialise l'arbre.",
     -- addon:skillTree.click_a_node_to_take:text
     ["Click a node to take a rank, then |cffffd700Apply Changes|r. Once applied, a rank is |cffff4040permanent|r: it can never be unlearned or refunded. Only a |cffff4444Prestige|r clears the tree."] = "Cliquez sur un nœud pour prendre un rang, puis sur |cffffd700Appliquer|r. Une fois appliqué, un rang est |cffff4040permanent|r : il ne peut jamais être désappris ni remboursé. Seul un |cffff4444Prestige|r réinitialise l'arbre.",
+    -- addon:core.click_a_node_then_apply_changes_an_appli:text
+    ["Click a node, then |cffffd700Apply Changes|r. An applied rank is |cffff4040final|r: only a |cffff4444Prestige|r clears the tree."] = "Cliquez sur un nœud, puis sur |cffffd700Appliquer|r. Un rang appliqué est |cffff4040définitif|r : seul un |cffff4444Prestige|r réinitialise l'arbre.",
+    -- addon:core.click_a_row_to_take_it_you_hold_one_at_a:text
+    ["Click a row to take it. You hold |cffffd700one at a time|r, and each one counts once per run. Its hourglass starts at your |cffffd700first kill|r. |cffffd700Cancel|r puts it back on the list."] = "Cliquez sur une ligne pour prendre le contrat. Vous n'en détenez |cffffd700qu'un à la fois|r, et chacun ne compte qu'une fois par expédition. Son sablier démarre à votre |cffffd700première mise à mort|r. |cffffd700Annuler|r le remet dans la liste.",
     -- addon:contracts.click_a_row_to_take:text
     ["Click a row to take it. You hold |cffffd700one at a time|r. Each one is fulfilled once per run. Your |cffffd700first kill|r turns its hourglass: each contract shows its time next to its name. |cffffd700Cancel|r frees the place and puts the contract back on the list."] = "Cliquez sur une ligne pour prendre le contrat. Vous n'en détenez |cffffd700qu'un à la fois|r. Chacun ne s'accomplit qu'une fois par expédition. Votre |cffffd700première mise à mort|r retourne son sablier : chaque contrat affiche son temps à côté de son nom. |cffffd700Annuler|r libère la place et remet le contrat dans la liste.",
     -- addon:perks.orb_tip_click_again:text
@@ -1257,6 +1599,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Click echoes in the catalog to add them to this wishlist.\n\n|cffffd700Left-click|r adds a stack.\n|cffffd700Right-click|r removes one.\n|cffff4040Ctrl-click|r never take this echo.\n\nHit |cffffd700Done|r up top when you are finished."] = "Cliquez sur des Echos du catalogue pour les ajouter à cette liste de souhaits.\n\n|cffffd700Clic gauche|r ajoute un cumul.\n|cffffd700Clic droit|r en retire un.\n|cffff4040Ctrl + clic|r : ne jamais prendre cet Echo.\n\nCliquez sur |cffffd700Terminé|r en haut quand vous avez fini.",
     -- addon:utils.click_for_details:text
     ["Click for details"] = "Cliquez pour plus de détails",
+    -- addon:core.click_the_orb_then_an_echo_one_stack_is:text
+    ["Click the orb, then an echo: one stack is forgotten and a new choice opens. Several orbs on one echo give a better quality.\n\nFrom the |cffffd700Dungeon Finder|r, the |cffffd700Lich King|r and |cffffd700Call Board|r contracts."] = "Cliquez sur l'orbe, puis sur un Echo : un cumul est oublié et un nouveau choix s'ouvre. Plusieurs orbes sur un même Echo donnent une meilleure qualité.\n\nObtenus via la |cffffd700Recherche de donjon|r, le |cffffd700roi-liche|r et les contrats du |cffffd700Tableau des Appels des Héros|r.",
     -- addon:extraction.item_placeholder_sub:text
     ["Click the slot to choose an item,\nor drag one here."] = "Cliquez sur l'emplacement pour choisir un objet,\nou faites-en glisser un ici.",
     -- addon:extraction.click_the_slot_to_choose_an_item_or_drag:text
@@ -1283,6 +1627,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Click to play with this loadout."] = "Cliquez pour jouer avec cette configuration.",
     -- addon:trials.click_to_see_its_standings:text
     ["Click to see its standings."] = "Cliquez pour voir son classement.",
+    -- addon:core.click_to_see_your_waiting_choices:text
+    ["Click to see your waiting choices."] = "Cliquez pour voir vos choix en attente.",
     -- addon:playerRun.click_to_select_an_echo:text
     ["Click to select an Echo to carry into your next run at maximum of stack 1. This echo is in addition to all the Echoes you'll unlock during that run."] = "Cliquez pour choisir un Echo à emporter dans votre prochaine expédition, avec un cumul maximal de 1. Cet Echo s'ajoute à tous les Echos que vous débloquerez pendant cette expédition.",
     -- addon:playerRun.click_to_sell:text
@@ -1381,6 +1727,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Community"] = "Communauté",
     -- addon:journal.community_build:text
     ["Community build."] = "Build de la communauté.",
+    -- addon:core.compact_view:text
+    ["Compact view"] = "Vue compacte",
     -- addon:achievementBonus.complete_this_achievement_to_get:text
     ["Complete this achievement to get a"] = "Accomplissez ce haut fait pour obtenir un",
     -- addon:trials.complete:text
@@ -1433,6 +1781,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Contract"] = "Contrat",
     -- addon:reaper.contract_bonus:text
     ["Contract bonus"] = "Bonus de contrat",
+    -- addon:core.contracts_done_this_run:text
+    ["Contracts done this run"] = "Contrats remplis pendant cette expédition",
     -- addon:callboard.contracts_per_cache:text
     ["Contracts per cache"] = "Contrats par cache",
     -- addon:options.controls_how_fast_nameplates_animate:text
@@ -1681,6 +2031,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Default"] = "Par défaut",
     -- addon:editMode.default_blizzard:text
     ["Default (Blizzard)"] = "Par défaut (Blizzard)",
+    -- addon:core.defeat_any_raid_boss:text
+    ["Defeat any raid boss"] = "Vaincre n'importe quel boss de raid",
     -- addon:torment.defeat_any_raid_boss_or:text
     ["Defeat any raid boss, or clear 10 Northrend dungeons at level 80."] = "Vainquez n'importe quel boss de raid, ou terminez 10 donjons du Norfendre au niveau 80.",
     -- addon:perks.stat_defense:text
@@ -1789,6 +2141,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Discipline"] = "Discipline",
     -- addon:collections.gs_battle_pet_source_11:text
     ["Discovery"] = "Découverte",
+    -- addon:core.disenchant:text
+    ["Disenchant"] = "Désenchanter",
     -- addon:data.affix_text.disengage_leaves_a_gust_behind_you_absor:text
     ["Disengage leaves a gust behind you: absorbs @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power for 6 sec, and enemies in the gust are knocked down for 1 sec (not bosses) (Does not stack)"] = "Disengage leaves a gust behind you: absorbs @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power for 6 sec, and enemies in the gust are knocked down for 1 sec (not bosses) (Does not stack)",
     -- addon:data.affix_family.dissolution:text
@@ -1975,6 +2329,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Dustwallow Marsh, Theramore Isle"] = "Marécage d'Âprefange, Ile de Theramore",
     -- addon:data.mountdesc.43900:text
     ["Dwarves attribute this breed's even temperament to rigorous training, but other races argue that a daily diet of strong ale has something to do with it."] = "Les nains attribuent l'humeur égale de cette race à un dressage rigoureux, mais d'autres races soutiennent qu'un régime quotidien de bière forte n'y est pas étranger.",
+    -- addon:core.dying_loses_the_bonus_and_the_contract_i:text
+    ["Dying loses the bonus and the contract in progress, unless you have the Reaper's Reprieve. Accepting death banks your ashes without the bonus."] = "Mourir fait perdre le bonus et le contrat en cours, sauf si vous avez le Répit du faucheur. Accepter la mort met vos cendres en banque sans le bonus.",
     -- addon:core.dying_loses_the_contracts_in_progress_an:text
     ["Dying loses the contracts in progress and the bonus, unless you hold the Reaper's Pact. Accepting death ends the run: its ashes are banked without the bonus."] = "Mourir fait perdre les contrats en cours et le bonus, sauf si vous possédez le Pacte du Faucheur. Accepter la mort met fin à l'expédition : ses cendres sont mises en banque sans le bonus.",
     -- addon:core.dying_loses_the_contracts_in:text
@@ -1991,6 +2347,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Each Killing Spree strike restores @value@16@value@ @range@[6-16]@range@ energy (Does not stack)"] = "Each Killing Spree strike restores @value@16@value@ @range@[6-16]@range@ energy (Does not stack)",
     -- addon:data.affix_text.each_lightning_shield_charge_that_strike:text
     ["Each Lightning Shield charge that strikes an attacker also reduces your damage taken by @value@6%@value@ @range@[2%-6%]@range@ for 4 sec (Does not stack)"] = "Each Lightning Shield charge that strikes an attacker also reduces your damage taken by @value@6%@value@ @range@[2%-6%]@range@ for 4 sec (Does not stack)",
+    -- addon:core.each_prestige_fills_this_bar_milestones:text
+    ["Each Prestige fills this bar. Milestones give mounts, transmog sets, titles and a chat icon. Hover one for details."] = "Chaque Prestige remplit cette barre. Les jalons donnent des montures, des ensembles de transmogrification, des titres et une icône de discussion. Survolez-en un pour les détails.",
     -- addon:core.each_soul_ash_resurrection_costs:text
     ["Each Soul Ash resurrection costs more than the last. Counters reset on accept death."] = "Chaque résurrection par Cendres d'âme coûte plus cher que la précédente. Les compteurs sont remis à zéro quand vous choisissez « Accepter la mort ».",
     -- addon:data.affix_text.each_starfall_ends_with_a_meteor_on_your:text
@@ -2027,6 +2385,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Each jump of Chain Heal reduces the remaining cooldown of your Riptide by @value@0,8@value@ @range@[0,3-0,8]@range@ sec (Does not stack)"] = "Each jump of Chain Heal reduces the remaining cooldown of your Riptide by @value@0,8@value@ @range@[0,3-0,8]@range@ sec (Does not stack)",
     -- addon:data.affix_text.each_jump_of_prayer_of_mending_reduces_t:text
     ["Each jump of Prayer of Mending reduces the remaining cooldown of Circle of Healing by @value@0,6@value@ @range@[0,2-0,6]@range@ sec (Does not stack)"] = "Each jump of Prayer of Mending reduces the remaining cooldown of Circle of Healing by @value@0,6@value@ @range@[0,2-0,6]@range@ sec (Does not stack)",
+    -- addon:core.each_level_up_offers_echoes_powers_that:text
+    ["Each level up offers echoes: powers that last until the run ends. Click a |cffffd700card|r to take it.\n\n|cffffd700Freeze|r keeps a card for your next draw. |cffffd700Banish|r removes it from this run."] = "Chaque gain de niveau propose des Echos : des pouvoirs qui durent jusqu'à la fin de l'expédition. Cliquez sur une |cffffd700carte|r pour la prendre.\n\n|cffffd700Geler|r garde une carte pour votre prochain tirage. |cffffd700Bannir|r la retire de cette expédition.",
+    -- addon:core.each_point_gives_0_1_up_to_100_points_10:text
+    ["Each point gives 0.1% up to 100 points (+10%), half as much up to 125, a quarter as much up to 200, and nothing past 200 (+13.1% at most)."] = "Chaque point donne 0,1% jusqu'à 100 points (+10%), moitié moins jusqu'à 125, un quart jusqu'à 200, et rien au-delà de 200 (au maximum +13,1%).",
     -- addon:data.affix_text.each_poison_or_disease_your_cleansing_to:text
     ["Each poison or disease your Cleansing Totem removes also heals the ally for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power (Does not stack)"] = "Each poison or disease your Cleansing Totem removes also heals the ally for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power (Does not stack)",
     -- addon:prestige.each_prestige_fills_this_bar:text
@@ -2051,18 +2413,30 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Each time your Lightning Bolt forks, the rhino loa charges the new target: @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power as Nature damage, and non-boss enemies are knocked back (Does not stack)"] = "Each time your Lightning Bolt forks, the rhino loa charges the new target: @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power as Nature damage, and non-boss enemies are knocked back (Does not stack)",
     -- addon:data.boss.eadric_the_pure:text
     ["Eadric the Pure"] = "Eadric le Pur",
+    -- addon:core.earn_soul_ashes_as_a_classid_to_raise_th:text
+    ["Earn Soul Ashes as a {classId} to raise this bar. Each level lets you buy one more node of this class."] = "Gagnez des Cendres d'âme en jouant la classe {classId} pour remplir cette barre. Chaque niveau vous permet d'acheter un nœud de plus de cette classe.",
     -- addon:skillTree.earn_soul_ashes_to_advance:text
     ["Earn Soul Ashes to advance toward your next milestone."] = "Gagnez des Cendres d'âme pour progresser vers votre prochain palier.",
     -- addon:skillTree.earned_at_the_hero_s:text
     ["Earned at the Hero's Call Board: every crafting contract you claim pays one. Never reset."] = "S'obtient au Tableau des Appels des Héros : chaque contrat d'artisanat réclamé en rapporte un exemplaire. Ne se réinitialise jamais.",
     -- addon:playerRun.earned_from_every_kill_that:text
     ["Earned from every kill that gives experience. Hover the counter to see your multiplier: |cffffd700achievements|r and |cffffd700Prestige|r raise it for good."] = "Gagnées à chaque ennemi tué qui rapporte de l'expérience. Survolez le compteur pour voir votre multiplicateur : les |cffffd700hauts faits|r et le |cffffd700Prestige|r l'augmentent définitivement.",
+    -- addon:core.earned_from_every_kill_that_gives_experi:text
+    ["Earned from every kill that gives experience. They buy your |cffffd700Skill Tree|r. Hover to see your multiplier."] = "Gagnées à chaque ennemi tué qui rapporte de l'expérience. Elles achètent votre |cffffd700Arbre des Cendres|r. Survolez pour voir votre multiplicateur.",
+    -- addon:core.earned_from_every_kill_you_can_spend_the:text
+    ["Earned from every kill. You can spend them after an offering at a Spirit Healer, or when you accept death. A Prestige takes them all."] = "Gagnées à chaque ennemi tué. Vous pouvez les dépenser après une offrande à un Gardien des âmes, ou quand vous choisissez « Accepter la mort ». Un Prestige les reprend toutes.",
+    -- addon:core.earned_from_the_crafting_contracts_of_th:text
+    ["Earned from the crafting contracts of the Hero's Call Board. Never lost."] = "Gagnées avec les contrats d'artisanat du Tableau des Appels des Héros. Jamais perdues.",
     -- addon:extraction.earned_in_label:text
     ["Earned in {label}."] = "Obtenu dans {label}.",
     -- addon:core.earned_this_run_banked_when:text
     ["Earned this run. Banked when you make an offering at a Spirit Healer or accept death."] = "Gagné pendant cette expédition. Versé quand vous faites une offrande à un Gardien des âmes ou que vous choisissez « Accepter la mort ».",
     -- addon:core.earned_this_run_banked_with:text
     ["Earned this run. Banked with your Soul Ashes."] = "Gagné pendant cette expédition. Versé avec vos Cendres d'âme.",
+    -- addon:core.earned_when_every_boss_of_a_dungeon_or_r:text
+    ["Earned when every boss of a dungeon or raid is dead. You can spend them after an offering at a Spirit Healer, or when you accept death. A Prestige turns them into Soul Essence."] = "Gagnés quand tous les boss d'un donjon ou d'un raid sont morts. Vous pouvez les dépenser après une offrande à un Gardien des âmes, ou quand vous choisissez « Accepter la mort ». Un Prestige les change en Essence d'âme.",
+    -- addon:core.earned_when_every_boss_of_a_dungeon_or_r_tutorial:text
+    ["Earned when |cffffd700every boss|r of a dungeon or raid is dead. Banked with your Soul Ashes."] = "Gagnés quand |cffffd700tous les boss|r d'un donjon ou d'un raid sont morts. Mis en banque avec vos Cendres d'âme.",
     -- addon:data.graveyard.eastern_plaguelands_blackwood_lake:text
     ["Eastern Plaguelands, Blackwood Lake"] = "Maleterres de l'est, lac de Noirbois",
     -- addon:data.graveyard.eastern_plaguelands_darrowshire:text
@@ -2285,12 +2659,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Every Spirit Healer offers |cffffd700Death contracts|r: kill 50 creatures in a zone, or every boss of a dungeon or a raid. Each one you fulfil raises this bar. Then make an |cffffd700offering|r at any Spirit Healer: your run's Soul Ashes and Shards go to your account multiplied by |cffffd700(1 + bonus)|r. The bonus then starts over and your run goes on. Five offerings a week."] = "Chaque Gardien des âmes propose des |cffffd700contrats de mort|r : tuer 50 créatures dans une zone, ou tous les boss d'un donjon ou d'un raid. Chaque contrat rempli augmente cette barre. Faites ensuite une |cffffd700offrande|r à n'importe quel Gardien des âmes : les Cendres d'âme et les Eclats d'Âme de votre expédition sont versés à votre compte, multipliés par |cffffd700(1 + bonus)|r. Le bonus repart alors de zéro et votre expédition continue. Cinq offrandes par semaine.",
     -- addon:callboard.every_claimed_contract_counts_toward:text
     ["Every claimed contract counts toward a cache. When the bar fills you receive a Hero's Call Cache: open it to take one piece of gear for your class and spec, above the item level you wear at that moment."] = "Chaque contrat réclamé vous rapproche d'une cache. Quand la barre est pleine, vous recevez une Cache des Appels des Héros : ouvrez-la pour prendre une pièce d'équipement pour votre classe et votre spécialisation, d'un niveau d'objet supérieur à celui que vous portez à cet instant.",
+    -- addon:core.every_claimed_contract_fills_this_bar_wh:text
+    ["Every claimed contract fills this bar. When it is full you get a Hero's Call Cache: one piece for your class and spec, above the best item level you ever wore."] = "Chaque contrat réclamé remplit cette barre. Quand elle est pleine, vous recevez une Cache des Appels des Héros : une pièce pour votre classe et votre spécialisation, au-dessus du meilleur niveau d'objet que vous ayez jamais porté.",
     -- addon:contracts.every_contract_fulfilled:text
     ["Every contract fulfilled"] = "Tous les contrats accomplis",
     -- addon:core.every_dungeon_you_complete_through:text
     ["Every dungeon you complete through the Dungeon Finder earns Orbs of Lost Memories."] = "Chaque donjon que vous terminez via l'outil Donjons rapporte des Orbes des souvenirs perdus.",
     -- addon:journal.every_echo_you_are_holding:text
     ["Every echo you are holding in the |cffffd700current run|r. Echoes are temporary powers picked as you level up; they fade when the run ends.\n\nRight-click a locked echo to free its slot."] = "Tous les Echos que vous détenez pendant votre |cffffd700expédition en cours|r. Les Echos sont des pouvoirs temporaires choisis au fil des niveaux ; ils disparaissent à la fin de l'expédition.\n\nFaites un clic droit sur un Echo verrouillé pour libérer son emplacement.",
+    -- addon:core.every_echo_you_do_not_hold_a_book_badge:text
+    ["Every echo you do not hold. A |cffffd700book badge|r means it comes from a Tome: learn the Tome to unlock it for good."] = "Tous les Echos que vous ne détenez pas. Un |cffffd700badge de livre|r signifie qu'il vient d'un Tome : apprenez le Tome pour le débloquer définitivement.",
     -- addon:data.affix_text.every_fifth_swipe_ends_with_onyxia_s_tai:text
     ["Every fifth Swipe ends with Onyxia's Tail Sweep: @value@200%@value@ @range@[40%-200%]@range@ of your Attack Power to every enemy within 8 yd of you, and they are knocked back (Does not stack)"] = "Every fifth Swipe ends with Onyxia's Tail Sweep: @value@200%@value@ @range@[40%-200%]@range@ of your Attack Power to every enemy within 8 yd of you, and they are knocked back (Does not stack)",
     -- addon:perks.every_level_up_during_a_run_offers_a_dra:text
@@ -2315,6 +2693,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Every {catName} contract is done for now.\nCome back after the reset."] = "Tous les contrats de la catégorie {catName} sont terminés pour l'instant.\nRevenez après la réinitialisation.",
     -- addon:prestige.everything_else_is_untouched_your:text
     ["Everything else is untouched. Your level and your current run, your Echoes, permanent or not, your saved builds, your gear, your talents and professions, your Tomes, and every milestone reward you have earned."] = "Tout le reste est intact. Votre niveau et votre expédition en cours, vos Echos, permanents ou non, vos builds enregistrés, votre équipement, vos talents et métiers, vos Tomes, et chaque récompense de jalon que vous avez gagnée.",
+    -- addon:core.everything_else_your_level_your_run_your:text
+    ["Everything else: your level, your run, your Echoes and builds, your gear, talents, professions, Tomes and milestone rewards."] = "Tout le reste : votre niveau, votre expédition, vos Echos et builds, votre équipement, vos talents, métiers, Tomes et récompenses de jalon.",
     -- addon:data.affix_text.eviscerate_leaves_a_shadowflame_cut_the:text
     ["Eviscerate leaves a Shadowflame cut: the target burns for @value@40%@value@ @range@[15%-40%]@range@ of the Eviscerate damage over 6 sec. If it dies while burning, the cut jumps to the nearest enemy and all your combo points are refunded (Does not stack)"] = "Eviscerate leaves a Shadowflame cut: the target burns for @value@40%@value@ @range@[15%-40%]@range@ of the Eviscerate damage over 6 sec. If it dies while burning, the cut jumps to the nearest enemy and all your combo points are refunded (Does not stack)",
     -- addon:data.boss.exarch_maladaar:text
@@ -2357,6 +2737,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Extended Bank"] = "Banque étendue",
     -- addon:torment.extra_items_2:text
     ["Extra Items"] = "Objets supplémentaires",
+    -- addon:skillTree.extra_craft_chance:text
+    ["Extra craft chance"] = "Chance de création supplémentaire",
     -- addon:torment.extra_items:text
     ["Extra items"] = "Objets supplémentaires",
     -- addon:extraction.btn_extract:text
@@ -2365,6 +2747,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Extract  {cost}"] = "Extraire  {cost}",
     -- addon:affixToast.extract_it_enchanted_anvil_dalaran:text
     ["Extract it: Enchanted Anvil, Dalaran"] = "Extrayez-le : Enclume enchantée, Dalaran",
+    -- addon:core.extract_the_item_at_the_enchanted_anvil:text
+    ["Extract the item at the |cffffd700Enchanted Anvil in Dalaran|r, or with the |cffffd700Portable Affix-Anvil|r of your Toolbelt, to learn its affix on all your characters. Extraction |cffff4040destroys the item|r."] = "Extrayez l'objet à l'|cffffd700Enclume enchantée de Dalaran|r, ou avec l'|cffffd700Enclume à affixes portable|r de votre Trousse à outils, pour apprendre son affixe sur tous vos personnages. L'extraction |cffff4040détruit l'objet|r.",
+    -- addon:core.extract_the_item_at_the_cffffd700enchant:text
+    ["Extract the item at the |cffffd700Enchanted Anvil|r to learn it"] = "Extrayez l'objet à l'|cffffd700Enclume enchantée|r pour l'apprendre",
+    -- addon:core.extract_this_item_at_the_enchanted_anvil:text
+    ["Extract this item at the Enchanted Anvil in Dalaran to learn it on all your characters. The item is destroyed."] = "Extrayez cet objet à l'Enclume enchantée de Dalaran pour l'apprendre sur tous vos personnages. L'objet est détruit.",
     -- addon:extraction.st_extract_failed:text
     ["Extraction failed."] = "Échec de l'extraction.",
     -- addon:data.affix_family.eye_of_c_thun:text
@@ -2513,6 +2901,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Fist Weapons"] = "Armes de pugilat",
     -- addon:contracts.five_a_week:text
     ["Five a week"] = "Cinq par semaine",
+    -- addon:core.five_offerings_a_week_more_with_skill_tr:text
+    ["Five offerings a week, more with Skill Tree nodes. The first costs 5 silver, the next ones 5 gold."] = "Cinq offrandes par semaine, davantage avec les nœuds de l'Arbre des Cendres. La première coûte 5 pièces d'argent, les suivantes 5 pièces d'or.",
     -- addon:contracts.five_offerings_a_week_skill:text
     ["Five offerings a week; Skill Tree nodes add more. The first of the week costs 5 silver, the next ones 5 gold. Offerings and contracts come back on the weekly reset."] = "Cinq offrandes par semaine ; les nœuds de l'Arbre des Cendres en ajoutent. La première de la semaine coûte 5 pièces d'argent, les suivantes 5 pièces d'or. Les offrandes et les contrats reviennent à la réinitialisation hebdomadaire.",
     -- addon:data.waystone.fizzcrank_airstrip_borean_tundra:text
@@ -2567,6 +2957,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Forget one stack of an Echo, and draw a new choice in its place."] = "Oubliez un cumul d'un Echo et tirez un nouveau choix à sa place.",
     -- addon:perks.orb_popup_multi:text
     ["Forget one stack of |cffFFD100%d Echoes|r?\n\nEach one is removed and a new Echo choice is offered in its place. Your run's reroll, freeze and banish do not apply to those draws; one more Orb redraws them.\n\nThis spends |cffFFD100%d Orbs of Lost Memories|r."] = "Oublier un cumul de chacun des |cffFFD100%d Echos|r ?\n\nChacun est retiré et un nouveau choix d'Echo est proposé à sa place. La relance, le gel et le bannissement de votre expédition ne s'appliquent pas à ces tirages ; un orbe de plus les relance.\n\nCette action dépensera |cffFFD100%d Orbes des souvenirs perdus|r.",
+    -- addon:core.forget_the_tree_saved_before_your_last_p:text
+    ["Forget the tree saved before your last Prestige? The Rebuild button will go away."] = "Oublier l'arbre enregistré avant votre dernier Prestige ? Le bouton Reconstruire disparaîtra.",
     -- addon:perks.forget_count_echo_es_count_orb_s:text
     ["Forget {count} Echo{es} ({count} orb{s})"] = "Oublier {count} Echo{es} ({count} orbe{s})",
     -- addon:data.waystone.fort_wildervar_howling_fjord:text
@@ -2603,6 +2995,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Friendly Nameplate Hitbox Height"] = "Hauteur de la zone de clic des plaques de nom alliées",
     -- addon:options.friendly_nameplate_hitbox_width:text
     ["Friendly Nameplate Hitbox Width"] = "Largeur de la zone de clic des plaques de nom alliées",
+    -- addon:core.from_call_board_crafting_contracts_never:text
+    ["From Call Board crafting contracts. Never lost."] = "Gagnées avec les contrats d'artisanat du Tableau des Appels des Héros. Jamais perdues.",
+    -- addon:core.from_dungeon_and_raid_clears_banked_when:text
+    ["From dungeon and raid clears. Banked when your run ends. Turned into Soul Essence at Prestige."] = "Gagnés en terminant des donjons et des raids. Mis en banque à la fin de votre expédition. Convertis en Essence d'âme au Prestige.",
+    -- addon:core.from_experience_banked_when_your_run_end:text
+    ["From experience. Banked when your run ends. Lost at Prestige."] = "Gagnées par l'expérience. Mises en banque à la fin de votre expédition. Perdues au Prestige.",
     -- addon:journal.from_your_active_build_not:text
     ["From your active build: not obtained yet (0/%d)"] = "Issu de votre build actif : pas encore obtenu (0/%d)",
     -- addon:data.echo_family.frost:text
@@ -2627,8 +3025,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Frozen Pulse"] = "Pulsation gelée",
     -- addon:data.affix_family.frugality:text
     ["Frugality"] = "Frugalité",
+    -- addon:core.fulfil_a_contract_and_your_contract_bonu:text
+    ["Fulfil a contract and your |cffffd700contract bonus|r rises (the bar on your run frame). It multiplies what your run earned when you offer your soul here."] = "Accomplissez un contrat et votre |cffffd700bonus de contrat|r augmente (la barre de votre cadre d'expédition). Il multiplie ce que votre expédition a rapporté quand vous offrez votre âme ici.",
     -- addon:contracts.fulfilled:text
     ["Fulfilled"] = "Accompli",
+    -- addon:core.fulfilled_this_run:text
+    ["Fulfilled this run"] = "Accomplis pendant cette expédition",
+    -- addon:core.full_view:text
+    ["Full view"] = "Vue complète",
     -- addon:data.prestige.furious_gladiator_s_battlegear_warrior:text
     ["Furious Gladiator's Battlegear (Warrior)"] = "Tenue de combat de gladiateur furieux (Guerrier)",
     -- addon:data.prestige.furious_gladiator_s_desecration_death_kn:text
@@ -2697,6 +3101,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["General Zarithrian"] = "Général Zarithrian",
     -- addon:shop.dp_link:text
     ["Get DPs at projectebonhold.com/shop"] = "Obtenez des DP sur projectebonhold.com/shop",
+    -- addon:core.get_soul_essence_with_a_prestige_a_reset:text
+    ["Get Soul Essence with a Prestige (a reset of your Skill Tree): it turns your Soul Shards into Soul Essence."] = "Obtenez de l'Essence d'âme avec un Prestige (une réinitialisation de votre Arbre des Cendres) : il change vos Eclats d'Âme en Essence d'âme.",
     -- addon:shop.featured_sub:text
     ["Get this unique pet now !"] = "Obtenez dès maintenant cette mascotte unique !",
     -- addon:data.boss.ghamoo_ra:text
@@ -2719,8 +3125,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Give half of your life to open one, then survive the horde {s} seconds with your group or alone. Each survivor opens a cache."] = "Offrez la moitié de votre vie pour en ouvrir un, puis survivez à la horde pendant {s} secondes, en groupe ou seul. Chaque survivant ouvre une cache.",
     -- addon:spec.give_this_specialization_your_own:text
     ["Give this specialization your own name."] = "Donnez à cette spécialisation le nom de votre choix.",
+    -- addon:core.given_for_your_first_contract_claimed_th:text
+    ["Given for your first contract claimed this week. Your contract count goes back to 0 at the weekly reset, and every weekly reward can be earned again."] = "Donné pour votre premier contrat réclamé cette semaine. Votre compteur de contrats revient à 0 à la réinitialisation hebdomadaire, et chaque récompense hebdomadaire peut être gagnée à nouveau.",
     -- addon:data.mountdesc.67466:text
     ["Given only to those who prove themselves a champion in the Argent Tournament."] = "Remis uniquement à ceux qui ont prouvé leur valeur de champion au Tournoi d'argent.",
+    -- addon:core.given_when_you_reach_n_contracts_claimed:text
+    ["Given when you reach {n} contracts claimed this week. Your contract count goes back to 0 at the weekly reset, and every weekly reward can be earned again."] = "Donné quand vous atteignez {n} contrats réclamés cette semaine. Votre compteur de contrats revient à 0 à la réinitialisation hebdomadaire, et chaque récompense hebdomadaire peut être gagnée à nouveau.",
     -- addon:data.boss.gizrul_the_slavener:text
     ["Gizrul the Slavener"] = "Gizrul l'esclavagiste",
     -- addon:data.affix_family.glaciation:text
@@ -3071,6 +3481,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Houndmaster Grebmar"] = "Maître-chien Grebmar",
     -- addon:data.boss.houndmaster_loksey:text
     ["Houndmaster Loksey"] = "Maître-chien Loksey",
+    -- addon:core.how_many_times_you_have_prestiged_a_pres:text
+    ["How many times you have prestiged. A Prestige trades your Skill Tree for a currency you keep forever."] = "Le nombre de prestiges que vous avez faits. Un Prestige échange votre Arbre des Cendres contre une monnaie que vous gardez pour toujours.",
     -- addon:data.affix_text.howling_blast_traps_non_boss_enemies_it:text
     ["Howling Blast traps non-boss enemies it hits in an Ice Tomb for 3 sec. When a tomb breaks it shatters for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Frost damage to enemies around it (Does not stack)"] = "Howling Blast traps non-boss enemies it hits in an Ice Tomb for 3 sec. When a tomb breaks it shatters for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Frost damage to enemies around it (Does not stack)",
     -- addon:data.graveyard.howling_fjord_central_gy:text
@@ -3171,6 +3583,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["If nobody of your group is alive inside the circle for {empty} seconds, the standard falls and stands again {retry} seconds later. Group members who walk in late join the hold."] = "Si aucun membre de votre groupe n'est en vie dans le cercle pendant {empty} secondes, l'étendard tombe et se redresse {retry} secondes plus tard. Les membres du groupe qui arrivent en retard rejoignent la défense.",
     -- addon:knowledgeBase.if_you_are_experiencing_any:text
     ["If you are experiencing any issue in-game, such as bugs, problems with classes or spells, or items not working properly, please visit our website and report it through the bug tracker.\n\nOnly use the button below if you specifically need to speak with a GM."] = "Si vous rencontrez un problème en jeu, comme des bugs, des soucis avec les classes ou les sorts, ou des objets qui ne fonctionnent pas correctement, rendez-vous sur notre site web et signalez-le via le suivi de bugs.\n\nN'utilisez le bouton ci-dessous que si vous avez spécifiquement besoin de parler à un MJ.",
+    -- addon:core.if_you_die_you_lose_this_bonus_and_the_c:text
+    ["If you die, you lose this bonus and the contract you hold, unless you won the Wintergrasp siege in the last 2 hours. Accepting death keeps your Soul Ashes, but not the bonus."] = "Si vous mourez, vous perdez ce bonus et le contrat en cours, sauf si vous avez gagné le siège du Joug-d'hiver dans les 2 dernières heures. Accepter la mort garde vos Cendres d'âme, mais pas le bonus.",
     -- addon:data.petdesc.10711:text
     ["If you go chasing snowshoe rabbits, you know you're going to fall."] = "Qui court après les lapins des neiges sait qu'il finira par tomber.",
     -- addon:playerRun.if_you_offer_now:text
@@ -3181,6 +3595,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["If you |cffff4040die|r while holding contracts, they are lost. Fulfilled ones are safe: their bonus is already in the bar, and it stays until you offer your soul or accept death."] = "Si vous |cffff4040mourez|r avec des contrats en cours, ils sont perdus. Ceux accomplis sont saufs : leur bonus est déjà dans la barre et y reste jusqu'à ce que vous offriez votre âme ou choisissiez « Accepter la mort ».",
     -- addon:contracts.if_you_cffff4040die_r_the_contracts_you:text
     ["If you |cffff4040die|r, the contracts you hold are lost and the bonus in the bar drops to zero, unless you hold the Reaper's Pact. Fulfilled contracts stay fulfilled: you cannot take them again this run."] = "Si vous |cffff4040mourez|r, les contrats en cours sont perdus et le bonus de la barre retombe à zéro, sauf si vous possédez le Pacte du Faucheur. Les contrats accomplis le restent : vous ne pouvez pas les reprendre lors de cette expédition.",
+    -- addon:core.if_you_die_you_lose_the_contract_you_hol:text
+    ["If you |cffff4040die|r, you lose the contract you hold and your bonus. Win the Wintergrasp siege for the |cffffd700Reaper's Reprieve|r: for 2 hours, dying keeps your bonus."] = "Si vous |cffff4040mourez|r, vous perdez le contrat en cours et votre bonus. Gagnez le siège du Joug-d'hiver pour obtenir le |cffffd700Répit du faucheur|r : pendant 2 heures, mourir conserve votre bonus.",
     -- addon:data.boss.ignis_the_furnace_master:text
     ["Ignis the Furnace Master"] = "Ignis le maître de la Fournaise",
     -- addon:data.affix_family.illhoof_s_sacrifice:text
@@ -3227,10 +3643,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Increases Armor by %s."] = "Augmente l'armure de %s.",
     -- addon:characterFrame.increases_attack_power_by_s:text
     ["Increases Attack Power by %s."] = "Augmente la puissance d'attaque de %s.",
+    -- addon:core.increases_melee_and_ranged_critical_hit:text
+    ["Increases Melee and Ranged Critical Hit chance by %s"] = "Augmente les chances de coup critique en mêlée et à distance de %s",
     -- addon:characterFrame.increases_ranged_attack_power_by_s:text
     ["Increases Ranged Attack Power by %s."] = "Augmente la puissance d'attaque à distance de %s.",
     -- addon:data.talent.increases_soul_ashes_gained_by_s_and_sou:text
     ["Increases Soul Ashes gained by %s and Soul Shards gained by %s (+10%% and +1%% per rank, doubled every 10 ranks)."] = "Augmente de %s les Cendres d'âme obtenues et de %s les Eclats d'Âme obtenus (+10%% et +1%% par rang, doublés tous les 10 rangs).",
+    -- addon:core.increases_spell_critical_hit_chance_by_s:text
+    ["Increases Spell Critical Hit chance by %s"] = "Augmente les chances de coup critique des sorts de %s",
     -- addon:characterFrame.increases_spell_power_by_s:text
     ["Increases Spell Power by %s."] = "Augmente la puissance des sorts de %s.",
     -- addon:data.affix_text.increases_damage_and_healing_done_by_val:text
@@ -3255,6 +3675,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Increases mana regeneration by %s every 5 seconds."] = "Augmente la régénération de mana de %s toutes les 5 secondes.",
     -- addon:characterFrame.increases_spell_damage_by_s_in_moonkin_f:text
     ["Increases spell damage by %s in Moonkin Form."] = "Augmente les dégâts des sorts de %s en Forme de sélénien.",
+    -- addon:core.increases_the_damage_of_your_arcane_fire:text
+    ["Increases the damage of your Arcane, Fire, Frost, Nature and Shadow spells against monsters by {pct}%. Does not apply to Holy spells, echoes or pets."] = "Augmente les dégâts de vos sorts des Arcanes, de Feu, de Givre, de Nature et d'Ombre contre les monstres de {pct}%. Ne s'applique pas aux sorts du Sacré, aux Echos ni aux familiers.",
     -- addon:data.talent.increases_your_stamina_by_s:text
     ["Increases your Stamina by %s."] = "Augmente votre Endurance de %s.",
     -- addon:data.talent.increases_your_strength_agility_intellec:text
@@ -3451,6 +3873,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Item #{itemID}"] = "Objet n°{itemID}",
     -- addon:torment.item_affixes:text
     ["Item Affixes"] = "Affixes d'objets",
+    -- addon:core.item_level_ilvl:text
+    ["Item Level {ilvl}"] = "Niveau d'objet {ilvl}",
     -- addon:knowledgeBase.item_recovery:text
     ["Item Recovery"] = "Récupération d'objets",
     -- addon:scrap.item_types:text
@@ -3541,6 +3965,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Kel'Thuzad"] = "Kel'Thuzad",
     -- addon:data.boss.keli_dan_the_breaker:text
     ["Keli'dan the Breaker"] = "Keli'dan le Briseur",
+    -- addon:core.kept_for_good_on_every_character:text
+    ["Kept for good, on every character."] = "Conservé pour de bon, sur tous les personnages.",
     -- addon:data.boss.keristrasza:text
     ["Keristrasza"] = "Keristrasza",
     -- addon:data.affix_family.keristrasza_s_crystal:text
@@ -3809,6 +4235,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Looking for players..."] = "Recherche de joueurs...",
     -- addon:raidFinder.looking_for_players_n_total:text
     ["Looking for players... ({n} / {total})"] = "Recherche de joueurs... ({n} / {total})",
+    -- addon:core.loot_cards:text
+    ["Loot cards"] = "Cartes de butin",
     -- addon:torment.looted_gold:text
     ["Looted gold"] = "Or ramassé",
     -- addon:data.boss.lord_alexei_barov:text
@@ -3853,6 +4281,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["M'uru"] = "M'uru",
     -- addon:data.affix_family.m_uru_s_darkfiends:text
     ["M'uru's Darkfiends"] = "Sombres fiels de M'uru",
+    -- addon:core.made_from_your_soul_shards_when_you_pres:text
+    ["Made from your Soul Shards when you Prestige. Never lost."] = "Produite à partir de vos Eclats d'Âme lors d'un Prestige. Jamais perdue.",
     -- addon:data.boss.maexxna:text
     ["Maexxna"] = "Maexxna",
     -- addon:data.affix_family.maexxna_s_web:text
@@ -4367,6 +4797,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["No quality bonus"] = "Aucun bonus de qualité",
     -- addon:perks.tip_no_rerolls:text
     ["No rerolls remaining"] = "Aucune relance restante",
+    -- addon:core.no_rush_shards_keep_piling_up_and_what_o:text
+    ["No rush. Shards keep piling up, and what one Prestige cannot convert waits for the next."] = "Rien ne presse. Les Eclats continuent de s'accumuler, et ce qu'un Prestige ne peut convertir attend le suivant.",
     -- addon:skillTree.no_talents_selected_to_export:text
     ["No talents selected to export!"] = "Aucun talent sélectionné à exporter !",
     -- addon:collections.gs_transmog_no_valid_items_equipped:text
@@ -4393,6 +4825,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Normal Mode"] = "Mode normal",
     -- addon:data.mountdesc.59785:text
     ["Normally placid beasts, these intelligent animals form a strong bond with their riders, making them loyal and fearless in battle."] = "D'ordinaire placides, ces animaux intelligents tissent un lien fort avec leur cavalier, ce qui les rend loyaux et intrépides au combat.",
+    -- addon:core.northrend:text
+    ["Northrend"] = "Norfendre",
     -- addon:data.boss.northrend_beasts:text
     ["Northrend Beasts"] = "Bêtes du Norfendre",
     -- addon:data.zone.northshire_valley:text
@@ -4431,6 +4865,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Noth the Plaguebringer"] = "Noth le Porte-peste",
     -- addon:data.affix_family.noth_s_shell:text
     ["Noth's Shell"] = "Carapace de Noth",
+    -- addon:core.nothing_affordable_yet_earn_more_to_cont:text
+    ["Nothing affordable yet: earn more to continue."] = "Rien d'abordable pour l'instant : gagnez-en plus pour continuer.",
     -- addon:prestige.nothing_forces_you_the_moment:text
     ["Nothing forces you the moment the locks open. Shards keep piling up from the dungeons, raids and Call Board contracts you clear, and every 750 of them is one more Soul Essence when you finally reset. Waiting is worth it."] = "Rien ne vous presse au moment où les verrous s'ouvrent. Les Eclats continuent de s'accumuler grâce aux donjons, aux raids et aux contrats du Tableau des Appels des Héros que vous terminez, et chaque tranche de 750 donne une Essence d'âme de plus à votre réinitialisation. Attendre en vaut la peine.",
     -- addon:prestige.nothing_forces_you_the_moment_the_locks:text
@@ -4503,12 +4939,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Once Per Account"] = "Une fois par compte",
     -- addon:data.mountdesc.62048:text
     ["Once a year, a rift in time appears, and strange things occur. The Illidari scouts and Doomwalker were quite surprised to find themselves in Tanaris."] = "Une fois par an, une faille temporelle s'ouvre et d'étranges choses se produisent. Les éclaireurs illidari et Marche-funeste ont été fort surpris de se retrouver en Tanaris.",
+    -- addon:core.once_bought_it_is_yours_for_good_on_ever:text
+    ["Once bought, it is yours for good, on every character."] = "Une fois acheté, il est à vous pour de bon, sur tous les personnages.",
     -- addon:data.petdesc.10698:text
     ["Once bred and raised by the green dragon Itharius, this unique breed of dragon has settled in the jungles of Feralas."] = "Autrefois élevée par le dragon vert Itharius, cette race unique de dragon s'est installée dans les jungles de Féralas.",
     -- addon:checkpoint.once_discovered_it_opens_for:text
     ["Once discovered, it opens for all your characters."] = "Une fois découverte, elle s'ouvre à tous vos personnages.",
     -- addon:affixToast.once_learned_an_affix_can:text
     ["Once learned, an affix can be engraved at the anvil onto other items that can carry it."] = "Une fois appris, un affixe peut être gravé à l'enclume sur d'autres objets capables de le porter.",
+    -- addon:core.once_learned_engrave_the_affix_at_the_an:text
+    ["Once learned, engrave the affix at the anvil onto other items."] = "Une fois appris, gravez l'affixe à l'enclume sur d'autres objets.",
     -- addon:callboard.once_per_account:text
     ["Once per account"] = "Une fois par compte",
     -- addon:data.petdesc.36027:text
@@ -4631,6 +5071,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Outfit"] = "Tenue",
     -- addon:collections.gs_transmog_outfit_copy_to_clipboard_notice:text
     ["Outfit link copied to clipboard."] = "Lien de la tenue copié dans le presse-papiers.",
+    -- addon:core.outland:text
+    ["Outland"] = "Outreterre",
     -- addon:data.affix_family.overflow:text
     ["Overflow"] = "Débordement",
     -- addon:core.overhealing:text
@@ -4663,6 +5105,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Overwhelming Force"] = "Force écrasante",
     -- addon:skillTree.owned_permanent_active_on_every:text
     ["Owned - permanent, active on every character of your account."] = "Possédé - permanent, actif sur tous les personnages de votre compte.",
+    -- addon:core.owned_on_every_character_of_your_account:text
+    ["Owned, on every character of your account."] = "Possédé, sur tous les personnages de votre compte.",
     -- addon:data.affix_family.ox_s_burden:text
     ["Ox's Burden"] = "Fardeau du bœuf",
     -- addon:collections.gs_collection_page_number:text
@@ -4715,6 +5159,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Pathaleon the Calculator"] = "Pathaleon le Calculateur",
     -- addon:data.mountdesc.34406:text
     ["Patient and strong, the Elekk exemplify the Draenei attitude towards the hardships of life."] = "Patients et forts, les elekks incarnent l'attitude des draeneï face aux épreuves de la vie.",
+    -- addon:core.pay_part_of_your_run_to_come_back_25_of:text
+    ["Pay part of your run to come back: |cffffd70025%|r of its Ashes and Shards, |cffff4040more each time|r. A player can also resurrect you once per run. The number counts your paid resurrections."] = "Payez une part de votre expédition pour revenir : |cffffd70025%|r de ses Cendres et Eclats, |cffff4040un peu plus à chaque fois|r. Un joueur peut aussi vous ressusciter une fois par expédition. Le nombre compte vos résurrections payées.",
     -- addon:contracts.pay_the_run_s_soul:text
     ["Pay the run's Soul Ashes and death sends you back to this spirit, wherever you die."] = "Payez les Cendres d'âme de l'expédition et la mort vous ramènera à cet esprit, où que vous mouriez.",
     -- addon:contracts.pay_the_run_s_soul_2:text
@@ -4727,6 +5173,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Pay {cost}"] = "Payer {cost}",
     -- addon:core.pay_cost_to_the_call_board_for_title_you:text
     ["Pay {cost} to the Call Board for \"{title}\"?\n\nYou have {money}. The gold is not given back."] = "Payer {cost} au Tableau des Appels des Héros pour « {title} » ?\n\nVous avez {money}. L'or n'est pas rendu.",
+    -- addon:core.pay_soul_ashes_from_your_run_and_you_com:text
+    ["Pay |cffffd700Soul Ashes|r from your run and you come back at this spirit after every death. Releasing it is free."] = "Payez des |cffffd700Cendres d'âme|r de votre expédition et vous revenez auprès de cet esprit après chaque mort. Le libérer est gratuit.",
+    -- addon:core.penetration:text
+    ["Penetration"] = "Pénétration",
     -- addon:data.affix_family.permafrost:text
     ["Permafrost"] = "Gel prolongé",
     -- addon:journal.permanent_echo_slot:text
@@ -4757,6 +5207,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Phoenix Quills"] = "Plumes de phénix",
     -- addon:data.affix_family.phoenix_ward:text
     ["Phoenix Ward"] = "Égide du phénix",
+    -- addon:core.pick_an_echo_on_the_left_to_make_it_perm:text
+    ["Pick an echo on the |cffffd700left|r to make it |cffffd700permanent|r.\n\nClick the slot again to cancel."] = "Choisissez un Echo à |cffffd700gauche|r pour le rendre |cffffd700permanent|r.\n\nCliquez de nouveau sur l'emplacement pour annuler.",
     -- addon:journal.pick_as_many_different_echoes:text
     ["Pick as many different Echoes as you like, then confirm from the orb window. One orb each."] = "Choisissez autant d'Echos différents que vous le souhaitez, puis confirmez depuis la fenêtre de l'orbe. Un orbe par Echo.",
     -- addon:journal.pick_at_least_one_echo:text
@@ -5057,6 +5509,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Reach the next Soul Ash milestone to unlock this slot."] = "Atteignez le prochain palier de Cendres d'âme pour débloquer cet emplacement.",
     -- addon:questTracker.ready_for_turn_in:text
     ["Ready for turn-in"] = "Prête à être rendue",
+    -- addon:core.ready_now_nodes_nodes_ranks_ranks_for_co:text
+    ["Ready now: {nodes} nodes ({ranks} ranks) for {cost}"] = "Prêt maintenant : {nodes} nœuds ({ranks} rangs) pour {cost}",
     -- addon:toolbelt.type_reagent:text
     ["Reagent"] = "Composant",
     -- addon:torment.reagents:text
@@ -5067,6 +5521,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Reaping Arc"] = "Arc fauchant",
     -- addon:data.waystone.rebel_camp_stranglethorn_vale:text
     ["Rebel Camp, Stranglethorn Vale"] = "Camp rebelle, vallée de Strangleronce",
+    -- addon:core.rebuild:text
+    ["Rebuild"] = "Reconstruire",
+    -- addon:core.rebuild_count:text
+    ["Rebuild ({count})"] = "Reconstruire ({count})",
+    -- addon:core.rebuild_your_last_tree:text
+    ["Rebuild your last tree"] = "Reconstruire votre dernier arbre",
     -- addon:core.received_this_week:text
     ["Received this week."] = "Reçue cette semaine.",
     -- addon:callboard.received_today_the_next_pair_comes_with:text
@@ -5347,6 +5807,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Right-click to unlock: %d |4Coin:Coins; of Forgotten Appearances"] = "Clic droit pour débloquer : %d |4pièce:pièces; d'apparences oubliées",
     -- addon:collections.right_click_to_unlock_requires_item_in_y:text
     ["Right-click to unlock: requires {item} in your bags (kept)"] = "Clic droit pour débloquer : nécessite {item} dans vos sacs (conservé)",
+    -- addon:core.right_click_card_loot_setting:text
+    ["Right-click: Card Loot Setting."] = "Clic droit : Réglage du butin en cartes.",
+    -- addon:core.right_click_forget_this_tree:text
+    ["Right-click: forget this tree"] = "Clic droit : oublier cet arbre",
     -- addon:guildBank.rights_of_the_next_bank_tabs:text
     ["Rights of the next bank tabs"] = "Droits des onglets de banque suivants",
     -- addon:data.affix_family.rimefang_s_breath:text
@@ -5459,6 +5923,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Search & Filters"] = "Recherche et filtres",
     -- addon:extraction.search_affixes:text
     ["Search affixes"] = "Rechercher des affixes",
+    -- addon:core.search_by_name_or_effect_filter_by_quali:text
+    ["Search by name or effect, filter by |cffffd700quality|r, |cffffd700family|r or |cffffd700Tome|r. Untick |cffffd700My class only|r to see every class."] = "Recherchez par nom ou par effet, filtrez par |cffffd700qualité|r, |cffffd700famille|r ou |cffffd700Tome|r. Décochez |cffffd700Ma classe uniquement|r pour voir toutes les classes.",
     -- addon:playerRun.search_echoes:text
     ["Search echoes..."] = "Rechercher des Echos...",
     -- addon:collections.gs_wardrobe_no_search:text
@@ -5503,6 +5969,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Select an Echo"] = "Choisissez un Echo",
     -- addon:skillTree.selected_bought_when_you_apply:text
     ["Selected - bought when you Apply your changes."] = "Sélectionné - acheté lorsque vous appliquez vos changements.",
+    -- addon:core.selects_the_nodes_of_the_tree_you_had_be:text
+    ["Selects the nodes of the tree you had before your last Prestige, as far as your Soul Ashes go. Nothing is spent until you press Apply."] = "Sélectionne les nœuds de l'arbre que vous aviez avant votre dernier Prestige, autant que vos Cendres d'âme le permettent. Rien n'est dépensé avant que vous appuyiez sur Appliquer.",
     -- addon:core.self_resurrection_confirmed_custom_call:text
     ["Self resurrection confirmed - Custom call to implement"] = "Auto-résurrection confirmée - appel personnalisé à implémenter",
     -- addon:data.boss.selin_fireheart:text
@@ -5829,12 +6297,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Soul Ashes Progression"] = "Progression des Cendres d'âme",
     -- addon:core.soul_ashes_resurrection:text
     ["Soul Ashes Resurrection"] = "Résurrection par Cendres d'âme",
+    -- addon:core.soul_ashes_and_soul_shards:text
+    ["Soul Ashes and Soul Shards"] = "Cendres d'âme et Eclats d'Âme",
     -- addon:core.soul_ashes_can_be_spent:text
     ["Soul Ashes can be spent in the Skill Tree to unlock powerful abilities."] = "Les Cendres d'âme peuvent être dépensées dans l'Arbre des Cendres pour débloquer de puissantes capacités.",
     -- addon:prestige.soul_ashes_destroyed:text
     ["Soul Ashes destroyed"] = "Cendres d'âme détruites",
     -- addon:skillTree.soul_ashes_earned:text
     ["Soul Ashes earned"] = "Cendres d'âme gagnées",
+    -- addon:core.soul_ashes_from_kills:text
+    ["Soul Ashes from kills"] = "Cendres d'âme des ennemis tués",
     -- addon:skillTree.soul_ashes_have_no_cap:text
     ["Soul Ashes have no cap: keep committing them to push your infinite nodes ever further."] = "Les Cendres d'âme n'ont pas de plafond : continuez à les investir pour pousser toujours plus loin vos nœuds infinis.",
     -- addon:core.soul_ashes_resurrection_confirmed_custom:text
@@ -5845,6 +6317,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Soul Essence"] = "Essence d'âme",
     -- addon:prestige.soul_essence_shards_each:text
     ["Soul Essence ({shards} shards each)"] = "Essence d'âme ({shards} Eclats chacune)",
+    -- addon:core.soul_essence_is_made_from_your_soul_shar:text
+    ["Soul Essence is made from your Soul Shards when you Prestige."] = "L'Essence d'âme est produite à partir de vos Eclats d'Âme lors d'un Prestige.",
     -- addon:data.affix_text.soul_fire_raises_a_crystal_handler_from:text
     ["Soul Fire raises a Crystal Handler from the impact for 10 sec. It casts Shadow Bolt for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power. Up to 2 (Does not stack)"] = "Soul Fire raises a Crystal Handler from the impact for 10 sec. It casts Shadow Bolt for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power. Up to 2 (Does not stack)",
     -- addon:data.affix_text.soul_fire_reduces_the_remaining_cooldown:text
@@ -5867,10 +6341,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Soul Shards"] = "Eclats d'Âme",
     -- addon:prestige.soul_shards_consumed:text
     ["Soul Shards consumed"] = "Eclats d'Âme consommés",
+    -- addon:core.soul_shards_of_a_clear:text
+    ["Soul Shards of a clear"] = "Eclats d'Âme d'une instance terminée",
     -- addon:prestige.soul_shards_staying_banked:text
     ["Soul Shards staying banked"] = "Eclats d'Âme restant en banque",
     -- addon:core.soul_shards:text
     ["Soul Shards: {n}"] = "Eclats d'Âme : {n}",
+    -- addon:core.soul_shards_shards_needed:text
+    ["Soul Shards: {shards} / {needed}"] = "Eclats d'Âme : {shards} / {needed}",
     -- addon:contracts.soul_anchor:text
     ["Soul anchor"] = "Ancre d'âme",
     -- addon:collections.illusion_soulfrost:text
@@ -5897,6 +6375,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Spectator Mode"] = "Mode spectateur",
     -- addon:data.affix_family.speed:text
     ["Speed"] = "Vitesse",
+    -- addon:core.spell_penetration_points:text
+    ["Spell Penetration {points}"] = "Pénétration des sorts {points}",
     -- addon:perks.stat_sp:text
     ["Spell Power"] = "Puissance des sorts",
     -- addon:dungeonFinder.spell_damage:text
@@ -5927,6 +6407,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Spirit Healer, contracts and offering"] = "Gardien des âmes, contrats et offrande",
     -- addon:graveyards.spirit_healer_entrust_the_soul:text
     ["Spirit Healer: entrust the Soul Ashes and Soul Shards of your run to your account here."] = "Gardien des âmes : confiez ici à votre compte les Cendres d'âme et les Eclats d'Âme de votre expédition.",
+    -- addon:core.spirit_healers_offer_death_contracts_eac:text
+    ["Spirit Healers offer |cffffd700Death contracts|r. Each one you fulfil raises this bar. Make an |cffffd700offering|r at a Spirit Healer to bank your run with this bonus."] = "Les Gardiens des âmes proposent des |cffffd700contrats de mort|r. Chaque contrat rempli fait monter cette barre. Faites une |cffffd700offrande|r à un Gardien des âmes pour mettre votre expédition en banque avec ce bonus.",
     -- addon:data.affix_family.spirit_surge:text
     ["Spirit Surge"] = "Afflux d'esprit",
     -- addon:data.affix_family.spirit_of_sjonnir:text
@@ -6007,6 +6489,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Steady Shot heals you for @value@60%@value@ @range@[20%-60%]@range@ of its damage, and your pet takes 10 % less damage for 3 sec (Does not stack)"] = "Steady Shot heals you for @value@60%@value@ @range@[20%-60%]@range@ of its damage, and your pet takes 10 % less damage for 3 sec (Does not stack)",
     -- addon:data.affix_text.steady_shot_reduces_the_remaining_cooldo:text
     ["Steady Shot reduces the remaining cooldown of Aimed Shot and Chimera Shot by @value@1,5@value@ @range@[0,5-1,5]@range@ sec (Does not stack)"] = "Steady Shot reduces the remaining cooldown of Aimed Shot and Chimera Shot by @value@1,5@value@ @range@[0,5-1,5]@range@ sec (Does not stack)",
+    -- addon:core.still_missing_from_your_last_tree_nodes:text
+    ["Still missing from your last tree: {nodes} nodes"] = "Encore manquant de votre dernier arbre : {nodes} nœuds",
     -- addon:data.petdesc.40990:text
     ["Stinker uses his aroma to repel predators and attract cats. He's much more successful with the former than the latter."] = "Schlingo se sert de son odeur pour repousser les prédateurs et attirer les chats. Il a bien plus de succès avec les premiers qu'avec les seconds.",
     -- addon:data.boss.stomper_kreeg:text
@@ -6171,6 +6655,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Takes no affix"] = "N'accepte aucun affixe",
     -- addon:journal.takes_lowest:text
     ["Takes your lowest rarity: {quality}"] = "Prend votre rareté la plus basse : {quality}",
+    -- addon:core.taking_an_echo_makes_more_of_its_family:text
+    ["Taking an echo makes more of its family likely to show up."] = "Prendre un Echo rend plus probable l'apparition d'autres Echos de sa famille.",
     -- addon:data.affix_text.taking_damage_may_grant_value_10_value_r:text
     ["Taking damage may grant @value@10%@value@ @range@[2%-10%]@range@ Attack Power and spell damage for 12 sec (Does not stack)"] = "Taking damage may grant @value@10%@value@ @range@[2%-10%]@range@ Attack Power and spell damage for 12 sec (Does not stack)",
     -- addon:data.affix_text.taking_damage_may_grant_value_2_value_ra:text
@@ -6305,6 +6791,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["That contract is not posted for you right now."] = "Ce contrat ne vous est pas proposé pour le moment.",
     -- addon:core.that_version_is_already_at_its_maximum_s:text
     ["That version is already at its maximum stacks."] = "Cette version a déjà atteint son cumul maximum.",
+    -- addon:core.that_version_is_one_of_your_permanent_ec:text
+    ["That version is one of your permanent Echoes. An upgrade cannot add a stack to it."] = "Cette version est l'un de vos Echos permanents. Une amélioration ne peut pas lui ajouter de cumul.",
     -- addon:toolbelt.fail_empty:text
     ["That waystone slot is empty."] = "Cet emplacement de pierre de passage est vide.",
     -- addon:collections.gs_transmog_journal_tab_tutorial:text
@@ -6393,6 +6881,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The Lurker Below"] = "Le Rôdeur d'En bas",
     -- addon:data.boss.the_maker:text
     ["The Maker"] = "Le Faiseur",
+    -- addon:core.the_milestones_of_the_tree_the_percentag:text
+    ["The Milestones of the tree: the percentage bonuses on the stats of your gear, and the first experience bonuses."] = "Les Jalons de l'arbre : les bonus en pourcentage aux caractéristiques de votre équipement, et les premiers bonus d'expérience.",
     -- addon:callboard.the_milestones_of_the_tree:text
     ["The Milestones of the tree: the percentage bonuses on the stats of your gear."] = "Les Jalons de l'arbre : les bonus en pourcentage aux caractéristiques de votre équipement.",
     -- addon:data.waystone.the_nexus:text
@@ -6465,6 +6955,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The button opens when both are met: enough Soul Ashes committed to your Skill Tree, and at least 750 banked Soul Shards, so the reset always pays at least one Soul Essence.\n\nHover the locked button to see which one is still missing."] = "Le bouton s'ouvre quand les deux conditions sont remplies : assez de Cendres d'âme engagées dans votre Arbre des Cendres, et au moins 750 Eclats d'Âme en banque, pour que la réinitialisation rapporte toujours au moins une Essence d'âme.\n\nSurvolez le bouton verrouillé pour voir laquelle manque encore.",
     -- addon:prestige.the_button_opens_when_both_are_met_enoug:text
     ["The button opens when both are met: enough Soul Ashes committed to your Skill Tree, and enough banked Soul Shards for one Soul Essence, so the reset always pays at least one Soul Essence.\n\nHover the locked button to see which one is still missing."] = "Le bouton s'active quand les deux conditions sont remplies : assez de Cendres d'âme investies dans votre Arbre des Cendres, et assez d'Eclats d'Âme en banque pour une Essence d'âme, afin que la réinitialisation rapporte toujours au moins une Essence d'âme.\n\nSurvolez le bouton verrouillé pour voir laquelle manque encore.",
+    -- addon:core.the_button_opens_with_enough_soul_ashes:text
+    ["The button opens with enough Soul Ashes committed to your tree and enough banked Shards for one Soul Essence. Hover it to see what is missing."] = "Le bouton s'active avec assez de Cendres d'âme investies dans votre arbre et assez d'Eclats en banque pour une Essence d'âme. Survolez-le pour voir ce qui manque.",
     -- addon:skillTree.the_cast_was_interrupted_your_changes_we:text
     ["The cast was interrupted, your changes were not applied."] = "L'incantation a été interrompue, vos modifications n'ont pas été appliquées.",
     -- addon:data.petdesc.61351:text
@@ -6487,6 +6979,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The dungeon runs at the difficulty picked in the Dungeon Finder; your own difficulty returns when you leave."] = "Le donjon se joue à la difficulté choisie dans la Recherche de donjon ; votre propre difficulté revient quand vous en sortez.",
     -- addon:data.mountdesc.22720:text
     ["The dwarves value their ram companions for their fearlessness charging into battle."] = "Les nains apprécient leurs béliers pour l'intrépidité avec laquelle ils chargent au combat.",
+    -- addon:core.the_echoes_of_your_current_run_they_fade:text
+    ["The echoes of your |cffffd700current run|r. They fade when the run ends. Right-click a locked echo to free its slot."] = "Les Echos de votre |cffffd700expédition en cours|r. Ils disparaissent à la fin de l'expédition. Faites un clic droit sur un Echo verrouillé pour libérer son emplacement.",
     -- addon:collections.gs_transmogrify_illusion_invalid_item:text
     ["The equipped item cannot be transmogrified with enchants."] = "L'objet équipé ne peut pas être transmogrifié avec des enchantements.",
     -- addon:data.petdesc.35156:text
@@ -6573,6 +7067,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The taunka use black polar bear pelts in their religious rites, usually at the funerals of those who hunt black polar bears."] = "Les taunkas utilisent des peaux d'ours polaire noir dans leurs rites religieux, généralement lors des funérailles de ceux qui chassent les ours polaires noirs.",
     -- addon:data.affix_text.the_third_mind_blast_on_the_same_target:text
     ["The third Mind Blast on the same target opens a Portal of Madness under it for 10 sec. A Crusher Tentacle and two Corruptor Tentacles rise and attack nearby enemies for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power. Each tick of your Shadow Word: Pain makes them grow (Does not stack)"] = "The third Mind Blast on the same target opens a Portal of Madness under it for 10 sec. A Crusher Tentacle and two Corruptor Tentacles rise and attack nearby enemies for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power. Each tick of your Shadow Word: Pain makes them grow (Does not stack)",
+    -- addon:core.the_tree_spends_the_soul_ashes_banked_on:text
+    ["The tree spends the |cffffd700Soul Ashes|r banked on your account, by an |cffffd700offering|r or at the end of a run. Hover to see what they buy."] = "L'arbre dépense les |cffffd700Cendres d'âme|r mises en banque sur votre compte, par une |cffffd700offrande|r ou à la fin d'une expédition. Survolez pour voir ce qu'elles achètent.",
     -- addon:skillTree.the_tree_spends_the_soul:text
     ["The tree spends the |cffffd700Soul Ashes|r kept on your account. They arrive when you make an |cffffd700offering|r at a Spirit Healer, or when a run ends. This is what you have to spend; hover it to see what it buys."] = "L'arbre dépense les |cffffd700Cendres d'âme|r conservées sur votre compte. Elles arrivent quand vous faites une |cffffd700offrande|r à un Gardien des âmes, ou quand une expédition se termine. Ce montant est ce que vous pouvez dépenser ; survolez-le pour voir ce qu'il permet d'acheter.",
     -- addon:data.petdesc.62513:text
@@ -6635,6 +7131,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["This build could not be applied."] = "Cette configuration n'a pas pu être appliquée.",
     -- addon:data.petdesc.35239:text
     ["This bunny is the cutest thing its opponent will ever see. It'll also be the last."] = "Ce lapin est la chose la plus mignonne que son adversaire verra jamais. Ce sera aussi la dernière.",
+    -- addon:core.this_cache_choice_is_no_longer_open:text
+    ["This cache choice is no longer open."] = "Ce choix de cache n'est plus disponible.",
+    -- addon:core.this_choice_is_no_longer_open:text
+    ["This choice is no longer open."] = "Ce choix n'est plus disponible.",
     -- addon:data.petdesc.26010:text
     ["This clever toy is equipped with a secret switch to disable its 'tranquil' mode. Luckily, even the engineers who built it don't know how to find it."] = "Cet ingénieux jouet est muni d'un interrupteur secret pour désactiver son mode « tranquille ». Heureusement, même les ingénieurs qui l'ont conçu ne savent pas où le trouver.",
     -- addon:prestige.this_counter_shows_how_many:text
@@ -6677,10 +7177,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["This is your active loadout."] = "Ceci est votre configuration active.",
     -- addon:collections.gs_transmogrify_tooltip_appearance_uncollectable:text
     ["This item can't be used for transmogrification, but may be worn as equipment"] = "Cet objet ne peut pas servir à la transmogrification, mais peut être porté comme équipement",
+    -- addon:core.this_item_cannot_be_disenchanted:text
+    ["This item cannot be disenchanted."] = "Cet objet ne peut pas être désenchanté.",
     -- addon:collections.gs_transmogrify_invalid_destination:text
     ["This item cannot be transmogrified."] = "Cet objet ne peut pas être transmogrifié.",
     -- addon:affixToast.this_item_carries_an_affix:text
     ["This item carries an affix. While you wear the item, you benefit from it, but looting it does |cffff8040not|r teach it to you."] = "Cet objet porte un affixe. Tant que vous le portez, vous en bénéficiez, mais le ramasser ne vous l'apprend |cffff8040pas|r.",
+    -- addon:core.this_item_carries_an_affix_you_get_it_wh:text
+    ["This item carries an affix. You get it while you wear the item, but looting it does |cffff8040not|r teach it to you."] = "Cet objet porte un affixe. Vous en profitez tant que vous le portez, mais le ramasser ne vous l'apprend |cffff8040pas|r.",
     -- addon:extraction.tip_no_affix:text
     ["This item carries no affix."] = "Cet objet ne porte aucun affixe.",
     -- addon:collections.gs_transmogrify_invalid_not_soulbound:text
@@ -6809,6 +7313,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["To be transmogrified to:"] = "Sera transmogrifié en :",
     -- addon:data.petdesc.61472:text
     ["To prevent apprentices from secretly using the familiar to complete their chores, the archmagi placed the ritual required to summon the creature across the pages of several spellbooks hidden throughout Dalaran."] = "Pour empêcher les apprentis d'utiliser en secret le familier pour accomplir leurs corvées, les archimages ont dispersé le rituel nécessaire à son invocation sur les pages de plusieurs grimoires cachés dans tout Dalaran.",
+    -- addon:core.to_unlock_tier_on_below_or_higher:text
+    ["To unlock {tier}, on {below} or higher:"] = "Pour débloquer {tier}, en {below} ou plus :",
     -- addon:callboard.today:text
     ["Today"] = "Aujourd'hui",
     -- addon:collections.gs_binding_name_togglecollectionswardrobe:text
@@ -6849,6 +7355,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Top 1%: {title} when the season ends."] = "Top 1% : {title} à la fin de la saison.",
     -- addon:contracts.top_line_the_soul_ashes:text
     ["Top line: the Soul Ashes and Soul Shards your run holds. Below: what they become on your account if you offer your soul now, with the bonus applied."] = "Ligne du haut : les Cendres d'âme et les Eclats d'Âme que détient votre expédition. En dessous : ce qu'ils deviennent sur votre compte si vous offrez votre âme maintenant, bonus appliqué.",
+    -- addon:core.top_the_soul_ashes_and_shards_your_run_h:text
+    ["Top: the Soul Ashes and Shards your run holds. Below: what you bank if you offer your soul now, bonus included."] = "En haut : les Cendres d'âme et Eclats d'Âme de votre expédition. En dessous : ce que vous mettez en banque si vous offrez votre âme maintenant, bonus compris.",
     -- addon:data.boss.toravon_the_ice_watcher:text
     ["Toravon the Ice Watcher"] = "Toravon la Sentinelle de glace",
     -- addon:callboard.torment:text
@@ -6877,6 +7385,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment X"] = "Tourment X",
     -- addon:data.other.torment_xi:text
     ["Torment XI"] = "Tourment XI",
+    -- addon:core.torment_xi_ccliv_instance_only_up_to_tor:text
+    ["Torment XI-CCLIV: instance-only. Up to Torment XXX, each Torment pays 15% more Soul Shards per clear and monsters hit harder; above it, health and damage only. Torment XXXI-CCLIV open with Master of Torment XXX. Step through them with the arrows or the mouse wheel, shift-click the arrow to jump to the highest."] = "Tourment XI-CCLIV : en instance seulement. Jusqu'au Tourment XXX, chaque Tourment rapporte 15 % d'Eclats d'Âme en plus par instance terminée, et les monstres frappent plus fort ; au-delà, santé et dégâts uniquement. Les Tourments XXXI-CCLIV s'ouvrent avec Maître du Tourment XXX. Parcourez-les avec les flèches ou la molette de la souris, Maj-clic sur la flèche pour aller au plus haut.",
     -- addon:torment.torment_xi_xxx_health_and:text
     ["Torment XI-XXX: health and damage only, instance-only. Step through them with the arrows or the mouse wheel."] = "Tourment XI-XXX : santé et dégâts uniquement, en instance seulement. Parcourez-les avec les flèches ou la molette de la souris.",
     -- addon:data.other.torment_xii:text
@@ -6919,6 +7429,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment XXX"] = "Tourment XXX",
     -- addon:playerRun.torment_is_open_to_you:text
     ["Torment is open to you. This is your difficulty: click it to open the Torment panel. A higher Torment makes monsters stronger and rewards better, and the Spirit Healer offers its Death contracts at your Torment."] = "Le Tourment vous est désormais accessible. C'est votre difficulté : cliquez dessus pour ouvrir le panneau du Tourment. Un Tourment plus élevé rend les monstres plus forts et les récompenses meilleures, et le Gardien des âmes propose ses contrats de mort à votre niveau de Tourment.",
+    -- addon:core.torment_is_open_click_here_to_choose_you:text
+    ["Torment is open. Click here to choose your difficulty: stronger monsters, better rewards."] = "Le Tourment est ouvert. Cliquez ici pour choisir votre difficulté : monstres plus forts, meilleures récompenses.",
     -- addon:torment.torment_lets_you_increase_your:text
     ["Torment lets you increase your |cffFFD100rewards|r, at the cost of a much harder challenge.\n\nTo unlock Torment, you must reach |cffFFD100level 80|r with one of the characters on your account.\n\nThen, |cffFFD100defeat a raid boss|r to open the next Torment.\n\nMonsters hit much harder in Torment. Dying works the same way as in Normal."] = "Le Tourment vous permet d'augmenter vos |cffFFD100récompenses|r, au prix d'un défi bien plus relevé.\n\nPour débloquer le Tourment, vous devez atteindre le |cffFFD100niveau 80|r avec l'un des personnages de votre compte.\n\nEnsuite, |cffFFD100vainquez un boss de raid|r pour ouvrir le Tourment suivant.\n\nLes monstres frappent bien plus fort en Tourment. La mort fonctionne de la même façon qu'en Normal.",
     -- addon:playerRun.torment:text
@@ -7113,6 +7625,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Unknown Item"] = "Objet inconnu",
     -- addon:shop.unknown_item:text
     ["Unknown Item #{id}"] = "Objet inconnu n°{id}",
+    -- addon:core.unknown_affix:text
+    ["Unknown affix"] = "Affixe inconnu",
+    -- addon:core.unknown_affix_name:text
+    ["Unknown affix: {name}"] = "Affixe inconnu : {name}",
     -- addon:skillTree.unknown_error:text
     ["Unknown error"] = "Erreur inconnue",
     -- addon:skillTree.unknown_node:text
@@ -7153,6 +7669,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Unlock this appearance?|n|n%s|n|nCost: %s"] = "Débloquer cette apparence ?|n|n%s|n|nCoût : %s",
     -- addon:journal.unlock_this_echo_from_the:text
     ["Unlock this echo from the permanent slot?"] = "Libérer cet Echo de l'emplacement permanent ?",
+    -- addon:core.unlock_name_first:text
+    ["Unlock {name} first."] = "Débloquez d'abord {name}.",
     -- addon:torment.unlocking:text
     ["Unlocking {name}"] = "Déblocage de {name}",
     -- addon:echoTome.unlocks_echo:text
@@ -7473,6 +7991,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Website build"] = "Build du site",
     -- addon:callboard.weekly:text
     ["Weekly"] = "Hebdomadaire",
+    -- addon:core.weekly_contract_reward_you_receive_item:text
+    ["Weekly contract reward: you receive {item}{count}."] = "Récompense hebdomadaire de contrats : vous recevez {item}{count}.",
     -- addon:core.weekly_reward_reached_contract_n:text
     ["Weekly reward reached: contract {n}"] = "Récompense de la semaine obtenue : contrat {n}",
     -- addon:core.weekly_reward_contract_n:text
@@ -7751,6 +8271,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You are now spectating."] = "Vous êtes maintenant spectateur.",
     -- addon:contracts.you_are_past_its_level:text
     ["You are past its level: nothing counts any more"] = "Vous avez dépassé son niveau : plus rien ne compte",
+    -- addon:core.you_can_prestige_open_the_prestige_tab:text
+    ["You can Prestige! Open the Prestige tab."] = "Vous pouvez faire un Prestige ! Ouvrez l'onglet Prestige.",
     -- addon:worldChannel.you_can_always_join_later:text
     ["You can always join later with /join <channel> (e.g. /join world)"] = "Vous pourrez toujours rejoindre un canal plus tard avec /join <canal> (par ex. /join world)",
     -- addon:collections.gs_transmog_specs_button_tutorial:text
@@ -7841,6 +8363,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You gained an |cffffd700Orb of Lost Memories|r! Open your Echo Journal to spend it."] = "Vous avez obtenu un |cffffd700Orbe des souvenirs perdus|r ! Ouvrez votre Journal des Echos pour le dépenser.",
     -- addon:journal.alert_orbs_n:text
     ["You gained |cffffd700{count} Orbs of Lost Memories|r! Open your Echo Journal to spend them."] = "Vous avez obtenu |cffffd700{count} Orbes des souvenirs perdus|r ! Ouvrez votre Journal des Echos pour les dépenser.",
+    -- addon:core.you_get_it_with_a_prestige_a_reset_of_yo:text
+    ["You get it with a Prestige (a reset of your Skill Tree): your Soul Shards turn into Soul Essence. Never lost."] = "Vous l'obtenez avec un Prestige (une réinitialisation de votre Arbre des Cendres) : vos Eclats d'Âme deviennent de l'Essence d'âme. Jamais perdue.",
+    -- addon:core.you_get_its_enchanting_materials_instead:text
+    ["You get its enchanting materials instead of the item. The other cards are lost."] = "Vous obtenez ses composants d'enchantement à la place de l'objet. Les autres cartes sont perdues.",
     -- addon:collections.gs_collection_unopened_singular:text
     ["You have an unopened item in your collection."] = "Vous avez un objet non ouvert dans votre collection.",
     -- addon:collections.gs_spell_failed_mount_collected_on_other_char:text
@@ -7865,6 +8391,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You have not looted any raid boss this week."] = "Vous n'avez pillé aucun boss de raid cette semaine.",
     -- addon:prestige.you_have_not_reached_the:text
     ["You have not reached the final Soul Ashes milestone."] = "Vous n'avez pas atteint le dernier jalon de Cendres d'âme.",
+    -- addon:core.you_have_points_to_spend_open_your_skill:text
+    ["You have points to spend! Open your Skill Tree."] = "Vous avez des points à dépenser ! Ouvrez votre Arbre des Cendres.",
     -- addon:levelup.you_have_reached:text
     ["You have reached:"] = "Vous avez atteint :",
     -- addon:collections.gs_mount_journal_no_valid_favorites:text
@@ -7887,12 +8415,20 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You haven't collected this appearance yet."] = "Vous n'avez pas encore collecté cette apparence.",
     -- addon:extraction.dd_no_affix:text
     ["You know no affix for this slot yet"] = "Vous ne connaissez encore aucun affixe pour cet emplacement",
+    -- addon:core.you_know_rank_rank:text
+    ["You know rank {rank}"] = "Vous connaissez le rang {rank}",
+    -- addon:core.you_know_rank_rank_old_cffffd100_new_r:text
+    ["You know rank {rank}: {old} -> |cffffd100{new}|r"] = "Vous connaissez le rang {rank} : {old} -> |cffffd100{new}|r",
     -- addon:collections.gs_transmog_set_partially_known:text
     ["You know some of the appearances granted by this set already."] = "Vous connaissez déjà certaines des apparences octroyées par cet ensemble.",
+    -- addon:core.you_lose_all_your_soul_ashes_your_soul_s:text
+    ["You lose all your Soul Ashes. Your Soul Shards turn into Soul Essence, which you keep forever."] = "Vous perdez toutes vos Cendres d'âme. Vos Eclats d'Âme deviennent de l'Essence d'âme, que vous gardez pour toujours.",
     -- addon:callboard.you_must_stand_next_to:text
     ["You must stand next to the Call Board."] = "Vous devez vous tenir à côté du Tableau des Appels des Héros.",
     -- addon:core.you_need_an_elixir_of_renewal:text
     ["You need an Elixir of Renewal."] = "Il vous faut un Élixir de renouveau.",
+    -- addon:core.you_need_more_soul_shards_enough_for_at:text
+    ["You need more Soul Shards: enough for at least one Soul Essence."] = "Il vous faut plus d'Eclats d'Âme : assez pour au moins une Essence d'âme.",
     -- addon:core.you_need_cost_orbs_of_lost_memories:text
     ["You need {cost} Orbs of Lost Memories."] = "Il vous faut {cost} Orbes des souvenirs perdus.",
     -- addon:perks.orb_err_only_have:text
@@ -7903,6 +8439,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You raised this thing from a scaly pup - Mor'vek would be so proud. But he'd still make you clean up the mess it made in the corner."] = "Vous avez élevé cette chose depuis qu'elle n'était qu'un petit tout en écailles : Mor'vek serait si fier. Mais il vous ferait quand même nettoyer les saletés qu'elle a faites dans un coin.",
     -- addon:affixToast.you_receive:text
     ["You receive"] = "Vous recevez",
+    -- addon:core.you_receive_item_count:text
+    ["You receive {item}{count}."] = "Vous recevez {item}{count}.",
     -- addon:data.mountdesc.59570:text
     ["You should never listen to minstrels' fancies. A dragon would never hurt a soul, unless they tried to hurt him first."] = "Il ne faut jamais écouter les fantaisies des ménestrels. Un dragon ne ferait jamais de mal à personne, à moins qu'on ne tente de lui en faire d'abord.",
     -- addon:skillTree.you_tried_to_import_a:text
@@ -7957,8 +8495,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your Shadow damage may send a shadowy bolt dealing @value@100%@value@ @range@[20%-100%]@range@ of your Spell Power or Attack Power as Shadow damage, increased by 20% per Shadow periodic effect you have on the target (Does not stack)"] = "Your Shadow damage may send a shadowy bolt dealing @value@100%@value@ @range@[20%-100%]@range@ of your Spell Power or Attack Power as Shadow damage, increased by 20% per Shadow periodic effect you have on the target (Does not stack)",
     -- addon:skillTree.your_skill_tree:text
     ["Your Skill Tree"] = "Votre Arbre des Cendres",
+    -- addon:core.your_skill_tree_is_reset_and_every_soul_tutorial:text
+    ["Your Skill Tree is reset and every Soul Ash on the account is destroyed, banked or spent, on every character. Only nodes that |cff00FF00stay when you Prestige|r survive, free for good, like every |cff00FF00Endless|r node."] = "Votre Arbre des Cendres est réinitialisé et chaque Cendre d'âme du compte est détruite, en banque ou dépensée, sur tous les personnages. Seuls les nœuds |cff00FF00conservés après un Prestige|r survivent, gratuits pour de bon, comme chaque nœud |cff00FF00Sans fin|r.",
+    -- addon:core.your_skill_tree_is_reset_and_every_soul:text
+    ["Your Skill Tree is reset, and every Soul Ash on the account is destroyed: the ones you banked and the ones already spent, on every character. The Ashes buy nothing back. Only nodes that |cff00FF00stay when you Prestige|r survive the reset, and they become free for good. Every |cff00FF00Endless|r node is one of them: all its ranks stay."] = "Votre Arbre des Cendres est réinitialisé, et chaque Cendre d'âme du compte est détruite : celles que vous aviez en banque et celles déjà dépensées, sur tous les personnages. Les Cendres ne rachètent rien. Seuls les nœuds qui |cff00FF00restent après un Prestige|r survivent à la réinitialisation, et ils deviennent gratuits pour de bon. Chaque nœud |cff00FF00Sans fin|r en fait partie : tous ses rangs restent.",
     -- addon:prestige.your_skill_tree_is_reset:text
     ["Your Skill Tree is reset, and every Soul Ash on the account is destroyed: the ones you banked and the ones already spent, on every character. The Ashes buy nothing back. Only |cff00FF00Carry over Prestige|r nodes survive the reset, and they become free for good. Every |cff00FF00Endless|r node is one of them: all its ranks stay."] = "Votre Arbre des Cendres est réinitialisé, et chaque Cendre d'âme du compte est détruite : celles que vous aviez en banque et celles déjà dépensées, sur tous les personnages. Les Cendres ne rachètent rien. Seuls les nœuds |cff00FF00Report de Prestige|r survivent à la réinitialisation, et ils deviennent gratuits pour de bon. Chaque nœud |cff00FF00Sans fin|r en fait partie : tous ses rangs restent.",
+    -- addon:core.your_soul_ashes_are_destroyed_your_banke:text
+    ["Your Soul Ashes are destroyed. Your banked Soul Shards become Soul Essence, which you never lose."] = "Vos Cendres d'âme sont détruites. Vos Eclats d'Âme en banque deviennent de l'Essence d'âme, que vous ne perdez jamais.",
     -- addon:data.affix_text.your_spirit_wolves_heal_you_for_value_20:text
     ["Your Spirit Wolves heal you for @value@20%@value@ @range@[20%-60%]@range@ of the damage they deal (Does not stack)"] = "Your Spirit Wolves heal you for @value@20%@value@ @range@[20%-60%]@range@ of the damage they deal (Does not stack)",
     -- addon:data.affix_text.your_spirit_wolves_heal_you_for_value_30:text
@@ -7979,10 +8523,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your banked Soul Shards are consumed with the Ashes and come back as |cffFFCC00Soul Essence|r, one for every 750 Shards. This card shows the exchange you would make right now.\n\nSoul Essence buys the Prestige branch of the Skill Tree, and it is the only currency a prestige never takes back: it only ever grows."] = "Vos Eclats d'Âme en banque sont consommés avec les Cendres et reviennent sous forme d'|cffFFCC00Essence d'âme|r, une pour 750 Eclats. Cette carte montre l'échange que vous feriez maintenant.\n\nL'Essence d'âme achète la branche Prestige de l'Arbre des Cendres, et c'est la seule monnaie qu'un prestige ne reprend jamais : elle ne fait que croître.",
     -- addon:prestige.your_banked_soul_shards_are_consumed_wit:text
     ["Your banked Soul Shards are consumed with the Ashes and come back as |cffFFCC00Soul Essence|r: one for every 50 Shards on your first Prestige, 50 Shards more each time, up to 750. Your first Prestige mints at most 50 Soul Essence, the next 100, up to 750 on the 15th, then there is no limit. Shards above the limit stay banked. This card shows the exchange you would make right now.\n\nSoul Essence buys the Prestige branch of the Skill Tree, and it is the only currency a prestige never takes back: it only ever grows."] = "Vos Eclats d'Âme en banque sont consommés avec les Cendres et reviennent sous forme d'|cffFFCC00Essence d'âme|r : une pour 50 Eclats lors de votre premier Prestige, 50 Eclats de plus à chaque fois, jusqu'à 750. Votre premier Prestige produit au plus 50 Essences d'âme, le suivant 100, jusqu'à 750 au 15e, puis il n'y a plus de limite. Les Eclats au-delà de la limite restent en banque. Cette carte montre l'échange que vous feriez maintenant.\n\nL'Essence d'âme permet d'acheter la branche Prestige de l'Arbre des Cendres, et c'est la seule monnaie qu'un Prestige ne reprend jamais : elle ne fait que croître.",
+    -- addon:core.your_banked_soul_shards_become_soul_esse:text
+    ["Your banked Soul Shards become |cffFFCC00Soul Essence|r, which buys the Prestige branch of the tree and is never lost. Each Prestige costs more Shards per Essence; Shards above its limit stay banked. This card shows the exchange right now."] = "Vos Eclats d'Âme en banque deviennent de l'|cffFFCC00Essence d'âme|r, qui achète la branche Prestige de l'arbre et n'est jamais perdue. Chaque Prestige demande plus d'Eclats par Essence ; les Eclats au-delà de sa limite restent en banque. Cette carte montre l'échange actuel.",
     -- addon:trials.your_best:text
     ["Your best: |cffffffff{myBest}|r"] = "Votre record : |cffffffff{myBest}|r",
     -- addon:perks.tip_refused:text
     ["Your build refuses this echo"] = "Votre build refuse cet Echo",
+    -- addon:core.your_builds_a_loadout_is_a_separate_set:text
+    ["Your builds. A |cff60a0e0Loadout|r is a separate set of echoes you can switch to at any level. A |cffa080e0Wishlist|r is a goal: its echoes glow in your draws."] = "Vos builds. Une |cff60a0e0configuration|r est un ensemble d'Echos séparé, vers lequel vous pouvez basculer à tout niveau. Une |cffa080e0liste de souhaits|r est un objectif : ses Echos brillent dans vos tirages.",
+    -- addon:core.your_cache_cards_are_waiting_type_cache:text
+    ["Your cache cards are waiting: type /cache to see them again."] = "Vos cartes de cache vous attendent : tapez /cache pour les revoir.",
     -- addon:skillTree.your_changes_were_not_applied:text
     ["Your changes were not applied."] = "Vos modifications n'ont pas été appliquées.",
     -- addon:raidFinder.your_class_cannot_take_this_role:text
@@ -7991,6 +8541,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your class level does not allow another node yet."] = "Votre niveau de classe ne permet pas encore de posséder un nœud de plus.",
     -- addon:skillTree.your_class_progress_is_not:text
     ["Your class progress is not loaded yet, try again."] = "Votre progression de classe n'est pas encore chargée, réessayez.",
+    -- addon:data.talent.your_consumable_crafts_gain_an_extra_s_c:text
+    ["Your consumable crafts gain an extra %s%% chance to create one more copy."] = "Vos créations de consommables ont %s%% de chance supplémentaire de produire un exemplaire de plus.",
+    -- addon:core.your_contract_count_goes_back_to_0_at_th:text
+    ["Your contract count goes back to 0 at the weekly reset, and every weekly reward can be earned again."] = "Votre compteur de contrats revient à 0 à la réinitialisation hebdomadaire, et chaque récompense hebdomadaire peut être gagnée à nouveau.",
     -- addon:playerRun.your_contracts:text
     ["Your contracts"] = "Vos contrats",
     -- addon:data.mountdesc.60116:text
@@ -8023,10 +8577,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your item"] = "Votre objet",
     -- addon:shop.toast_delivered:text
     ["Your item has been delivered."] = "Votre objet a été livré.",
+    -- addon:core.your_loot_cards_are_waiting_click_the_ba:text
+    ["Your loot cards are waiting: click the bag at the top of your player frame, or type /cache."] = "Vos cartes de butin vous attendent : cliquez sur le sac en haut de votre cadre de joueur, ou tapez /cache.",
+    -- addon:core.your_loot_cards_are_waiting_type_cache_t:text
+    ["Your loot cards are waiting: type /cache to see them again."] = "Vos cartes de butin vous attendent : tapez /cache pour les revoir.",
     -- addon:toolbelt.chat_macro_full:text
     ["Your macro list is full. Delete a macro to place this waystone on an action bar."] = "Votre liste de macros est pleine. Supprimez une macro pour placer cette pierre de passage sur une barre d'action.",
     -- addon:prestige.your_next_milestone_reward_is:text
     ["Your next milestone reward is previewed here. Hover any milestone to preview its mount or transmog set."] = "La récompense de votre prochain jalon est présentée ici. Survolez un jalon pour voir un aperçu de sa monture ou de son ensemble de transmogrification.",
+    -- addon:core.your_next_milestone_reward_hover_a_miles:text
+    ["Your next milestone reward. Hover a milestone to preview its own."] = "La récompense de votre prochain jalon. Survolez un jalon pour voir la sienne.",
     -- addon:dungeonFinder.your_next_run_is_at:text
     ["Your next run is at this difficulty"] = "Votre prochaine expédition se fera à cette difficulté",
     -- addon:dungeonFinder.your_party:text
@@ -8057,6 +8617,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your run does not hold enough Soul Ashes."] = "Votre expédition ne contient pas assez de Cendres d'âme.",
     -- addon:playerRun.your_run_your_collection_and:text
     ["Your run, your collection and all existing echoes"] = "Votre expédition, votre collection et tous les Echos existants",
+    -- addon:core.your_run_one_life_from_level_1_until_you:text
+    ["Your run: one life, from level 1 until you |cffff4040accept death|r. What you earn here reaches your account when you make an offering at a Spirit Healer, or when the run ends."] = "Votre expédition : une seule vie, du niveau 1 jusqu'à ce que vous choisissiez |cffff4040Accepter la mort|r. Vos gains rejoignent votre compte quand vous faites une offrande auprès d'un Gardien des âmes, ou quand l'expédition se termine.",
     -- addon:raidFinder.your_seat_role:text
     ["Your seat: {role}"] = "Votre place : {role}",
     -- addon:contracts.your_soul_is_anchored_to:text
@@ -8099,6 +8661,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your team of {team} stands ready. The trial begins soon."] = "Votre équipe de {team} est prête. L'épreuve commence bientôt.",
     -- addon:trials.your_whole_team_fell:text
     ["Your whole team fell."] = "Toute votre équipe est tombée.",
+    -- addon:core.your_contract_bonus_up_to_400_each_death:text
+    ["Your |cffffd700contract bonus|r, up to +400%. Each |cffffd700Death contract|r you fulfil raises it. |cffff4040Dying|r loses it. Hover the bar for details."] = "Votre |cffffd700bonus de contrat|r, jusqu'à +400%. Chaque |cffffd700contrat de mort|r rempli l'augmente. |cffff4040Mourir|r le fait perdre. Survolez la barre pour les détails.",
     -- addon:data.waystone.zabra_jin_zangarmarsh:text
     ["Zabra'jin, Zangarmarsh"] = "Zabra'jin, marécage de Zangar",
     -- addon:data.graveyard.zangarmarsh_cenarion_gy:text
@@ -8173,6 +8737,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["daily: claimed"] = "quotidienne : récupérée",
     -- addon:voidStorage.data_from_server:text
     ["data from server..."] = "données du serveur...",
+    -- addon:core.done:text
+    ["done"] = "accompli",
+    -- addon:core.dungeon_raid_clear:text
+    ["dungeon / raid clear"] = "donjon / raid terminé",
     -- addon:trials.each_class_board:text
     ["each class board"] = "chaque classement de classe",
     -- addon:instanceTracker.earned_this_week:text
@@ -8203,6 +8771,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["items for tab"] = "objets de l'onglet",
     -- addon:extraction.next_version:text
     ["its next version"] = "sa version suivante",
+    -- addon:core.kills_clear:text
+    ["kills / clear"] = "ennemi tué / instance terminée",
     -- addon:torment.kills_and_boss_chests:text
     ["kills and boss chests"] = "ennemis tués et coffres de boss",
     -- addon:editMode.layout_name_saved:text
@@ -8235,6 +8805,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["offered now  {ASHICON} {ashes}   {SHARDICON} {shards}"] = "offert maintenant  {ASHICON} {ashes}   {SHARDICON} {shards}",
     -- addon:raidFinder.open:text
     ["open"] = "ouvert",
+    -- addon:core.or:text
+    ["or"] = "ou",
     -- addon:dungeonFinder.per_run:text
     ["per run"] = "par expédition",
     -- addon:achievementBonus.permanent_soul_ashes_multiplier_for:text
@@ -8265,6 +8837,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["start %d ox=%.0f oy=%.0f"] = "start %d ox=%.0f oy=%.0f",
     -- addon:questTracker.supertrack_ebonholdworldtoscreen_missing_pin_disabled:text
     ["supertrack: EbonholdWorldToScreen missing, pin disabled"] = "supertrack : EbonholdWorldToScreen absent, repère désactivé",
+    -- addon:core.taken:text
+    ["taken"] = "pris",
     -- addon:trials.team_of_2:text
     ["team of {teamSize}"] = "équipe de {teamSize}",
     -- addon:trials.the_undying:text
@@ -8347,6 +8921,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{count} item{s}"] = "{count} objet{s}",
     -- addon:trials.more:text
     ["{count} more"] = "{count} de plus",
+    -- addon:core.count_more_choice_s_waiting:text
+    ["{count} more choice(s) waiting"] = "{count} autre(s) choix en attente",
     -- addon:collections.count_slot_s:text
     ["{count} slot{s}"] = "{count} emplacement{s}",
     -- addon:contracts.from_your_first_kill:text
@@ -8407,6 +8983,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{n} / {total} players"] = "{n} / {total} joueurs",
     -- addon:raidFinder.n_dps:text
     ["{n} DPS"] = "{n} DPS",
+    -- addon:core.n_contracts:text
+    ["{n} contracts"] = "{n} contrats",
     -- addon:raidFinder.n_players_found_invitations_in_time:text
     ["{n} players found. Invitations in {time}..."] = "{n} joueurs trouvés. Invitations dans {time}...",
     -- addon:raidFinder.n_raids:text
@@ -9255,6 +9833,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffFFD100Left-click to forget one stack now|r"] = "|cffFFD100Clic gauche pour oublier un cumul maintenant|r",
     -- addon:perks.orb_help:text
     ["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several to forget them together, one Orb each.\n\nEach draws a new Echo choice. Your |cffFF8080reroll, freeze and banish|r do not apply to those draws; |cffFFD100another Orb|r redraws them."] = "|cffFFD100Orbe des souvenirs perdus|r\n\n|cffFFD100Clic gauche|r sur un Echo pour en oublier un cumul, ou |cffFFD100clic droit|r sur plusieurs pour les oublier ensemble, à raison d'un orbe par Echo.\n\nChacun tire un nouveau choix d'Echo. Votre |cffFF8080relance, votre gel et votre bannissement|r ne s'appliquent pas à ces tirages ; |cffFFD100un autre orbe|r les relance.",
+    -- addon:core.orb_of_lost_memories_left_click_an_echo:text
+    ["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several, one Orb each. Each gives a new Echo choice."] = "|cffFFD100Orbe des souvenirs perdus|r\n\n|cffFFD100Clic gauche|r sur un Echo pour oublier un cumul, ou |cffFFD100clic droit|r sur plusieurs, un Orbe chacun. Chacun donne un nouveau choix d'Echo.",
     -- addon:spellUnlearn.right_click_an_echo_to:text
     ["|cffFFD100Right-click an Echo to unlearn it|r"] = "|cffFFD100Clic droit sur un Echo pour le désapprendre|r",
     -- addon:journal.right_click_to_add_it:text
@@ -9265,12 +9845,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffFFD100[Torment]|r {tierName} unlocked!"] = "|cffFFD100[Tourment]|r {tierName} débloqué !",
     -- addon:torment.unlocked:text
     ["|cffFFD100{tierName} unlocked!|r\n\n"] = "|cffFFD100{tierName} débloqué !|r\n\n",
+    -- addon:core.cffffd700full_skill_tree_r_send_every_n:text
+    ["|cffFFD700Full skill tree|r\n\nSend every node at its max rank ({ranks} ranks, {cost})?\n\nIf the server accepts it, these ranks are |cffFF0000final|r and the currencies are spent, exactly like an Apply."] = "|cffFFD700Arbre des Cendres complet|r\n\nEnvoyer chaque nœud à son rang maximum ({ranks} rangs, {cost}) ?\n\nSi le serveur l'accepte, ces rangs sont |cffFF0000définitifs|r et les monnaies sont dépensées, exactement comme avec Appliquer.",
     -- addon:skillTree.kept_through_prestige_with_every:text
     ["|cffFFD700Kept through Prestige, with every rank.|r"] = "|cffFFD700Conservé après un Prestige, avec tous ses rangs.|r",
     -- addon:skillTree.permanent_node_every_rank_you:text
     ["|cffFFD700Permanent node|r\n\nEvery rank you apply in the Skill Tree is |cffFF0000permanent|r: it can never be unlearned or refunded. A |cffFF4444Prestige|r is the only thing that clears the tree, and it wipes almost all of it.\n\nThe node you are about to take wears an |cffFFD700octagon|r frame: it is one of the few that SURVIVE a Prestige, keeping its ranks for free forever.\n\nChoose those points carefully!"] = "|cffFFD700Nœud permanent|r\n\nChaque rang que vous appliquez dans l'Arbre des Cendres est |cffFF0000permanent|r : il ne peut jamais être désappris ni remboursé. Un |cffFF4444Prestige|r est la seule chose qui réinitialise l'arbre, et il en efface presque tout.\n\nLe nœud que vous vous apprêtez à prendre porte un cadre |cffFFD700octogonal|r : il fait partie des rares qui SURVIVENT à un Prestige et conservent leurs rangs gratuitement pour toujours.\n\nChoisissez ces points avec soin !",
     -- addon:playerRun.right_click_to_unlock:text
     ["|cffFFD700Right-click to unlock|r"] = "|cffFFD700Clic droit pour débloquer|r",
+    -- addon:core.cffffd700stays_when_you_prestige_reset:text
+    ["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"] = "|cffFFD700Reste après un Prestige (réinitialisation de l'arbre), avec tous ses rangs.|r",
     -- addon:spec.this_will_refund_all_spent:text
     ["|cffFFD700This will refund all spent talent points, allowing you to redistribute them.|r"] = "|cffFFD700Cela remboursera tous les points de talent dépensés, ce qui vous permettra de les redistribuer.|r",
     -- addon:skillTree.hover_over_this_node_to:text
@@ -9413,10 +9997,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffffd700=== All Bosses Defeated! ===|r"] = "|cffffd700=== Tous les boss sont vaincus ! ===|r",
     -- addon:contracts.cancel_this_contract:text
     ["|cffffd700Cancel this contract?|r\n\n{c}\n{c2}{progress}"] = "|cffffd700Annuler ce contrat ?|r\n\n{c}\n{c2}{progress}",
+    -- addon:core.reroll_swaps_every_card_for_new_ones_the:text
+    ["|cffffd700Reroll|r swaps every card for new ones. The number is how many you have left this run."] = "|cffffd700Relancer|r remplace toutes les cartes par de nouvelles. Le nombre indique combien il vous en reste pour cette expédition.",
     -- addon:contracts.take_this_contract:text
     ["|cffffd700Take this contract?|r\n\n{c}\n{c2}\n\n|cffffd100+{bonus}%|r{time}"] = "|cffffd700Prendre ce contrat ?|r\n\n{c}\n{c2}\n\n|cffffd100+{bonus}%|r{time}",
     -- addon:contracts.the_cull_kill_50_creatures:text
     ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. A contract pays for the time it asks: the longer its hourglass, the bigger its bonus, and the newest raids pay best. At level 80 the spirit offers them at the highest Torment you have unlocked: a contract only counts at that Torment or higher, once per run."] = "|cffffd700La Purge|r : tuez 50 créatures dans une zone. |cffffd700L'Exécution|r : tuez tous les boss d'un donjon ou d'un raid. Un contrat paie le temps qu'il demande : plus son sablier est long, plus son bonus est grand, et les raids les plus récents paient le mieux. Au niveau 80, l'esprit les propose au Tourment le plus élevé que vous ayez débloqué : un contrat ne compte qu'à ce Tourment ou à un Tourment supérieur, une fois par expédition.",
+    -- addon:core.the_cull_kill_50_creatures_in_a_zone_the:text
+    ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. The longer the hourglass, the bigger the bonus. At level 80, a contract counts only at its Torment or higher."] = "|cffffd700La Purge|r : tuer 50 créatures dans une zone. |cffffd700L'Exécution|r : tuer tous les boss d'un donjon ou d'un raid. Plus le sablier est long, plus le bonus est grand. Au niveau 80, un contrat ne compte qu'à son niveau de Tourment ou plus haut.",
     -- addon:journal.d_echo_es_d_d:text
     ["|cffffffff%d|r echo(es), |cffffffff%d/%d|r stacks"] = "|cffffffff%d|r Echo(s), |cffffffff%d/%d|r cumuls",
     -- addon:scrap.common:text
@@ -9429,6 +10017,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• ALL banked Soul Shards\n   (turned into Soul Essence, 750 to 1)\n• Skill Tree nodes without\n   Carry over Prestige"] = "• TOUTES les Cendres d'âme, en banque ou dépensées,\n   sur CHAQUE personnage\n• TOUS les Eclats d'Âme en banque\n   (convertis en Essence d'âme, 750 pour 1)\n• Les nœuds de l'Arbre des Cendres sans\n   Report de Prestige",
     -- addon:prestige.all_soul_ashes_banked_or_spent_on_every:text
     ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• Skill Tree nodes without\n   Carry over Prestige"] = "• TOUTES les Cendres d'âme, en banque ou dépensées,\n   sur CHAQUE personnage\n• Vos Eclats d'Âme en banque\n   (convertis en Essence d'âme)\n• Les nœuds de l'Arbre des Cendres sans\n   Report au Prestige",
+    -- addon:core.all_soul_ashes_banked_or_spent_on_every_nocount:text
+    ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• The rest of your Skill Tree nodes"] = "• TOUTES les Cendres d'âme, en banque ou dépensées,\n   sur CHAQUE personnage\n• Vos Eclats d'Âme en banque\n   (convertis en Essence d'âme)\n• Le reste de vos nœuds de l'Arbre des Cendres",
+    -- addon:core.all_soul_ashes_banked_or_spent_on_every:text
+    ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• {nodes} of your Skill Tree nodes"] = "• TOUTES les Cendres d'âme, en banque ou dépensées,\n   sur CHAQUE personnage\n• Vos Eclats d'Âme en banque\n   (convertis en Essence d'âme)\n• {nodes} de vos nœuds de l'Arbre des Cendres",
     -- addon:prestige.your_level_and_your_current:text
     ["• Your level and your current run\n• Your gear, talents and professions\n• ALL your Echoes,\n   permanent or not\n• Your learned Tomes of Echo\n• Carry over Prestige nodes,\n   kept and permanently free\n• Endless nodes and all their ranks\n• Your Echo builds, untouched\n• Your Soul Essence and Artisan Souls\n• Milestone rewards earned"] = "• Votre niveau et votre expédition en cours\n• Votre équipement, vos talents et vos métiers\n• TOUS vos Echos,\n   permanents ou non\n• Vos Tomes d'Echo appris\n• Les nœuds Report de Prestige,\n   conservés et définitivement gratuits\n• Les nœuds Sans fin et tous leurs rangs\n• Vos builds d'Echos, intacts\n• Votre Essence d'âme et vos Ames d'artisan\n• Les récompenses de jalon gagnées",
+    -- addon:core.your_level_and_your_current_run_your_ge:text
+    ["• Your level and your current run\n• Your gear, talents and professions\n• ALL your Echoes,\n   permanent or not\n• Your learned Tomes of Echo\n• Nodes that stay when you\n   Prestige, free afterwards\n• Endless nodes and all their ranks\n• Your Echo builds, untouched\n• Your Soul Essence and Artisan Souls\n• Milestone rewards earned"] = "• Votre niveau et votre expédition en cours\n• Votre équipement, vos talents et vos métiers\n• TOUS vos Echos,\n   permanents ou non\n• Vos Tomes d'Echo appris\n• Les nœuds qui restent après\n   un Prestige, gratuits ensuite\n• Les nœuds Sans fin et tous leurs rangs\n• Vos builds d'Echos, intacts\n• Votre Essence d'âme et vos Ames d'artisan\n• Les récompenses de jalon gagnées",
 })
