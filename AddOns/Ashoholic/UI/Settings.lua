@@ -55,6 +55,7 @@ local Settings = {
 UI.Settings = Settings
 
 local frame              -- the Settings window, created on first open
+local maximizeButton
 local closePrompt        -- the "Unsaved theme changes" window
 local closing = false    -- true while FinishClose hides the windows itself
 local closeWindow = false -- also close the main window once Settings closes
@@ -478,6 +479,15 @@ local function BuildWindow()
     UI.Label(frame, "ASHOHOLIC SETTINGS", 60, 15, 500, 18, GOLD)
     UI.Label(frame, "Live dashboard / appearance and preferences are saved locally, not shared with account snapshots.",
         60, 38, 760, 10, MUTED)
+    maximizeButton = UI.MaximizeButton(frame, 820, 14, 26, function()
+        return UI.BaseScale and UI.BaseScale() or 1
+    end)
+    frame:SetScript("OnDragStart", function(self)
+        if not maximizeButton.IsMaximized() then self:StartMoving() end
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        if not maximizeButton.IsMaximized() then self:StopMovingOrSizing() end
+    end)
     UI.Button(frame, "X", 856, 14, 28, 26, function()
         Settings.RequestClose()
     end)
@@ -521,7 +531,7 @@ function UI.ShowSettings(section)
     end
     -- Settings fits the screen like the main window, but ignores the
     -- window-scale slider so its own controls never move while dragging it.
-    frame:SetScale(UI.BaseScale and UI.BaseScale() or 1)
+    maximizeButton.ApplyScale()
     if not frame:IsShown() then
         Settings.Say("")
     end

@@ -37,8 +37,14 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 7,              -- which version of this blueprint the data uses
+     schemaVersion = 10,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
+     sharedAccountNames = {          -- explicitly chosen aliases only
+         [accountId] = {
+             name = "<chosen alias>", -- or reset = true, with no name
+             updatedAt = time(), revision = 1, origin = "<renaming account ID>",
+         },
+     },
 
      accounts = {
          ["<random ID>"] = {         -- one entry per WoW account we know about
@@ -192,8 +198,9 @@
    new update arrives. A decrease after spending replaces the old balance.
    Older servers send only the Soul Ash pair: the other pairs then stay nil.
    Each pair is saved complete (both values) or not at all.
-   The live currency cards show spendable totals; their tooltips show both
-   spendable and banked balances. These are not added together.
+   The live currency cards show the current account's spendable balances;
+   their tooltips show spendable and banked totals across accounts. These
+   are not added together.
      ashSpendable      number  Soul Ash you can spend on the tree right now
      ashBanked         number  Soul Ash banked (committed) on the account
      shardSpendable    number  Soul Shards you can spend
@@ -465,10 +472,14 @@
                                  lockWindow = lock its position,
                                  escClose   = Escape closes it }
                                Schema version 7 renamed it from state.mock.
+     ui.dashboard.state.showSwap
+                         boolean show Swap buttons in the roster and detail
+                               panel; missing in older data means true
      ui.profiles         table   saved appearance/view presets by name,
                                account default and character GUID assignments;
                                a preset's options.window has the same shape
-                               as state.window (renamed from options.mock)
+                               as state.window (renamed from options.mock);
+                               options.showSwap also defaults to true
    Dashboard state includes columns/sorting, tabs, window options and alert
    preferences. Alerts use saved lock end times, never a hardcoded reset day.
    Profiles and theme presets are local; manual theme strings share only
@@ -477,8 +488,15 @@
                                trusted character names, local settings only
      sync.ashoholicOfflineExport
                          string  encoded copy of this account for offline import
-   Account aliases, including any initial WoW login name, are not exported.
-   Newly imported accounts receive a neutral alias that can be renamed locally.
+     accountSync         table   { [account ID] = last successful local import time }
+   Explicitly chosen aliases are shared by account ID, including aliases for
+   other known accounts, without sharing their character data. The initial WoW
+   login name and previously saved aliases are not exported automatically.
+   A reset is shared without sending the local default name. Alias revisions
+   contain updatedAt, a same-second revision number and the originating account
+   ID; newer times win, then revisions and origin IDs break ties. An alias may
+   arrive before its account snapshot and is applied once that account is known.
+   Account sync times are local metadata and are never exported.
    If this position is absent, the roster opens in the center of the screen.
 
 ================================================================================
@@ -506,7 +524,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 7
+Schema.VERSION = 10
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
@@ -745,6 +763,18 @@ function Schema.Migrate(database)
             -- and cost, weeklyClaims, rail) and the account warband group.
             -- Absent means unknown, so no saved observation needs converting.
             version = 7
+        elseif version == 7 then
+            -- Version 8 adds local-only timestamps for successful account
+            -- imports. Older imports cannot be dated, so leave them unknown.
+            version = 8
+        elseif version == 8 then
+            -- Older aliases may be login names, so none can be assumed to
+            -- have been explicitly chosen for sharing.
+            version = 9
+        elseif version == 9 then
+            -- The optional local Swap visibility preference defaults to true.
+            -- Existing dashboards and profiles need no data conversion.
+            version = 10
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

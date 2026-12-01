@@ -151,7 +151,7 @@ environment.AshoholicDB = {
 }
 Data.Initialize()
 local database = environment.AshoholicDB
-assert(Schema.VERSION == 7 and database.schemaVersion == 7)
+assert(Schema.VERSION == 10 and database.schemaVersion == 10)
 local dashboardState = database.settings.ui.dashboard.state
 assert(dashboardState.mock == nil and dashboardState.window == loginWindow and dashboardState.tab == "Roster")
 local profiles = database.settings.ui.profiles.saved
@@ -168,11 +168,11 @@ for _, settings in ipairs({
 }) do
     local old = { schemaVersion = 6, accounts = {}, settings = settings }
     Schema.Migrate(old)
-    assert(old.schemaVersion == 7)
+    assert(old.schemaVersion == 10)
 end
 local packetShaped = { schemaVersion = 6, accounts = {} }
 Schema.Migrate(packetShaped)
-assert(packetShaped.schemaVersion == 7)
+assert(packetShaped.schemaVersion == 10)
 
 -- 2. Call Board observations: new optional fields, and a quest Ashoholic
 -- cannot identify is skipped instead of discarding the whole board.
@@ -440,7 +440,7 @@ assert(CurrentAccount().warband.gold == 150 and rosterChanges == 3)
 -- 5. Sync exports the new data, accepts older packets and merges the warband
 -- group by observation time.
 local exported = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
-assert(exported.schemaVersion == 7 and exported.account.warband.gold == 150)
+assert(exported.schemaVersion == 10 and exported.account.warband.gold == 150)
 assert(exported.account.realms.Realm.Main.activities.rail[1].items[1].name == string.rep("n", 64))
 local function OtherPacket(version, warbandGroup)
     return {
@@ -460,19 +460,96 @@ local function OtherAccount()
         if account.id == "other-account" then return account end
     end
 end
+assert(CurrentAccount().lastSyncedAt == nil)
 assert(Data.ImportAccount(OtherPacket(6)) == true) -- version 6 has no warband group
 assert(OtherAccount().warband == nil and OtherAccount().characters[1].name == "Alt")
+assert(OtherAccount().lastSyncedAt == clock)
 assert(Data.ImportAccount(OtherPacket(7, { gold = 777, unlocked = true, updatedAt = 1500 })) == true)
-assert(Data.ImportAccount(OtherPacket(7, { gold = 1, unlocked = false, updatedAt = 1400 })) == false)
+assert(OtherAccount().lastSyncedAt == clock)
+assert(Data.ImportAccount(OtherPacket(8, { gold = 1, unlocked = false, updatedAt = 1400 })) == false)
 assert(OtherAccount().warband.gold == 777)
-assert(Data.ImportAccount(OtherPacket(7, { gold = 888, unlocked = false, updatedAt = 1600 })) == true)
+assert(Data.ImportAccount(OtherPacket(8, { gold = 888, unlocked = false, updatedAt = 1600 })) == true)
 local otherWarband = OtherAccount().warband
 assert(otherWarband.gold == 888 and otherWarband.unlocked == false and otherWarband.updatedAt == 1600)
 ExpectError("invalid Warband bank gold", function()
-    Data.ImportAccount(OtherPacket(7, { gold = -5, updatedAt = 1700 }))
+    Data.ImportAccount(OtherPacket(8, { gold = -5, updatedAt = 1700 }))
 end)
-ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(8)) end)
+ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(11)) end)
 assert(OtherAccount().warband.gold == 888)
+
+-- Only explicit renames are shared. They can describe another account, even
+-- before that account's character snapshot has reached this installation.
+assert(next(Data.ExportCurrentAccount().accountNames) == nil)
+Data.SetAccountName("other-account", "Horse Squad")
+local namedExport = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
+assert(namedExport.accountNames["other-account"].name == "Horse Squad")
+assert(namedExport.accountNames.account == nil and namedExport.account.name ~= "Account")
+assert(namedExport.account.realms.Realm.Alt == nil)
+
+local namesPacket = OtherPacket(9)
+namesPacket.accountNames = {
+    account = { name = "New name", updatedAt = clock + 1, revision = 1, origin = "other-account" },
+    ["third-account"] = { name = "Third name", updatedAt = clock + 1, revision = 1, origin = "other-account" },
+}
+assert(Data.ImportAccount(namesPacket))
+assert(CurrentAccount().name == "New name")
+assert(Data.ExportCurrentAccount().accountNames["third-account"].name == "Third name")
+local thirdPacket = OtherPacket(9)
+thirdPacket.accountId = "third-account"
+assert(Data.ImportAccount(thirdPacket))
+local function AccountById(id)
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == id then return account end
+    end
+end
+assert(AccountById("third-account").name == "Third name")
+
+-- A newer local rename survives stale input; equal times use the origin ID
+-- as a deterministic tie breaker, not the order in which packets arrive.
+Data.SetAccountName("other-account", "Local name")
+local revision = Data.ExportCurrentAccount().accountNames["other-account"]
+namesPacket.accountNames = {
+    ["other-account"] = { name = "Remote name", updatedAt = revision.updatedAt,
+        revision = revision.revision, origin = "z-peer" },
+}
+assert(Data.ImportAccount(namesPacket))
+assert(OtherAccount().name == "Remote name")
+namesPacket.accountNames["other-account"].origin = "a-peer"
+namesPacket.accountNames["other-account"].name = "Older tie"
+Data.ImportAccount(namesPacket)
+assert(OtherAccount().name == "Remote name")
+
+-- Resetting a local default shares no potentially private login name.
+Data.RestoreAccountName("account", "Account")
+local resetExport = Data.ExportCurrentAccount()
+assert(resetExport.accountNames.account.reset == true and resetExport.accountNames.account.name == nil)
+namesPacket.accountNames = {
+    ["other-account"] = { reset = true, updatedAt = clock + 100, revision = 1, origin = "z-peer" },
+}
+assert(Data.ImportAccount(namesPacket))
+assert(OtherAccount().name == "Synced account -account")
+
+-- Malformed aliases must reject the entire packet before touching data.
+local invalidPacket = OtherPacket(9, { gold = 9999, unlocked = true, updatedAt = 9999 })
+invalidPacket.accountNames = { account = { name = "|bad", updatedAt = clock + 200, revision = 1, origin = "z-peer" } }
+ExpectError("invalid shared account name", function() Data.ImportAccount(invalidPacket) end)
+assert(OtherAccount().warband.gold == 888 and CurrentAccount().name == "Account")
+
+-- Removal is local, clears per-account metadata, protects the current account
+-- and does not revoke trust. A future sync can add the account again.
+ExpectError("cannot remove the current account", function() Data.RemoveAccount("account") end)
+Data.SetAccountVisible("third-account", false)
+Data.SetTrustedPeer("third-realm", "Third")
+database.settings.ui.dashboard.accountConfig = { ["third-account"] = { collapsed = true } }
+Data.RemoveAccount("third-account")
+assert(AccountById("third-account") == nil and Data.GetTrustedPeers()["third-realm"] == "Third")
+assert(database.settings.accountSync["third-account"] == nil)
+assert(database.settings.ui.accounts.hidden["third-account"] == nil)
+assert(database.settings.ui.dashboard.accountConfig["third-account"] == nil)
+assert(Data.ExportCurrentAccount().accountNames["third-account"] == nil)
+assert(Data.ImportAccount(thirdPacket) and AccountById("third-account"))
+assert(Data.IsAccountVisible("third-account"))
+Data.SetTrustedPeer("third-realm", nil)
 
 -- 6. The sync updater runs only while it has work.
 local function Whisper(sender, message)

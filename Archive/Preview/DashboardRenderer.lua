@@ -1777,7 +1777,7 @@ local function BuildSettings()
     end
     settings.groups[#settings.groups + 1] = themeGroup
     local customY = 24 + math.ceil(#THEMES / 2) * 82
-    Label(themeGallery, "CUSTOM PRESETS  /  Starred first", 0, customY, 630, 11, GOLD)
+    Label(themeGallery, "CUSTOM PRESETS", 0, customY, 630, 11, GOLD)
     local emptyThemes = Label(themeGallery, "No custom presets yet. Customize a default preset, then save your own.", 0, customY + 28, 630, 11, MUTED)
     local customRows = {}
     themeBody.Refresh = function()

@@ -83,7 +83,10 @@ local function BuildTabs(body)
             function() return state.window[key] end,
             function(value) state.window[key] = value; UI.Refresh() end)
     end
-    UI.Label(body, "Combat hiding does not reopen the window automatically.", 0, 330, 660, 10, MUTED)
+    Settings.Toggle(body, "Show Swap buttons", 0, 308, 320,
+        function() return state.showSwap end,
+        function(value) state.showSwap = value; UI.Refresh() end)
+    UI.Label(body, "Combat hiding does not reopen the window automatically.", 0, 352, 660, 10, MUTED)
 end
 
 local function BuildAccounts(body)
@@ -98,26 +101,36 @@ local function BuildAccounts(body)
             if account.isCurrent then return account end
         end
     end
-    local function Rename(name)
-        local account = Current()
+    local function ValidateName(name)
         name = Settings.Trim(name)
-        if not account then Settings.Say("The current account is not available yet."); return end
         if name == "" or #name > 32 or name:find("[%c|]") then
-            Settings.Say("Use a plain-text name of 1-32 characters.")
-            return
+            return "Use a plain-text name of 1-32 characters."
         end
-        UI.RenameAccount(account, name)
+    end
+    local function Rename(account, name, restore)
+        local problem = ValidateName(name)
+        if problem then Settings.Say(problem); return end
+        if restore then
+            Data.RestoreAccountName(account.id, Settings.Trim(name))
+        else
+            UI.RenameAccount(account, Settings.Trim(name))
+        end
         input:ClearFocus()
         UI.Refresh()
         Settings.ShowSection("Accounts")
         Settings.Say("Account alias saved.")
     end
-    UI.Button(body, "Rename", 322, 26, 120, 28, function() Rename(input:GetText()) end)
+    local function RenameCurrent(name)
+        local account = Current()
+        if not account then Settings.Say("The current account is not available yet."); return end
+        Rename(account, name)
+    end
+    UI.Button(body, "Rename", 322, 26, 120, 28, function() RenameCurrent(input:GetText()) end)
     UI.Button(body, "Restore default", 452, 26, 160, 28, function()
         local account = Current()
-        if account then Rename(UI.AccountConfig(account.id).originalName or account.name) end
+        if account then Rename(account, UI.AccountConfig(account.id).originalName or account.name, true) end
     end)
-    input:SetScript("OnEnterPressed", function() Rename(input:GetText()) end)
+    input:SetScript("OnEnterPressed", function() RenameCurrent(input:GetText()) end)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     UI.Label(body, "ALL ACCOUNTS", 0, 82, 660, 11, GOLD)
     local scroll, list = UI.Scroll(body, "AshoholicSettingsAccounts", 0, 104, 660, 270)
@@ -126,27 +139,71 @@ local function BuildAccounts(body)
     local rows = {}
     local function NewRow(index)
         local row = UI.Surface(list, 0, (index - 1) * 46, 628, 40)
-        row.name = UI.Label(row, "", 12, 14, 240, 12)
+        row.name = UI.Label(row, "", 12, 14, 145, 12)
+        row.name:SetHeight(16)
+        UI.NoWrap(row.name)
         row.swatch = row:CreateTexture(nil, "OVERLAY")
         row.swatch:SetTexture(UI.WHITE)
-        row.swatch:SetPoint("TOPLEFT", 260, -10)
-        row.swatch:SetSize(30, 20)
-        UI.Button(row, "Color...", 298, 6, 92, 28, function()
+        row.swatch:SetPoint("TOPLEFT", 160, -10)
+        row.swatch:SetSize(24, 20)
+        UI.Button(row, "Color...", 192, 6, 76, 28, function()
             local id = row.account and row.account.id
             if not id then return end
-            UI.PickColor(function(color)
+            local original = row.account.color and UI.Clone(row.account.color) or nil
+            local function SetColor(color)
+                local found = false
                 for _, account in ipairs(UI.ReadModel().accounts) do
-                    if account.id == id then UI.SetAccountColor(account, UI.Clone(color)); break end
+                    if account.id == id then
+                        UI.SetAccountColor(account, color and UI.Clone(color) or nil)
+                        found = true
+                        break
+                    end
                 end
+                if not found then Settings.Say("That account is no longer available."); return end
                 UI.Refresh()
                 Settings.ShowSection("Accounts")
-            end, row.account.color or UI.STYLE.accountText)
+            end
+            UI.PickColor(SetColor, row.account.color or UI.STYLE.accountText, function() SetColor(original) end)
         end)
-        Settings.Toggle(row, "Start collapsed", 398, 6, 234,
+        UI.Button(row, "Rename", 276, 6, 78, 28, function()
+            local account = row.account
+            if not account then return end
+            local id = account.id
+            UI.Dialog("Rename account", "Chosen aliases are shared with trusted sync partners.", {
+                box = account.name, primary = "Rename", validate = ValidateName,
+                onAccept = function(name)
+                    -- Rows can be reused while a dialog is open; look up the
+                    -- original account rather than relying on the row.
+                    for _, current in ipairs(UI.ReadModel().accounts) do
+                        if current.id == id then Rename(current, name); return end
+                    end
+                    Settings.Say("That account is no longer available.")
+                end,
+            })
+        end)
+        Settings.Toggle(row, "Start collapsed", 362, 6, 154,
             function() return row.account and row.account.collapsed end,
             function(value)
                 if row.account then UI.SetAccountCollapsed(row.account, value); UI.Refresh() end
             end)
+        row.remove = UI.Button(row, "Remove", 524, 6, 96, 28, function()
+            local account = row.account
+            if not account or account.isCurrent then return end
+            local id = account.id
+            local name = account.name:gsub("|", "||")
+            UI.Dialog("Remove account", "Remove " .. name .. " and its saved characters from this "
+                .. "installation? Trust stays in place, and a later sync can import it again.", {
+                primary = "Remove",
+                onAccept = function()
+                    Data.RemoveAccount(id)
+                    UI.accountConfig[id] = nil
+                    Settings.Persist()
+                    UI.Refresh()
+                    Settings.ShowSection("Accounts")
+                    Settings.Say("Account removed from this installation.")
+                end,
+            })
+        end)
         return row
     end
     body.Refresh = function()
@@ -158,7 +215,8 @@ local function BuildAccounts(body)
             if not row then row = NewRow(index); rows[index] = row end
             row.account = account
             row.name:SetText(account.name .. (account.isCurrent and "  (current)" or ""))
-            row.swatch:SetVertexColor(unpack(account.color or GOLD))
+            row.swatch:SetVertexColor(unpack(account.color or UI.STYLE.accountText))
+            UI.SetVisible(row.remove, not account.isCurrent)
             row:Show()
         end
         for index = #accounts + 1, #rows do rows[index].account = nil; rows[index]:Hide() end
@@ -167,7 +225,8 @@ local function BuildAccounts(body)
         UI.ClampScroll(scroll, height, 270)
         Settings.UpdateAll()
     end
-    UI.Label(body, "Aliases are local; account identity and sync data do not change.", 0, 390, 660, 10, MUTED)
+    UI.Label(body, "Chosen aliases are shared with trusted sync partners. Login names stay local.",
+        0, 390, 660, 10, MUTED)
 end
 
 local function BuildAlerts(body)
@@ -285,14 +344,17 @@ local function BuildSync(body)
     UI.Label(body, "TRUSTED CHARACTER SYNC", 0, 0, 650, 11, GOLD)
     UI.Label(body, "Both online characters must trust each other. Only account observations are exchanged; settings stay local.",
         0, 24, 650, 11, MUTED)
-    local input = CreateFrame("EditBox", nil, body, "InputBoxTemplate")
-    input:SetSize(240, 28)
-    input:SetPoint("TOPLEFT", 8, -72)
+    local inputBg = UI.Surface(body, 0, 72, 240, 28, { 0.02, 0.025, 0.035, 1 })
+    local input = CreateFrame("EditBox", nil, inputBg)
+    input:SetPoint("TOPLEFT", 8, -4)
+    input:SetPoint("BOTTOMRIGHT", -8, 4)
+    input:SetFontObject(ChatFontNormal)
     input:SetAutoFocus(false)
     input:SetMaxLetters(120)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     local peers = UI.Label(body, "", 0, 120, 650, 11)
     peers:SetHeight(60)
+    local review, RefreshReview
     local function RefreshPeers()
         local names = {}
         for _, name in pairs(Data.GetTrustedPeers()) do names[#names + 1] = name end
@@ -308,12 +370,95 @@ local function BuildSync(body)
         end
         input:ClearFocus()
         RefreshPeers()
+        if review and review:IsShown() then RefreshReview() end
         Settings.Say("Action submitted; progress and confirmations appear in chat.")
     end
     UI.Button(body, "Trust", 250, 72, 90, 28, function() Run(Sync.Trust, input:GetText()) end)
     UI.Button(body, "Remove", 348, 72, 90, 28, function() Run(Sync.Untrust, input:GetText()) end)
     UI.Button(body, "Sync character", 446, 72, 180, 28, function() Run(Sync.Start, input:GetText()) end)
     UI.Button(body, "Sync all trusted", 0, 192, 210, 30, function() Run(Sync.StartAll) end)
+    UI.Button(body, "Review known characters...", 220, 192, 250, 30, function()
+        if not review then
+            review = UI.Popup("AshoholicSyncReview", 660, 480)
+            UI.Label(review, "REVIEW KNOWN CHARACTERS", 18, 16, 620, 15, GOLD)
+            local instructions = UI.Label(review, "These names come from saved account snapshots, not proof of ownership. "
+                .. "Only trust characters you recognize. Click a name to use it for sync.",
+                18, 42, 620, 11, MUTED)
+            instructions:SetHeight(40)
+            local scroll, list = UI.Scroll(review, "AshoholicSyncReviewScroll", 18, 90, 624, 318)
+            scroll:EnableMouseWheel(true)
+            scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            local empty = UI.Label(list, "No characters from other accounts are known yet. Sync first.", 8, 8, 570, 11, MUTED)
+            local rows = {}
+            local function NewRow(index)
+                local row = UI.Button(list, "", 0, (index - 1) * 38, 590, 34, function(self)
+                    if self.target then
+                        input:SetText(self.target)
+                        review:Hide()
+                    end
+                end)
+                row.text:SetWidth(476)
+                row.text:SetHeight(20)
+                UI.NoWrap(row.text)
+                row.action = UI.Button(row, "", 492, 3, 92, 28, function()
+                    if row.target then Run(row.trusted and Sync.Untrust or Sync.Trust, row.target) end
+                end)
+                local function ReviewTip()
+                    UI.TipTitle("Saved character")
+                    UI.TipLine("Character", row.displayTarget)
+                    UI.TipLine("Account", row.displayAccount)
+                    UI.TipLine("A saved name does not prove account ownership.", nil, MUTED)
+                    if not row.target then UI.TipLine("This name is not a valid sync target.", nil, MUTED) end
+                end
+                UI.TipProvider(row, ReviewTip)
+                UI.TipProvider(row.action, ReviewTip)
+                return row
+            end
+            RefreshReview = function()
+                local trustedPeers = Data.GetTrustedPeers()
+                local count = 0
+                for _, account in ipairs(UI.ReadModel().accounts) do
+                    if not account.isCurrent then
+                        for _, character in ipairs(account.characters) do
+                            count = count + 1
+                            local row = rows[count] or NewRow(count)
+                            rows[count] = row
+                            local target = character.name .. "-" .. character.realm
+                            local ok, key = pcall(Sync.PeerKey, target)
+                            -- Imported snapshots can contain names that are not
+                            -- valid whisper targets; show rather than trust them.
+                            if character.name:find("[%s%-]") then ok = false end
+                            row.target = ok and target or nil
+                            row.trusted = ok and trustedPeers[key] ~= nil
+                            row.displayTarget = target:gsub("|", "||")
+                            row.displayAccount = account.name:gsub("|", "||")
+                            row.text:SetText(row.displayTarget .. " / " .. row.displayAccount
+                                .. (ok and "" or "  (invalid name)"))
+                            UI.SetVisible(row.action, ok)
+                            if ok then row.action.text:SetText(row.trusted and "Remove" or "Trust") end
+                            row:Show()
+                            UI.RefreshTip(row)
+                            UI.RefreshTip(row.action)
+                        end
+                    end
+                end
+                for index = count + 1, #rows do
+                    rows[index].target = nil
+                    rows[index]:Hide()
+                end
+                UI.SetVisible(empty, count == 0)
+                local height = math.max(318, count * 38)
+                list:SetHeight(height)
+                UI.ClampScroll(scroll, height, 318)
+            end
+            UI.Button(review, "Close", 500, 428, 142, 30, function() review:Hide() end)
+            body:HookScript("OnHide", function() review:Hide() end)
+        end
+        review:SetScale(UI.settingsFrame:GetScale())
+        review:Show()
+        RefreshReview()
+        review:Raise()
+    end)
     UI.Label(body, "Large snapshots take several minutes; both sides report receipt and confirmation.",
         0, 238, 650, 11, MUTED)
     UI.Label(body, "OFFLINE MERGE", 0, 298, 650, 11, GOLD)
@@ -326,19 +471,66 @@ local function BuildSync(body)
         elapsed = elapsed + delta
         if elapsed >= 0.5 then elapsed = 0; progress:SetText(Sync.GetStatus()) end
     end)
-    body.Refresh = function() RefreshPeers(); progress:SetText(Sync.GetStatus()) end
+    body.Refresh = function()
+        RefreshPeers()
+        progress:SetText(Sync.GetStatus())
+        if review and review:IsShown() then RefreshReview() end
+    end
 end
 
 local function BuildHelp(body)
-    UI.Label(body, "SAVED OBSERVATIONS", 0, 0, 660, 11, GOLD)
-    local text = UI.Label(body, "Unknown means no observation has been received; it is not zero.\n\n"
+    local scroll, content = UI.Scroll(body, "AshoholicSettingsHelp", 0, 0, 660, 420)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local swapHeading = UI.Label(content, "SETTING UP SWAP", 0, 0, 620, 11, GOLD)
+    local swapText = UI.Label(content, "Swap needs FastSwap enabled and its character-selection hook "
+        .. "installed in each game installation.\n\n"
+        .. "Close WoW. In the installed Interface\\AddOns\\FastSwap folder, click the address bar, "
+        .. "type powershell and press Enter. Run:\n\n"
+        .. "powershell -NoProfile -ExecutionPolicy Bypass -File .\\Sync-FastSwapGlue.ps1 -Force\n\n"
+        .. "Restart WoW and try Swap. Ebonhold updates can replace the hook; repeat these steps if "
+        .. "Swap stops at character selection. See the README for more details.",
+        0, 0, 620, 11)
+    swapText:ClearAllPoints()
+    swapText:SetPoint("TOPLEFT", swapHeading, "BOTTOMLEFT", 0, -14)
+    local heading = UI.Label(content, "SAVED OBSERVATIONS", 0, 0, 620, 11, GOLD)
+    heading:ClearAllPoints()
+    heading:SetPoint("TOPLEFT", swapText, "BOTTOMLEFT", 0, -20)
+    local text = UI.Label(content, "Unknown means no observation has been received; it is not zero.\n\n"
         .. "Torment access and Prestige are account-wide; the selected Torment is character-specific.\n\n"
         .. "Raid Available / Looted describes the last complete loot reply, not access to a raid. "
         .. "Dungeon Tracked is a planning choice, not a kill or loot record.\n\n"
         .. "Trials show last-observed personal records. Open the companion's boards to refresh them.\n\n"
         .. "Open the Call Board on each character to refresh activities and equipped item level.",
-        0, 25, 650, 11)
-    text:SetHeight(300)
+        0, 0, 620, 11)
+    text:ClearAllPoints()
+    text:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -14)
+    local syncHeading = UI.Label(content, "HOW TO SYNC ACCOUNTS", 0, 0, 620, 11, GOLD)
+    syncHeading:ClearAllPoints()
+    syncHeading:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -20)
+    local syncText = UI.Label(content, "1. Install the same Ashoholic version on both accounts and log in "
+        .. "to one character on each account.\n\n"
+        .. "2. On each account, open Settings > Sync, enter the other online character's name and click Trust. "
+        .. "Use Character-Realm if needed; a name alone means your current realm.\n\n"
+        .. "3. On either account, enter the trusted character's name and click Sync character "
+        .. "(or click Sync all trusted).\n\n"
+        .. "4. Keep both characters online until both transfers finish. Watch chat for confirmations or errors; "
+        .. "large transfers can take several minutes.\n\n"
+        .. "After syncing, use Review known characters on each account to approve other characters individually. "
+        .. "New characters must first be observed and synced through an already trusted character.\n\n"
+        .. "Only trust characters you know. Sync shares this account's observations and explicitly chosen "
+        .. "account aliases, not settings or automatically detected login names.",
+        0, 0, 620, 11)
+    syncText:ClearAllPoints()
+    syncText:SetPoint("TOPLEFT", syncHeading, "BOTTOMLEFT", 0, -14)
+    -- Recalculate the scrollable height when a theme changes the font size.
+    body.Refresh = function()
+        local height = math.max(420, math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
+            + heading:GetStringHeight() + text:GetStringHeight()
+            + syncHeading:GetStringHeight() + syncText:GetStringHeight() + 92))
+        content:SetHeight(height)
+        UI.ClampScroll(scroll, height, 420)
+    end
 end
 
 Settings.sections["Roster Columns"] = { build = BuildColumns, reset = function()
@@ -349,14 +541,15 @@ end }
 Settings.sections["Tabs & Views"] = { build = BuildTabs, reset = function()
     state.hiddenTabs, state.window = {}, UI.Clone(UI.STATE_DEFAULTS.window)
     state.openTab = "last"
+    state.showSwap = UI.STATE_DEFAULTS.showSwap
 end }
 Settings.sections.Accounts = { build = BuildAccounts, reset = function()
     for _, account in ipairs(UI.ReadModel().accounts) do
         local config = UI.AccountConfig(account.id)
         UI.SetAccountColor(account, nil)
         UI.SetAccountCollapsed(account, false)
-        if account.isCurrent and config.originalName then
-            Data.SetAccountName(account.id, config.originalName)
+        if config.originalName then
+            Data.RestoreAccountName(account.id, config.originalName)
         end
     end
 end }

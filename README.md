@@ -4,6 +4,21 @@
 
 The rolling PTR prerelease is refreshed automatically after successful pushes to `PTR-main`.
 
+## Setting up Swap
+
+Swap requires the included FastSwap addon and its character-selection hook in
+each game installation. With WoW closed, open the installed
+`Interface\AddOns\FastSwap` folder. Click the File Explorer address bar, type
+`powershell`, press Enter, and run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Sync-FastSwapGlue.ps1 -Force
+```
+
+Restart WoW with FastSwap enabled. Ebonhold updates can replace the hook; if
+Swap stops at character selection, close WoW and repeat the steps above. See
+**Settings > Help** in Ashoholic for these instructions in game.
+
 <!-- [![Download Latest Release](https://img.shields.io/github/v/release/CrimsonDC143C/Ashoholic?label=Download&style=for-the-badge&color=blue)](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip)
 
 **A highly customizable character, gold, and Soul Ash tracker for Project Ebonhold (WotLK 3.3.5).**
@@ -117,8 +132,8 @@ The Soul Anchor display uses its saved place, not the Spirit Healer's relative
 highlighted wishlist. Prestige rewards come from a complete server snapshot;
 older replies without reward fields leave those values Unknown.
 
-Schema version 7 preserves existing data and moves the previous window options
-to their new location. Warband bank gold is account-wide and remains Unknown
+Schema migrations preserve existing data, including previous window options.
+Warband bank gold is account-wide and remains Unknown
 until an extended-bank update reports it. Torment access accumulates observed
 unlocks without inventing lower tiers.
 Optional Call Board, Trial and sync data fill only after their sources are
@@ -130,9 +145,27 @@ Open **Settings** in the live window or use `/ash settings`. Themes, custom
 presets, colors/alpha, fonts, density, spacing,
 icons, resizable/reordered columns, two-key sorting, tabs, account colors and
 collapse preferences are saved locally. Use Shift + mouse wheel to scroll
-wide roster columns. Account filters exclude hidden accounts from all live
-pages and currency/gold totals. The current character is selected on first
-opening each session; later clicks keep their selection.
+wide roster columns. Account filters exclude hidden accounts from live pages
+and tooltip breakdowns. Currency and gold cards show the current account;
+their tooltips also show totals across all accounts, including hidden ones.
+The current character is selected on first opening each session; later clicks
+keep their selection.
+
+In **Customize Theme**, the font dropdowns preview each font by name. Scroll
+the list with the mouse wheel or its scrollbar; enable SharedMedia for its
+additional fonts. Role fonts can also inherit the global font.
+The square button beside each window's close button maximizes it proportionally;
+the overlapping-squares button restores its previous position and normal scale.
+
+In **Settings > Accounts**, use **Rename** beside any account to choose an
+alias, including accounts received through sync. Chosen aliases are shared
+with trusted sync partners; automatically detected login names remain local.
+Use **Remove** to delete another account's saved snapshot from this installation
+after confirmation. Trust and other installations are unchanged, so a later
+sync can import the account again.
+The color picker accepts RGB values (0-255), alpha as a percentage, and
+hexadecimal RGB or RGBA. Copy and Paste share colors between Ashoholic pickers
+for the current session; Class uses the current character's class color.
 
 **Tabs & Views** also controls login opening, combat hiding, position locking
 and Escape behavior. **Alerts** supports chat, center-screen or silent tab
@@ -145,14 +178,15 @@ assigned to this character or this account. Changes save automatically.
 Export/import `ASHT1:` theme strings to share appearance; account-data sync
 intentionally does not copy profiles or other UI preferences.
 
-The minimap icon opens the roster; right-drag it to move it. **Swap** calls the
-separate FastSwap addon only for another character on the current account and
-realm. FastSwap's own character-selection hook lives in `ebonhold_glue.lua` in
-the game folder. **Ebonhold launcher updates replace that file with a stock
+The minimap icon opens the roster; right-drag it to move it. **Swap** is shown
+only for characters on the current account and calls the separate FastSwap addon
+only for another character on the current realm. **Settings > Tabs & Views**
+can hide the Swap buttons without disabling FastSwap. FastSwap's own
+character-selection hook lives in `ebonhold_glue.lua` in the game folder.
+**Ebonhold launcher updates replace that file with a stock
 copy, which silently removes the hook**: Swap then logs out but does not pick
-the character. To restore it, close WoW and run `.\Sync-FastSwapGlue.ps1 -Force`
-from the installed `Interface\AddOns\FastSwap` folder (the game folder is found
-automatically; `-GameRoot` is optional). `-InstallTask` points the Ebonhold
+the character. Follow [Setting up Swap](#setting-up-swap) to restore it.
+`-InstallTask` points the Ebonhold
 shortcuts at a watcher that re-syncs automatically whenever `ebonhold.dll` or
 `ebonhold_glue.lua` changes. The hook waits for the requested name while the
 character list finishes loading.
@@ -171,13 +205,24 @@ Then click
 confirmation or errors; keep both characters online until both directions have
 finished.
 
+After the first exchange, **Settings > Sync > Review known characters** lists
+characters from other saved account snapshots, including offline imports. On
+each account, explicitly trust the characters you recognize; use Remove there
+to revoke trust. The list is not proof of ownership and does not automatically
+trust new names. To discover a new character, log into it first, then sync again
+using an already trusted character. Both accounts must still trust each other's
+currently online characters.
+
 Equivalent commands are `/ash sync trust Character`, `/ash sync remove Character`,
 `/ash sync list`, `/ash sync Character` and `/ash sync all`. Trust is local and
 must be configured on both accounts. The game-provided whisper sender is the
 trust boundary; this is not cryptographic authentication. Only the current
-account's snapshots are shared, not settings, saved copies of other accounts,
-or account aliases. Imported accounts receive a neutral alias that can be
-renamed locally. Transfers are chunked and throttled and use a compact text
+account's snapshots are shared, not settings or saved copies of other accounts.
+Explicitly chosen account aliases (including for other known accounts) also
+travel with sync, so they can spread between installations. Older local aliases
+must be renamed again to share them; automatically detected login names are
+never sent. Restoring a default sends a reset, not the local default name.
+Transfers are chunked and throttled and use a compact text
 format (sync protocol 2; both installations need this version). Large
 accounts with many Call Board activities can still take a few minutes. An
 account snapshot over 256 KiB is rejected rather than partially imported. If

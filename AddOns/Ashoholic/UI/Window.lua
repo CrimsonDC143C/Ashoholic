@@ -6,7 +6,7 @@ local UI, Data = addon.UI, addon.Data
 local state = UI.state
 local GOLD, MUTED, TEAL, STYLE = UI.GOLD, UI.MUTED, UI.TEAL, UI.STYLE
 local WIDTH = UI.WINDOW_WIDTH
-local frame, accountMenu, accountButton
+local frame, accountMenu, accountButton, maximizeButton
 local pages, tabs, cards, checks = {}, {}, {}, {}
 
 local DEFINITIONS = {
@@ -23,7 +23,13 @@ function UI.BaseScale()
 end
 
 function UI.ApplyScale()
-    if frame then frame:SetScale(UI.BaseScale() * state.scale) end
+    if maximizeButton then maximizeButton.ApplyScale()
+    elseif frame then frame:SetScale(UI.BaseScale() * state.scale) end
+end
+
+-- Nexus docking needs a free, normal-sized window before it attaches.
+function UI.RestoreRosterWindow()
+    if maximizeButton then maximizeButton.Restore() end
 end
 
 function UI.PaintWindow()
@@ -38,12 +44,17 @@ function UI.HideAccountMenu()
     if accountMenu then accountMenu:Hide() end
 end
 
--- Each card sums visible accounts once. Missing observations are never zero;
--- a sum containing only known values is explicitly labelled as partial.
-local function CurrencyTotals(field)
+-- Cards use the current account; tooltips can also sum visible or all accounts.
+-- Missing observations are never zero, and partial totals are marked.
+local function IncludeAccount(account, scope)
+    return scope == "all" or (scope == "current" and account.isCurrent)
+        or (scope == "visible" and account.visible)
+end
+
+local function CurrencyTotals(field, scope)
     local spendable, banked, known, missing = 0, 0, 0, 0
     for _, account in ipairs(UI.model.accounts) do
-        if account.visible then
+        if IncludeAccount(account, scope) then
             local balances = account.source.currencies
             local available = balances and balances[field .. "Spendable"]
             local committed = balances and balances[field .. "Banked"]
@@ -58,10 +69,10 @@ local function CurrencyTotals(field)
     return spendable, banked, known, missing
 end
 
-local function GoldTotals()
+local function GoldTotals(scope)
     local pockets, warband, pocketsKnown, banksKnown, missing = 0, 0, 0, 0, 0
     for _, account in ipairs(UI.model.accounts) do
-        if account.visible then
+        if IncludeAccount(account, scope) then
             for _, character in ipairs(account.characters) do
                 if character.source.gold ~= nil then
                     pockets, pocketsKnown = pockets + character.source.gold, pocketsKnown + 1
@@ -80,13 +91,19 @@ local function GoldTotals()
     return pockets, warband, pocketsKnown, banksKnown, missing
 end
 
+local function FormatTotal(amount, known, missing, format)
+    if known == 0 then return "Unknown" end
+    return format(amount) .. (missing > 0 and " *" or "")
+end
+
 local function CardTip(card)
     local definition = card.definition
     UI.TipTitle(definition.title)
     if definition.field then
-        local spendable, banked, known, missing = CurrencyTotals(definition.field)
-        UI.TipLine("Spendable total", known > 0 and UI.FormatNumber(spendable) or "Unknown")
-        UI.TipLine("Banked total", known > 0 and UI.FormatNumber(banked) or "Unknown")
+        local allSpendable, allBanked, allKnown, allMissing = CurrencyTotals(definition.field, "all")
+        UI.TipLine("All accounts / Spendable", FormatTotal(allSpendable, allKnown, allMissing, UI.FormatNumber))
+        UI.TipLine("All accounts / Banked", FormatTotal(allBanked, allKnown, allMissing, UI.FormatNumber))
+        local _, _, _, missing = CurrencyTotals(definition.field, "visible")
         for _, account in ipairs(UI.model.accounts) do
             if account.visible then
                 local balances = account.source.currencies
@@ -102,7 +119,10 @@ local function CardTip(card)
         if missing > 0 then UI.TipLine("Partial total: some account balances are unknown.", nil, MUTED) end
         UI.TipLine("Run earnings are separate from shared account balances.", nil, MUTED)
     else
-        local pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals()
+        local allPockets, allWarband, allPocketsKnown, allBanksKnown, allMissing = GoldTotals("all")
+        UI.TipLine("All accounts / Total", FormatTotal(allPockets + allWarband,
+            allPocketsKnown + allBanksKnown, allMissing, UI.FormatCopper))
+        local pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals("visible")
         UI.TipLine("Character pockets", pocketsKnown > 0 and UI.FormatCopper(pockets) or "Unknown")
         UI.TipLine("Warband banks", banksKnown > 0 and UI.FormatCopper(warband) or "Unknown")
         for _, account in ipairs(UI.model.accounts) do
@@ -114,7 +134,8 @@ local function CardTip(card)
         end
         if missing > 0 then UI.TipLine("Partial total: some character or bank balances are unknown.", nil, MUTED) end
     end
-    UI.TipLine("Only visible accounts are included.", nil, MUTED)
+    UI.TipLine("Cards show the current account; breakdowns use visible accounts.", nil, MUTED)
+    UI.TipLine("All-account totals include hidden accounts; * means partial.", nil, MUTED)
 end
 
 local function RefreshCards()
@@ -123,19 +144,14 @@ local function RefreshCards()
         local amount, known, missing
         if definition.field then
             local banked
-            amount, banked, known, missing = CurrencyTotals(definition.field)
+            amount, banked, known, missing = CurrencyTotals(definition.field, "current")
         else
             local pockets, warband, pocketsKnown, banksKnown
-            pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals()
+            pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals("current")
             known = pocketsKnown + banksKnown
             amount = pockets + warband
         end
-        local text = "Unknown"
-        if known > 0 then
-            text = definition.field and UI.FormatNumber(amount) or UI.FormatGold(amount)
-            if missing > 0 then text = text .. " *" end
-        end
-        card.value:SetText(text)
+        card.value:SetText(FormatTotal(amount, known, missing, definition.field and UI.FormatNumber or UI.FormatGold))
         local size = state.iconStyle == "large" and 22 or 16
         card.title:SetText(state.iconStyle == "text" and definition.title
             or string.format("|TInterface\\Icons\\%s:%d|t %s", definition.icon, size, definition.title))
@@ -218,7 +234,11 @@ function UI.Refresh()
         local tab = tabs[name]
         local shown, active = not state.hiddenTabs[name], state.tab == name
         local badge = UI.badges[name] or 0
-        tab.text:SetText(tab.title .. (badge > 0 and " (" .. badge .. ")" or ""))
+        local title = tab.title
+        if name ~= "Raids" and badge > 0 then
+            title = title .. " (" .. badge .. ")"
+        end
+        tab.text:SetText(title)
         UI.SetVisible(tab, shown)
         if shown then
             tab:ClearAllPoints()
@@ -257,16 +277,17 @@ local function BuildWindow()
     frame:SetBackdrop(UI.Backdrop(1))
     local title = CreateFrame("Frame", nil, frame)
     title:SetPoint("TOPLEFT")
-    title:SetSize(WIDTH - 280, 58)
+    title:SetSize(WIDTH - 320, 58)
     title:EnableMouse(true)
     title:RegisterForDrag("LeftButton")
     title:SetScript("OnDragStart", function()
-        if not state.window.lockWindow then
+        if not state.window.lockWindow and not maximizeButton.IsMaximized() then
             if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach() end
             frame:StartMoving()
         end
     end)
     title:SetScript("OnDragStop", function()
+        if maximizeButton.IsMaximized() then return end
         frame:StopMovingOrSizing()
         local point, _, _, x, y = frame:GetPoint()
         if point then Data.SaveRosterPosition(point, x, y) end
@@ -276,17 +297,20 @@ local function BuildWindow()
     frame.logo:SetSize(30, 30)
     UI.Label(title, "ASHOHOLIC", 62, 15, 230, 24, GOLD)
     UI.Label(title, "A new chapter for your roster", 282, 24, 400, 12, MUTED)
-    UI.Button(frame, "Refresh", WIDTH - 265, 14, 85, 28, function()
+    UI.Button(frame, "Refresh", WIDTH - 303, 14, 85, 28, function()
         UI.ReadModel(true)
         UI.UpdateAlerts()
         UI.Refresh()
     end)
-    UI.Button(frame, "Settings", WIDTH - 172, 14, 115, 28, function() UI.ShowSettings() end)
+    UI.Button(frame, "Settings", WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
+    maximizeButton = UI.MaximizeButton(frame, WIDTH - 80, 14, 28,
+        function() return UI.BaseScale() * state.scale end,
+        function() if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach(true) end end)
     UI.Button(frame, "X", WIDTH - 44, 14, 28, 28, function() frame:Hide() end)
     accountButton = UI.Button(frame, "", WIDTH - 256, UI.TAB_TOP, 232, 30, function()
         UI.SetVisible(accountMenu, not accountMenu:IsShown())
     end)
-    UI.Tip(accountButton, "Accounts to display", "Choose which accounts appear in the roster, tabs and totals.")
+    UI.Tip(accountButton, "Accounts to display", "Choose which accounts appear in the roster, tabs and tooltip breakdowns.")
     accountMenu = UI.Surface(frame, WIDTH - 320, UI.TAB_TOP + 34, 296, 98)
     accountMenu:SetFrameStrata("FULLSCREEN_DIALOG")
     accountMenu:EnableMouse(true)
@@ -332,7 +356,7 @@ function UI.ShowWindow()
     if not frame:IsShown() then
         UI.ApplyScale()
         local position = Data.GetRosterPosition()
-        if position then
+        if position and not maximizeButton.IsMaximized() then
             frame:ClearAllPoints()
             frame:SetPoint(position.point, UIParent, position.point, position.x, position.y)
         end

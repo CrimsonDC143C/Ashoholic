@@ -30,6 +30,8 @@ function methods:SetHeight(value) self.height = value end
 function methods:SetSize(width, height) self.width, self.height = width, height end
 function methods:GetWidth() return self.width end
 function methods:GetHeight() return self.height end
+function methods:GetLeft() return 0 end
+function methods:GetBottom() return 0 end
 function methods:SetScale(value) self.scale = value end
 function methods:GetScale() return self.scale end
 function methods:GetEffectiveScale() return self.scale end
@@ -53,9 +55,11 @@ function methods:GetHighlightTexture() return self.highlight end
 function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) end
 function methods:GetThumbTexture() return self.thumb end
 function methods:SetFont(path, size) self.font = { path, size } end
+function methods:SetVertexColor(...) self.vertexColor = { ... } end
 function methods:SetText(text) self.textValue = text end
 function methods:GetText() return self.textValue or "" end
 function methods:GetStringWidth() return #tostring(self.textValue or "") * self.font[2] * 0.6 end
+function methods:GetStringHeight() return self.font[2] end
 function methods:SetMinMaxValues(low, high) self.low, self.high = low, high end
 function methods:SetValue(value)
     value = math.max(self.low or value, math.min(self.high or value, value))
@@ -67,7 +71,7 @@ function methods:GetValue() return self.value end
 function methods:GetMinMaxValues() return self.low, self.high end
 function methods:SetScrollChild(child) self.child = child end
 function methods:GetVerticalScroll() return self.vertical or 0 end
-function methods:GetVerticalScrollRange() return 0 end
+function methods:GetVerticalScrollRange() return self.verticalRange or 0 end
 function methods:SetVerticalScroll(value) self.vertical = value end
 function methods:SetHorizontalScroll(value) self.horizontal = value end
 function methods:SetChecked(value) self.checked = value end
@@ -80,13 +84,15 @@ function methods:NumLines() return #(self.lines or {}) end
 function methods:SetFocus() self.focused = true end
 function methods:ClearFocus() self.focused = false end
 function methods:HasFocus() return self.focused end
+function methods:SetMultiLine(value) self.multiline = value end
+function methods:HighlightText() self.highlighted = true end
 for _, name in ipairs({
     "SetAllPoints", "SetTexture", "SetTexCoord", "SetBackdrop", "SetBackdropColor",
-    "SetBackdropBorderColor", "SetVertexColor", "SetTextColor", "SetJustifyH", "SetJustifyV",
+    "SetBackdropBorderColor", "SetTextColor", "SetJustifyH", "SetJustifyV",
     "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetFrameLevel", "SetClampedToScreen",
     "EnableMouse", "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
     "SetOrientation", "SetValueStep", "StartMoving", "StopMovingOrSizing", "SetToplevel",
-    "Raise", "SetMultiLine", "SetAutoFocus", "SetMaxLetters", "HighlightText",
+    "Raise", "SetAutoFocus", "SetMaxLetters",
     "UpdateScrollChildRect", "SetHitRectInsets", "SetAlpha",
 }) do methods[name] = Noop end
 
@@ -98,7 +104,8 @@ end
 function env.wipe(value) for key in pairs(value) do value[key] = nil end end
 function env.time() return 100000 end
 function env.GetTime() return 100 end
-function env.GetCursorPosition() return 0, 0 end
+local cursorX = 0
+function env.GetCursorPosition() return cursorX, 0 end
 function env.IsShiftKeyDown() return false end
 function env.geterrorhandler() return function(problem) error(problem) end end
 env.tinsert, env.UISpecialFrames = table.insert, {}
@@ -108,6 +115,17 @@ env.GameTooltip = NewObject("Tooltip")
 env.ChatFontNormal = {}
 env.DEFAULT_CHAT_FRAME = { AddMessage = Noop }
 env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
+local sharedFonts = {}
+for index = 1, 12 do
+    sharedFonts[string.format("Shared %02d", index)] = string.format("Fonts\\shared%02d.ttf", index)
+end
+env.LibStub = function(name, silent)
+    if name == "LibSharedMedia-3.0" then
+        if arg[1] == "--fonts-no-media" then return nil end
+        return { HashTable = function(_, kind) return kind == "font" and sharedFonts or nil end }
+    end
+    if not silent then error("Unknown library: " .. name) end
+end
 
 local roster = {
     { id = "one", name = "Account one", isCurrent = true,
@@ -115,7 +133,7 @@ local roster = {
         warband = { gold = 50000, updatedAt = 90000 },
         prestige = { count = 2, gateProgress = 1000, pendingShards = 50, pendingEssence = 1, updatedAt = 90000 },
         torment = { highestUnlocked = 2, unlockedTiers = { [1] = true, [2] = true }, accessUpdatedAt = 90000 },
-        characters = { { name = "Hero", realm = "Realm", class = "MAGE", level = 80,
+        characters = { { name = "Hero", realm = "Realm", location = "Stormwind City", class = "MAGE", level = 80,
             gold = 100000, lastSeen = 90000, isPlayer = true,
             torment = { currentTier = 2, highestUnlocked = 2, updatedAt = 90000, accessUpdatedAt = 90000 },
             raids = { lockedUntil = { [123] = 110000 }, updatedAt = 90000 },
@@ -152,12 +170,13 @@ function Data.SaveUIProfiles(value) profiles = value end
 function Data.GetRosterPosition() return nil end
 function Data.SaveRosterPosition() end
 local raidBoss = { key = "raid:123", id = 123, name = "Test raid boss" }
+local otherRaidBoss = { key = "raid:124", id = 124, name = "Unwatched raid boss" }
 local dungeonBoss = { key = "dungeon:test", name = "Test dungeon boss" }
-local raidInstance = { key = "Raids:map:1", name = "Test raid", kind = "Raids", bosses = { raidBoss } }
+local raidInstance = { key = "Raids:map:1", name = "Test raid", kind = "Raids", bosses = { raidBoss, otherRaidBoss } }
 local dungeonInstance = { key = "Dungeons:test", name = "Test dungeon", kind = "Dungeons", bosses = { dungeonBoss } }
 local catalog = {
-    { key = "Raids", name = "Raids", bosses = { raidBoss },
-        children = { { key = "Raids:exp:3", name = "Wrath", bosses = { raidBoss }, children = { raidInstance } } } },
+    { key = "Raids", name = "Raids", bosses = { raidBoss, otherRaidBoss },
+        children = { { key = "Raids:exp:3", name = "Wrath", bosses = { raidBoss, otherRaidBoss }, children = { raidInstance } } } },
     { key = "Dungeons", name = "Dungeons", bosses = { dungeonBoss },
         children = { { key = "Dungeons:exp:3", name = "Wrath", bosses = { dungeonBoss }, children = { dungeonInstance } } } },
 }
@@ -173,6 +192,7 @@ function Data.SetAccountName(id, name)
     for _, account in ipairs(roster) do if account.id == id then account.name = name end end
     if listener then listener() end
 end
+Data.RestoreAccountName = Data.SetAccountName
 local addon = {
     Data = Data,
     Collectors = { Currencies = { RequestBalancesIfNeeded = Noop } },
@@ -192,13 +212,256 @@ for _, name in ipairs({ "Widgets", "Theme", "Model", "Alerts", "Roster", "Progre
     Load(name)
 end
 local UI = addon.UI
+if arg[1] == "--swap-visibility" then
+    local alt = UI.Clone(roster[1].characters[1])
+    alt.name, alt.isPlayer = "Second", false
+    roster[1].characters[#roster[1].characters + 1] = alt
+end
+local rosterScrollCheck = arg[1] == "--roster-scroll" or arg[1] == "--roster-scroll-late"
+if rosterScrollCheck then
+    local characters = roster[1].characters
+    local player = characters[1]
+    for index = 1, 12 do
+        local character = UI.Clone(player)
+        character.name, character.isPlayer = "Alt" .. index, false
+        characters[#characters + 1] = character
+    end
+    if arg[1] == "--roster-scroll-late" then
+        table.remove(characters, 1)
+        characters[#characters + 1] = player
+    end
+end
 UI.ShowWindow()
 assert(UI.frame:IsShown())
+assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
+assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
+assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--swap-visibility" then
+    local altRow
+    for _, object in ipairs(objects) do
+        if object.character and object.character.name == "Second" and object.swap then altRow = object; break end
+    end
+    assert(altRow and altRow.swap:IsShown())
+    altRow.scripts.OnClick(altRow)
+    local detailSwap
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Swap"
+            and object ~= altRow.swap and object:IsVisible() then
+            detailSwap = object
+            break
+        end
+    end
+    assert(detailSwap)
+    UI.ShowSettings("Tabs & Views")
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "[x] Show Swap buttons" then toggle = object; break end
+    end
+    assert(toggle)
+    toggle.scripts.OnClick(toggle)
+    assert(not UI.state.showSwap and not altRow.swap:IsShown() and not detailSwap:IsShown())
+    UI.state.showSwap = true
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(not UI.state.showSwap and not altRow.swap:IsShown() and not detailSwap:IsShown())
+    toggle.scripts.OnClick(toggle)
+    assert(UI.state.showSwap and altRow.swap:IsShown() and detailSwap:IsShown())
+    print("Swap visibility and persistence checks passed.")
+    return
+end
+if rosterScrollCheck then
+    local scroll = assert(env.AshoholicLiveRosterScroll)
+    if arg[1] == "--roster-scroll" then
+        assert(scroll:GetVerticalScroll() == 0, "A visible player must not scroll the account header away")
+    else
+        local playerRow
+        for _, object in ipairs(objects) do
+            if object.character and object.character.isPlayer and object.cells then playerRow = object; break end
+        end
+        assert(playerRow and scroll:GetVerticalScroll() > 0)
+        local top = -playerRow.points[3]
+        assert(top >= scroll:GetVerticalScroll())
+        assert(top + playerRow:GetHeight() <= scroll:GetVerticalScroll() + scroll:GetHeight())
+    end
+    scroll:SetVerticalScroll(10)
+    UI.Refresh()
+    assert(scroll:GetVerticalScroll() == 10, "Later refreshes must preserve manual scrolling")
+    print("Roster initial scrolling checks passed.")
+    return
+end
 for _, name in ipairs(UI.TAB_NAMES) do
     UI.state.tab = name
     UI.Refresh()
 end
 for _, section in ipairs(UI.SECTIONS) do UI.ShowSettings(section.name) end
+if arg[1] == "--dialog" then
+    local cancelled, accepted = 0, nil
+    local code = "ASHT1:" .. string.rep("a1", 10000)
+    UI.Dialog("Export theme", "Copy this string.", {
+        box = code, onCancel = function() cancelled = cancelled + 1 end,
+    })
+    local dialog = assert(env.AshoholicLiveDialog)
+    assert(dialog.boxScroll.child == dialog.box and dialog.box.multiline)
+    assert(dialog.boxScroll:GetHeight() == 62 and dialog.box:GetText() == code)
+    assert(dialog.box.focused and dialog.box.highlighted)
+    dialog.boxScroll.verticalRange = 400
+    dialog.box.scripts.OnCursorChanged(dialog.box, 0, -180, 1, 12)
+    assert(dialog.boxScroll:GetVerticalScroll() == 130)
+    dialog.box.scripts.OnEscapePressed(dialog.box)
+    assert(not dialog:IsShown() and not dialog.box.focused and cancelled == 1)
+    UI.Dialog("Import theme", "Paste a string.", {
+        box = "", primary = "Import", onAccept = function(value) accepted = value end,
+    })
+    dialog.box:SetText(code)
+    dialog.primary.scripts.OnClick(dialog.primary)
+    assert(accepted == code and not dialog:IsShown() and cancelled == 1)
+    print("Dialog scrolling and Escape checks passed.")
+    return
+end
+if arg[1] == "--windows-cards" then
+    local function Button(parent, text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.parent == parent and object.text
+                and object.text:GetText() == text and object:IsVisible() then return object end
+        end
+        error("Button not found: " .. text)
+    end
+    local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
+    local function MaximizeButton(parent)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.parent == parent and object.IsMaximized then return object end
+        end
+        error("Maximize button not found")
+    end
+    local roster = UI.frame
+    roster:ClearAllPoints()
+    roster:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 12, -34)
+    local maximize = MaximizeButton(roster)
+    assert(not maximize.windowIconParts[5]:IsShown() and not maximize.windowIconParts[6]:IsShown())
+    maximize.scripts.OnClick(maximize)
+    assert(maximize.windowIconParts[5]:IsShown() and maximize.windowIconParts[6]:IsShown())
+    Near(roster:GetScale(), math.min(1888 / 1320, 1048 / 720))
+    assert(select(1, roster:GetPoint()) == "CENTER")
+    UI.ApplyScale()
+    Near(roster:GetScale(), math.min(1888 / 1320, 1048 / 720))
+    UI.RestoreRosterWindow()
+    assert(not maximize.windowIconParts[5]:IsShown() and not maximize.windowIconParts[6]:IsShown())
+    Near(roster:GetScale(), UI.BaseScale() * UI.state.scale)
+    local point, _, _, x, y = roster:GetPoint()
+    assert(point == "TOPLEFT" and x == 12 and y == -34)
+    maximize.scripts.OnClick(maximize)
+    roster:Hide()
+    UI.ShowWindow()
+    assert(maximize.IsMaximized() and select(1, roster:GetPoint()) == "CENTER")
+    maximize.scripts.OnClick(maximize)
+
+    UI.ShowSettings("Themes")
+    local settings = UI.settingsFrame
+    settings:ClearAllPoints()
+    settings:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 22, -44)
+    local settingsMax = MaximizeButton(settings)
+    settingsMax.scripts.OnClick(settingsMax)
+    assert(settingsMax.windowIconParts[5]:IsShown() and settingsMax.windowIconParts[6]:IsShown())
+    Near(settings:GetScale(), math.min(1888 / 900, 1048 / 600))
+    UI.ShowSettings("Themes")
+    Near(settings:GetScale(), math.min(1888 / 900, 1048 / 600))
+    settingsMax.scripts.OnClick(settingsMax)
+    assert(not settingsMax.windowIconParts[5]:IsShown() and not settingsMax.windowIconParts[6]:IsShown())
+    point, _, _, x, y = settings:GetPoint()
+    assert(point == "TOPLEFT" and x == 22 and y == -44)
+
+    local appearance = UI.CaptureTheme()
+    appearance.colors[1] = { 0.1, 0.2, 0.3, 1 }
+    appearance.colors[6] = { 0.7, 0.8, 0.9, 1 }
+    UI.customThemes[1] = { id = 1, name = "First", appearance = appearance }
+    UI.customThemes[2] = { id = 2, name = "Second", appearance = UI.Clone(appearance) }
+    UI.customThemes[3] = { id = 3, name = "Third", appearance = UI.Clone(appearance) }
+    UI.Settings.ShowSection("Themes")
+    local function Card(id)
+        for _, object in ipairs(objects) do
+            if object.theme and object.theme.id == id and object:IsVisible() then return object end
+        end
+        error("Custom card not found: " .. id)
+    end
+    local first, second, third = Card(1), Card(2), Card(3)
+    assert(first.points[2] == 0 and second.points[2] == 320)
+    assert(third.points[3] < first.points[3])
+    assert(first.swatches[1].vertexColor[1] == 0.1 and first.swatches[4].vertexColor[1] == 0.7)
+    Button(second, "Star").scripts.OnClick()
+    assert(Card(2).theme.starred and Card(2).points[2] == 0)
+    Card(1).scripts.OnClick()
+    assert(UI.state.customTheme == 1)
+    assert(Button(Card(1), "Edit") and Button(Card(1), "Rename") and Button(Card(1), "Delete"))
+    UI.ShowSettings("Customize Theme")
+    for _, object in ipairs(objects) do
+        assert(not (object.kind == "Button" and object.text and object.text:GetText() == "Hex"))
+    end
+    print("Window and custom preset checks passed.")
+    return
+end
+if arg[1] == "--fonts-no-media" then
+    UI.ShowSettings("Customize Theme")
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Friz Quadrata"
+            and object:IsVisible() then
+            object.scripts.OnClick(object)
+            for _, row in ipairs(objects) do
+                if row.kind == "Button" and row.text and row.text:GetText() == "Morpheus"
+                    and row:IsVisible() then
+                    assert(row.text.font[1] == "Fonts\\MORPHEUS.TTF")
+                    print("Font dropdown fallback checks passed.")
+                    return
+                end
+            end
+        end
+    end
+    error("Built-in font choices were not shown.")
+end
+if arg[1] == "--fonts" then
+    UI.ShowSettings("Customize Theme")
+    local function FindFontButton(text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.text and object.text:GetText() == text
+                and object:IsVisible() then return object end
+        end
+    end
+    local globalFont = assert(FindFontButton("Friz Quadrata"))
+    globalFont.scripts.OnClick(globalFont)
+    local firstShared = assert(FindFontButton("Shared 01"))
+    assert(firstShared.text.font[1] == sharedFonts["Shared 01"])
+    firstShared.parent.scripts.OnMouseWheel(firstShared.parent, -100)
+    local lastShared = assert(FindFontButton("Shared 12"))
+    assert(lastShared.text.font[1] == sharedFonts["Shared 12"])
+    local menu = firstShared.parent
+    menu.slider:SetValue(menu.maximum)
+    assert(FindFontButton("Shared 01"))
+    menu.slider:SetValue(0)
+    lastShared = assert(FindFontButton("Shared 12"))
+    lastShared.scripts.OnClick(lastShared)
+    assert(UI.state.font == sharedFonts["Shared 12"])
+    assert(globalFont.text:GetText() == "Shared 12" and globalFont.text.font[1] == sharedFonts["Shared 12"])
+    local inheritFont = assert(FindFontButton("Global font"))
+    assert(inheritFont.text.font[1] == sharedFonts["Shared 12"])
+    inheritFont.scripts.OnClick(inheritFont)
+    local override = assert(FindFontButton("Shared 01"))
+    override.scripts.OnClick(override)
+    assert(UI.state.fontRoles.title.font == sharedFonts["Shared 01"])
+    assert(inheritFont.text.font[1] == sharedFonts["Shared 01"])
+    inheritFont.scripts.OnClick(inheritFont)
+    override.parent.scripts.OnMouseWheel(override.parent, 100)
+    local inheritChoice
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Global font"
+            and object:IsVisible() and object.parent ~= inheritFont.parent then
+            inheritChoice = object
+        end
+    end
+    assert(inheritChoice)
+    inheritChoice.scripts.OnClick(inheritChoice)
+    assert(not UI.state.fontRoles.title and inheritFont.text.font[1] == sharedFonts["Shared 12"])
+    print("Font dropdown checks passed.")
+    return
+end
 local function VisibleText(fragment)
     for _, object in ipairs(objects) do
         if object.kind == "FontString" and object:IsVisible()
@@ -218,6 +481,98 @@ assert(VisibleText("Looted"), "An active raid loot lock must show Looted")
 assert(VisibleText("Tracked"), "Dungeon entries must show Tracked, not a loot claim")
 assert(UI.RaidStatus(roster[1].characters[1], 123, 110000) == "Available")
 assert(UI.RaidStatus(roster[2].characters[1], 123, 100000) == "Unknown")
+local function MatrixRow(instance, boss)
+    for _, object in ipairs(objects) do
+        if object.instance == instance and object.boss == boss and object:IsVisible() then
+            return object
+        end
+    end
+end
+local raidRow = assert(MatrixRow(raidInstance, nil))
+assert(raidRow.cells[1]:GetText() == "1/2" and raidRow.cells[2]:GetText() == "Unknown")
+cursorX = 211
+env.GameTooltip:SetOwner(raidRow)
+raidRow.tipProvider(raidRow)
+assert(table.concat(env.GameTooltip.lines, "\n"):find("Unwatched raid boss: Available", 1, true))
+env.GameTooltip:SetOwner(nil)
+cursorX = 0
+raidRow.scripts.OnClick(raidRow)
+assert(UI.raidView.collapsed[raidInstance.key] and not MatrixRow(raidInstance, raidBoss))
+assert(MatrixRow(dungeonInstance, dungeonBoss), "Collapsing a raid must not collapse a dungeon")
+assert(MatrixRow(raidInstance, nil).cells[1]:GetText() == "1/2")
+MatrixRow(raidInstance, nil).scripts.OnClick(MatrixRow(raidInstance, nil))
+assert(MatrixRow(raidInstance, raidBoss))
+local collapseAll
+for _, object in ipairs(objects) do
+    if object.text and object.text.GetText and object.text:GetText() == "Collapse all" then
+        collapseAll = object
+        break
+    end
+end
+assert(collapseAll)
+collapseAll.scripts.OnClick(collapseAll)
+assert(not MatrixRow(raidInstance, raidBoss) and not MatrixRow(dungeonInstance, dungeonBoss))
+assert(watchlist[raidBoss.key] and watchlist[dungeonBoss.key])
+assert(MatrixRow(raidInstance, nil) and MatrixRow(dungeonInstance, nil))
+MatrixRow(dungeonInstance, nil).scripts.OnClick(MatrixRow(dungeonInstance, nil))
+assert(MatrixRow(dungeonInstance, dungeonBoss) and not MatrixRow(raidInstance, raidBoss))
+UI.raidView.collapsed.Dungeons = true
+UI.Refresh()
+local expandAll
+for _, object in ipairs(objects) do
+    if object.text and object.text.GetText and object.text:GetText() == "Expand all" then
+        expandAll = object
+        break
+    end
+end
+assert(expandAll)
+expandAll.scripts.OnClick(expandAll)
+assert(MatrixRow(raidInstance, raidBoss) and MatrixRow(dungeonInstance, dungeonBoss))
+assert(watchlist[raidBoss.key] and watchlist[dungeonBoss.key])
+
+-- Sorting spans expansion groups, handles ties and missing item levels, and
+-- changes only the matrix rather than the tracking selection.
+raidInstance.ilvl, raidInstance.release = 252, 4
+local function AddWatchedInstance(category, group, key, name, ilvl)
+    local boss = { key = key .. ":boss", name = name .. " boss" }
+    if category.key == "Raids" then boss.id = 200 + #category.bosses end
+    local instance = { key = key, name = name, kind = category.key, ilvl = ilvl, bosses = { boss } }
+    group.children[#group.children + 1] = instance
+    group.bosses[#group.bosses + 1] = boss
+    category.bosses[#category.bosses + 1] = boss
+    watchlist[boss.key] = true
+    return instance
+end
+local raids, dungeons = catalog[1], catalog[2]
+local otherGroup = { key = "Raids:exp:2", name = "Other", bosses = {}, children = {} }
+raids.children[#raids.children + 1] = otherGroup
+local alpha = AddWatchedInstance(raids, otherGroup, "Raids:map:2", "Alpha raid", 200)
+local beta = AddWatchedInstance(raids, otherGroup, "Raids:map:3", "Beta raid", 252)
+local unknown = AddWatchedInstance(raids, otherGroup, "Raids:map:4", "Unknown raid")
+local earlyDungeon = AddWatchedInstance(dungeons, dungeons.children[1], "Dungeons:early", "Alpha dungeon")
+UI.Refresh()
+local function Before(first, second)
+    return MatrixRow(first, nil).points[3] > MatrixRow(second, nil).points[3]
+end
+assert(Before(alpha, beta) and Before(beta, raidInstance) and Before(raidInstance, unknown))
+assert(Before(earlyDungeon, dungeonInstance))
+assert(MatrixRow(raidInstance, nil).metadata:GetText() == "ilvl 252")
+local sortButton
+for _, object in ipairs(objects) do
+    if object.text and object.text.GetText and object.text:GetText() == "Sort: Name" then
+        sortButton = object
+        break
+    end
+end
+assert(sortButton)
+sortButton.scripts.OnClick(sortButton)
+assert(Before(beta, raidInstance) and Before(raidInstance, alpha) and Before(alpha, unknown))
+assert(Before(earlyDungeon, dungeonInstance))
+sortButton.scripts.OnClick(sortButton)
+assert(Before(alpha, beta) and Before(beta, raidInstance) and Before(raidInstance, unknown))
+sortButton.scripts.OnClick(sortButton)
+assert(sortButton.text:GetText() == "Sort: Name" and Before(alpha, beta))
+assert(watchlist[raidBoss.key] and watchlist[dungeonBoss.key])
 local function Card(title)
     for _, object in ipairs(objects) do
         if object.definition and object.definition.title == title then return object end
@@ -271,6 +626,22 @@ UI.loaded = false
 UI.LoadSettings()
 assert(UI.state.profile == "Alternate" and UI.state.profileScope == "character" and not UI.state.detail)
 assert(profiles.characters.guid == "Alternate")
+
+-- Existing built-in preset selections follow the rename, including profiles
+-- and the preset used by Revert. A custom preset with that name stays intact.
+profiles.saved.Alternate.theme = "Blood Moon"
+dashboard.state.lastPreset = "Blood Moon"
+UI.loaded = false
+UI.LoadSettings()
+assert(UI.state.theme == "Blood Crimson" and UI.state.lastPreset == "Blood Crimson")
+local custom = { id = 9999, name = "Blood Moon", appearance = UI.CaptureTheme() }
+table.insert(UI.customThemes, custom)
+profiles.saved.Alternate.theme, profiles.saved.Alternate.customTheme = custom.name, custom.id
+UI.Profiles.Use("Alternate")
+assert(UI.state.theme == "Blood Moon" and UI.state.customTheme == custom.id)
+table.remove(UI.customThemes)
+profiles.saved.Alternate.theme, profiles.saved.Alternate.customTheme = "Blood Crimson", nil
+UI.Profiles.Use("Alternate")
 
 UI.ShowSettings("Themes")
 local count = #objects

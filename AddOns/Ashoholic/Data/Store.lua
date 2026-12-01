@@ -932,6 +932,64 @@ local function CopySyncAccount(account)
     return copy
 end
 
+-- Aliases are a separate, bounded set so a rename of any known account can
+-- travel without exporting that account's character data or its login name.
+local function CopySharedAccountNames(source)
+    if source == nil then return {} end
+    RequireTable(source, "shared account names")
+    local copy, count = {}, 0
+    for accountId, record in pairs(source) do
+        count = count + 1
+        if count > 500 then error("Ashoholic received too many shared account names.") end
+        RequireName(accountId, "shared account ID")
+        RequireTable(record, "shared account name")
+        RequireName(record.origin, "account name origin")
+        if not IsNonNegativeInteger(record.updatedAt) or record.updatedAt == 0 then
+            error("Ashoholic received an invalid account name time.")
+        end
+        if not IsNonNegativeInteger(record.revision) or record.revision == 0 then
+            error("Ashoholic received an invalid account name revision.")
+        end
+        if record.reset == true then
+            if record.name ~= nil then error("Ashoholic received an invalid account name reset.") end
+        elseif record.reset ~= nil then
+            error("Ashoholic received an invalid account name reset.")
+        else
+            RequireName(record.name, "shared account name")
+            if #record.name > 32 or string.find(record.name, "[%c|]")
+                or record.name ~= string.match(record.name, "^%s*(.-)%s*$") then
+                error("Ashoholic received an invalid shared account name.")
+            end
+        end
+        copy[accountId] = {
+            name = record.name, reset = record.reset,
+            updatedAt = record.updatedAt, revision = record.revision, origin = record.origin,
+        }
+    end
+    return copy
+end
+
+local function NewerAccountName(incoming, existing)
+    if not existing then return true end
+    if incoming.updatedAt ~= existing.updatedAt then
+        return incoming.updatedAt > existing.updatedAt
+    end
+    if incoming.revision ~= existing.revision then
+        return incoming.revision > existing.revision
+    end
+    -- Simultaneous edits by different accounts converge on the same winner.
+    if incoming.origin == existing.origin
+        and (incoming.name ~= existing.name or incoming.reset ~= existing.reset) then
+        error("Ashoholic received conflicting account name revisions.")
+    end
+    return incoming.origin > existing.origin
+end
+
+local function DefaultAccountName(accountId)
+    if accountId == database.myAccountId then return InitialAccountName() end
+    return "Synced account " .. string.sub(accountId, -8)
+end
+
 function Data.GetLocalAccountId()
     if not database then error("Ashoholic account identity requested before initialization.") end
     return database.myAccountId
@@ -947,6 +1005,7 @@ function Data.ExportCurrentAccount()
         schemaVersion = Schema.VERSION,
         accountId = database.myAccountId,
         account = account,
+        accountNames = CopySharedAccountNames(database.sharedAccountNames),
     }
 end
 
@@ -959,36 +1018,62 @@ local function MergeGroup(destination, source, group)
     return false
 end
 
+local function AccountSyncTimes(create)
+    local syncTimes = database.settings.accountSync
+    if syncTimes == nil and create then
+        syncTimes = {}
+        database.settings.accountSync = syncTimes
+    end
+    if syncTimes ~= nil then
+        RequireTable(syncTimes, "account sync times")
+    end
+    return syncTimes
+end
+
+local function AccountSyncTime(accountId)
+    local syncTimes = AccountSyncTimes(false)
+    local timestamp = syncTimes and syncTimes[accountId]
+    if timestamp ~= nil and (not IsNonNegativeInteger(timestamp) or timestamp == 0) then
+        error("Ashoholic has an invalid sync time for account " .. tostring(accountId) .. ".")
+    end
+    return timestamp
+end
+
 function Data.ImportAccount(packet)
     if not database then error("Ashoholic cannot import before Data.Initialize().") end
     RequireTable(packet, "shared account packet")
-    -- Packets from an older installation are upgraded with the same steps as
-    -- saved data. Version 6 packets simply have no warband group and no new
-    -- Call Board fields, which stay unknown; settings are never in a packet.
-    if packet.schemaVersion == 5 or packet.schemaVersion == 6 then
+    -- Packets before version 9 have no shared alias revisions. Never infer
+    -- one from their account name: it may be a login name or local-only alias.
+    if packet.schemaVersion == 5 or packet.schemaVersion == 6
+        or packet.schemaVersion == 7 or packet.schemaVersion == 8 or packet.schemaVersion == 9 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = CopyTree(packet.account) },
         }
         Schema.Migrate(migrated)
-        packet = { schemaVersion = Schema.VERSION, accountId = packet.accountId, account = migrated.accounts.imported }
+        packet = {
+            schemaVersion = Schema.VERSION, accountId = packet.accountId, account = migrated.accounts.imported,
+            accountNames = packet.schemaVersion == 9 and packet.accountNames or nil,
+        }
     end
     if packet.schemaVersion ~= Schema.VERSION then
         error("Ashoholic cannot import a different schema version. Update both addon installations.")
     end
     RequireName(packet.accountId, "account ID")
     local incoming = CopySyncAccount(packet.account)
+    local incomingNames = CopySharedAccountNames(packet.accountNames)
+    local names = CopySharedAccountNames(database.sharedAccountNames)
+    local previousSyncedAt = AccountSyncTime(packet.accountId)
     local account = database.accounts[packet.accountId]
-    local changed = false
+    local changed, isNew = false, account == nil
     if not account then
-        database.accounts[packet.accountId] = incoming
-        NotifyRosterChanged()
-        return true
+        account = incoming
+        changed = true
+    else
+        -- Work on a validated copy, so invalid data cannot leave a partial merge.
+        account = CopySyncAccount(account)
     end
-    -- Work on a validated copy, so neither invalid incoming data nor an
-    -- invalid existing record can leave a partly merged account behind.
-    account = CopySyncAccount(account)
-    for _, group in ipairs(Schema.ACCOUNT_GROUPS) do
+    for _, group in ipairs(not isNew and Schema.ACCOUNT_GROUPS or {}) do
         if group == "torment" and account.torment and incoming.torment then
             for tier in pairs(incoming.torment.unlockedTiers) do
                 if not account.torment.unlockedTiers[tier] then
@@ -1002,7 +1087,7 @@ function Data.ImportAccount(packet)
             end
         elseif MergeGroup(account, incoming, group) then changed = true end
     end
-    for realmName, incomingRealm in pairs(incoming.realms) do
+    for realmName, incomingRealm in pairs(not isNew and incoming.realms or {}) do
         if not account.realms[realmName] then account.realms[realmName] = {} end
         local realm = RequireTable(account.realms[realmName], "existing realm")
         for name, incomingCharacter in pairs(incomingRealm) do
@@ -1034,8 +1119,39 @@ function Data.ImportAccount(packet)
             end
         end
     end
+    local updatedNames = {}
+    for accountId, record in pairs(incomingNames) do
+        if NewerAccountName(record, names[accountId]) then
+            names[accountId] = record
+            updatedNames[accountId] = true
+            changed = true
+        end
+    end
+    -- Check the combined set's limit too, before committing anything.
+    names = CopySharedAccountNames(names)
+    if isNew and names[packet.accountId] then
+        updatedNames[packet.accountId] = true
+    end
+    for accountId in pairs(updatedNames) do
+        local target = accountId == packet.accountId and account or database.accounts[accountId]
+        if target then RequireTable(target, "account to rename") end
+    end
+    local syncedAt = time()
+    if previousSyncedAt ~= syncedAt then
+        local syncTimes = AccountSyncTimes(true)
+        syncTimes[packet.accountId] = syncedAt
+        changed = true
+    end
     if changed then
         database.accounts[packet.accountId] = account
+        database.sharedAccountNames = names
+        for accountId in pairs(updatedNames) do
+            local target = database.accounts[accountId]
+            local record = names[accountId]
+            if target then
+                target.name = record.reset and DefaultAccountName(accountId) or record.name
+            end
+        end
         NotifyRosterChanged()
     end
     return changed
@@ -1083,12 +1199,64 @@ function Data.ClearOfflineExport()
     if settings then settings.ashoholicOfflineExport = nil end
 end
 
-function Data.SetAccountName(accountId, name)
+local function SetAccountName(accountId, name, reset)
     if not database then error("Ashoholic cannot rename an account before Data.Initialize().") end
     RequireName(accountId, "account ID")
     RequireName(name, "account name")
     local account = RequireTable(database.accounts[accountId], "account to rename")
+    local names = CopySharedAccountNames(database.sharedAccountNames)
+    local previous = names[accountId]
+    local updatedAt = time()
+    local revision = previous and updatedAt == previous.updatedAt and previous.revision + 1 or 1
+    names[accountId] = {
+        name = not reset and name or nil,
+        reset = reset and true or nil,
+        updatedAt = updatedAt,
+        revision = revision,
+        origin = database.myAccountId,
+    }
+    names = CopySharedAccountNames(names)
+    database.sharedAccountNames = names
     account.name = name
+    NotifyRosterChanged()
+end
+
+function Data.SetAccountName(accountId, name)
+    SetAccountName(accountId, name, false)
+end
+
+-- A reset is shared as a tombstone, never as the potentially private default.
+function Data.RestoreAccountName(accountId, name)
+    SetAccountName(accountId, name, true)
+end
+
+-- Removal affects this installation only. Sync may import the account again.
+function Data.RemoveAccount(accountId)
+    if not database then error("Ashoholic cannot remove an account before Data.Initialize().") end
+    RequireName(accountId, "account ID")
+    if accountId == database.myAccountId then
+        error("Ashoholic cannot remove the current account.")
+    end
+    RequireTable(database.accounts[accountId], "account to remove")
+    local names = CopySharedAccountNames(database.sharedAccountNames)
+    local syncTimes = AccountSyncTimes(false)
+    local ui = database.settings.ui
+    if ui ~= nil then RequireTable(ui, "UI settings") end
+    local accounts = ui and ui.accounts
+    if accounts ~= nil then RequireTable(accounts, "account view settings") end
+    local hidden = accounts and accounts.hidden
+    if hidden ~= nil then RequireTable(hidden, "hidden accounts") end
+    local dashboard = ui and ui.dashboard
+    if dashboard ~= nil then RequireTable(dashboard, "dashboard settings") end
+    local configs = dashboard and dashboard.accountConfig
+    if configs ~= nil then RequireTable(configs, "account display settings") end
+
+    names[accountId] = nil
+    database.sharedAccountNames = names
+    if syncTimes then syncTimes[accountId] = nil end
+    if hidden then hidden[accountId] = nil end
+    if configs then configs[accountId] = nil end
+    database.accounts[accountId] = nil
     NotifyRosterChanged()
 end
 
@@ -1226,6 +1394,7 @@ function Data.GetRoster()
             id = accountId,
             name = account.name,
             isCurrent = accountId == database.myAccountId,
+            lastSyncedAt = AccountSyncTime(accountId),
             currencies = CopyAccountCurrencies(account, accountId),
             prestige = CopyOptionalGroup(account, "prestige", PRESTIGE_FIELDS),
             torment = CopyTorment(account),

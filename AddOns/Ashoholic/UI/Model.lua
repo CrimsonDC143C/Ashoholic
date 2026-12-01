@@ -101,7 +101,7 @@ local function CharacterView(account, character, rules, now)
     values.seen = UI.FormatLastSeen(character.lastSeen)
     values.bonus, values.offerings = "Unknown", "Unknown"
     values.anchor, values.build = "Unknown", "Unknown"
-    values.location = character.realm .. " / " .. (character.location or "Unknown")
+    values.location = character.location or "Unknown"
 
     -- Offerings and the Soul Anchor come from one server reply (contracts).
     local remaining
@@ -209,6 +209,7 @@ function UI.ReadModel(force)
             id = account.id,
             name = account.name,
             isCurrent = account.isCurrent,
+            lastSyncedAt = account.lastSyncedAt,
             source = account,
             visible = Data.IsAccountVisible(account.id),
             collapsed = config and config.collapsed or false,

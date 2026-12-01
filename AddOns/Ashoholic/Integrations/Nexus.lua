@@ -24,10 +24,10 @@ local function RestorePosition()
     freePoint = nil
 end
 
-function Integration.Detach()
+function Integration.Detach(restore)
     if docked then
         docked = false
-        freePoint = nil
+        if restore then RestorePosition() else freePoint = nil end
         if tab then tab:UnlockHighlight() end
     end
 end
@@ -53,6 +53,7 @@ end
 
 local function OpenDocked()
     roster = addon:ShowRosterUI()
+    if addon.UI.RestoreRosterWindow then addon.UI.RestoreRosterWindow() end
     if not roster._ashoholicNexusHooked then
         roster._ashoholicNexusHooked = true
         roster:HookScript("OnHide", function()

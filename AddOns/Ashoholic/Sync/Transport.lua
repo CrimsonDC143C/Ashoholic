@@ -81,6 +81,12 @@ local function NormalizePeer(input)
     return string.lower(name .. "-" .. realm), target
 end
 
+-- The Settings review uses the same identity rules as incoming messages.
+function Sync.PeerKey(name)
+    local key = NormalizePeer(name)
+    return key
+end
+
 function Sync.Trust(name)
     local key, target = NormalizePeer(name)
     local selfKey = NormalizePeer(UnitName("player"))

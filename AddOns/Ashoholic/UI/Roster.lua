@@ -318,6 +318,11 @@ local function BuildRoster(parent)
         -- Account names use the "account" font role instead of the button role.
         UI.labels[label.text].role = "account"
         UI.ApplyFont(label.text, "account", 11)
+        label.synced = UI.Label(label, "", 0, 0, 180, 10, MUTED)
+        label.synced:ClearAllPoints()
+        label.synced:SetPoint("RIGHT", -10, 0)
+        label.synced:SetJustifyH("RIGHT")
+        UI.NoWrap(label.synced)
         return label
     end
 
@@ -341,7 +346,7 @@ local function BuildRoster(parent)
         detail.tips[index] = tip
     end
     detail.note = UI.Label(detail, "", 16, detail:GetHeight() - 76, 300, 11, TEAL)
-    UI.Button(detail, "Swap", 16, detail:GetHeight() - 37, 130, 25, function()
+    detail.swap = UI.Button(detail, "Swap", 16, detail:GetHeight() - 37, 130, 25, function()
         Swap(UI.SelectedCharacter())
     end)
 
@@ -383,6 +388,8 @@ local function BuildRoster(parent)
         headerScroll:SetWidth(width)
         hbar:SetWidth(width)
         UI.SetVisible(detail, state.detail and selected ~= nil)
+        UI.SetVisible(detail.swap,
+            state.showSwap and selected ~= nil and selected.account.isCurrent and not selected.isPlayer)
 
         -- Column positions: the character name first, then the chosen columns.
         local contentWidth = 0
@@ -404,7 +411,7 @@ local function BuildRoster(parent)
                 contentWidth = contentWidth + cell.width
             end
         end
-        contentWidth = math.max(width, contentWidth + 76)
+        contentWidth = math.max(width, contentWidth + (state.showSwap and 76 or 0))
         body:SetWidth(contentWidth)
         headerBody:SetWidth(contentWidth)
 
@@ -447,7 +454,7 @@ local function BuildRoster(parent)
         rowHeight = math.max(rowHeight, characterSize + (density == "compact" and 16 or 33))
         local cellY = density == "spacious" and 11 or 8
 
-        local y, rowCount, labelCount, selectedY = 0, 0, 0, nil
+        local y, rowCount, labelCount, selectedY, selectedAccountY = 0, 0, 0, nil, nil
         local hasCharacters = false
         for _, account in ipairs(model.accounts) do
             if account.visible then
@@ -459,13 +466,16 @@ local function BuildRoster(parent)
                 label:ClearAllPoints()
                 label:SetPoint("TOPLEFT", 0, -y)
                 label:SetWidth(contentWidth)
-                label.text:SetWidth(contentWidth - 18)
+                label.text:SetWidth(contentWidth - (account.isCurrent and 18 or 195))
                 label.text:SetHeight(accountSize + 3)
-                label.text:SetText((account.collapsed and "+ " or "- ") .. account.name
-                    .. (account.isCurrent and "  /  Current account" or ""))
+                label.text:SetText((account.collapsed and "+ " or "- ") .. account.name)
+                label.synced:SetText(account.isCurrent and "" or ("Last synced: "
+                    .. (account.lastSyncedAt and UI.FormatLastSeen(account.lastSyncedAt) or "Not recorded")))
                 label:SetBackdropColor(unpack(STYLE.rowAccount))
                 UI.Paint(label.text, account.color or STYLE.accountText)
+                UI.SetVisible(label.synced, not account.isCurrent)
                 label:Show()
+                local accountY = y
                 y = y + 28
 
                 if not account.collapsed then
@@ -486,12 +496,15 @@ local function BuildRoster(parent)
                         row:SetPoint("TOPLEFT", 0, -y)
                         row.swap:ClearAllPoints()
                         row.swap:SetPoint("TOPRIGHT", -8, -5)
-                        row.hint:SetWidth(contentWidth - 90)
+                        -- Rows are pooled, so update visibility for every account.
+                        UI.SetVisible(row.swap, state.showSwap and account.isCurrent and not character.isPlayer)
+                        row.hint:SetWidth(contentWidth - (state.showSwap and 90 or 18))
                         row:SetBackdropColor(unpack(position % 2 == 1 and STYLE.rowOdd or STYLE.rowEven))
                         row:GetHighlightTexture():SetVertexColor(unpack(STYLE.rowHover))
                         row:SetBackdropBorderColor(unpack(character == selected and STYLE.selectedBorder or BORDER))
                         if character == selected then
                             selectedY = y
+                            selectedAccountY = accountY
                         end
                         for index, cellLabel in ipairs(row.cells) do
                             local cell = layout[index]
@@ -537,7 +550,16 @@ local function BuildRoster(parent)
         scroll:SetVerticalScroll(math.min(scroll:GetVerticalScroll(), math.max(0, y - viewport)))
         -- Once per session, scroll the player's own row into view.
         if not page.scrolledToPlayer and selected and selected.isPlayer and selectedY then
-            scroll:SetVerticalScroll(math.min(selectedY, math.max(0, y - viewport)))
+            local offset = scroll:GetVerticalScroll()
+            local bottom = selectedY + rowHeight
+            -- Leave an already-visible player alone, including the account
+            -- header above it. Otherwise move only far enough to reveal it.
+            if selectedY < offset then
+                local top = bottom - selectedAccountY <= viewport and selectedAccountY or selectedY
+                scroll:SetVerticalScroll(math.min(top, math.max(0, y - viewport)))
+            elseif bottom > offset + viewport then
+                scroll:SetVerticalScroll(math.min(bottom - viewport, math.max(0, y - viewport)))
+            end
             page.scrolledToPlayer = true
         end
 

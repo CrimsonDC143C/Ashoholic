@@ -133,37 +133,44 @@ local function BuildThemes(body)
     end
     Settings.AddGroup(cards)
 
-    -- Custom presets below the default ones. Rows are pooled: a row is
-    -- created the first time it is needed and reused afterwards.
+    -- Custom cards reuse the default presets' name and four swatches, with
+    -- their editing actions on a second line inside each card.
     local customY = 24 + math.ceil(#UI.THEMES / 2) * 82
-    UI.Label(gallery, "CUSTOM PRESETS  /  Starred first", 0, customY, 630, 11, GOLD)
+    UI.Label(gallery, "CUSTOM PRESETS", 0, customY, 630, 11, GOLD)
     local empty = UI.Label(gallery, "No custom presets yet. Customize a default preset, then save your own.",
         0, customY + 28, 630, 11, MUTED)
     local rows, sorted = {}, {}
 
     local function CreateRow()
-        local row = CreateFrame("Frame", nil, gallery)
-        row:SetSize(630, 64)
-        row.apply = UI.Button(row, "", 0, 0, 272, 28, function()
-            UI.ApplyCustomTheme(row.theme)
+        local card
+        card = UI.Button(gallery, "", 0, 0, 310, 76, function()
+            UI.ApplyCustomTheme(card.theme)
             Settings.Persist()
         end)
-        row.star = UI.Button(row, "", 280, 0, 92, 28, function()
-            row.theme.starred = (not row.theme.starred) or nil
+        card.text:SetWidth(170)
+        card.swatches = {}
+        for index = 1, 4 do
+            local swatch = card:CreateTexture(nil, "OVERLAY")
+            swatch:SetTexture(UI.WHITE)
+            swatch:SetPoint("TOPLEFT", 214 + (index - 1) * 24, -9)
+            swatch:SetSize(20, 20)
+            card.swatches[index] = swatch
+        end
+        card.star = UI.Button(card, "", 7, 42, 60, 26, function()
+            card.theme.starred = (not card.theme.starred) or nil
             Settings.ShowSection("Themes")
         end)
-        UI.Button(row, "Edit", 380, 0, 70, 28, function()
-            UI.ApplyCustomTheme(row.theme)
+        UI.Button(card, "Edit", 73, 42, 55, 26, function()
+            UI.ApplyCustomTheme(card.theme)
             Settings.ShowSection("Customize Theme")
         end)
-        UI.Button(row, "Rename", 458, 0, 82, 28, function()
-            RenameTheme(row.theme)
+        UI.Button(card, "Rename", 134, 42, 76, 26, function()
+            RenameTheme(card.theme)
         end)
-        UI.Button(row, "Delete", 548, 0, 82, 28, function()
-            DeleteTheme(row.theme)
+        UI.Button(card, "Delete", 216, 42, 86, 26, function()
+            DeleteTheme(card.theme)
         end)
-        UI.Label(row, "Saved colors, fonts, icons and row layout", 9, 36, 600, 10, MUTED)
-        return row
+        return card
     end
 
     body.Refresh = function()
@@ -180,10 +187,15 @@ local function BuildThemes(body)
             end
             row.theme = theme
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", 0, -(customY + 28 + (index - 1) * 64))
-            row.apply.text:SetText(theme.name)
-            row.apply:SetBackdropBorderColor(unpack(state.customTheme == theme.id and GOLD or BUTTON_BORDER))
-            row.star.text:SetText(theme.starred and "* Starred" or "Star")
+            row:SetPoint("TOPLEFT", ((index - 1) % 2) * 320,
+                -(customY + 28 + math.floor((index - 1) / 2) * 86))
+            row.text:SetText(theme.name)
+            row:SetBackdropBorderColor(unpack(state.customTheme == theme.id and GOLD or BUTTON_BORDER))
+            row.star.text:SetText(theme.starred and "* Star" or "Star")
+            for swatchIndex, colorIndex in ipairs({ 1, 2, 3, 6 }) do
+                local color = theme.appearance.colors[colorIndex]
+                row.swatches[swatchIndex]:SetVertexColor(color[1], color[2], color[3], 1)
+            end
             row:Show()
         end
         for index = #sorted + 1, #rows do
@@ -192,7 +204,7 @@ local function BuildThemes(body)
             rows[index]:Hide()
         end
         UI.SetVisible(empty, #sorted == 0)
-        local height = customY + 28 + math.max(1, #sorted) * 64
+        local height = customY + 28 + math.max(1, math.ceil(#sorted / 2)) * 86
         gallery:SetHeight(height)
         UI.ClampScroll(scroll, height, 350)
     end
@@ -235,8 +247,172 @@ local FONTS = {
     { "Fonts\\FRIZQT__.TTF", "Friz Quadrata" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
     { "Fonts\\MORPHEUS.TTF", "Morpheus" }, { "Fonts\\skurri.ttf", "Skurri" },
 }
-local ROLE_FONTS = { { "inherit", "Global font" }, FONTS[1], FONTS[2], FONTS[3], FONTS[4] }
 local TEXT_SIZES = { { -1, "Small" }, { 0, "Normal" }, { 1, "Large" }, { 2, "Larger" } }
+
+-- Keep saved values as font paths. SharedMedia supplies display names and
+-- files, while the four client fonts still work if the optional addon is off.
+local fontList, fontNames = {}, {}
+local function CollectFonts()
+    local list, names = {}, {}
+    local function Add(path, name)
+        local key = string.lower(path)
+        if not names[key] then
+            names[key] = name
+            list[#list + 1] = { path, name }
+        end
+    end
+    for _, font in ipairs(FONTS) do Add(font[1], font[2]) end
+    local media = LibStub and LibStub("LibSharedMedia-3.0", true)
+    local registered = media and media:HashTable("font")
+    if registered then
+        local keys = {}
+        for name, path in pairs(registered) do
+            if type(name) == "string" and name ~= "" and type(path) == "string" and path ~= "" then
+                keys[#keys + 1] = name
+            end
+        end
+        table.sort(keys)
+        for _, name in ipairs(keys) do Add(registered[name], name) end
+    end
+    table.sort(list, function(a, b)
+        local left, right = string.lower(a[2]), string.lower(b[2])
+        return left == right and a[1] < b[1] or left < right
+    end)
+    fontList, fontNames = list, names
+    return registered ~= nil
+end
+
+local FONT_MENU_ROWS, FONT_ROW_HEIGHT = 8, 24
+local fontMenu
+
+-- These labels intentionally don't use the theme's button font: every
+-- choice must remain a preview even after the rest of the UI repaints.
+local function PreviewFont(label, path)
+    label:SetFont(UI.FONT, 12)
+    if path ~= UI.FONT then label:SetFont(path, 12) end
+end
+
+local function CloseFontMenu()
+    if fontMenu then fontMenu:Hide() end
+end
+
+-- One menu is shared by all font controls. It is parented to Settings rather
+-- than the scrolling editor, so the list isn't clipped by that editor.
+local function FontMenu()
+    if fontMenu then return fontMenu end
+    local menu = UI.Surface(UI.settingsFrame, 0, 0, 310, FONT_MENU_ROWS * FONT_ROW_HEIGHT + 8)
+    menu:SetFrameLevel(UI.settingsFrame:GetFrameLevel() + 10)
+    menu:EnableMouse(true)
+    menu:EnableMouseWheel(true)
+    menu:Hide()
+    menu.rows = {}
+    local slider = CreateFrame("Slider", nil, menu)
+    slider:SetPoint("TOPRIGHT", -5, -5)
+    slider:SetSize(12, FONT_MENU_ROWS * FONT_ROW_HEIGHT - 2)
+    slider:SetOrientation("VERTICAL")
+    slider:SetBackdrop(UI.Backdrop(1))
+    slider:SetBackdropColor(unpack(UI.BACKGROUND))
+    slider:SetBackdropBorderColor(unpack(UI.BORDER))
+    slider:SetThumbTexture(UI.WHITE)
+    slider:GetThumbTexture():SetSize(12, 14)
+    slider:GetThumbTexture():SetVertexColor(unpack(GOLD))
+    slider:SetValueStep(1)
+    menu.slider = slider
+    for index = 1, FONT_MENU_ROWS do
+        local row = UI.Button(menu, "", 4, 4 + (index - 1) * FONT_ROW_HEIGHT, 286, FONT_ROW_HEIGHT, function()
+            local choice = menu.rows[index].choice
+            if not choice then return end
+            local set = menu.set
+            CloseFontMenu()
+            set(choice[1])
+            Settings.UpdateAll()
+            Settings.Persist()
+        end)
+        UI.labels[row.text] = nil
+        row.text:SetPoint("TOPLEFT", 7, -5)
+        menu.rows[index] = row
+    end
+    local function UpdateRows()
+        for index, row in ipairs(menu.rows) do
+            local choice = menu.options[menu.offset + index]
+            row.choice = choice
+            if choice then
+                row.text:SetText(choice[2])
+                PreviewFont(row.text, choice[1] == "inherit" and state.font or choice[1])
+                row.text:SetTextColor(unpack(choice[1] == menu.get() and GOLD or STYLE.buttonText))
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+    end
+    local function SetOffset(offset)
+        menu.offset = math.max(0, math.min(menu.maximum, math.floor(offset + 0.5)))
+        menu.updating = true
+        slider:SetValue(menu.maximum - menu.offset)
+        menu.updating = false
+        UpdateRows()
+    end
+    menu.SetOffset = SetOffset
+    slider:SetScript("OnValueChanged", function(_, value)
+        if not menu.updating then SetOffset(menu.maximum - value) end
+    end)
+    menu:SetScript("OnMouseWheel", function(_, delta) SetOffset(menu.offset - delta * 3) end)
+    for _, row in ipairs(menu.rows) do
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta) SetOffset(menu.offset - delta * 3) end)
+    end
+    menu:SetScript("OnHide", function() menu.get, menu.set = nil, nil end)
+    fontMenu = menu
+    return menu
+end
+
+local function FontDropdown(parent, x, y, get, set, allowInherit)
+    local button = UI.Button(parent, "", x, y, 310, 28)
+    UI.labels[button.text] = nil
+    button.text:SetWidth(270)
+    local arrow = UI.Label(button, "v", 288, 7, 14, 11, GOLD)
+    button.Update = function()
+        local path = get()
+        local name = path == "inherit" and "Global font" or fontNames[string.lower(path)]
+        button.text:SetText(name or ("Custom: " .. path))
+        PreviewFont(button.text, path == "inherit" and state.font or path)
+        button.text:SetTextColor(unpack(STYLE.buttonText))
+        UI.Paint(arrow, GOLD)
+    end
+    button:SetScript("OnClick", function()
+        local menu = FontMenu()
+        if menu:IsShown() and menu.anchor == button then CloseFontMenu(); return end
+        CloseFontMenu()
+        CollectFonts()
+        Settings.UpdateAll()
+        local options = {}
+        if allowInherit then options[#options + 1] = { "inherit", "Global font" } end
+        for _, font in ipairs(fontList) do options[#options + 1] = font end
+        menu.anchor, menu.get, menu.set, menu.options = button, get, set, options
+        menu.maximum = math.max(0, #options - FONT_MENU_ROWS)
+        local level = UI.settingsFrame:GetFrameLevel() + 10
+        menu:SetFrameLevel(level)
+        menu.slider:SetFrameLevel(level + 1)
+        for _, row in ipairs(menu.rows) do row:SetFrameLevel(level + 1) end
+        menu:ClearAllPoints()
+        if button:GetBottom() - UI.settingsFrame:GetBottom() >= menu:GetHeight() then
+            menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -2)
+        else
+            menu:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 0, 2)
+        end
+        menu.slider:SetMinMaxValues(0, math.max(1, menu.maximum))
+        UI.SetVisible(menu.slider, menu.maximum > 0)
+        local selected = 1
+        for index, choice in ipairs(options) do
+            if string.lower(choice[1]) == string.lower(get()) then selected = index; break end
+        end
+        menu.SetOffset(selected - 1)
+        menu:Show()
+    end)
+    button.Update()
+    Settings.AddGroup(button)
+end
 
 -- Text roles with their own font and size adjustment (see UI.FontFor).
 local FONT_ROLES = {
@@ -291,7 +467,7 @@ local function BuildColors(editor)
         UI.Label(row, title, 9, 15, 143, 11)
         local swatch = row:CreateTexture(nil, "OVERLAY")
         swatch:SetTexture(UI.WHITE)
-        swatch:SetPoint("TOPLEFT", 158, -9)
+        swatch:SetPoint("TOPLEFT", 204, -9)
         swatch:SetSize(24, 26)
         swatches[index] = swatch
 
@@ -303,13 +479,9 @@ local function BuildColors(editor)
             UI.NextFrame(UI.ApplyAppearance)
             Settings.Say(title .. " changed. Save or update your custom preset to keep this draft.")
         end
-        UI.Button(row, "Change", 190, 8, 70, 28, function()
+        UI.Button(row, "Change", 236, 8, 70, 28, function()
             UI.PickColor(SetColor, target)
         end)
-        local hex = UI.Button(row, "Hex", 264, 8, 42, 28, function()
-            UI.EditColorHex(title, SetColor, target)
-        end)
-        UI.Tip(hex, title .. " RGBA hex", "Enter an exact RGB color and optional alpha value.")
     end
     Settings.AddGroup({ Update = function()
         for index, slot in ipairs(COLOR_SLOTS) do
@@ -326,15 +498,15 @@ end
 -- Font and size choices for one text role.
 local function BuildRoleFont(parent, role, title, y)
     UI.Label(parent, string.upper(title) .. " FONT", 0, y, 630, 11, GOLD)
-    Settings.Choices(parent, ROLE_FONTS, 0, y + 22, 200, 3,
+    FontDropdown(parent, 0, y + 22,
         function()
             return RoleValue(role, "font") or "inherit"
         end,
         function(value)
             SetRoleValue(role, "font", value ~= "inherit" and value or nil)
             UI.ApplyAppearance()
-        end)
-    Settings.SliderRow(parent, title .. " size adjustment", 0, y + 88, -2, 4, 1,
+        end, true)
+    Settings.SliderRow(parent, title .. " size adjustment", 0, y + 64, -2, 4, 1,
         function()
             return RoleValue(role, "delta") or 0
         end,
@@ -349,8 +521,9 @@ local function BuildFonts(editor, top)
     local textBody = CreateFrame("Frame", nil, editor)
     textBody:SetPoint("TOPLEFT", 0, -top)
     textBody:SetWidth(634)
+    local sharedMediaAvailable = CollectFonts()
     UI.Label(textBody, "GLOBAL FONT", 0, 0, 300, 11, GOLD)
-    Settings.Choices(textBody, FONTS, 0, 22, 152, 4,
+    FontDropdown(textBody, 0, 22,
         function()
             return state.font
         end,
@@ -358,6 +531,9 @@ local function BuildFonts(editor, top)
             state.font = value
             UI.ApplyAppearance()
         end)
+    if not sharedMediaAvailable then
+        UI.Label(textBody, "Enable SharedMedia for more fonts.", 328, 29, 300, 10, MUTED)
+    end
     UI.Label(textBody, "TEXT SIZE", 0, 72, 300, 11, GOLD)
     Settings.Choices(textBody, TEXT_SIZES, 0, 94, 152, 4,
         function()
@@ -368,10 +544,11 @@ local function BuildFonts(editor, top)
             UI.ApplyAppearance()
         end)
     for index, entry in ipairs(FONT_ROLES) do
-        BuildRoleFont(textBody, entry[1], entry[2], 156 + (index - 1) * 156)
+        BuildRoleFont(textBody, entry[1], entry[2], 156 + (index - 1) * 132)
     end
-    local height = 156 + #FONT_ROLES * 156
+    local height = 156 + #FONT_ROLES * 132
     textBody:SetHeight(height)
+    textBody:HookScript("OnHide", CloseFontMenu)
     return height
 end
 
@@ -448,6 +625,7 @@ local function BuildCustomize(body)
     local scroll, editor = UI.Scroll(body, "AshoholicThemeEditor", 0, 34, 660, 316)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    scroll:HookScript("OnVerticalScroll", CloseFontMenu)
 
     -- The three groups are stacked in one scrolling editor, 24 pixels apart.
     local colorHeight = BuildColors(editor)

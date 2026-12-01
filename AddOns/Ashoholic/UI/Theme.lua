@@ -57,7 +57,7 @@ UI.THEMES = {
     { name = "Fel Ember", description = "Sickly green flame.",
       background = { 0.03, 0.05, 0.025 }, panel = { 0.06, 0.09, 0.05 },
       border = { 0.2, 0.32, 0.14 }, accent = { 0.55, 1, 0.3 } },
-    { name = "Blood Moon", description = "Crimson Torment.",
+    { name = "Blood Crimson", description = "Crimson Torment.",
       background = { 0.06, 0.015, 0.02 }, panel = { 0.11, 0.03, 0.04 },
       border = { 0.36, 0.1, 0.12 }, accent = { 1, 0.35, 0.35 } },
     { name = "Holy Light", description = "Bright, warm and soft.",
@@ -92,7 +92,7 @@ UI.SECTIONS = {
     { name = "Alerts", text = "Reminders for resets, caches, Prestige and watched bosses." },
     { name = "Profiles & Sharing", text = "Keep different setups and share themes with friends." },
     { name = "Sync", text = "Combine several WoW accounts into one roster." },
-    { name = "Help", text = "What the Trials, Torment and loot terms mean." },
+    { name = "Help", text = "What the data means and how to sync accounts." },
 }
 
 -- The order of these colors is part of saved themes and shared theme
@@ -319,6 +319,11 @@ function UI.ApplyAppearance()
         button:SetBackdropColor(unpack(BUTTON_BG))
         button:SetBackdropBorderColor(unpack(BUTTON_BORDER))
         button:GetHighlightTexture():SetVertexColor(unpack(STYLE.buttonHover))
+        if button.windowIconParts then
+            for _, line in ipairs(button.windowIconParts) do
+                line:SetVertexColor(unpack(STYLE.buttonText))
+            end
+        end
     end
     for fontString, entry in pairs(UI.labels) do
         local height = UI.ApplyFont(fontString, entry.role, entry.size)
@@ -428,39 +433,23 @@ function UI.ApplyCustomTheme(theme)
 end
 
 -- Opens the shared color picker. Cancel restores the original color.
-function UI.PickColor(onPick, current)
+function UI.PickColor(onPick, current, onCancel)
     local original, originalTheme = Clone(current or TEXT), state.theme
+    local classColor
+    for _, character in ipairs(UI.ReadModel().characters) do
+        if character.isPlayer then
+            local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[character.class]
+            if color then classColor = { color.r, color.g, color.b } end
+            break
+        end
+    end
     addon:OpenColorPicker(original, function(r, g, b, a)
         onPick({ r, g, b, a })
     end, function()
-        onPick(original)
+        if onCancel then onCancel() else onPick(original) end
         state.theme = originalTheme
         UI.ApplyAppearance()
-    end, UI.settingsFrame)
-end
-
--- Lets the player type a color as RRGGBB or RRGGBBAA.
-function UI.EditColorHex(title, onPick, current)
-    addon:CloseColorPicker(UI.settingsFrame)
-    UI.Dialog(title .. " / RGBA hex", "Enter RRGGBB or RRGGBBAA (00 transparent, FF opaque). Example: FFCC6680.", {
-        box = UI.Hex(current) .. string.format("%02x", math.floor((current[4] or 1) * 255 + 0.5)),
-        primary = "Apply",
-        validate = function(value)
-            value = value:match("^%s*#?(%x+)%s*$")
-            if not value or (#value ~= 6 and #value ~= 8) then
-                return "Invalid color. Enter six or eight hexadecimal digits."
-            end
-        end,
-        onAccept = function(value)
-            value = value:match("^%s*#?(%x+)%s*$")
-            local color = {}
-            for index = 1, #value / 2 do
-                color[index] = tonumber(value:sub(index * 2 - 1, index * 2), 16) / 255
-            end
-            color[4] = color[4] or 1
-            onPick(color)
-        end,
-    })
+    end, UI.settingsFrame, nil, nil, classColor)
 end
 
 -------------------------------------------------------------------------------
@@ -484,6 +473,12 @@ local NUMBER_RANGES = {
     borderSize = { 0, 10 }, rowHeight = { 20, 120 }, rosterOffset = { 0, 100000 },
 }
 local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true }
+
+-- Saved settings and profiles may still refer to the old built-in name.
+local function CurrentPresetName(name)
+    if name == "Blood Moon" then return "Blood Crimson" end
+    return name
+end
 
 -- Returns a clean copy of one saved state value, or nil when it is unusable.
 local function CleanStateValue(key, value)
@@ -585,6 +580,10 @@ local function LoadState(saved)
             state[key] = clean
         end
     end
+    state.lastPreset = CurrentPresetName(state.lastPreset)
+    if saved.customTheme == nil then
+        state.theme = CurrentPresetName(state.theme)
+    end
 end
 
 local function IsColor(value)
@@ -674,7 +673,7 @@ UI.Profiles = Profiles
 
 -- Non-theme options that also belong to a profile.
 local PROFILE_OPTIONS = {
-    "hiddenTabs", "openTab", "detail", "columnWidths", "rosterSort",
+    "hiddenTabs", "openTab", "detail", "showSwap", "columnWidths", "rosterSort",
     "window", "alerts", "alertStyle",
 }
 
@@ -726,6 +725,9 @@ function Profiles.Use(name)
     -- A profile may still name a custom preset that was deleted later.
     local customId = profile.customTheme
     state.customTheme = type(customId) == "number" and UI.FindCustomTheme(customId) and customId or nil
+    if customId == nil then
+        state.theme = CurrentPresetName(state.theme)
+    end
     Profiles.Bind(name)
     UI.RememberTheme()
     if UI.ApplyScale then

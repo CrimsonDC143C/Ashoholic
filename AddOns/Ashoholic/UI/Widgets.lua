@@ -143,6 +143,7 @@ end
 UI.STATE_DEFAULTS = {
     tab = "Roster",
     detail = true,
+    showSwap = true,
     rosterFocus = false,
     raidsFocus = false,
     font = UI.FONT,
@@ -357,6 +358,72 @@ function UI.Button(parent, text, x, y, width, height, onClick)
         button:SetScript("OnClick", onClick)
     end
     UI.buttons[button] = true
+    return button
+end
+
+-- Maximize without changing the saved theme scale or the normal position.
+-- Both windows have fixed layouts, so fitting them preserves their proportions.
+function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize)
+    local button = UI.Button(window, "", x, y, 28, height)
+    button.windowIconParts = {}
+    local function IconLine(xOffset, yOffset, width, lineHeight)
+        local line = button:CreateTexture(nil, "OVERLAY")
+        line:SetTexture(WHITE)
+        line:SetVertexColor(unpack(STYLE.buttonText))
+        line:SetPoint("CENTER", button, "CENTER", xOffset, yOffset)
+        line:SetSize(width, lineHeight)
+        button.windowIconParts[#button.windowIconParts + 1] = line
+        return line
+    end
+    -- One outlined square means maximize; the extra upper/right edges form
+    -- the second, overlapping square when the button restores the window.
+    IconLine(0, 3.5, 8, 1)
+    IconLine(0, -3.5, 8, 1)
+    IconLine(-3.5, 0, 1, 8)
+    IconLine(3.5, 0, 1, 8)
+    local backTop = IconLine(2, 5.5, 8, 1)
+    local backRight = IconLine(5.5, 2, 1, 8)
+    backTop:Hide()
+    backRight:Hide()
+    local maximized, normalPosition = false, nil
+    button.ApplyScale = function()
+        local scale = normalScale()
+        if maximized then
+            scale = math.min((UIParent:GetWidth() - 32) / window:GetWidth(),
+                (UIParent:GetHeight() - 32) / window:GetHeight())
+        end
+        window:SetScale(scale)
+    end
+    button.IsMaximized = function() return maximized end
+    button.Restore = function()
+        if not maximized then return end
+        maximized = false
+        button.ApplyScale()
+        window:ClearAllPoints()
+        window:SetPoint(unpack(normalPosition))
+        normalPosition = nil
+        backTop:Hide()
+        backRight:Hide()
+    end
+    button:SetScript("OnClick", function()
+        if maximized then
+            button.Restore()
+        else
+            if beforeMaximize then beforeMaximize() end
+            local point, relative, relativePoint, offsetX, offsetY = window:GetPoint(1)
+            if not point then error("Ashoholic cannot maximize a window without a position.") end
+            normalPosition = { point, relative or UIParent, relativePoint or point, offsetX or 0, offsetY or 0 }
+            maximized = true
+            button.ApplyScale()
+            window:ClearAllPoints()
+            window:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            backTop:Show()
+            backRight:Show()
+        end
+    end)
+    UI.TipProvider(button, function()
+        UI.TipTitle(maximized and "Restore window" or "Maximize window")
+    end)
     return button
 end
 
@@ -683,15 +750,38 @@ local function BuildDialog()
     dialog.title = UI.Label(dialog, "", 18, 16, 424, 15, GOLD)
     dialog.text = UI.Label(dialog, "", 18, 46, 424, 11)
     dialog.boxBg = UI.Surface(dialog, 14, 118, 432, 78, { 0.02, 0.025, 0.035, 1 })
-    dialog.box = CreateFrame("EditBox", nil, dialog.boxBg)
-    dialog.box:SetPoint("TOPLEFT", 8, -8)
-    dialog.box:SetSize(416, 62)
+    -- Multiline edit boxes grow with their text, so the scroll frame must
+    -- clip both the text and its selection to the dialog's input area.
+    dialog.boxScroll = CreateFrame("ScrollFrame", "AshoholicDialogInputScroll", dialog.boxBg,
+        "UIPanelScrollFrameTemplate")
+    dialog.boxScroll:SetPoint("TOPLEFT", 8, -8)
+    dialog.boxScroll:SetSize(390, 62)
+    dialog.boxScroll:EnableMouseWheel(true)
+    dialog.boxScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    dialog.box = CreateFrame("EditBox", nil, dialog.boxScroll)
+    dialog.box:SetSize(390, 62)
     dialog.box:SetMultiLine(true)
     -- No length limit: exported theme strings are much longer than a name.
     dialog.box:SetMaxLetters(0)
     dialog.box:SetAutoFocus(false)
     dialog.box:SetFontObject(ChatFontNormal)
-    dialog.box:SetScript("OnEscapePressed", dialog.box.ClearFocus)
+    dialog.boxScroll:SetScrollChild(dialog.box)
+    dialog.box:EnableMouseWheel(true)
+    dialog.box:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(dialog.boxScroll, delta) end)
+    dialog.box:SetScript("OnTextChanged", function()
+        dialog.boxScroll:UpdateScrollChildRect()
+    end)
+    dialog.box:SetScript("OnCursorChanged", function(_, _, y, _, height)
+        local scroll = dialog.boxScroll
+        local top, offset = -y, scroll:GetVerticalScroll()
+        local bottom = top + height
+        if top < offset then
+            scroll:SetVerticalScroll(math.max(0, top))
+        elseif bottom > offset + scroll:GetHeight() then
+            scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange(), bottom - scroll:GetHeight()))
+        end
+    end)
+    dialog.box:SetScript("OnEscapePressed", function() dialog:Hide() end)
     dialog:SetScript("OnHide", function(self)
         self.box:ClearFocus()
         local options = self.options
@@ -730,6 +820,7 @@ function UI.Dialog(title, text, options)
     dialog.text:SetText(text)
     UI.SetVisible(dialog.boxBg, options.box ~= nil)
     dialog.box:SetText(options.box or "")
+    dialog.boxScroll:SetVerticalScroll(0)
     dialog.primary.text:SetText(options.primary or "OK")
     UI.SetVisible(dialog.secondary, options.primary ~= nil)
     dialog.options = options

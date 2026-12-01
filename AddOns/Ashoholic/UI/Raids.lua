@@ -55,18 +55,14 @@ local STATUS_TEXT = {
     },
 }
 
--- "Normal ilvl 200 / Release 3" for a raid, when the catalogue has them.
+-- The catalogue's item level is for Normal difficulty.
 local function RaidMetadata(instance)
-    if instance.kind ~= "Raids" then
-        return nil
+    if instance.kind == "Raids" and instance.ilvl then
+        return "ilvl " .. instance.ilvl
     end
-    local ilvl = instance.ilvl and ("Normal ilvl " .. instance.ilvl)
-    local release = instance.release and ("Release " .. instance.release)
-    if ilvl and release then
-        return ilvl .. " / " .. release
-    end
-    return ilvl or release
 end
+
+local SORT_LABELS = { "Name", "iLvl high to low", "iLvl low to high" }
 
 -- How many bosses of a catalogue group are on the watchlist.
 local function WatchedCount(node, watched)
@@ -104,6 +100,32 @@ local function CellTip(character, boss)
     UI.TipLine("Saved status", status)
 end
 
+-- Summaries cover the whole raid, not just the bosses on the watchlist.
+local function RaidSummary(character, instance, now)
+    if not character.source.raids then
+        return "Unknown"
+    end
+    local looted = 0
+    for _, boss in ipairs(instance.bosses) do
+        if UI.RaidStatus(character.source, boss.id, now) == "Looted" then
+            looted = looted + 1
+        end
+    end
+    return looted .. "/" .. #instance.bosses
+end
+
+local function RaidSummaryTip(character, instance)
+    local now = time()
+    UI.TipTitle(character.name .. " - " .. instance.name)
+    UI.TipLine("Looted", RaidSummary(character, instance, now))
+    for _, boss in ipairs(instance.bosses) do
+        local status = UI.RaidStatus(character.source, boss.id, now)
+        UI.TipLine(boss.name, status)
+    end
+    UI.TipLine("Last received",
+        UI.FormatLastSeen(character.source.raids and character.source.raids.updatedAt), MUTED)
+end
+
 -------------------------------------------------------------------------------
 -- Building the page (runs once, the first time the Raids tab is shown)
 -------------------------------------------------------------------------------
@@ -120,6 +142,7 @@ local function BuildRaids(parent)
     local visible = {}        -- character views of the visible accounts
     local shown = {}          -- the characters in the columns right now
     local refreshing = false  -- true while Refresh moves the slider itself
+    local raidSort = 1        -- this temporary view choice resets on reload
 
     local focusButton = UI.Button(page, "Focus encounters", PICKER_X - 164, 0, 156, 26, function()
         state.raidsFocus = not state.raidsFocus
@@ -138,6 +161,42 @@ local function BuildRaids(parent)
     UI.Tip(compactToggle, "Character columns", "Switch between compact and wider character columns.")
 
     UI.Label(page, "WATCHED ENCOUNTERS", 0, 61, 360, 10, GOLD)
+    local function SetWatchedCollapsed(collapsed)
+        if catalog then
+            local watched = UI.Watchlist()
+            for _, category in ipairs(catalog) do
+                -- Expanding must also reveal instances inside a folded category.
+                if not collapsed and WatchedCount(category, watched) > 0 then
+                    view.collapsed[category.key] = nil
+                end
+                for _, group in ipairs(category.children) do
+                    for _, instance in ipairs(group.children) do
+                        if WatchedCount(instance, watched) > 0 then
+                            view.collapsed[instance.key] = collapsed or nil
+                        end
+                    end
+                end
+            end
+            page.Refresh()
+        end
+    end
+    local collapseAll = UI.Button(page, "Collapse all", 210, 54, 110, 22, function()
+        SetWatchedCollapsed(true)
+    end)
+    UI.Tip(collapseAll, "Collapse watched instances",
+        "Hide the boss rows for every watched raid and dungeon. Tracking selections are kept.")
+    local expandAll = UI.Button(page, "Expand all", 328, 54, 110, 22, function()
+        SetWatchedCollapsed(false)
+    end)
+    UI.Tip(expandAll, "Expand watched instances",
+        "Show the boss rows for every watched raid and dungeon. Tracking selections are kept.")
+    local sortButton = UI.Button(page, "Sort: Name", 446, 54, 152, 22, function()
+        raidSort = raidSort % #SORT_LABELS + 1
+        page.Refresh()
+    end)
+    UI.Tip(sortButton, "Sort watched raids",
+        "Cycle name, highest Normal item level first, and lowest first. "
+        .. "Unknown item levels appear last; dungeons stay alphabetical. Resets on reload.")
     local position = UI.Label(page, "", MATRIX_WITH_PICKER - 140, 61, 140, 9, MUTED)
     local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 135,
         MATRIX_WITH_PICKER + UI.SCROLLBAR_WIDTH, MATRIX_HEIGHT)
@@ -145,7 +204,7 @@ local function BuildRaids(parent)
     UI.Label(header, "ENCOUNTER", 7, 26, 198, 10, MUTED)
     local hint = UI.Label(page, "", 0, PAGE_HEIGHT - 50, 205, 9, MUTED)
     local empty = UI.Label(matrix, "", 8, 12, 670, 12, MUTED)
-    local note = UI.Label(page, "Raids: saved weekly loot status; catalogue Normal ilvl and release shown "
+    local note = UI.Label(page, "Raids: saved weekly loot status; catalogue Normal ilvl shown "
         .. "when available. Dungeons: tracking only; no weekly loot lockout is assumed.",
         0, PAGE_HEIGHT - 26, CONTENT_WIDTH, 10, MUTED)
 
@@ -263,24 +322,34 @@ local function BuildRaids(parent)
     FollowColumns(header)
 
     local function RowTip(row)
-        local column = row.boss and HoveredColumn(row)
-        if column then
+        local column = HoveredColumn(row)
+        if column and row.boss then
             CellTip(shown[column], row.boss)
+            return
+        elseif column and row.instance and row.instance.kind == "Raids" then
+            RaidSummaryTip(shown[column], row.instance)
             return
         end
         UI.TipTitle(row.title)
         if row.category then
             UI.TipLine("Click to collapse or expand all watched " .. row.category.name
                 .. ". Tracking selections are kept.")
-        elseif row.instance.kind == "Dungeons" then
+        elseif row.instance and not row.boss then
+            UI.TipLine("Click to collapse or expand this instance. Tracking selections are kept.")
+            if row.instance.kind == "Dungeons" then
+                UI.TipLine("Dungeon watchlist only. Tracked does not imply a weekly lockout or a recorded kill.")
+            else
+                UI.TipLine("Hover a character's count to see all raid bosses and their saved statuses.")
+                local metadata = RaidMetadata(row.instance)
+                if metadata then
+                    UI.TipLine(metadata, nil, MUTED)
+                end
+            end
+        elseif row.instance and row.instance.kind == "Dungeons" then
             UI.TipLine("Dungeon watchlist only. Tracked does not imply a weekly lockout or a recorded kill.")
         else
             UI.TipLine("Raid loot status is per character. Looted does not prevent entry. "
                 .. "Unknown needs a fresh snapshot.")
-            local metadata = RaidMetadata(row.instance)
-            if metadata then
-                UI.TipLine(metadata, nil, MUTED)
-            end
         end
     end
 
@@ -308,11 +377,11 @@ local function BuildRaids(parent)
         return cell
     end
 
-    -- Clicking a category row folds it; the watchlist itself is unchanged.
+    -- Clicking a category or instance folds it without changing the watchlist.
     local function RowClick(row)
-        local category = row.category
-        if category then
-            view.collapsed[category.key] = not view.collapsed[category.key] or nil
+        local node = row.category or (not row.boss and row.instance)
+        if node then
+            view.collapsed[node.key] = not view.collapsed[node.key] or nil
             page.Refresh()
         end
     end
@@ -477,6 +546,7 @@ local function BuildRaids(parent)
 
     local matrixY, matrixCount = 0, 0
     local statusTexts, now = STATUS_TEXT.words, 0
+    local instances = {}
 
     -- text is what the row shows; title is the plain name for its tooltip.
     local function AddMatrixRow(text, title, category, instance, boss)
@@ -492,9 +562,10 @@ local function BuildRaids(parent)
         row.metadata:SetText(metadata or "")
         UI.SetVisible(row.metadata, metadata)
 
-        -- Character cells exist only on boss rows. Cell labels are created
-        -- the first time a row needs that many columns, then reused.
-        local cellCount = boss and columnCount or 0
+        -- Raid headers summarize every boss; dungeon headers make no loot claim.
+        -- Cell labels are pooled and reused for both headers and boss rows.
+        local raidHeader = instance and not boss and instance.kind == "Raids"
+        local cellCount = (boss or raidHeader) and columnCount or 0
         for index = 1, cellCount do
             local cell = row.cells[index]
             if not cell then
@@ -506,7 +577,15 @@ local function BuildRaids(parent)
             cell:ClearAllPoints()
             cell:SetPoint("TOPLEFT", MATRIX_FIRST + (index - 1) * columnWidth, -7)
             cell:SetWidth(columnWidth - 8)
-            cell:SetText(character and statusTexts[UI.RaidStatus(character.source, boss.id, now)] or "")
+            local text = ""
+            if character then
+                if boss then
+                    text = statusTexts[UI.RaidStatus(character.source, boss.id, now)]
+                else
+                    text = RaidSummary(character, instance, now)
+                end
+            end
+            cell:SetText(text)
             cell:Show()
         end
         for index = cellCount + 1, #row.cells do
@@ -532,6 +611,7 @@ local function BuildRaids(parent)
         focusButton.text:SetText(state.raidsFocus and "Exit Focus" or "Focus encounters")
         pickerToggle.text:SetText(view.showPicker and "Hide selection" or "Show selection")
         compactToggle.text:SetText(view.compact and "[x] Compact columns" or "[ ] Compact columns")
+        sortButton.text:SetText("Sort: " .. SORT_LABELS[raidSort])
         matrixScroll:SetHeight(matrixHeight)
         pickerScroll:SetHeight(pickerHeight)
         hbar:ClearAllPoints()
@@ -636,20 +716,39 @@ local function BuildRaids(parent)
                     local collapsed = view.collapsed[category.key]
                     AddMatrixRow((collapsed and "+ " or "- ") .. category.name, category.name, category)
                     if not collapsed then
+                        -- The table has no expansion headings, so sort all of a
+                        -- category's watched instances together, without changing
+                        -- the catalogue or the selection tree.
+                        wipe(instances)
                         for _, group in ipairs(category.children) do
-                            if WatchedCount(group, watched) > 0 then
-                                for _, instance in ipairs(group.children) do
-                                    if WatchedCount(instance, watched) > 0 then
-                                        AddMatrixRow(UI.AMBER .. instance.name .. "|r", instance.name, nil, instance)
-                                        for _, boss in ipairs(instance.bosses) do
-                                            if watched[boss.key] then
-                                                AddMatrixRow(boss.name, boss.name, nil, instance, boss)
-                                            end
-                                        end
-                                        matrixY = matrixY + 8
+                            for _, instance in ipairs(group.children) do
+                                if WatchedCount(instance, watched) > 0 then
+                                    instances[#instances + 1] = instance
+                                end
+                            end
+                        end
+                        table.sort(instances, function(left, right)
+                            if category.key == "Raids" and raidSort ~= 1 and left.ilvl ~= right.ilvl then
+                                if left.ilvl == nil then return false end
+                                if right.ilvl == nil then return true end
+                                if raidSort == 2 then return left.ilvl > right.ilvl end
+                                return left.ilvl < right.ilvl
+                            end
+                            if left.name ~= right.name then return left.name < right.name end
+                            return left.key < right.key
+                        end)
+                        for _, instance in ipairs(instances) do
+                            local instanceCollapsed = view.collapsed[instance.key]
+                            AddMatrixRow(UI.AMBER .. (instanceCollapsed and "+ " or "- ")
+                                .. instance.name .. "|r", instance.name, nil, instance)
+                            if not instanceCollapsed then
+                                for _, boss in ipairs(instance.bosses) do
+                                    if watched[boss.key] then
+                                        AddMatrixRow(boss.name, boss.name, nil, instance, boss)
                                     end
                                 end
                             end
+                            matrixY = matrixY + 8
                         end
                     end
                 end
