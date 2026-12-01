@@ -1042,6 +1042,16 @@ local function CopySyncCharacterGroup(group, snapshot)
     RequireObservation(snapshot, group)
     if group == "basics" then
         RequireName(snapshot.guid, "character GUID")
+        if snapshot.identityOnly == true then
+            for key in pairs(snapshot) do
+                if key ~= "guid" and key ~= "updatedAt" and key ~= "identityOnly" then
+                    error("Ashoholic received details in an identity-only character.")
+                end
+            end
+            return { guid = snapshot.guid, updatedAt = snapshot.updatedAt, identityOnly = true }
+        elseif snapshot.identityOnly ~= nil then
+            error("Ashoholic received an invalid character identity marker.")
+        end
         RequireName(snapshot.class, "character class")
         if not IsNonNegativeInteger(snapshot.level) or snapshot.level == 0
             or not IsNonNegativeInteger(snapshot.gold) or type(snapshot.location) ~= "string" then
@@ -1185,22 +1195,72 @@ function Data.GetLocalAccountId()
     return database.myAccountId
 end
 
-function Data.ExportCurrentAccount()
+function Data.GetSharedAccountNames()
+    if not database then error("Ashoholic account names requested before initialization.") end
+    return CopySharedAccountNames(database.sharedAccountNames)
+end
+
+local function FilterSyncAccount(account, selection)
+    local accountGroups, characterGroups, selected = {}, {}, {}
+    for index, category in ipairs(Schema.SYNC_CATEGORIES) do
+        if string.sub(selection, index, index) == "1" then
+            selected[category.key] = true
+            for _, group in ipairs(category.accountGroups or {}) do accountGroups[group] = true end
+            for _, group in ipairs(category.characterGroups or {}) do characterGroups[group] = true end
+        end
+    end
+    for _, group in ipairs(Schema.ACCOUNT_GROUPS) do
+        if not accountGroups[group] then account[group] = nil end
+    end
+    if not selected.notes then account.characterNotes = {} end
+    if not next(characterGroups) and not selected.trials and not selected.notes then
+        account.realms, account.characterRevisions = {}, {}
+    else
+        for _, realm in pairs(account.realms) do
+            for _, character in pairs(realm) do
+                for _, group in ipairs(Schema.CHARACTER_GROUPS) do
+                    if group == "basics" and not characterGroups.basics then
+                        local basics = character.basics
+                        character.basics = { guid = basics.guid, updatedAt = basics.updatedAt, identityOnly = true }
+                    elseif not characterGroups[group] then
+                        character[group] = nil
+                    end
+                end
+                if not selected.trials then character.trials = nil end
+            end
+        end
+    end
+    return selected.names
+end
+
+function Data.ExportCurrentAccount(selection)
     if not database then error("Ashoholic cannot export before Data.Initialize().") end
+    Schema.ValidateSyncSelection(selection)
     local account = CopySyncAccount(database.accounts[database.myAccountId])
     -- The initial local alias can come from WoW's login account name. Never
     -- transmit it; the receiving installation can assign its own alias.
     account.name = "Synced account " .. string.sub(database.myAccountId, -8)
+    local includeNames = selection == nil or FilterSyncAccount(account, selection)
     return {
         schemaVersion = Schema.VERSION,
         accountId = database.myAccountId,
         account = account,
-        accountNames = CopySharedAccountNames(database.sharedAccountNames),
+        accountNames = includeNames and CopySharedAccountNames(database.sharedAccountNames) or {},
+        selection = selection,
     }
 end
 
 local function MergeGroup(destination, source, group)
     local incoming = source[group]
+    if group == "basics" and incoming and destination.basics then
+        -- An identity timestamp must not claim that excluded gold, location
+        -- or last seen was refreshed. Full details can fill an identity stub.
+        if incoming.identityOnly then return false end
+        if destination.basics.identityOnly then
+            destination.basics = incoming
+            return true
+        end
+    end
     if incoming and (not destination[group] or incoming.updatedAt > destination[group].updatedAt) then
         destination[group] = incoming
         return true
@@ -1232,13 +1292,17 @@ end
 function Data.ImportAccount(packet)
     if not database then error("Ashoholic cannot import before Data.Initialize().") end
     RequireTable(packet, "shared account packet")
+    Schema.ValidateSyncSelection(packet.selection)
+    if packet.selection and packet.schemaVersion ~= Schema.VERSION then
+        error("Ashoholic Custom sync requires matching data schema versions.")
+    end
     -- Packets before version 9 have no shared alias revisions. Never infer
     -- one from their account name: it may be a login name or local-only alias.
     if packet.schemaVersion == 5 or packet.schemaVersion == 6
         or packet.schemaVersion == 7 or packet.schemaVersion == 8
         or packet.schemaVersion == 9 or packet.schemaVersion == 10
         or packet.schemaVersion == 11 or packet.schemaVersion == 12
-        or packet.schemaVersion == 13 then
+        or packet.schemaVersion == 13 or packet.schemaVersion == 14 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = CopyTree(packet.account) },
@@ -1255,6 +1319,35 @@ function Data.ImportAccount(packet)
     RequireName(packet.accountId, "account ID")
     local incoming = CopySyncAccount(packet.account)
     local incomingNames = CopySharedAccountNames(packet.accountNames)
+    if packet.selection then
+        -- Reject excluded payloads rather than accepting a misleading
+        -- "Custom" label. Encode comparison is unnecessary: inspect groups.
+        local filtered = CopySyncAccount(incoming)
+        local includeNames = FilterSyncAccount(filtered, packet.selection)
+        for _, group in ipairs(Schema.ACCOUNT_GROUPS) do
+            if incoming[group] and not filtered[group] then error("Ashoholic received an excluded account group.") end
+        end
+        if not includeNames and next(incomingNames) then error("Ashoholic received excluded account names.") end
+        if next(incoming.characterNotes) and not next(filtered.characterNotes) then
+            error("Ashoholic received excluded character notes.")
+        end
+        for realmName, realm in pairs(incoming.realms) do
+            for name, character in pairs(realm) do
+                local allowed = filtered.realms[realmName] and filtered.realms[realmName][name]
+                if not allowed then error("Ashoholic received excluded characters.") end
+                for _, group in ipairs(Schema.CHARACTER_GROUPS) do
+                    if character[group] and (not allowed[group]
+                        or (group == "basics" and allowed.basics.identityOnly and not character.basics.identityOnly)) then
+                        error("Ashoholic received an excluded character group.")
+                    end
+                end
+                if character.trials and not allowed.trials then error("Ashoholic received excluded Trials.") end
+            end
+        end
+        if next(incoming.characterRevisions) and not next(filtered.characterRevisions) then
+            error("Ashoholic received excluded character revisions.")
+        end
+    end
     local names = CopySharedAccountNames(database.sharedAccountNames)
     local previousSyncedAt = AccountSyncTime(packet.accountId)
     local account = database.accounts[packet.accountId]
@@ -1650,7 +1743,7 @@ function Data.GetRoster()
                             level = basics.level,
                             gold = basics.gold,
                             location = basics.location,
-                            lastSeen = basics.updatedAt,
+                            lastSeen = not basics.identityOnly and basics.updatedAt or nil,
                             itemLevel = character.activities and character.activities.equippedItemLevel,
                             itemLevelUpdatedAt = character.activities and character.activities.updatedAt,
                             runAsh = run and run.soulAsh,

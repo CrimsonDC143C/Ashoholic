@@ -43,6 +43,7 @@ function environment.time() return clock end
 function environment.GetTime() return uptime end
 function environment.GetCVar() return "Account" end
 function environment.GetRealmName() return "Realm" end
+function environment.UnitName() return "Main" end
 function environment.GetItemInfo(itemId) return itemNames[itemId] end
 function environment.geterrorhandler() return function(problem) errors[#errors + 1] = problem end end
 function environment.print(message) printed[#printed + 1] = message end
@@ -407,7 +408,7 @@ environment.AshoholicDB = {
 }
 Data.Initialize()
 local database = environment.AshoholicDB
-assert(Schema.VERSION == 14 and database.schemaVersion == 14)
+assert(database.schemaVersion == Schema.VERSION)
 local dashboardState = database.settings.ui.dashboard.state
 assert(dashboardState.mock == nil and dashboardState.window == loginWindow and dashboardState.tab == "Roster")
 local profiles = database.settings.ui.profiles.saved
@@ -426,11 +427,11 @@ for _, settings in ipairs({
 }) do
     local old = { schemaVersion = 6, accounts = {}, settings = settings }
     Schema.Migrate(old)
-    assert(old.schemaVersion == 14)
+    assert(old.schemaVersion == Schema.VERSION)
 end
 local packetShaped = { schemaVersion = 6, accounts = {} }
 Schema.Migrate(packetShaped)
-assert(packetShaped.schemaVersion == 14)
+assert(packetShaped.schemaVersion == Schema.VERSION)
 
 -- Theme icons move into profiles, while existing theme snapshots drop them.
 local oldTheme = { options = { iconStyle = "text", classIcons = false, logo = "old-logo" } }
@@ -442,7 +443,7 @@ local oldIcons = { schemaVersion = 10, accounts = {}, settings = { ui = {
     profiles = { saved = { Existing = oldProfile } },
 } } }
 Schema.Migrate(oldIcons)
-assert(oldIcons.schemaVersion == 14 and oldTheme.options.iconStyle == nil and oldTheme.options.classIcons == nil)
+assert(oldIcons.schemaVersion == Schema.VERSION and oldTheme.options.iconStyle == nil and oldTheme.options.classIcons == nil)
 assert(oldIcons.settings.ui.dashboard.appearance.options.classIcons == nil)
 assert(oldProfile.options.iconStyle == "text" and oldProfile.options.classIcons == false)
 assert(oldProfile.options.classIconSize == 20 and oldProfile.options.statusStyle == "icons")
@@ -637,6 +638,257 @@ local warband = CurrentAccount().warband
 assert(warband.gold == 123456789012 and warband.unlocked == true and warband.updatedAt == 2000)
 assert(not transportFrame.shown)
 
+if arg[1] == "--selective-sync" then
+    local notesMask, namesMask = "000000010", "000000001"
+    local localId = Data.GetLocalAccountId()
+    Data.SaveCharacterNote(localId, "Realm", "Main", "main-guid", "Bring potions")
+    Data.SetAccountName(localId, "Chosen name")
+    local full = Data.ExportCurrentAccount()
+    local partial = Data.ExportCurrentAccount(notesMask)
+    local identity = partial.account.realms.Realm.Main.basics
+    assert(identity.identityOnly and identity.gold == nil and identity.location == nil and identity.class == nil)
+    assert(partial.account.warband == nil and partial.account.realms.Realm.Main.activities == nil)
+    assert(next(partial.accountNames) == nil and partial.account.characterNotes["main-guid"].text == "Bring potions")
+    assert(#Codec.EncodeWire(partial) < #Codec.EncodeWire(full), "Notes-only Custom must send less data")
+    ExpectError("valid sync category", function() Data.ExportCurrentAccount("000000000") end)
+    ExpectError("valid sync category", function() Data.ExportCurrentAccount("1111111111") end)
+    local names = Data.ExportCurrentAccount(namesMask)
+    assert(next(names.account.realms) == nil and next(names.account.characterNotes) == nil)
+    assert(names.accountNames[localId].name == "Chosen name")
+
+    -- Excluded details remain unknown on a new account, then a later Full
+    -- fills them. A newer identity-only timestamp must not refresh old gold.
+    partial.accountId = "selective-remote"
+    partial.account.realms.Realm.Main.basics.updatedAt = clock + 10
+    Data.ImportAccount(partial)
+    local function Remote()
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.id == partial.accountId then return account end
+        end
+        error("Missing imported account")
+    end
+    assert(Remote().characters[1].gold == nil and Remote().characters[1].lastSeen == nil)
+    assert(Remote().characters[1].note == "Bring potions")
+    full.accountId, full.accountNames = partial.accountId, {}
+    Data.ImportAccount(full)
+    local gold, seen = Remote().characters[1].gold, Remote().characters[1].lastSeen
+    assert(gold == 100 and seen ~= nil)
+    partial.account.characterNotes["main-guid"].text = ""
+    partial.account.characterNotes["main-guid"].updatedAt = clock + 20
+    Data.ImportAccount(partial)
+    assert(Remote().characters[1].gold == gold and Remote().characters[1].lastSeen == seen)
+    assert(Remote().characters[1].note == nil and Remote().warband.gold == full.account.warband.gold)
+    local invalid = Codec.Decode(Codec.Encode(partial))
+    invalid.account.warband = full.account.warband
+    ExpectError("excluded account group", function() Data.ImportAccount(invalid) end)
+    invalid = Codec.Decode(Codec.Encode(partial))
+    invalid.account.realms.Realm.Main.basics = full.account.realms.Realm.Main.basics
+    ExpectError("excluded character group", function() Data.ImportAccount(invalid) end)
+    invalid.schemaVersion = Schema.VERSION - 1
+    ExpectError("matching data schema", function() Data.ImportAccount(invalid) end)
+    assert(Remote().characters[1].gold == gold)
+
+    Data.SetTrustedPeer("selective-realm", "Selective")
+    local function Control(message)
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", message, "WHISPER", "Selective")
+    end
+    local function Transfer()
+        for _, transfer in ipairs(Sync.GetTransfers()) do
+            if transfer.target == "Selective" then return transfer end
+        end
+        error("Missing selective transfer")
+    end
+    local function Drain()
+        local before = #sentMessages
+        for _ = 1, 200 do
+            Tick(0.3)
+            if #sentMessages == before then return end
+            before = #sentMessages
+        end
+        error("Selective exchange did not drain its send queue")
+    end
+    Sync.Start("Selective", notesMask)
+    Tick(0.3)
+    local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):3:"))
+    Control("V:" .. token .. ":2:" .. Schema.VERSION)
+    assert(Transfer().send == "Incompatible protocol" and not Transfer().canFallback)
+    ExpectError("no longer available", function() Sync.StartWithoutReply("Selective") end)
+    Sync.Start("Selective", notesMask)
+    Tick(0.3)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):3:"))
+    Control("V:" .. token .. ":3:" .. Schema.VERSION)
+    local before = #sentMessages
+    Drain()
+    assert(sentMessages[before + 1].message == "Q:2:" .. token .. ":" .. notesMask)
+    local chunks = {}
+    for index = before + 1, #sentMessages do
+        local part = sentMessages[index].message:match("^D:%x+:%d+:%d+:(.+)$")
+        if part then chunks[#chunks + 1] = part end
+    end
+    local outgoingPacket = Codec.DecodeWire(table.concat(chunks))
+    assert(outgoingPacket.selection == notesMask and outgoingPacket.account.warband == nil)
+    local noteChunkCount = #chunks
+    Data.SetTrustedPeer("fullpeer-realm", "Fullpeer")
+    Sync.Start("Fullpeer")
+    Tick(0.3)
+    local fullToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):2:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. fullToken .. ":2:" .. Schema.VERSION, "WHISPER", "Fullpeer")
+    before = #sentMessages
+    Drain()
+    local fullChunks = 0
+    for index = before + 1, #sentMessages do
+        local sent = sentMessages[index]
+        if sent.target == "Fullpeer" and sent.message:match("^D:") then fullChunks = fullChunks + 1 end
+    end
+    assert(noteChunkCount < fullChunks, "Selected notes must use fewer actual data chunks than this Full snapshot")
+    local rejected = CountPrinted("Transfer rejected:")
+    local incomingWire = Codec.EncodeWire(full)
+    local total = math.ceil(#incomingWire / 180)
+    for index = 1, total do
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:abcdef:" .. index .. ":" .. total .. ":"
+            .. incomingWire:sub((index - 1) * 180 + 1, index * 180), "WHISPER", "Selective")
+    end
+    assert(CountPrinted("Transfer rejected:") == rejected + 1, "A Custom exchange accepted a Full reply")
+    Sync.Cancel("Selective")
+    Drain()
+
+    -- A receiving installation must build the same selected subset, not
+    -- silently send its usual Full snapshot back.
+    Data.SetTrustedPeer("requester-realm", "Requester")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "H:feed:3:" .. Schema.VERSION, "WHISPER", "Requester")
+    Drain()
+    before = #sentMessages
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:2:feed:" .. notesMask, "WHISPER", "Requester")
+    Drain()
+    chunks = {}
+    for index = before + 1, #sentMessages do
+        local sent = sentMessages[index]
+        local part = sent.target == "Requester" and sent.message:match("^D:%x+:%d+:%d+:(.+)$")
+        if part then chunks[#chunks + 1] = part end
+    end
+    local reply = Codec.DecodeWire(table.concat(chunks))
+    assert(reply.selection == notesMask and reply.account.warband == nil
+        and reply.account.characterNotes["main-guid"].text == "Bring potions")
+    assert(next(reply.accountNames) == nil)
+    print("Selective sync export, merge and two-way protocol checks passed.")
+    return
+end
+
+if arg[1] == "--sync-controls" then
+    Data.SetTrustedPeer("friend-realm", "Friend")
+    Data.SetTrustedPeer("other-realm", "Other")
+    local function Control(sender, message)
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", message, "WHISPER", sender)
+    end
+    local function Transfer(name)
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == name then return entry end
+        end
+        error("Transfer not found: " .. name)
+    end
+    Sync.Start("Friend")
+    Sync.Start("Other")
+    Control("Stranger", "H:abcd:2:" .. Schema.VERSION)
+    assert(CountPrinted("Ignored an untrusted request or transfer from Stranger.") == 1)
+    Tick(0.3)
+    local otherToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    ExpectError("no longer available", function() Sync.StartWithoutReply("Other") end)
+    Tick(0.3)
+    local friendToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    Control("Friend", "V:" .. friendToken .. ":2:" .. Schema.VERSION)
+    assert(Transfer("Friend").diagnostic:find("matching protocol", 1, true))
+    assert(Transfer("Friend").active and Transfer("Other").active)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Friend" and sentMessages[#sentMessages].message == "Q:1")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:abc:1:2:x", "WHISPER", "Friend")
+    assert(Transfer("Friend").received == 1 and Transfer("Friend").receiveTotal == 2)
+    Tick(9.3)
+    assert(Transfer("Other").send == "Waiting for reply", "A peer must get the full 10 seconds")
+    Tick(0.31)
+    assert(Transfer("Other").send == "No reply" and Transfer("Other").canRetry and Transfer("Other").canFallback)
+    for _, sent in ipairs(sentMessages) do
+        assert(sent.target ~= "Other" or sent.prefix ~= "ASHO_SYNC2", "A silent peer received snapshot traffic")
+    end
+    Control("Other", "V:" .. otherToken .. ":2:" .. Schema.VERSION)
+    assert(Transfer("Other").send == "No reply", "A late reply must not start a skipped transfer")
+    Sync.StartWithoutReply("Other")
+    assert(Transfer("Other").active and not Transfer("Other").canFallback)
+    Sync.Cancel("Friend")
+    assert(Transfer("Friend").send == "Cancelled locally" and Transfer("Other").active)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "C:" .. friendToken)
+    Control("Friend", "K:" .. friendToken)
+    assert(Transfer("Friend").cancel:find("confirmed cancellation", 1, true))
+    local rejected = CountPrinted("Transfer rejected:")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:abc:2:2:y", "WHISPER", "Friend")
+    assert(CountPrinted("Transfer rejected:") == rejected and Transfer("Friend").receive == "Cancelled locally",
+        "Late chunks must not be imported after cancellation")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Other" and sentMessages[#sentMessages].message == "Q:1",
+        "The original request is sent only after the manual fallback")
+    Sync.Start("Friend")
+    Control("Friend", "C:" .. friendToken)
+    assert(Transfer("Friend").send == "Checking peer", "An old cancellation must not stop a new exchange")
+    Control("Friend", "H:beef:2:" .. Schema.VERSION)
+    Control("Friend", "C:beef")
+    assert(Transfer("Friend").send == "Cancelled by peer" and Transfer("Other").active)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "K:beef")
+    Sync.Start("Friend")
+    Control("Friend", "C:beef")
+    assert(Transfer("Friend").send == "Checking peer", "A peer's old token must not cancel a restarted exchange")
+    Sync.Cancel("Friend")
+    Sync.Cancel("Other")
+
+    -- Waiting in the outgoing queue must not count against the timeout.
+    Data.SetTrustedPeer("waiting-realm", "Waiting")
+    Data.SetTrustedPeer("ahead-realm", "Ahead")
+    Sync.Start("Waiting")
+    Sync.Start("Ahead")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Ahead")
+    Tick(11)
+    assert(sentMessages[#sentMessages].target == "Waiting" and Transfer("Waiting").send == "Waiting for reply")
+    assert(Transfer("Ahead").send == "No reply")
+    Tick(10)
+    assert(Transfer("Waiting").send == "No reply")
+    Sync.Start("Waiting")
+    Tick(0.3)
+    local retryToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    Control("Waiting", "V:" .. retryToken .. ":3:" .. Schema.VERSION)
+    assert(Transfer("Waiting").send == "Incompatible protocol" and not Transfer("Waiting").canFallback)
+    Sync.Start("Waiting")
+    Tick(0.3)
+    retryToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    Control("Waiting", "V:" .. retryToken .. ":2:" .. Schema.VERSION)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Waiting" and sentMessages[#sentMessages].message == "Q:1")
+    Sync.Cancel("Waiting")
+    Tick(0.3)
+
+    -- Older peers can still initiate a trusted exchange with the original protocol.
+    Data.SetTrustedPeer("legacy-realm", "Legacy")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:1", "WHISPER", "Legacy")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Legacy" and sentMessages[#sentMessages].message:match("^D:"))
+
+    -- Display names omit realms without changing trust or whisper routing.
+    Sync.Trust("Faraway-OtherRealm")
+    assert(Data.GetTrustedPeers()["faraway-otherrealm"] == "Faraway-OtherRealm")
+    assert(CountPrinted("Trusted Faraway.") == 1)
+    Sync.Start("Faraway-OtherRealm")
+    assert(not Sync.GetStatus():find("OtherRealm", 1, true))
+    Tick(0.3)
+    local crossRealmProbe = sentMessages[#sentMessages]
+    assert(crossRealmProbe.target == "Faraway-OtherRealm")
+    local crossRealmToken = assert(crossRealmProbe.message:match("^H:(%x+):"))
+    Control("Faraway-OtherRealm", "V:" .. crossRealmToken .. ":2:" .. Schema.VERSION)
+    assert(Transfer("Faraway-OtherRealm").send == "Queued")
+    assert(CountPrinted("Faraway replied; starting the account exchange.") == 1)
+    print("Sync control and cancellation checks passed.")
+    return
+end
+
 local parsed = {}
 assert(Integration.WatchWarbandBank(function(value) parsed[#parsed + 1] = value end) == true)
 local function Parse(hex)
@@ -714,7 +966,7 @@ assert(CurrentAccount().warband.gold == 150 and rosterChanges == 3)
 -- 5. Sync exports the new data, accepts older packets and merges the warband
 -- group by observation time.
 local exported = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
-assert(exported.schemaVersion == 14 and exported.account.warband.gold == 150)
+assert(exported.schemaVersion == Schema.VERSION and exported.account.warband.gold == 150)
 assert(exported.settings == nil and exported.account.ashoholicOfflineExport == nil)
 assert(exported.account.realms.Realm.Main.activities.rail[1].items[1].name == string.rep("n", 64))
 local function OtherPacket(version, warbandGroup)
@@ -750,7 +1002,7 @@ ExpectError("invalid Warband bank gold", function()
     Data.ImportAccount(OtherPacket(8, { gold = -5, updatedAt = 1700 }))
 end)
 assert(Data.ImportAccount(OtherPacket(13)) == false)
-ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(15)) end)
+ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(Schema.VERSION + 1)) end)
 assert(OtherAccount().warband.gold == 888)
 
 -- Only explicit renames are shared. They can describe another account, even
@@ -831,6 +1083,13 @@ Data.SetTrustedPeer("third-realm", nil)
 local function Whisper(sender, message)
     Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", message, "WHISPER", sender)
 end
+local function ReplyToProbe(sender)
+    Tick(0.3)
+    local sent = sentMessages[#sentMessages]
+    assert(sent.target == sender and sent.prefix == "ASHO_SYNCCTL")
+    local token = assert(sent.message:match("^H:(%x+):"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", sender)
+end
 local function SendUntil(text, count)
     local guard = 0
     while CountPrinted(text) < count do
@@ -867,9 +1126,11 @@ assert(not transportFrame.shown)
 Data.SetTrustedPeer("friend-realm", "Friend")
 Sync.Start("Friend")
 assert(transportFrame.shown)
+ReplyToProbe("Friend")
 SendUntil("Finished sending to Friend", 1)
-assert(sentMessages[1].message == "Q:1" and sentMessages[1].target == "Friend")
-local transferId = string.match(sentMessages[2].message, "^D:(%x+):1:")
+assert(sentMessages[1].prefix == "ASHO_SYNCCTL" and sentMessages[1].message:match("^H:"))
+assert(sentMessages[2].message == "Q:1" and sentMessages[2].target == "Friend")
+local transferId = string.match(sentMessages[3].message, "^D:(%x+):1:")
 assert(transferId and transportFrame.shown)
 Whisper("Friend", "A:" .. transferId)
 assert(CountPrinted("Friend confirmed the account import.") == 1)
@@ -912,6 +1173,7 @@ assert(not transportFrame.shown)
 -- A long reply stays alive while new chunks arrive, and its request no longer
 -- reports a missing reply once receiving has started.
 Sync.Start("Friend")
+ReplyToProbe("Friend")
 SendUntil("Finished sending to Friend", 3)
 local longTransferId = string.match(sentMessages[#sentMessages].message, "^D:(%x+):")
 Whisper("Friend", "A:" .. longTransferId)

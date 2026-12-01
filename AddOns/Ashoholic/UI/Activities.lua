@@ -707,7 +707,7 @@ local function BuildActivities(parent)
                 for _, character in ipairs(account.characters) do
                     choices[#choices + 1] = {
                         key = character.key,
-                        label = character.name .. " - " .. character.realm .. " / " .. account.name,
+                        label = character.name .. " / " .. account.name,
                     }
                 end
             end
@@ -741,7 +741,7 @@ local function BuildActivities(parent)
         UI.TipTitle("Character filter")
         local selected = filters.character and UI.model.byKey[filters.character]
         if selected then
-            UI.TipLine("Selected", selected.name .. " - " .. selected.realm .. " / " .. selected.account.name)
+            UI.TipLine("Selected", selected.name .. " / " .. selected.account.name)
             if not selected.account.visible then UI.TipLine("This account is hidden by the account filter.", nil, MUTED) end
         elseif filters.character then
             UI.TipLine("The selected character is no longer available.", nil, MUTED)
@@ -789,7 +789,7 @@ local function BuildActivities(parent)
         entriesUsed = 0
         local selected = filters.character and UI.model.byKey[filters.character]
         characterButton.text:SetText(not filters.character and "Character: All  v"
-            or selected and ("Character: " .. selected.name .. " - " .. selected.realm .. "  v")
+            or selected and ("Character: " .. selected.name .. "  v")
             or "Character: unavailable  v")
         cadenceButton.Update()
         rewardButton.Update()

@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 14,             -- which version of this blueprint the data uses
+     schemaVersion = 15,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -288,6 +288,13 @@
      location          string  GetRealZoneText()
      updatedAt         time    also the roster's "Last seen", because basics
                                are only collected while the character is online
+   A Custom exchange without Character details may introduce identity-only
+   basics: { guid, updatedAt, identityOnly = true }. Its timestamp establishes
+   identity, not last seen. Class, level, gold and location remain unknown.
+   Identity-only basics never replace full basics for the same GUID. A later
+   full observation fills these unknown details, even if its time is older.
+   Identity changes and removal/restore revisions still discard obsolete
+   character generations, even when their other categories were excluded.
 
  run   (the "parked run" in the detail panel)
    Source: PlayerRunService.GetCurrentData(), observed after the companion's
@@ -542,7 +549,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 14
+Schema.VERSION = 15
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
@@ -550,6 +557,36 @@ Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband" }
 Schema.CHARACTER_GROUPS = { "basics", "run", "contracts", "echoBuild", "torment", "raids", "activities" }
 -- These two groups live one level deeper, inside character.trials.
 Schema.TRIAL_GROUPS = { "champion", "crusader" }
+
+-- This order is also the bounded Custom request mask on the wire. Append
+-- categories only with a new selective-sync protocol; never reorder them.
+Schema.SYNC_CATEGORIES = {
+    { key = "basics", title = "Character details", description = "Level, gold, location and last seen",
+      characterGroups = { "basics" } },
+    { key = "currencies", title = "Account currencies", description = "Balances and Warband bank gold",
+      accountGroups = { "currencies", "warband" } },
+    { key = "progression", title = "Progression", description = "Prestige and account Torment unlocks",
+      accountGroups = { "prestige", "torment" } },
+    { key = "run", title = "Run & builds", description = "Run, offerings, anchor, Echo and selected Torment",
+      characterGroups = { "run", "contracts", "echoBuild", "torment" } },
+    { key = "raids", title = "Raid loot locks", description = "Boss loot locks and their end times",
+      characterGroups = { "raids" } },
+    { key = "activities", title = "Call Board", description = "Activities, rewards and equipped item level",
+      characterGroups = { "activities" } },
+    { key = "trials", title = "Trials", description = "Personal records, not leaderboards" },
+    { key = "notes", title = "Character notes", description = "Written notes, including cleared notes" },
+    { key = "names", title = "Shared account names", description = "Chosen aliases for known accounts" },
+}
+
+-- nil means Full sync. Custom masks must select at least one category.
+function Schema.ValidateSyncSelection(selection)
+    if selection == nil then return nil end
+    if type(selection) ~= "string" or #selection ~= #Schema.SYNC_CATEGORIES
+        or string.find(selection, "[^01]") or not string.find(selection, "1", 1, true) then
+        error("Ashoholic requires at least one valid sync category.")
+    end
+    return selection
+end
 
 -- Keys that the old AceDB-based Ashoholic could leave at the top of
 -- AshoholicDB. Stage 2 removes them because you chose to start fresh.
@@ -842,6 +879,10 @@ function Schema.Migrate(database)
         elseif version == 13 then
             -- Local presets and raid view preferences are optional.
             version = 14
+        elseif version == 14 then
+            -- Optional identity-only basics are created only by Custom
+            -- imports. Existing full observations need no conversion.
+            version = 15
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

@@ -10,6 +10,15 @@ if not Data or not Codec then error("Ashoholic sync loaded before its data or co
 -- Version 2 uses the compact wire text from Codec.EncodeWire. A new prefix
 -- keeps an older installation from misreading the new chunks.
 local PREFIX = "ASHO_SYNC2"
+-- Discovery and cancellation use a separate prefix. Older clients ignore it
+-- and continue using the unchanged snapshot protocol above.
+local CONTROL_PREFIX = "ASHO_SYNCCTL"
+local PROTOCOL_VERSION = 2
+-- Full exchanges retain protocol 2. Protocol 3 explicitly negotiates a
+-- bounded category mask; an older peer must never turn Custom into Full.
+local SELECTIVE_PROTOCOL = 3
+local PROBE_WAIT = 10
+local CANCEL_WAIT = 8
 -- An addon message holds 254 characters including the prefix. A data header
 -- ("D:" .. id .. ":" .. index .. ":" .. total .. ":") uses at most 31.
 local PART_SIZE = 200
@@ -29,9 +38,11 @@ local MAX_WARNINGS = 50
 -- or warning; both are forgotten once they no longer matter.
 local outgoing, incoming, lastRequest, warned = {}, {}, {}, {}
 local awaiting, requests = {}, {}
-local ready, elapsed = false, 0
+local peers, exchanges, blocked = {}, {}, {}
+local ready, controlReady, elapsed = false, true, 0
 local lastMessage
 local nextTransferId = 0
+local nextControlId = 0
 local frame = CreateFrame("Frame")
 -- The updater (OnUpdate below) sends queued messages and expires old
 -- transfers. WoW runs OnUpdate only while a frame is shown, but delivers
@@ -46,13 +57,21 @@ end
 -- True while anything still needs sending, a reply or timeout is pending, or
 -- a remembered request or warning has yet to expire.
 local function HasWork()
-    return outgoing[1] ~= nil or next(incoming) ~= nil or next(awaiting) ~= nil
-        or next(requests) ~= nil or next(lastRequest) ~= nil or next(warned) ~= nil
+    if outgoing[1] ~= nil or next(incoming) ~= nil or next(awaiting) ~= nil
+        or next(requests) ~= nil or next(lastRequest) ~= nil or next(warned) ~= nil then return true end
+    for _, peer in pairs(peers) do if peer.checking then return true end end
+    for _, exchange in pairs(exchanges) do if exchange.cancelAt then return true end end
+    return false
 end
 
 local function Say(message)
     lastMessage = message
     print("|cffffca63Ashoholic sync:|r " .. message)
+end
+
+-- Display only the character name; keep the full peer identity for routing.
+function Sync.DisplayPeer(target)
+    return string.match(target, "^[^%-]+") or target
 end
 
 -- A peer is identified by its character and realm, never by a supplied
@@ -61,7 +80,7 @@ local function NormalizePeer(input)
     if type(input) ~= "string" then error("Enter a character name to sync.") end
     local target = string.match(input, "^%s*(.-)%s*$")
     if target == "" or #target > 120 or string.find(target, "[%c|:]") then
-        error("Use a character name, optionally followed by -Realm.")
+        error("Enter a valid character name.")
     end
     local name, realm = string.match(target, "^([^%-]+)%-(.+)$")
     if name then
@@ -71,7 +90,7 @@ local function NormalizePeer(input)
         name, realm = target, GetRealmName()
     end
     if string.find(name, "[%s%-]") or type(realm) ~= "string" or realm == "" then
-        error("Use a character name, optionally followed by -Realm.")
+        error("Enter a valid character name.")
     end
     realm = string.gsub(realm, "%s+", "")
     local currentRealm = string.gsub(GetRealmName(), "%s+", "")
@@ -94,21 +113,76 @@ function Sync.Trust(name)
     local selfKey = NormalizePeer(UnitName("player"))
     if key == selfKey then error("You cannot add your current character as a sync peer.") end
     Data.SetTrustedPeer(key, target)
-    Say("Trusted " .. target .. ". Add this character on the other account too.")
+    Say("Trusted " .. Sync.DisplayPeer(target) .. ". Add this character on the other account too.")
 end
 
 function Sync.Untrust(name)
     local key, target = NormalizePeer(name)
-    if not Data.GetTrustedPeers()[key] then error(target .. " is not a trusted peer.") end
+    if not Data.GetTrustedPeers()[key] then error(Sync.DisplayPeer(target) .. " is not a trusted peer.") end
     Data.SetTrustedPeer(key, nil)
-    Say("Removed " .. target .. " from trusted peers.")
+    Say("Removed " .. Sync.DisplayPeer(target) .. " from trusted peers.")
 end
 
 function Sync.ListPeers()
     local names = {}
-    for _, name in pairs(Data.GetTrustedPeers()) do names[#names + 1] = name end
+    for _, name in pairs(Data.GetTrustedPeers()) do names[#names + 1] = Sync.DisplayPeer(name) end
     table.sort(names)
     Say(#names > 0 and ("Trusted peers: " .. table.concat(names, ", ")) or "No trusted peers yet.")
+end
+
+local function Exchange(key, target)
+    local exchange = exchanges[key]
+    if not exchange then
+        exchange = { key = key, target = target }
+        exchanges[key] = exchange
+    end
+    exchange.target = target
+    return exchange
+end
+
+local function QueueControl(target, message, probeToken)
+    if #outgoing >= 32 then error("Too many sync messages are already queued.") end
+    table.insert(outgoing, 1, { target = target, message = message, prefix = CONTROL_PREFIX, probeToken = probeToken })
+    WakeUpdater()
+end
+
+-- Only an identified peer's work is removed; other queued peers continue.
+local function ClearPeer(key)
+    for index = #outgoing, 1, -1 do
+        if NormalizePeer(outgoing[index].target) == key then table.remove(outgoing, index) end
+    end
+    for id, record in pairs(incoming) do if record.key == key then incoming[id] = nil end end
+    for id, record in pairs(awaiting) do if record.key == key then awaiting[id] = nil end end
+    requests[key], lastRequest[key] = nil, nil
+    if peers[key] then peers[key].checking, peers[key].probeSentAt = false, nil end
+end
+
+local function PeerHasTransfer(key)
+    if requests[key] then return true end
+    for _, job in ipairs(outgoing) do
+        if (job.parts or job.request) and NormalizePeer(job.target) == key then return true end
+    end
+    for _, record in pairs(incoming) do if record.key == key then return true end end
+    for _, record in pairs(awaiting) do if record.key == key then return true end end
+    return false
+end
+
+local function PeerHasWork(key)
+    if peers[key] and peers[key].checking then return true end
+    for _, job in ipairs(outgoing) do if NormalizePeer(job.target) == key then return true end end
+    return PeerHasTransfer(key)
+end
+
+local function VersionMessage(protocol, schema, expected)
+    expected = expected or PROTOCOL_VERSION
+    if protocol ~= expected then
+        return "Different sync protocols (local " .. expected .. ", peer " .. protocol
+            .. "). Update both addons; compatibility is not confirmed."
+    elseif schema ~= addon.Schema.VERSION then
+        return "Different data schema versions (local " .. addon.Schema.VERSION .. ", peer " .. schema
+            .. "). Update both addons if an import fails."
+    end
+    return "Peer reported matching protocol and data schema."
 end
 
 -- Split wire text into message-sized parts. An escape such as "~7c" is three
@@ -128,28 +202,79 @@ local function SplitWire(wire)
     return parts
 end
 
-local function EnqueueData(target)
+local function EnqueueData(target, selection)
     if #outgoing >= 32 then error("Too many account transfers are already queued.") end
-    local parts = SplitWire(Codec.EncodeWire(Data.ExportCurrentAccount()))
+    local parts = SplitWire(Codec.EncodeWire(Data.ExportCurrentAccount(selection)))
     if #parts > MAX_PARTS then error("This account snapshot is too large to send.") end
     nextTransferId = nextTransferId + 1
     local id = tostring(time()) .. string.format("%08x", nextTransferId)
-    outgoing[#outgoing + 1] = { target = target, parts = parts, id = id, total = #parts, index = 1 }
+    local job = { target = target, parts = parts, id = id, total = #parts, index = 1, selection = selection }
+    outgoing[#outgoing + 1] = job
     WakeUpdater()
+    return job
+end
+
+-- A single queued job sends the request before its chunks. This leaves room
+-- for all queued probes to run before a large snapshot monopolizes the queue.
+local function QueueExchange(key, target, selection)
+    local requestMessage = "Q:1"
+    if selection then
+        requestMessage = "Q:2:" .. peers[key].sentToken .. ":" .. selection
+    end
+    local job
+    for _, queued in ipairs(outgoing) do
+        if queued.parts and NormalizePeer(queued.target) == key then
+            if queued.selection ~= selection then error("A different category selection is already queued for this peer.") end
+            job = queued
+            break
+        end
+    end
+    if not job then
+        for _, transfer in pairs(awaiting) do
+            if transfer.key == key then
+                if #outgoing >= 32 then error("Too many sync messages are already queued.") end
+                table.insert(outgoing, 1, { target = target, request = true, requestMessage = requestMessage })
+                WakeUpdater()
+                return
+            end
+        end
+        job = EnqueueData(target, selection)
+    end
+    job.requestFirst = true
+    job.requestMessage = requestMessage
+end
+
+local function NoProbeReply(key, target, reason)
+    local peer = peers[key]
+    if peer then
+        peer.checking, peer.probeSentAt, peer.sentToken, peer.sentConfirmed = false, nil, nil, false
+    end
+    local exchange = Exchange(key, target)
+    exchange.diagnostic = reason
+    if not Data.GetTrustedPeers()[key] then
+        exchange.send, exchange.receive = "Trust removed", "Not started"
+        exchange.canFallback, exchange.canRetry = nil, nil
+    elseif not PeerHasTransfer(key) then
+        exchange.send, exchange.receive = "No reply", "No reply"
+        exchange.canFallback, exchange.canRetry = exchange.selection == nil, true
+        if exchange.selection then
+            exchange.diagnostic = reason .. " Custom sync requires an updated peer; no Full fallback is sent."
+        end
+    end
 end
 
 function Sync.GetStatus()
     local lines = {}
     for _, record in pairs(incoming) do
-        lines[#lines + 1] = "Receiving " .. record.sender .. ": " .. record.count .. "/" .. record.total .. " chunks"
+        lines[#lines + 1] = "Receiving " .. Sync.DisplayPeer(record.sender) .. ": " .. record.count .. "/" .. record.total .. " chunks"
     end
     local job = outgoing[1]
     if job then
-        lines[#lines + 1] = job.parts and ("Sending to " .. job.target .. ": " .. (job.index - 1) .. "/" .. job.total .. " chunks")
-            or ("Queued message to " .. job.target)
+        lines[#lines + 1] = job.parts and ("Sending to " .. Sync.DisplayPeer(job.target) .. ": " .. (job.index - 1) .. "/" .. job.total .. " chunks")
+            or ("Queued message to " .. Sync.DisplayPeer(job.target))
     end
-    for _, request in pairs(requests) do lines[#lines + 1] = "Waiting for " .. request.target end
-    for _, transfer in pairs(awaiting) do lines[#lines + 1] = "Waiting for confirmation from " .. transfer.target end
+    for _, request in pairs(requests) do lines[#lines + 1] = "Waiting for " .. Sync.DisplayPeer(request.target) end
+    for _, transfer in pairs(awaiting) do lines[#lines + 1] = "Waiting for confirmation from " .. Sync.DisplayPeer(transfer.target) end
     if #lines == 0 then lines[1] = "Idle." end
     local shown = math.min(2, #lines)
     local status = table.concat(lines, "\n", 1, shown)
@@ -158,77 +283,206 @@ function Sync.GetStatus()
     return status
 end
 
-function Sync.Start(name)
-    if not ready then error("Sync is not ready until login finishes.") end
-    local key, target = NormalizePeer(name)
-    local trusted = Data.GetTrustedPeers()[key]
-    if not trusted then error(target .. " is not trusted. Add it first with /ash sync trust " .. target .. ".") end
-    local _, destination = NormalizePeer(trusted)
-    if requests[key] then
-        Say("Already waiting for " .. destination .. ". Transfers can take several minutes.")
-        return
+-- Return display-only copies; live transport tables never escape to the UI.
+function Sync.GetTransfers()
+    local result, byKey, now = {}, {}, GetTime()
+    for key, exchange in pairs(exchanges) do
+        local item = {
+            key = key, target = exchange.target, send = exchange.send, receive = exchange.receive,
+            diagnostic = exchange.diagnostic, error = exchange.error, cancel = exchange.cancel,
+            canFallback = exchange.canFallback, canRetry = exchange.canRetry,
+            sent = exchange.sent, sendTotal = exchange.sendTotal,
+            received = exchange.received, receiveTotal = exchange.receiveTotal,
+            selection = exchange.selection,
+        }
+        byKey[key], result[#result + 1] = item, item
     end
-    for _, job in ipairs(outgoing) do
-        if NormalizePeer(job.target) == key and (job.request or job.parts) then
-            Say("An exchange with " .. destination .. " is already queued.")
-            return
+    for index, job in ipairs(outgoing) do
+        local item = byKey[NormalizePeer(job.target)]
+        if item then
+            item.active = true
+        end
+        if job.parts then
+            if item then
+                item.sent, item.sendTotal = job.index - 1, job.total
+                if index == 1 then item.sendSeconds = (job.total - item.sent) * SEND_INTERVAL end
+            end
         end
     end
-    if #outgoing > 30 then error("Too many account transfers are already queued.") end
-    -- Prepare the snapshot before queuing the request, so an encoding error
-    -- cannot start a one-sided transfer.
-    EnqueueData(destination)
-    table.insert(outgoing, 1, { target = destination, request = true })
-    WakeUpdater()
-    Say("Exchanging snapshots with " .. destination .. ". Both characters must trust each other; larger accounts take several minutes.")
+    for _, record in pairs(incoming) do
+        local item = byKey[record.key]
+        if item then
+            item.active = true
+            item.received, item.receiveTotal = record.count, record.total
+            local seconds = now - record.startedAt
+            if seconds > 0 and record.count > 1 then
+                item.receiveSeconds = seconds * (record.total - record.count) / record.count
+            end
+        end
+    end
+    for key in pairs(requests) do if byKey[key] then byKey[key].active = true end end
+    for _, record in pairs(awaiting) do if byKey[record.key] then byKey[record.key].active = true end end
+    for key, peer in pairs(peers) do if peer.checking and byKey[key] then byKey[key].active = true end end
+    table.sort(result, function(a, b) return a.key < b.key end)
+    return result
 end
 
-function Sync.StartAll()
+-- Cancel is local immediately. A peer can confirm it stopped its remaining
+-- work, but neither side can undo an import that already completed.
+function Sync.Cancel(name)
+    local key, target = NormalizePeer(name)
+    local exchange = exchanges[key]
+    if not exchange then error("There is no sync exchange for " .. Sync.DisplayPeer(target) .. ".") end
+    local peer = peers[key]
+    local token = peer and ((peer.sentConfirmed and peer.sentToken) or peer.receivedToken)
+    ClearPeer(key)
+    blocked[key] = { untilTime = GetTime() + TIMEOUT, token = token }
+    exchange.send, exchange.receive = "Cancelled locally", "Cancelled locally"
+    exchange.error, exchange.canFallback, exchange.canRetry = nil, nil, nil
+    if peer and peer.confirmed and token then
+        peer.updated = GetTime()
+        exchange.cancel = "Waiting for the other character to confirm cancellation."
+        exchange.cancelToken, exchange.cancelAt = token, GetTime()
+        QueueControl(target, "C:" .. token)
+    else
+        exchange.cancel = "Stopped locally; the other character may still be sending. Start sync here to receive again."
+        exchange.cancelToken, exchange.cancelAt = nil, nil
+        WakeUpdater()
+    end
+    Say("Cancelled local sync with " .. Sync.DisplayPeer(target) .. "; completed imports are not undone.")
+end
+
+function Sync.Start(name, selection)
+    if not ready then error("Sync is not ready until login finishes.") end
+    addon.Schema.ValidateSyncSelection(selection)
+    if selection and not controlReady then error("Custom sync requires working version checks on both accounts.") end
+    local key, target = NormalizePeer(name)
+    local trusted = Data.GetTrustedPeers()[key]
+    if not trusted then error(Sync.DisplayPeer(target) .. " is not trusted. Add it first in Settings > Sync.") end
+    local _, destination = NormalizePeer(trusted)
+    -- A restart must not send a cancellation left over from the old attempt,
+    -- or allow a late cancellation token to stop the new one.
+    if blocked[key] then
+        ClearPeer(key)
+        peers[key] = nil
+    end
+    if PeerHasWork(key) then
+        Say("An exchange with " .. Sync.DisplayPeer(destination) .. " is already in progress.")
+        return
+    end
+    if controlReady and #outgoing >= 32 then error("Too many sync messages are already queued.") end
+    blocked[key] = nil
+    local exchange = Exchange(key, destination)
+    exchange.selection, exchange.custom = selection, selection ~= nil
+    exchange.send, exchange.receive = "Checking peer", "Waiting for peer"
+    exchange.sent, exchange.sendTotal, exchange.received, exchange.receiveTotal = nil, nil, nil, nil
+    exchange.error, exchange.cancel, exchange.cancelToken, exchange.cancelAt = nil, nil, nil, nil
+    exchange.canFallback, exchange.canRetry = nil, nil
+    if controlReady then
+        exchange.diagnostic = "Checking peer version; older or unreachable peers may not reply."
+        nextControlId = nextControlId + 1
+        local token = string.format("%x%08x", time(), nextControlId)
+        local peer = {}
+        peer.sentToken, peer.sentConfirmed, peer.updated, peer.checking = token, false, GetTime(), true
+        peers[key] = peer
+        local protocol = selection and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
+        QueueControl(destination, "H:" .. token .. ":" .. protocol .. ":" .. addon.Schema.VERSION, token)
+    else
+        peers[key] = nil
+        NoProbeReply(key, destination, "Version check unavailable: the sync control prefix could not be registered.")
+    end
+    WakeUpdater()
+    if controlReady then Say("Checking whether " .. Sync.DisplayPeer(destination) .. " responds to sync.") end
+end
+
+-- This is deliberately separate from Start/StartAll and requires explicit
+-- confirmation in the UI. Never use it automatically for a silent peer.
+function Sync.StartWithoutReply(name)
+    local key, target = NormalizePeer(name)
+    local trusted = Data.GetTrustedPeers()[key]
+    if not trusted then error(Sync.DisplayPeer(target) .. " is not trusted. Add it first.") end
+    local exchange = exchanges[key]
+    if not exchange or exchange.selection or not exchange.canFallback or PeerHasWork(key) then
+        error("The unconfirmed sync option is no longer available for " .. Sync.DisplayPeer(target) .. ".")
+    end
+    local _, destination = NormalizePeer(trusted)
+    QueueExchange(key, destination)
+    exchange.canFallback, exchange.canRetry, exchange.error = nil, nil, nil
+    exchange.send, exchange.receive = "Queued", "Waiting for account"
+    exchange.diagnostic = "Started without a reply; the other character may be offline or incompatible."
+    Say("Starting unconfirmed sync with " .. Sync.DisplayPeer(destination) .. ".")
+end
+
+function Sync.StartAll(selection)
+    addon.Schema.ValidateSyncSelection(selection)
     local names = {}
     for _, name in pairs(Data.GetTrustedPeers()) do names[#names + 1] = name end
     table.sort(names)
     if #names == 0 then error("No trusted peers. Use /ash sync trust Character first.") end
-    for _, name in ipairs(names) do Sync.Start(name) end
+    for _, name in ipairs(names) do Sync.Start(name, selection) end
 end
 
 local function SendNext()
     local job = outgoing[1]
     if not job then return end
     if not Data.GetTrustedPeers()[NormalizePeer(job.target)] then
-        Say("Cancelled queued transfer to " .. job.target .. ": trust was removed.")
-        table.remove(outgoing, 1)
+        if job.probeToken then
+            local key = NormalizePeer(job.target)
+            ClearPeer(key)
+            NoProbeReply(key, job.target, "Trust was removed before the version check was sent.")
+        end
+        Say("Cancelled queued transfer to " .. Sync.DisplayPeer(job.target) .. ": trust was removed.")
+        if not job.probeToken then table.remove(outgoing, 1) end
         return
     end
     local message
     if job.message then
         message = job.message
-    elseif job.request then
-        message = "Q:1"
+    elseif job.request or job.requestFirst then
+        message = job.requestMessage or "Q:1"
     else
         message = "D:" .. job.id .. ":" .. job.index .. ":" .. job.total .. ":" .. job.parts[job.index]
     end
-    local ok, result = pcall(SendAddonMessage, PREFIX, message, "WHISPER", job.target)
+    local ok, result = pcall(SendAddonMessage, job.prefix or PREFIX, message, "WHISPER", job.target)
     if not ok or result == false then
-        Say("Could not send to " .. job.target .. ": " .. tostring(result))
+        local key = NormalizePeer(job.target)
+        local exchange = exchanges[key]
+        if exchange then exchange.error = "Could not send: " .. tostring(result) end
         table.remove(outgoing, 1)
+        if job.probeToken then
+            NoProbeReply(key, job.target, "The version check could not be sent.")
+        end
+        Say("Could not send to " .. Sync.DisplayPeer(job.target) .. ": " .. tostring(result))
         return
     end
-    if job.request then
+    if job.request or job.requestFirst then
         local key = NormalizePeer(job.target)
         requests[key] = { target = job.target, startedAt = GetTime() }
-        table.remove(outgoing, 1)
+        if job.request then table.remove(outgoing, 1) else job.requestFirst = nil end
         -- The updater calls SendNext, so it is already running; waking it
         -- keeps the reply timeout working even if that ever changes.
         WakeUpdater()
     elseif job.message then
+        if job.probeToken then
+            local key = NormalizePeer(job.target)
+            local peer = peers[key]
+            if peer and peer.checking and peer.sentToken == job.probeToken then
+                peer.probeSentAt = GetTime()
+                Exchange(key, job.target).send = "Waiting for reply"
+            end
+        end
         table.remove(outgoing, 1)
     else
+        local exchange = Exchange(NormalizePeer(job.target), job.target)
+        exchange.send = "Sending"
         job.index = job.index + 1
+        exchange.sent, exchange.sendTotal = job.index - 1, job.total
         if job.index > job.total then
             table.remove(outgoing, 1)
             awaiting[job.id] = { key = NormalizePeer(job.target), target = job.target, startedAt = GetTime() }
+            exchange.send = "Waiting for import confirmation"
             WakeUpdater()
-            Say("Finished sending to " .. job.target .. "; waiting for confirmation.")
+            Say("Finished sending to " .. Sync.DisplayPeer(job.target) .. "; waiting for confirmation.")
         end
     end
 end
@@ -246,11 +500,16 @@ local function ReceiveData(senderKey, sender, message)
         local active = 0
         for _ in pairs(incoming) do active = active + 1 end
         if active >= 8 then error("Too many incomplete account transfers.") end
-        record = { sender = sender, total = total, parts = {}, count = 0, bytes = 0, lastProgressAt = GetTime() }
+        local exchange = exchanges[senderKey]
+        if exchange and exchange.custom and not exchange.selection then
+            error("Custom data arrived before a category request was agreed.")
+        end
+        record = { key = senderKey, sender = sender, total = total, parts = {}, count = 0, bytes = 0,
+            startedAt = GetTime(), lastProgressAt = GetTime(), selection = exchange and exchange.selection }
         incoming[key] = record
         -- Wake the updater so this transfer times out if it never completes.
         WakeUpdater()
-        Say("Receiving " .. total .. " chunks from " .. sender .. ".")
+        Say("Receiving " .. total .. " chunks from " .. Sync.DisplayPeer(sender) .. ".")
     elseif record.total ~= total then
         incoming[key] = nil
         error("Conflicting sync chunk counts.")
@@ -271,11 +530,16 @@ local function ReceiveData(senderKey, sender, message)
         -- Duplicate chunks do not count as progress or keep a transfer alive.
         record.lastProgressAt = GetTime()
         requests[senderKey] = nil
+        local exchange = Exchange(senderKey, sender)
+        exchange.receive, exchange.received, exchange.receiveTotal = "Receiving", record.count, record.total
     end
     if record.count == record.total then
         incoming[key] = nil
         local ok, changed = pcall(function()
             local packet = Codec.DecodeWire(table.concat(record.parts, "", 1, record.total))
+            if packet.selection ~= record.selection then
+                error("The received snapshot does not match the agreed sync categories.")
+            end
             if packet.accountId == Data.GetLocalAccountId() then
                 error("The other client has the same saved account ID. Copied SavedVariables cannot identify two separate accounts; keep separate account identities before syncing.")
             end
@@ -283,13 +547,107 @@ local function ReceiveData(senderKey, sender, message)
         end)
         table.insert(outgoing, 1, { target = sender, message = (ok and "A:" or "E:") .. id })
         WakeUpdater()
-        if not ok then error("Could not import " .. sender .. "'s account: " .. tostring(changed)) end
-        Say("Received " .. sender .. "'s account" .. (changed and "." or "; it was already up to date."))
+        if not ok then
+            Exchange(senderKey, sender).receive = "Import failed"
+            error("Could not import " .. Sync.DisplayPeer(sender) .. "'s account: " .. tostring(changed))
+        end
+        Exchange(senderKey, sender).receive = "Imported"
+        Say("Received " .. Sync.DisplayPeer(sender) .. "'s account" .. (changed and "." or "; it was already up to date."))
+    end
+end
+
+-- Control messages are accepted only from locally trusted characters, just
+-- like snapshots. Tokens associate cancellation with a recent handshake.
+local function ReceiveControl(key, sender, message)
+    local previous = peers[key]
+    if previous and GetTime() - previous.updated >= TIMEOUT and not PeerHasWork(key) then
+        peers[key] = nil
+    end
+    local kind, token, protocolText, schemaText = string.match(message, "^([HV]):(%x+):(%d+):(%d+)$")
+    if kind then
+        if #token > 24 or #protocolText > 6 or #schemaText > 6 then error("Invalid sync version message.") end
+        if blocked[key] and GetTime() >= blocked[key].untilTime then blocked[key] = nil end
+        if kind == "H" and blocked[key] then
+            Exchange(key, sender).cancel = "Cancelled here. Start sync on this character to receive again."
+            return
+        end
+        local peer = peers[key] or {}
+        local protocol = tonumber(protocolText)
+        if kind == "V" then
+            if peer.sentToken ~= token or not peer.checking or not peer.probeSentAt then return end
+            if GetTime() - peer.probeSentAt >= PROBE_WAIT then
+                NoProbeReply(key, sender, "No reply: check online status, mutual trust and addon versions.")
+                Say("No sync probe reply from " .. Sync.DisplayPeer(sender) .. ".")
+                return
+            end
+        end
+        if kind == "H" then
+            if peer.receivedToken ~= token and not PeerHasWork(key) then
+                local exchange = Exchange(key, sender)
+                exchange.send, exchange.receive = "Waiting for request", "Waiting for account"
+                exchange.sent, exchange.sendTotal, exchange.received, exchange.receiveTotal = nil, nil, nil, nil
+                exchange.error, exchange.cancel, exchange.cancelToken, exchange.cancelAt = nil, nil, nil, nil
+                exchange.canFallback, exchange.canRetry = nil, nil
+                exchange.selection, exchange.custom = nil, protocol == SELECTIVE_PROTOCOL
+            end
+            peer.receivedToken = token
+            peer.receivedProtocol = protocol
+            peer.receivedSchema = tonumber(schemaText)
+        else
+            peer.sentConfirmed = true
+        end
+        peer.confirmed, peer.updated = true, GetTime()
+        peers[key] = peer
+        local exchange = Exchange(key, sender)
+        local expected = exchange.custom and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
+        exchange.diagnostic = VersionMessage(protocol, tonumber(schemaText), expected)
+        if kind == "H" then
+            local replyProtocol = protocol == SELECTIVE_PROTOCOL and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
+            QueueControl(sender, "V:" .. token .. ":" .. replyProtocol .. ":" .. addon.Schema.VERSION)
+        else
+            peer.checking, peer.probeSentAt = false, nil
+            if protocol ~= expected or (exchange.custom and tonumber(schemaText) ~= addon.Schema.VERSION) then
+                exchange.send, exchange.receive = "Incompatible protocol", "Not started"
+                exchange.canRetry = true
+                Say("Sync with " .. Sync.DisplayPeer(sender) .. " was not started: update both addons to compatible versions.")
+                return
+            end
+            local ok, problem = pcall(QueueExchange, key, sender, exchange.selection)
+            if not ok then
+                exchange.send, exchange.receive = "Could not prepare transfer", "Not started"
+                exchange.error, exchange.canRetry = tostring(problem), true
+                Say("Could not prepare sync with " .. Sync.DisplayPeer(sender) .. ": " .. tostring(problem))
+                return
+            end
+            exchange.send, exchange.receive = "Queued", "Waiting for account"
+            exchange.canFallback, exchange.canRetry = nil, nil
+            Say(Sync.DisplayPeer(sender) .. " replied; starting the account exchange.")
+            WakeUpdater()
+        end
+        return
+    end
+    kind, token = string.match(message, "^([CK]):(%x+)$")
+    if not kind or #token > 24 then error("Invalid sync control message.") end
+    local peer, exchange = peers[key], exchanges[key]
+    if not peer or (peer.sentToken ~= token and peer.receivedToken ~= token) then return end
+    if kind == "C" then
+        ClearPeer(key)
+        blocked[key] = { untilTime = GetTime() + TIMEOUT, token = token }
+        exchange = Exchange(key, sender)
+        exchange.send, exchange.receive = "Cancelled by peer", "Cancelled by peer"
+        exchange.error, exchange.canFallback, exchange.canRetry = nil, nil, nil
+        exchange.cancelToken, exchange.cancelAt = nil, nil
+        exchange.cancel = "Peer cancelled. Completed imports remain; start sync here to receive again."
+        QueueControl(sender, "K:" .. token)
+        Say(Sync.DisplayPeer(sender) .. " cancelled the remaining sync work.")
+    elseif exchange and exchange.cancelToken == token then
+        exchange.cancel = "The other character confirmed cancellation of remaining work."
+        exchange.cancelToken, exchange.cancelAt = nil, nil
     end
 end
 
 local function Receive(prefix, message, distribution, sender)
-    if not ready or prefix ~= PREFIX or distribution ~= "WHISPER"
+    if not ready or (prefix ~= PREFIX and prefix ~= CONTROL_PREFIX) or distribution ~= "WHISPER"
         or type(message) ~= "string" or type(sender) ~= "string" then return end
     local key = NormalizePeer(sender)
     local trusted = Data.GetTrustedPeers()[key]
@@ -304,51 +662,91 @@ local function Receive(prefix, message, distribution, sender)
                 warned[key] = now
                 -- The updater forgets this warning after WARNING_MEMORY.
                 WakeUpdater()
-                Say("Ignored an untrusted request or transfer from " .. sender .. ".")
+                Say("Ignored an untrusted request or transfer from " .. Sync.DisplayPeer(sender)
+                    .. ". Trust this character only if you recognize it.")
             end
         end
         return
     end
-    if message == "Q:1" then
+    if prefix == CONTROL_PREFIX then
+        if not controlReady then return end
+        ReceiveControl(key, sender, message)
+        return
+    end
+    if blocked[key] and GetTime() >= blocked[key].untilTime then blocked[key] = nil end
+    if blocked[key] then return end
+    if message == "Q:1" or string.sub(message, 1, 4) == "Q:2:" then
+        local exchange = Exchange(key, sender)
+        local selection
+        if message ~= "Q:1" then
+            local token
+            token, selection = string.match(message, "^Q:2:(%x+):([01]+)$")
+            local peer = peers[key]
+            if not token or #token > 24 or not peer or peer.receivedToken ~= token
+                or peer.receivedProtocol ~= SELECTIVE_PROTOCOL or peer.receivedSchema ~= addon.Schema.VERSION
+                or GetTime() - peer.updated >= TIMEOUT then
+                error("Custom sync requires a matching, recent version check.")
+            end
+            addon.Schema.ValidateSyncSelection(selection)
+            if PeerHasTransfer(key) and exchange.selection ~= selection then
+                error("A different sync selection is already in progress. Finish or cancel it first.")
+            end
+        elseif exchange.custom and PeerHasWork(key) then
+            error("A Full request cannot replace an active Custom exchange.")
+        end
         local now = GetTime()
         if lastRequest[key] and now - lastRequest[key] < REQUEST_COOLDOWN then
-            error("Repeated sync request from " .. sender .. ".")
+            error("Repeated sync request from " .. Sync.DisplayPeer(sender) .. ".")
         end
         lastRequest[key] = now
+        exchange.selection, exchange.custom = selection, selection ~= nil
         -- The updater forgets this request time after REQUEST_COOLDOWN.
         WakeUpdater()
         -- Reply to the actual sender, not a possibly outdated saved whisper
         -- spelling. Reuse an exchange already queued in this direction.
         local queued = false
         for _, job in ipairs(outgoing) do
-            if job.parts and NormalizePeer(job.target) == key then queued = true; break end
+            if job.parts and NormalizePeer(job.target) == key then
+                if job.selection ~= selection then error("The queued snapshot has different sync categories.") end
+                queued = true
+                break
+            end
         end
         if not queued then
             -- If this character cannot build its snapshot, tell the requester.
             -- Otherwise the error appears only here and the other side waits
             -- silently until its request times out.
-            local built, problem = pcall(EnqueueData, sender)
+            local built, problem = pcall(EnqueueData, sender, selection)
             if not built then
                 table.insert(outgoing, 1, { target = sender, message = "F:1" })
                 WakeUpdater()
-                error("Could not prepare this account for " .. sender .. ": " .. tostring(problem))
+                error("Could not prepare this account for " .. Sync.DisplayPeer(sender) .. ": " .. tostring(problem))
             end
         end
-        Say("Sending account data to trusted peer " .. sender .. ".")
+        exchange.send = "Queued"
+        exchange.sent, exchange.sendTotal = nil, nil
+        Say("Sending account data to trusted peer " .. Sync.DisplayPeer(sender) .. ".")
     elseif message == "F:1" then
         requests[key] = nil
-        Say(sender .. " could not prepare its account snapshot. The reason is shown in that character's chat.")
+        local exchange = Exchange(key, sender)
+        exchange.receive = "Peer could not prepare its snapshot"
+        exchange.error = "Check the other character's sync error for the reason."
+        Say(Sync.DisplayPeer(sender) .. " could not prepare its account snapshot. The reason is shown in that character's chat.")
     elseif string.sub(message, 1, 2) == "D:" then
         ReceiveData(key, sender, message)
     else
         local status, id = string.match(message, "^([AE]):(%x+)$")
         local transfer = id and awaiting[id]
-        if not transfer or transfer.key ~= key then error("Unrecognized sync confirmation from " .. sender .. ".") end
+        if not transfer or transfer.key ~= key then error("Unrecognized sync confirmation from " .. Sync.DisplayPeer(sender) .. ".") end
         awaiting[id] = nil
         if status == "A" then
-            Say(sender .. " confirmed the account import.")
+            Exchange(key, sender).send = "Import confirmed"
+            Say(Sync.DisplayPeer(sender) .. " confirmed the account import.")
         else
-            Say(sender .. " rejected the account import; check the other character's error message.")
+            local exchange = Exchange(key, sender)
+            exchange.send = "Import rejected"
+            exchange.error = "Check the other character's sync error, including account identity or schema."
+            Say(Sync.DisplayPeer(sender) .. " rejected the account import; check the other character's error message.")
         end
     end
 end
@@ -360,14 +758,26 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(PREFIX) == false then
             error("Ashoholic could not register its sync message prefix.")
         end
+        if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(CONTROL_PREFIX) == false then
+            controlReady = false
+            Say("Version checks and remote cancellation are unavailable: the sync control prefix could not be registered.")
+        end
         ready = true
         frame:UnregisterEvent("PLAYER_LOGIN")
         return
     end
     -- Incoming packets are untrusted input even when the sender is approved.
     -- Report a bad packet without interrupting WoW's other message handlers.
-    local ok, problem = pcall(Receive, ...)
-    if not ok then Say("Transfer rejected: " .. tostring(problem)) end
+    local prefix, message, distribution, sender = ...
+    local ok, problem = pcall(Receive, prefix, message, distribution, sender)
+    if not ok then
+        if type(sender) == "string" and (prefix == PREFIX or prefix == CONTROL_PREFIX)
+            and distribution == "WHISPER" then
+            local valid, key = pcall(NormalizePeer, sender)
+            if valid and Data.GetTrustedPeers()[key] then Exchange(key, sender).error = tostring(problem) end
+        end
+        Say("Transfer rejected: " .. tostring(problem))
+    end
 end)
 frame:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + delta
@@ -378,19 +788,28 @@ frame:SetScript("OnUpdate", function(_, delta)
     for key, record in pairs(incoming) do
         if now - record.lastProgressAt > TIMEOUT then
             incoming[key] = nil
+            local exchange = Exchange(record.key, record.sender)
+            exchange.receive = "Transfer timed out"
+            exchange.error = "The transfer stopped. Check the connection and both characters' sync status."
             Say("An incomplete account transfer timed out.")
         end
     end
     for id, transfer in pairs(awaiting) do
         if now - transfer.startedAt > TIMEOUT then
             awaiting[id] = nil
-            Say("No import confirmation from " .. transfer.target .. ".")
+            local exchange = Exchange(transfer.key, transfer.target)
+            exchange.send = "Confirmation timed out"
+            exchange.error = "No confirmation. Check both characters, trust, addon versions and connection."
+            Say("No import confirmation from " .. Sync.DisplayPeer(transfer.target) .. ".")
         end
     end
     for key, request in pairs(requests) do
         if now - request.startedAt > TIMEOUT then
             requests[key] = nil
-            Say("No account reply from " .. request.target .. ". Check that both characters are online and trusted.")
+            local exchange = Exchange(key, request.target)
+            exchange.receive = "Reply timed out"
+            exchange.error = "No reply. Check both characters are online, mutually trusted and running compatible addons."
+            Say("No account reply from " .. Sync.DisplayPeer(request.target) .. ". Check that both characters are online and trusted.")
         end
     end
     -- Forget request times once they can no longer block a repeat, and
@@ -400,6 +819,26 @@ frame:SetScript("OnUpdate", function(_, delta)
     end
     for key, warnedAt in pairs(warned) do
         if now - warnedAt >= WARNING_MEMORY then warned[key] = nil end
+    end
+    for key, peer in pairs(peers) do
+        local exchange = exchanges[key]
+        if peer.checking and peer.probeSentAt and now - peer.probeSentAt >= PROBE_WAIT then
+            local target = exchange and exchange.target
+            if target then
+                NoProbeReply(key, target, "No reply: check online status, mutual trust and addon versions.")
+                Say("No sync probe reply from " .. Sync.DisplayPeer(target) .. ".")
+            end
+        end
+        if now - peer.updated >= TIMEOUT and not PeerHasWork(key) then peers[key] = nil end
+    end
+    for key, record in pairs(blocked) do
+        if now >= record.untilTime then blocked[key] = nil end
+    end
+    for _, exchange in pairs(exchanges) do
+        if exchange.cancelAt and now - exchange.cancelAt >= CANCEL_WAIT then
+            exchange.cancel = "Stopped locally; remote cancellation was not confirmed."
+            exchange.cancelAt, exchange.cancelToken = nil, nil
+        end
     end
     -- Nothing left to send or time out: stop running every frame. Adding new
     -- work shows the frame again (WakeUpdater). elapsed is 0 here, so the

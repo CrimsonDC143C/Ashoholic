@@ -236,15 +236,63 @@ beside its panel; drag the roster to detach it.
 
 ### Sharing accounts in game
 
-Both WoW accounts must be online with the same Ashoholic schema version. On
-**each** account, open Settings and enter the other online character's name
-under trusted sync; click **Trust**. Use `Character-Realm` when necessary (realm
-spaces are removed); a plain character name means the current realm. Same-realm
-whispers use bare names, including peers previously saved with a realm suffix.
-Open **Manage sync characters** and click **Sync** beside the trusted character,
-or use **Sync all trusted** on the main page. The status area and chat report
-progress and the latest result; keep both characters online until both
-directions have finished.
+Both WoW accounts must be online with compatible Ashoholic versions. Follow
+the steps under **Settings > Sync**: on **each** account, enter the other online
+character's name and click **Trust**, then start the exchange on one account.
+Use `Character-Realm` when necessary (realm spaces are removed); a plain name
+means the current realm. Same-realm whispers use bare names, including peers
+previously saved with a realm suffix. You can also use **Manage sync characters**
+or **Sync all trusted**. Keep both characters online until receiving has
+finished and sending has been confirmed.
+
+Choose **Full sync** to exchange all supported shared data, or **Custom** to
+show category checkboxes. Custom exchanges the selected categories in **both
+directions**, including when starting from **Manage sync characters** or
+**Sync all trusted**. Selecting only Character notes exchanges notes and
+cleared notes without sending Call Board, raid or currency snapshots.
+Full is the default when the UI is first built; these choices are session-only.
+The existing slash commands start Full exchanges.
+
+The **Exchange summary**, directly above the start buttons, shows the recipient,
+included categories and actual outgoing explicitly chosen account names
+(including names assigned to other known accounts). Full sync has an expandable
+category list. Reset aliases are labelled as resets, never as the local default
+name. The other account may return additional explicitly chosen aliases.
+The summary stays in the window, not chat.
+
+Unchecked categories are removed before encoding, reducing data chunks rather
+than merely hiding received data. They do not erase copies already received.
+Character exchanges still include small identity and removal/restore records;
+a removed or recreated character must not inherit obsolete observations.
+For matching identities, excluded groups and their observation times stay
+unchanged. A newly discovered character without Character details has unknown
+level, gold, location and last seen until those details are shared. Equipped
+item level belongs to **Call Board**, not Character details, because it comes
+from that independently timestamped observation.
+
+The progress area shows send and receive chunks separately for each peer.
+Estimates are approximate and may be unavailable, especially while waiting
+for a reply or import confirmation. **Cancel** stops local work for that peer
+and asks an updated peer to stop its remaining work; it reports whether the
+peer confirmed. An older or unreachable peer may continue sending, and an
+already completed import cannot be undone. After cancelling, start sync on
+the cancelled character to allow that peer to send again; late chunks are
+otherwise ignored until the normal 15-minute timeout.
+
+Updated peers exchange protocol and schema versions over a separate control
+prefix. Before initiating a sync, Ashoholic waits up to 10 seconds after each
+peer's check is sent. A compatible reply starts that exchange immediately;
+other peers are checked independently. A peer that does not reply is skipped
+and can be retried. Silence may mean the peer is older, offline or not trusting
+this character, not necessarily that it is offline. For an older peer, use
+**Send anyway** in Full mode and confirm to start the original protocol without a reply.
+Custom requires matching updated peers and never offers a Full fallback;
+update both installations before using it.
+Incoming requests from trusted older peers continue to work. A reported
+protocol mismatch is not sent a snapshot; update the addons and retry. If an
+import reports the same account ID on both sides, copied SavedVariables cannot
+distinguish the accounts. Preserve backups and use separate account identities;
+the guide never resets them.
 
 **Manage sync characters** groups trusted peers and characters from other saved
 account snapshots. A trusted peer without a unique
@@ -261,11 +309,13 @@ must be configured on both accounts. The game-provided whisper sender is the
 trust boundary; this is not cryptographic authentication. Only the current
 account's snapshots are shared, not settings or saved copies of other accounts.
 Explicitly chosen account aliases (including for other known accounts) also
-travel with sync, so they can spread between installations. Older local aliases
+travel with Full sync, or Custom with Shared account names selected, so they
+can spread between installations. Older local aliases
 must be renamed again to share them; automatically detected login names are
 never sent. Restoring a default sends a reset, not the local default name.
 Transfers are chunked and throttled and use a compact text
-format (sync protocol 2; both installations need this version). Large
+format (Full uses sync protocol 2; Custom negotiates selective protocol 3
+and schema 15). Use the same updated addon on both installations. Large
 accounts with many Call Board activities can still take a few minutes. An
 account snapshot over 256 KiB is rejected rather than partially imported. If
 one side cannot prepare its snapshot, it tells the requesting character instead
@@ -285,6 +335,9 @@ account snapshots. The FastSwap installation helper remains separate.
 `lua tools\test_live_dashboard.lua`, `lua tools\test_live_raids.lua` and
 `lua tools\test_data_layer.lua` exercise live UI and data paths with mocked WoW
 APIs. They do not validate rendering or server behavior in the game client.
+`lua tools\test_data_layer.lua --selective-sync` focuses on category filtering,
+identity-only imports, excluded-group preservation and two-way Custom requests.
+`lua tools\test_live_dashboard.lua --sync-settings` covers the Sync controls.
 The original design preview is archived as reference only and is not included
 in the addon.
 

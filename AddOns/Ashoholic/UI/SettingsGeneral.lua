@@ -319,7 +319,7 @@ local function BuildAccounts(body)
                 local row = characterRows[index]
                 if not row then row = NewCharacterRow(index); characterRows[index] = row end
                 row.character, row.account = character, selected
-                row.name:SetText(character.name .. " - " .. character.realm
+                row.name:SetText(character.name
                     .. (character.isPlayer and "  (currently playing)" or ""))
                 UI.SetVisible(row.remove, selected.isCurrent and not character.isPlayer)
                 row:Show()
@@ -463,13 +463,30 @@ local function BuildProfiles(body)
 end
 
 local function BuildSync(body)
-    UI.Label(body, "IN-GAME SYNC", 0, 0, 650, 11, GOLD)
-    UI.Label(body, "Both characters must be online and trust each other. Settings stay local.",
-        0, 24, 650, 11, MUTED)
-    local peers = UI.Label(body, "", 0, 54, 650, 11)
-    UI.Label(body, "ADD A CHARACTER", 0, 132, 650, 11, GOLD)
-    UI.Label(body, "Enter Character or Character-Realm.", 0, 154, 650, 10, MUTED)
-    local inputBg = UI.Surface(body, 0, 176, 340, 28, { 0.02, 0.025, 0.035, 1 })
+    local page = body
+    local pageScroll
+    pageScroll, body = UI.Scroll(page, "AshoholicSyncPage", 0, 0, 664, 420)
+    pageScroll:EnableMouseWheel(true)
+    pageScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local categories = addon.Schema.SYNC_CATEGORIES
+    local full, expanded, summaryAll = true, false, false
+    local selected, categoryButtons = {}, {}
+    local RefreshSummary
+    for index = 1, #categories do selected[index] = true end
+    local function Selection()
+        if full then return nil end
+        local parts = {}
+        for index = 1, #categories do parts[index] = selected[index] and "1" or "0" end
+        return table.concat(parts)
+    end
+    local function Position(widget, x, y)
+        widget:ClearAllPoints()
+        widget:SetPoint("TOPLEFT", x, -y)
+    end
+    UI.Label(body, "1. TRUST THE OTHER CHARACTER", 0, 0, 650, 11, GOLD)
+    UI.Label(body, "Enter the online character's name, then click Trust.",
+        0, 20, 650, 10, MUTED)
+    local inputBg = UI.Surface(body, 0, 42, 340, 28, { 0.02, 0.025, 0.035, 1 })
     local input = CreateFrame("EditBox", nil, inputBg)
     input:SetPoint("TOPLEFT", 8, -4)
     input:SetPoint("BOTTOMRIGHT", -8, 4)
@@ -477,19 +494,191 @@ local function BuildSync(body)
     input:SetAutoFocus(false)
     input:SetMaxLetters(120)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local trustPanel = UI.Surface(body, 0, 84, 640, 92)
+    UI.Label(trustPanel, "2. TRUST THIS CHARACTER ON THE OTHER ACCOUNT", 12, 10, 616, 11, TEAL)
+    local reciprocal = UI.Label(trustPanel, "", 12, 32, 616, 11)
+    reciprocal:SetHeight(30)
+    UI.Label(trustPanel, "Trust is separate on each account. Trusting here does not confirm the other side.",
+        12, 70, 616, 10, MUTED)
+    local peers = UI.Label(body, "", 0, 194, 350, 10, MUTED)
+    local trustStatus = UI.Label(body, "", 460, 50, 180, 10, MUTED)
     local review, RefreshReview
-    local progress, actionError
+    local actionError, Run
+    UI.Label(body, "3. CHOOSE WHAT TO EXCHANGE", 0, 238, 330, 11, GOLD)
+    UI.Label(body, "Same categories in both directions", 350, 238, 290, 10, TEAL)
+    local fullButton = UI.Button(body, "Full sync", 0, 260, 314, 54, function()
+        full = true
+        RefreshSummary()
+    end)
+    local customButton = UI.Button(body, "Custom", 326, 260, 314, 54, function()
+        full = false
+        RefreshSummary()
+    end)
+    UI.Label(fullButton, "Exchange all supported shared data.", 9, 32, 296, 10, MUTED)
+    UI.Label(customButton, "Choose the categories to exchange.", 9, 32, 296, 10, MUTED)
+    local custom = UI.Surface(body, 0, 326, 640, 354)
+    UI.Label(custom, "Include in this exchange", 12, 12, 350, 11, MUTED)
+    local toggleAll = UI.Button(custom, "Clear selection", 476, 6, 152, 26, function()
+        local all = true
+        for index = 1, #categories do if not selected[index] then all = false end end
+        for index = 1, #categories do selected[index] = not all end
+        RefreshSummary()
+    end)
+    for index, category in ipairs(categories) do
+        local categoryIndex = index
+        local x, y = 12 + ((index - 1) % 2) * 314, 44 + math.floor((index - 1) / 2) * 48
+        local button = UI.Button(custom, "", x, y, 300, 25, function()
+            selected[categoryIndex] = not selected[categoryIndex]
+            RefreshSummary()
+        end)
+        categoryButtons[index] = button
+        local description = UI.Label(custom, category.description, x + 8, y + 28, 290, 9, MUTED)
+        description:SetHeight(18)
+    end
+    local identityHelp = UI.Label(custom, "Character exchanges include identity and removal/restore records. "
+        .. "Identity changes can discard obsolete character data.", 12, 298, 616, 10, MUTED)
+    identityHelp:SetHeight(42)
+    local reviewHeading = UI.Label(body, "4. REVIEW AND START", 0, 0, 640, 11, GOLD)
+    local summary = UI.Surface(body, 0, 0, 640, 230)
+    UI.Label(summary, "Exchange summary", 14, 12, 440, 13, GOLD)
+    UI.Label(summary, "BOTH DIRECTIONS", 490, 14, 140, 10, TEAL)
+    UI.Label(summary, "With", 14, 42, 105, 11, MUTED)
+    local summaryRecipient = UI.Label(summary, "", 124, 42, 500, 11)
+    local includesLabel = UI.Label(summary, "Includes", 14, 66, 105, 11, MUTED)
+    local summaryIncludes = UI.Label(summary, "", 124, 66, 500, 11)
+    local namesLabel = UI.Label(summary, "Account names", 14, 90, 105, 11, MUTED)
+    local summaryNames = UI.Label(summary, "", 124, 90, 500, 11, GOLD)
+    local details = UI.Button(summary, "Show included categories", 14, 114, 260, 26, function()
+        expanded = not expanded
+        RefreshSummary()
+    end)
+    local categoryList = UI.Label(summary, "", 14, 146, 610, 10, MUTED)
+    local aliasHelp = UI.Label(summary, "These are your outgoing chosen aliases, including names for other known accounts. "
+        .. "The peer may send additional chosen aliases.", 14, 0, 610, 10, MUTED)
+    local preservation = UI.Label(summary, "", 14, 0, 610, 10, MUTED)
+    local actionHint = UI.Label(body, "", 0, 0, 640, 10, MUTED)
+    local startButton, allButton, progressHeading
+    local function StartSelected(name)
+        summaryAll = false
+        input:SetText(name)
+        RefreshSummary()
+        Sync.Start(name, Selection())
+    end
+    local function StartAllSelected()
+        summaryAll = true
+        RefreshSummary()
+        Sync.StartAll(Selection())
+    end
+    local transferScroll, transferBody = UI.Scroll(body, "AshoholicSyncTransfers", 0, 220, 650, 154)
+    transferScroll:EnableMouseWheel(true)
+    transferScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local noTransfers = UI.Label(transferBody, "No exchanges this session.", 8, 8, 590, 11, MUTED)
+    local progress = UI.Label(body, "", 0, 380, 650, 10, TEAL)
+    progress:SetHeight(38)
+    local transferRows = {}
+
+    local function NewTransferRow()
+        local row = UI.Surface(transferBody, 0, 0, 610, 112)
+        row.name = UI.Label(row, "", 8, 6, 380, 11, GOLD)
+        row.send = UI.Label(row, "", 8, 26, 480, 10)
+        row.sendBar = UI.Progress(row, 8, 42, 480)
+        row.receive = UI.Label(row, "", 8, 53, 480, 10)
+        row.receiveBar = UI.Progress(row, 8, 69, 480)
+        row.detail = UI.Label(row, "", 8, 81, 590, 10, MUTED)
+        row.detail:SetHeight(24)
+        row.cancel = UI.Button(row, "Cancel", 502, 5, 96, 28, function()
+            if row.target then Run(Sync.Cancel, row.target) end
+        end)
+        row.retry = UI.Button(row, "Retry", 410, 5, 78, 28, function()
+            if row.target then
+                Run(function(target) Sync.Start(target, row.selection) end, row.target)
+            end
+        end)
+        row.fallback = UI.Button(row, "Send anyway", 492, 5, 106, 28, function()
+            local target = row.target
+            if not target then return end
+            UI.Dialog("Sync without reply", Sync.DisplayPeer(target):gsub("|", "||")
+                .. " did not reply. The character may be offline, untrusted or running an older addon. "
+                .. "Send the account snapshot anyway?", {
+                primary = "Send anyway",
+                onAccept = function() Run(Sync.StartWithoutReply, target) end,
+            })
+        end)
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(transferScroll, delta) end)
+        for _, button in ipairs({ row.cancel, row.retry, row.fallback }) do
+            button:EnableMouseWheel(true)
+            button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(transferScroll, delta) end)
+        end
+        UI.TipProvider(row, function()
+            UI.TipTitle(row.target and Sync.DisplayPeer(row.target) or "Sync exchange")
+            if row.diagnostic then UI.TipLine(row.diagnostic, nil, MUTED) end
+            if row.error then UI.TipLine("Error", row.error) end
+            if row.cancellation then UI.TipLine(row.cancellation, nil, MUTED) end
+        end)
+        return row
+    end
+
+    local function DirectionText(label, status, count, total, seconds)
+        local text = label .. ": " .. (status or "Not observed")
+        if count and total then text = text .. "  /  " .. count .. "/" .. total .. " chunks" end
+        if seconds then text = text .. "  /  ~" .. UI.RemainingTime(seconds) end
+        return text
+    end
+
     local function RefreshPeers()
         local count = 0
-        for _ in pairs(Data.GetTrustedPeers()) do count = count + 1 end
+        local trusted = Data.GetTrustedPeers()
+        for _ in pairs(trusted) do count = count + 1 end
         peers:SetText(count .. (count == 1 and " trusted character" or " trusted characters"))
+        local name = Settings.Trim(input:GetText())
+        local ok, key = pcall(Sync.PeerKey, name)
+        trustStatus:SetText(name == "" and "Enter a character" or not ok and "Invalid name"
+            or trusted[key] and "Trusted here" or "Not trusted here")
+        local current
+        for _, character in ipairs(UI.model.characters) do
+            if character.isPlayer then current = character.name; break end
+        end
+        reciprocal:SetText("On the other account, open Settings > Sync, enter "
+            .. (current or "this character"):gsub("|", "||") .. " and click Trust. Both must stay online.")
+        if RefreshSummary then RefreshSummary() end
     end
+    input:SetScript("OnTextChanged", RefreshPeers)
     local function RefreshStatus()
+        local transfers = Sync.GetTransfers()
+        for index, transfer in ipairs(transfers) do
+            local row = transferRows[index] or NewTransferRow()
+            transferRows[index] = row
+            row.target, row.diagnostic, row.error, row.cancellation =
+                transfer.target, transfer.diagnostic, transfer.error, transfer.cancel
+            row.selection = transfer.selection
+            row.name:SetText(Sync.DisplayPeer(transfer.target):gsub("|", "||")
+                .. (transfer.selection and "  /  Custom" or "  /  Full sync"))
+            row.send:SetText(DirectionText("Send", transfer.send, transfer.sent, transfer.sendTotal, transfer.sendSeconds))
+            row.receive:SetText(DirectionText("Receive", transfer.receive, transfer.received,
+                transfer.receiveTotal, transfer.receiveSeconds))
+            UI.SetProgress(row.sendBar, transfer.sent, transfer.sendTotal)
+            UI.SetProgress(row.receiveBar, transfer.received, transfer.receiveTotal)
+            row.detail:SetText(transfer.error and ("Error: " .. Settings.CleanError(transfer.error))
+                or transfer.cancel or transfer.diagnostic or "Waiting for exchange activity.")
+            UI.SetVisible(row.cancel, transfer.active and not transfer.cancel)
+            UI.SetVisible(row.retry, transfer.canRetry and not transfer.active)
+            UI.SetVisible(row.fallback, transfer.canFallback and not transfer.active)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 0, -(index - 1) * 116)
+            row:Show()
+            UI.RefreshTip(row)
+        end
+        for index = #transfers + 1, #transferRows do transferRows[index]:Hide() end
+        UI.SetVisible(noTransfers, #transfers == 0)
+        local height = #transfers * 116
+        transferBody:SetHeight(math.max(154, height))
+        UI.ClampScroll(transferScroll, height, 154)
         local text = Sync.GetStatus()
         if actionError then text = text .. "\nError: " .. actionError end
         progress:SetText(text)
     end
-    local function Run(action, argument)
+    Run = function(action, argument)
         actionError = nil
         local ok, problem = pcall(action, argument)
         if not ok then
@@ -505,13 +694,16 @@ local function BuildSync(body)
         RefreshStatus()
         Settings.Say("See sync status and chat for updates.")
     end
-    UI.Button(body, "Trust", 350, 176, 100, 28, function() Run(Sync.Trust, input:GetText()) end)
-    UI.Button(body, "Manage sync characters...", 0, 80, 260, 30, function()
+    UI.Button(body, "Trust", 350, 42, 100, 28, function() Run(Sync.Trust, input:GetText()) end)
+    startButton = UI.Button(body, "Start sync", 0, 0, 160, 32, function() Run(StartSelected, input:GetText()) end)
+    UI.Paint(startButton.text, UI.BACKGROUND)
+    UI.Button(body, "Manage sync characters...", 380, 184, 260, 30, function()
         if not review then
             review = UI.Popup("AshoholicSyncReview", 660, 480)
             UI.Label(review, "MANAGE SYNC CHARACTERS", 18, 16, 620, 15, GOLD)
             local instructions = UI.Label(review, "Account groupings come from saved snapshots, not proof of ownership. "
-                .. "Only trust characters you recognize; both sides must trust each other.",
+                .. "Only trust characters you recognize; both sides must trust each other. "
+                .. "Sync uses the Full/Custom choices on the Sync page.",
                 18, 42, 620, 11, MUTED)
             instructions:SetHeight(40)
             local scroll, list = UI.Scroll(review, "AshoholicSyncReviewScroll", 18, 90, 624, 318)
@@ -533,7 +725,10 @@ local function BuildSync(body)
                 row.text:SetHeight(20)
                 UI.NoWrap(row.text)
                 row.sync = UI.Button(row, "Sync", 390, 3, 90, 28, function()
-                    if row.target then Run(Sync.Start, row.target) end
+                    if row.target then
+                        review:Hide()
+                        Run(StartSelected, row.target)
+                    end
                 end)
                 row.action = UI.Button(row, "", 490, 3, 92, 28, function()
                     if row.target then Run(row.trusted and Sync.Untrust or Sync.Trust, row.target) end
@@ -580,7 +775,7 @@ local function BuildSync(body)
                             end
                         elseif not account.isCurrent then
                             local group = byAccount[account.id]
-                            group.entries[#group.entries + 1] = { display = target, invalid = true }
+                            group.entries[#group.entries + 1] = { display = character.name, invalid = true }
                         end
                     end
                 end
@@ -595,7 +790,7 @@ local function BuildSync(body)
                         -- A name found on multiple accounts cannot identify its owner.
                         local group = entry.ownerCount == 1 and byAccount[entry.owner] or nil
                         group = group or unknown
-                        entry.display = entry.target
+                        entry.display = Sync.DisplayPeer(entry.target)
                         group.entries[#group.entries + 1] = entry
                     end
                 end
@@ -662,20 +857,118 @@ local function BuildSync(body)
         RefreshReview()
         review:Raise()
     end)
-    UI.Button(body, "Sync all trusted", 270, 80, 210, 30, function() Run(Sync.StartAll) end)
-    UI.Label(body, "STATUS", 0, 222, 650, 11, GOLD)
-    progress = UI.Label(body, "", 0, 246, 650, 10, TEAL)
-    progress:SetHeight(80)
+    allButton = UI.Button(body, "Sync all trusted", 176, 0, 190, 32, function() Run(StartAllSelected) end)
+    progressHeading = UI.Label(body, "EXCHANGE PROGRESS  /  estimates are approximate", 0, 0, 650, 11, GOLD)
+    RefreshSummary = function()
+        UI.SetVisible(custom, not full)
+        fullButton.text:SetText((full and "(o) " or "( ) ") .. "Full sync")
+        customButton.text:SetText((full and "( ) " or "(o) ") .. "Custom")
+        UI.Paint(fullButton.text, full and GOLD or UI.TEXT)
+        UI.Paint(customButton.text, full and UI.TEXT or GOLD)
+        fullButton:SetBackdropBorderColor(unpack(full and GOLD or UI.BUTTON_BORDER))
+        customButton:SetBackdropBorderColor(unpack(full and UI.BUTTON_BORDER or GOLD))
+        startButton:SetBackdropColor(unpack(GOLD))
+        startButton:SetBackdropBorderColor(unpack(GOLD))
+        summary:SetBackdropBorderColor(unpack(GOLD))
+        local titles, includeNames, all = {}, full, true
+        for index, category in ipairs(categories) do
+            categoryButtons[index].text:SetText((selected[index] and "[x] " or "[ ] ") .. category.title)
+            if full or selected[index] then
+                titles[#titles + 1] = category.title
+                if category.key == "names" then includeNames = true end
+            end
+            if not selected[index] then all = false end
+        end
+        toggleAll.text:SetText(all and "Clear selection" or "Select all")
+        local targets = {}
+        if summaryAll then
+            for _, name in pairs(Data.GetTrustedPeers()) do targets[#targets + 1] = name:gsub("|", "||") end
+            table.sort(targets)
+        else
+            local target = Settings.Trim(input:GetText())
+            if target ~= "" then targets[1] = target:gsub("|", "||") end
+        end
+        summaryRecipient:SetText(#targets > 0 and ((summaryAll and "All trusted: " or "")
+            .. table.concat(targets, ", ")) or "Choose a character")
+        summaryIncludes:SetText(full and "All supported shared data"
+            or (#titles > 0 and table.concat(titles, "; ") or "Nothing selected"))
+        local names = {}
+        if includeNames then
+            for id, record in pairs(Data.GetSharedAccountNames()) do
+                names[#names + 1] = record.reset and ("Reset shared name (" .. id:sub(-8) .. ")")
+                    or record.name:gsub("|", "||")
+            end
+            table.sort(names)
+        end
+        summaryNames:SetText(not includeNames and "Not included" or (#names > 0 and table.concat(names, ", ")
+            or "No explicitly chosen names"))
+        UI.SetVisible(details, full)
+        UI.SetVisible(categoryList, full and expanded)
+        UI.SetVisible(aliasHelp, includeNames)
+        details.text:SetText(expanded and "Hide included categories" or "Show included categories")
+        categoryList:SetText(table.concat(titles, "; "))
+        preservation:SetText(full and "Only this account's character data is sent. Settings, detected login names "
+            .. "and other accounts' character snapshots stay local."
+            or "Unselected data stays unchanged for matching characters. Excluding data does not erase previously received copies.")
+        actionHint:SetText(#titles == 0 and "Select at least one category to exchange."
+            or "Keep both characters online until sending and receiving finish.")
+        if #titles == 0 then startButton:Disable(); allButton:Disable()
+        else startButton:Enable(); allButton:Enable() end
+        startButton:SetAlpha(#titles == 0 and 0.45 or 1)
+        allButton:SetAlpha(#titles == 0 and 0.45 or 1)
+
+        -- Reflow only this page inside the existing Settings viewport. Font
+        -- changes, long alias lists and Custom must not overlap later rows.
+        local y = full and 336 or 700
+        Position(reviewHeading, 0, y)
+        y = y + 24
+        Position(summary, 0, y)
+        local inner = 42 + math.max(16, summaryRecipient:GetStringHeight()) + 8
+        Position(includesLabel, 14, inner)
+        Position(summaryIncludes, 124, inner)
+        inner = inner + math.max(16, summaryIncludes:GetStringHeight()) + 8
+        Position(namesLabel, 14, inner)
+        Position(summaryNames, 124, inner)
+        inner = inner + math.max(16, summaryNames:GetStringHeight()) + 10
+        if full then
+            Position(details, 14, inner)
+            inner = inner + 34
+            if expanded then
+                Position(categoryList, 14, inner)
+                inner = inner + categoryList:GetStringHeight() + 10
+            end
+        end
+        if includeNames then
+            Position(aliasHelp, 14, inner)
+            inner = inner + aliasHelp:GetStringHeight() + 12
+        end
+        Position(preservation, 14, inner)
+        inner = inner + preservation:GetStringHeight() + 16
+        summary:SetHeight(inner)
+        y = y + inner + 12
+        Position(actionHint, 0, y)
+        y = y + math.max(16, actionHint:GetStringHeight()) + 10
+        Position(startButton, 0, y)
+        Position(allButton, 176, y)
+        y = y + 54
+        Position(progressHeading, 0, y)
+        Position(transferScroll, 0, y + 24)
+        Position(progress, 0, y + 186)
+        local height = y + 232
+        body:SetHeight(height)
+        UI.ClampScroll(pageScroll, height, 420)
+    end
     local elapsed = 0
     body:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
         if elapsed >= 0.5 then elapsed = 0; RefreshStatus() end
     end)
-    body.Refresh = function()
+    page.Refresh = function()
         RefreshPeers()
         RefreshStatus()
         if review and review:IsShown() then RefreshReview() end
     end
+    RefreshSummary()
 end
 
 local function BuildHelp(body)
@@ -715,10 +1008,16 @@ local function BuildHelp(body)
         .. "to one character on each account.\n\n"
         .. "2. On each account, open Settings > Sync, enter the other online character's name and click Trust. "
         .. "Use Character-Realm if needed; a name alone means your current realm.\n\n"
-        .. "3. On either account, open Manage sync characters and click Sync beside the trusted "
-        .. "character (or click Sync all trusted).\n\n"
+        .. "3. Choose Full sync or Custom. Custom shows category checkboxes; the same categories are exchanged "
+        .. "in both directions. Review the Exchange summary, including the actual outgoing chosen account names, "
+        .. "then click Start sync, Sync in Manage sync characters, or Sync all trusted. "
+        .. "Those buttons use this page's selection. Each character is checked before sending. "
+        .. "A peer that does not reply in 10 seconds is skipped. Custom requires updated peers and never "
+        .. "falls back to Full; only Full offers a confirmed Send anyway option.\n\n"
         .. "4. Keep both characters online until both transfers finish. Watch chat for confirmations or errors; "
-        .. "large transfers can take several minutes.\n\n"
+        .. "large transfers can take several minutes. Unchecked categories are not sent and do not clear "
+        .. "previously received observations. Character identity and removal/restore records still travel "
+        .. "with character exchanges to prevent mixing deleted or recreated characters.\n\n"
         .. "After syncing, use Manage sync characters on each account to approve other characters individually. "
         .. "New characters must first be observed and synced through an already trusted character.\n\n"
         .. "Only trust characters you know. Sync shares this account's observations and explicitly chosen "

@@ -88,6 +88,8 @@ function methods:SetMultiLine(value) self.multiline = value end
 function methods:HighlightText() self.highlighted = true end
 function methods:EnableMouse(value) self.mouseEnabled = value end
 function methods:EnableKeyboard(value) self.keyboardEnabled = value end
+function methods:Enable() self.disabled = false end
+function methods:Disable() self.disabled = true end
 for _, name in ipairs({
     "SetAllPoints", "SetTexture", "SetTexCoord", "SetBackdrop", "SetBackdropColor",
     "SetBackdropBorderColor", "SetTextColor", "SetJustifyH", "SetJustifyV",
@@ -197,7 +199,11 @@ function Data.SaveEncounterPresets(value) encounterPresets = value end
 function Data.GetMinimapSettings() return { angle = 225, hidden = false } end
 function Data.SaveMinimapSettings() end
 local trustedPeers, syncTargets, syncFailure = {}, {}, false
+local syncTransfers, cancelledTarget, fallbackTarget = {}, nil, nil
 function Data.GetTrustedPeers() return trustedPeers end
+function Data.GetSharedAccountNames()
+    return { one = { name = "Main" }, two = { name = "Gathering" } }
+end
 function Data.SetTrustedPeer(key, name) trustedPeers[key] = name end
 function Data.SetAccountName(id, name)
     for _, account in ipairs(roster) do if account.id == id then account.name = name end end
@@ -208,25 +214,31 @@ local function PeerKey(name)
     if not name:find("-", 1, true) then name = name .. "-Realm" end
     return string.lower(name)
 end
+local lastSelection
 local addon = {
     Data = Data,
     Collectors = { Currencies = { RequestBalancesIfNeeded = Noop } },
     Integrations = { FastSwap = { Swap = Noop, GetStatus = function()
         return "Loaded.", "Marker not detected; the hook may still work."
     end } },
-    Sync = { PeerKey = PeerKey,
+    Sync = { PeerKey = PeerKey, DisplayPeer = function(name) return name:match("^[^%-]+") or name end,
         Trust = function(name) trustedPeers[PeerKey(name)] = name end,
         Untrust = function(name) trustedPeers[PeerKey(name)] = nil end,
-        Start = function(name)
+        Start = function(name, selection)
             if syncFailure then error("Cannot start sync") end
+            lastSelection = selection
             syncTargets[#syncTargets + 1] = name
         end,
         StartAll = Noop,
+        Cancel = function(name) cancelledTarget = name end,
+        StartWithoutReply = function(name) fallbackTarget = name end,
+        GetTransfers = function() return syncTransfers end,
         GetStatus = function() return "Idle" end, Codec = { Encode = function() return "00" end } },
     Minimap = { SetIcon = Noop, Refresh = Noop },
     CloseColorPicker = Noop,
 }
 env.Ashoholic = addon
+setfenv(assert(loadfile("AddOns\\Ashoholic\\Data\\Schema.lua")), env)("Ashoholic")
 
 local function Load(name)
     setfenv(assert(loadfile("AddOns\\Ashoholic\\UI\\" .. name .. ".lua")), env)("Ashoholic")
@@ -263,20 +275,97 @@ assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
 if arg[1] == "--sync-settings" then
     local started = false
     addon.Sync.StartAll = function() started = true end
+    trustedPeers["friend-otherrealm"] = "Friend-OtherRealm"
     UI.ShowSettings("Sync")
-    local syncAll, manage
+    local syncAll, manage, trustInstruction, reciprocalInstruction
     for _, object in ipairs(objects) do
         if object:IsVisible() then
             assert(object:GetText() ~= "OFFLINE MERGE", "The retired offline merge should not appear")
+            if object:GetText() == "Enter the online character's name, then click Trust." then
+                trustInstruction = object
+            end
+            if object:GetText() == "On the other account, open Settings > Sync, enter Hero and click Trust. Both must stay online." then
+                reciprocalInstruction = object
+            end
             if object.text and object.text:GetText() == "Sync all trusted" then syncAll = object end
             if object.text and object.text:GetText() == "Manage sync characters..." then manage = object end
         end
     end
     assert(syncAll and manage)
+    assert(trustInstruction and reciprocalInstruction, "Sync instructions should show character names without realms")
+    syncTransfers[1] = { target = "Friend-OtherRealm", send = "Sending", sent = 2, sendTotal = 4,
+        receive = "Receiving", received = 1, receiveTotal = 3, active = true,
+        diagnostic = "Peer reported matching protocol and data schema." }
+    UI.Settings.bodies.Sync.Refresh()
+    local cancel
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "Cancel" and object:IsVisible()
+            and object.parent.target == "Friend-OtherRealm" then cancel = object end
+    end
+    assert(cancel and cancel.parent.send:GetText():find("2/4 chunks", 1, true))
+    assert(cancel.parent.name:GetText() == "Friend  /  Full sync")
+    assert(cancel.parent.receive:GetText():find("1/3 chunks", 1, true))
+    cancel.scripts.OnClick(cancel)
+    assert(cancelledTarget == "Friend-OtherRealm")
+    syncTransfers[1] = { target = "Friend-OtherRealm", send = "No reply", receive = "No reply",
+        canRetry = true, canFallback = true }
+    UI.Settings.bodies.Sync.Refresh()
+    local retry, fallback
+    for _, object in ipairs(objects) do
+        if object.text and object.parent and object.parent.target == "Friend-OtherRealm" and object:IsVisible() then
+            if object.text:GetText() == "Retry" then retry = object end
+            if object.text:GetText() == "Send anyway" then fallback = object end
+        end
+    end
+    assert(retry and fallback)
+    retry.scripts.OnClick(retry)
+    assert(syncTargets[#syncTargets] == "Friend-OtherRealm")
+    fallback.scripts.OnClick(fallback)
+    assert(not fallbackTarget and env.AshoholicLiveDialog:IsShown())
+    assert(env.AshoholicLiveDialog.text:GetText():find("Friend did not reply", 1, true))
+    assert(not env.AshoholicLiveDialog.text:GetText():find("OtherRealm", 1, true))
+    env.AshoholicLiveDialog.options.onAccept()
+    assert(fallbackTarget == "Friend-OtherRealm")
+    UI.HideDialog()
     syncAll.scripts.OnClick(syncAll)
     assert(started, "In-game sync should remain available")
     manage.scripts.OnClick(manage)
     assert(env.AshoholicSyncReview and env.AshoholicSyncReview:IsShown())
+    local reviewRow
+    for _, object in ipairs(objects) do
+        if object.target == "Friend-OtherRealm" and object.displayTarget and object:IsVisible() then
+            reviewRow = object
+        end
+    end
+    assert(reviewRow and reviewRow.displayTarget == "Friend")
+    reviewRow.sync.scripts.OnClick()
+    assert(syncTargets[#syncTargets] == "Friend-OtherRealm")
+    assert(not env.AshoholicSyncReview:IsShown(), "Selecting a peer should reveal the exchange page")
+    local function Button(text)
+        for _, object in ipairs(objects) do
+            if object.text and object.text:GetText() == text and object.scripts.OnClick and object:IsVisible() then
+                return object
+            end
+        end
+        error("Missing sync button: " .. text)
+    end
+    Button("( ) Custom").scripts.OnClick()
+    Button("Clear selection").scripts.OnClick()
+    assert(Button("Start sync").disabled, "An empty Custom selection must not start")
+    Button("[ ] Character notes").scripts.OnClick()
+    Button("Start sync").scripts.OnClick()
+    assert(lastSelection == "000000010", "The page must pass its exact category selection")
+    local hasNames, excludedNames = false, false
+    for _, object in ipairs(objects) do
+        if object:IsVisible() then
+            if object:GetText() == "Main, Gathering" or object:GetText() == "Gathering, Main" then hasNames = true end
+            if object:GetText() == "Not included" then excludedNames = true end
+        end
+    end
+    assert(not hasNames and excludedNames, "Unchecked account names must be shown as excluded")
+    Button("( ) Full sync").scripts.OnClick()
+    Button("Start sync").scripts.OnClick()
+    assert(lastSelection == nil, "Full sync must retain the full export path")
     print("In-game sync settings checks passed.")
     return
 end
@@ -322,6 +411,7 @@ if arg[1] == "--character-notes" then
         error("Character row not found")
     end
     AccountRow("two").characters.scripts.OnClick()
+    assert(CharacterRow("Alt").name:GetText() == "Alt")
     CharacterRow("Alt").note.scripts.OnClick()
     local dialog = assert(env.AshoholicLiveDialog)
     assert(dialog.title:GetText() == "Character note" and dialog.boxBg:IsShown() and not dialog.box.focused)
@@ -1046,7 +1136,8 @@ if arg[1] == "--activities" then
     second.activities.quests[3].state = 2
     RefreshActivities()
     Click("Character: All  v")
-    Click("Second - Realm / Account one")
+    Click("Second / Account one")
+    assert(VisibleText("Character: Second  v"))
     assert(CountRows("one", 1) == 0 and CountRows("one", 4) == 2)
     assert(CountRows("one", 3) == 2 and CountRows("two", 3) == 0,
         "Character filtering must retain only that account's newest shared quest")
