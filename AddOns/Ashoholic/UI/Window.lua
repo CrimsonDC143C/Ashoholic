@@ -142,14 +142,14 @@ local function CardTip(card)
     else
         local allPockets, allWarband, allPocketsKnown, allBanksKnown, allMissing = GoldTotals("all")
         UI.TipLine("All accounts / Total", FormatTotal(allPockets + allWarband,
-            allPocketsKnown + allBanksKnown, allMissing, UI.FormatCopper))
+            allPocketsKnown + allBanksKnown, allMissing, function(value) return UI.FormatCopper(value, true) end))
         local pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals("visible")
-        UI.TipLine("Character pockets", pocketsKnown > 0 and UI.FormatCopper(pockets) or "Unknown")
-        UI.TipLine("Warband banks", banksKnown > 0 and UI.FormatCopper(warband) or "Unknown")
+        UI.TipLine("Character pockets", pocketsKnown > 0 and UI.FormatCopper(pockets, true) or "Unknown")
+        UI.TipLine("Warband banks", banksKnown > 0 and UI.FormatCopper(warband, true) or "Unknown")
         for _, account in ipairs(UI.model.accounts) do
             if account.visible then
                 local bank = account.source.warband
-                UI.TipLine(account.name .. " / Warband", bank and UI.FormatCopper(bank.gold) or "Unknown")
+                UI.TipLine(account.name .. " / Warband", bank and UI.FormatCopper(bank.gold, true) or "Unknown")
                 if bank then UI.TipLine("  Updated", UI.FormatLastSeen(bank.updatedAt), MUTED) end
             end
         end
@@ -172,7 +172,9 @@ local function RefreshCards()
             known = pocketsKnown + banksKnown
             amount = pockets + warband
         end
-        card.value:SetText(FormatTotal(amount, known, missing, definition.field and UI.FormatNumber or UI.FormatGold))
+        local format = definition.field and function(value) return UI.FormatCurrency(value, definition.field) end
+            or UI.FormatGold
+        card.value:SetText(FormatTotal(amount, known, missing, format))
         local size = state.iconStyle == "large" and 22 or 16
         card.title:SetText(state.iconStyle == "text" and definition.title
             or string.format("|TInterface\\Icons\\%s:%d|t %s", definition.icon, size, definition.title))

@@ -613,7 +613,7 @@ local function BuildLayout(editor, top)
     return 444
 end
 
--- "Revert to default": the colors of the default preset this look started from.
+-- "Revert to default": restore the default preset this look started from.
 local function RevertToPreset()
     local preset = UI.FindPreset(state.lastPreset or "Ember & Ash") or UI.THEMES[1]
     UI.ApplyPreset(preset)
@@ -650,21 +650,11 @@ local function BuildCustomize(body)
         Settings.UpdateCustomTheme()
     end)
     UI.Button(body, "Revert to default", 416, 360, 210, 30, RevertToPreset)
-    UI.Label(body, "Colors, fonts, icons and row layout save together. Class and loot-status colors keep their meaning.",
+    UI.Label(body, "Colors, fonts and row layout save together. Icon settings stay separate from themes.",
         0, 400, 660, 10, MUTED)
 end
 
--- The look options of this section, restored to their defaults by "Reset section".
-local CUSTOMIZE_KEYS = { "font", "fontDelta", "density", "scale", "fontRoles", "rowGap", "borderSize" }
-
 local function ResetCustomize()
-    for _, key in ipairs(CUSTOMIZE_KEYS) do
-        state[key] = UI.Clone(UI.STATE_DEFAULTS[key])
-    end
-    state.rowHeight = nil
-    -- A preset keeps the background opacity, so it is reset separately.
-    UI.BACKGROUND[4] = 0.99
-    UI.ApplyScale()
     UI.ApplyPreset(UI.THEMES[1])
 end
 
@@ -718,9 +708,17 @@ local function BuildIcons(body)
             state.iconStyle = value
             UI.Refresh()
         end)
-    UI.Label(body, "RAID LOOT STATUS", 0, 72, 300, 11, GOLD)
+    UI.Label(body, "CLASS ICONS", 0, 72, 300, 11, GOLD)
+    Settings.Toggle(body, "Show class icons beside names", 0, 94, 320,
+        function() return state.classIcons end,
+        function(value) state.classIcons = value; UI.Refresh() end)
+    Settings.SliderRow(body, "CLASS ICON SIZE", 0, 128, 10, 24, 1,
+        function() return state.classIconSize end,
+        function(value) state.classIconSize = value; UI.NextFrame(UI.Refresh) end,
+        function(value) return value .. " px" end)
+    UI.Label(body, "RAID LOOT STATUS", 0, 186, 300, 11, GOLD)
     Settings.Choices(body, { { "words", "Words (Available / Looted)" }, { "icons", "Ready-check symbols" } },
-        0, 94, 320, 2,
+        0, 208, 320, 2,
         function()
             return state.statusStyle
         end,
@@ -728,19 +726,10 @@ local function BuildIcons(body)
             state.statusStyle = value
             UI.Refresh()
         end)
-    Settings.Toggle(body, "Show class icons beside names", 0, 140, 320,
-        function()
-            return state.classIcons
-        end,
-        function(value)
-            state.classIcons = value
-            UI.Refresh()
-        end)
-
-    UI.Label(body, "ASHOHOLIC LOGO & MINIMAP ICON", 0, 190, 400, 11, GOLD)
+    UI.Label(body, "ASHOHOLIC LOGO & MINIMAP ICON", 0, 256, 400, 11, GOLD)
     local logoButtons = {}
     for index, path in ipairs(UI.LOGOS) do
-        local button = UI.Button(body, "", (index - 1) * 54, 214, 46, 46, function()
+        local button = UI.Button(body, "", (index - 1) * 54, 280, 46, 46, function()
             SetLogo(path, "Logo and minimap icon updated.")
         end)
         local texture = button:CreateTexture(nil, "ARTWORK")
@@ -758,11 +747,11 @@ local function BuildIcons(body)
         end
     end
     Settings.AddGroup(logoButtons)
-    UI.Button(body, "Use custom icon path...", 0, 276, 240, 30, AskCustomLogo)
-    Settings.Toggle(body, "Show minimap icon", 0, 324, 320, MinimapShown, SetMinimapShown)
+    UI.Button(body, "Use custom icon path...", 0, 340, 240, 30, AskCustomLogo)
+    Settings.Toggle(body, "Show minimap icon", 0, 384, 320, MinimapShown, SetMinimapShown)
 end
 
-local ICON_KEYS = { "iconStyle", "statusStyle", "classIcons", "logo" }
+local ICON_KEYS = { "iconStyle", "statusStyle", "classIcons", "classIconSize", "logo" }
 
 local function ResetIcons()
     for _, key in ipairs(ICON_KEYS) do

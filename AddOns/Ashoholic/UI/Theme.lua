@@ -10,7 +10,7 @@
 
       UI.LoadSettings()    - once per session, after login: reads the saved
                              preferences, then applies the active profile.
-      UI.ApplyPreset(t)    - recolors everything from one of UI.THEMES.
+      UI.ApplyPreset(t)    - restores a built-in theme's colors and defaults.
       UI.ApplyAppearance() - repaints every registered widget with the current
                              colors, fonts and border size, then redraws.
       UI.SaveSettings()    - writes preferences back to Data. It runs when a
@@ -87,6 +87,7 @@ UI.SECTIONS = {
     { name = "Customize Theme", text = "Colors, opacity, fonts and layout together. Jump to a group or scroll through every control." },
     { name = "Icons", text = "Currency icons, class icons, raid status symbols and the Ashoholic logo." },
     { name = "Roster Columns", text = "Choose which character details become columns, and in which order." },
+    { name = "Numbers & Currency", text = "Choose full or compact currency values and gold denominations." },
     { name = "Tabs & Views", text = "Hide tabs you never use and choose what opens first." },
     { name = "Accounts", text = "Optional aliases, account colors and default grouping." },
     { name = "Alerts", text = "Reminders for resets, caches, Prestige and watched bosses." },
@@ -109,8 +110,7 @@ local THEME_COLORS = UI.THEME_COLORS
 
 -- UI.state fields that belong to a theme (saved with it and shared with it).
 UI.THEME_OPTIONS = {
-    "font", "fontDelta", "density", "opacity", "scale", "iconStyle", "classIcons", "statusStyle", "logo",
-    "fontRoles", "rowHeight", "rowGap", "borderSize",
+    "font", "fontDelta", "density", "opacity", "scale", "fontRoles", "rowHeight", "rowGap", "borderSize",
 }
 local THEME_OPTIONS = UI.THEME_OPTIONS
 
@@ -175,12 +175,10 @@ function UI.ValidAppearance(source)
     end
 
     local options = source.options
-    for _, key in ipairs({ "font", "logo" }) do
-        if not IsPath(options[key]) then
-            error("Invalid theme " .. key .. ".")
-        end
-        result.options[key] = options[key]
+    if not IsPath(options.font) then
+        error("Invalid theme font.")
     end
+    result.options.font = options.font
     local ranges = {
         fontDelta = { -10, 20 }, scale = { 0.1, 3 }, opacity = { 0, 1 },
         rowHeight = { 20, 120 }, rowGap = { 0, 30 }, borderSize = { 0, 10 },
@@ -199,8 +197,6 @@ function UI.ValidAppearance(source)
     end
     local choices = {
         density = { compact = true, comfortable = true, spacious = true },
-        iconStyle = { icons = true, large = true, text = true },
-        statusStyle = { words = true, icons = true },
     }
     for key, allowed in pairs(choices) do
         if type(options[key]) ~= "string" or not allowed[options[key]] then
@@ -208,10 +204,9 @@ function UI.ValidAppearance(source)
         end
         result.options[key] = options[key]
     end
-    if type(options.classIcons) ~= "boolean" or type(options.fontRoles) ~= "table" then
-        error("Invalid theme font or icon options.")
+    if type(options.fontRoles) ~= "table" then
+        error("Invalid theme font options.")
     end
-    result.options.classIcons = options.classIcons
     result.options.fontRoles = {}
     for role, override in pairs(options.fontRoles) do
         if not FONT_ROLES[role] or type(override) ~= "table" then
@@ -354,9 +349,12 @@ function UI.ApplyAppearance()
     end
 end
 
--- Recolor everything from a built-in preset. Button and row colors are
--- derived from the preset's panel and border so every theme stays readable.
+-- Built-in presets supply colors; their other theme options use the shared
+-- defaults. Reset only theme fields, leaving icons and other preferences alone.
 function UI.ApplyPreset(preset)
+    for _, key in ipairs(THEME_OPTIONS) do
+        state[key] = Clone(UI.STATE_DEFAULTS[key])
+    end
     Copy(BACKGROUND, preset.background)
     Copy(PANEL, preset.panel)
     Copy(BORDER, preset.border)
@@ -364,8 +362,8 @@ function UI.ApplyPreset(preset)
     Copy(TEXT, preset.text or DEFAULT_TEXT)
     Copy(MUTED, preset.muted or DEFAULT_MUTED)
     Copy(TEAL, preset.teal or DEFAULT_TEAL)
-    -- Presets are fully opaque. BACKGROUND keeps its alpha (index 4), because
-    -- that is the "Background opacity" slider and a preset only has 3 numbers.
+    -- Preset colors have three components, so reset their alpha separately.
+    BACKGROUND[4] = UI.DEFAULT_BACKGROUND_OPACITY
     for _, color in ipairs({ PANEL, BORDER, BUTTON_BG, BUTTON_BORDER, GOLD, TEXT, MUTED, TEAL }) do
         color[4] = 1
     end
@@ -401,6 +399,9 @@ function UI.ApplyPreset(preset)
     state.lastPreset = preset.name
     state.customTheme = nil
     UI.RememberTheme()
+    if UI.ApplyScale then
+        UI.ApplyScale()
+    end
     UI.ApplyAppearance()
 end
 
@@ -467,10 +468,12 @@ local CHOICES = {
     openTab = { last = true, Roster = true, Raids = true, Activities = true, Progression = true, Trials = true },
     tab = KNOWN_TABS,
     profileScope = { character = true, account = true },
+    goldDenominations = { letters = true, icons = true },
 }
 local NUMBER_RANGES = {
     fontDelta = { -10, 20 }, scale = { 0.1, 3 }, opacity = { 0, 1 }, rowGap = { 0, 30 },
     borderSize = { 0, 10 }, rowHeight = { 20, 120 }, rosterOffset = { 0, 100000 },
+    classIconSize = { 10, 24 },
 }
 local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true }
 
@@ -486,7 +489,8 @@ local function CleanStateValue(key, value)
         return CHOICES[key][value] and value or nil
     elseif NUMBER_RANGES[key] then
         local range = NUMBER_RANGES[key]
-        return IsNumberBetween(value, range[1], range[2]) and value or nil
+        return IsNumberBetween(value, range[1], range[2])
+            and (key ~= "classIconSize" or value == math.floor(value)) and value or nil
     elseif OPTIONAL_STRINGS[key] then
         return type(value) == "string" and value ~= "" and value or nil
     elseif key == "customTheme" then
@@ -504,6 +508,13 @@ local function CleanStateValue(key, value)
             else
                 result[name] = default
             end
+        end
+        return result
+    elseif key == "numberFormats" then
+        if type(value) ~= "table" then return nil end
+        local result = {}
+        for currency, default in pairs(UI.STATE_DEFAULTS.numberFormats) do
+            result[currency] = (value[currency] == "full" or value[currency] == "compact") and value[currency] or default
         end
         return result
     elseif key == "hiddenTabs" then
@@ -674,7 +685,13 @@ UI.Profiles = Profiles
 -- Non-theme options that also belong to a profile.
 local PROFILE_OPTIONS = {
     "hiddenTabs", "openTab", "detail", "showSwap", "columnWidths", "rosterSort",
-    "window", "alerts", "alertStyle",
+    "window", "alerts", "alertStyle", "numberFormats", "goldDenominations",
+    "iconStyle", "classIcons", "classIconSize", "statusStyle", "logo",
+}
+
+-- Older profiles kept these preferences inside their appearance.
+local LEGACY_ICON_OPTIONS = {
+    iconStyle = true, classIcons = true, classIconSize = true, statusStyle = true, logo = true,
 }
 
 function Profiles.Capture()
@@ -712,7 +729,11 @@ function Profiles.Use(name)
     UseAppearance(appearance)
     local options = type(profile.options) == "table" and profile.options or {}
     for _, key in ipairs(PROFILE_OPTIONS) do
-        local clean = CleanStateValue(key, options[key])
+        local value = options[key]
+        if value == nil and LEGACY_ICON_OPTIONS[key] then
+            value = profile.appearance.options[key]
+        end
+        local clean = CleanStateValue(key, value)
         if clean ~= nil then
             state[key] = clean
         else
@@ -732,6 +753,10 @@ function Profiles.Use(name)
     UI.RememberTheme()
     if UI.ApplyScale then
         UI.ApplyScale()
+    end
+    -- Currency display values are cached in the roster model.
+    if UI.frame and UI.frame:IsShown() then
+        UI.ReadModel(true)
     end
     -- Safe before any window exists; it also updates the minimap icon.
     UI.ApplyAppearance()

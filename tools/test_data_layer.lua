@@ -110,6 +110,60 @@ local addon = environment.Ashoholic
 local Schema, Data, Codec, Sync = addon.Schema, addon.Data, addon.Sync.Codec, addon.Sync
 local Integration = addon.Integrations.ProjectEbonhold
 
+if arg[1] == "--trial-leaderboard" then
+    local listener, events, requests, shouldFail = nil, {}, {}, false
+    local trials = {
+        TYPE = { CHAMPION = 1, CRUSADER = 3 },
+        CLASS_ORDER = { 1, 8 }, CLASS_TOKEN = { [1] = "WARRIOR", [8] = "MAGE" },
+        CLASS_NAME = { [1] = "Warrior", [8] = "Mage" },
+        MyClassId = function() return 8 end,
+        OnChanged = function(callback) listener = callback end,
+        RequestBoard = function(trial, classId)
+            if shouldFail then error("request failed") end
+            requests[#requests + 1] = { trial, classId }
+        end,
+    }
+    environment.ProjectEbonhold.Trials = trials
+    environment.ProjectEbonholdTrialBoard = NewFrame()
+    environment.ProjectEbonholdTrialBoard:Hide()
+    local options = assert(Integration.TrialBoardOptions(function(event, board, at)
+        events[#events + 1] = { event, board, at }
+    end))
+    assert(options.playerClass == 8 and #options.classes == 2 and #requests == 0)
+    assert(Integration.RequestTrialBoard(1, 8))
+    assert(not Integration.RequestTrialBoard(1, 8))
+    environment.ProjectEbonholdTrialBoard:Show()
+    listener("board", { trial = 1, classFilter = 8, rows = {} })
+    assert(not environment.ProjectEbonholdTrialBoard:IsShown() and events[1][1] == "board")
+
+    environment.ProjectEbonholdTrialBoard:Show()
+    assert(Integration.RequestTrialBoard(3))
+    listener("board", { trial = 3, rows = {} })
+    assert(environment.ProjectEbonholdTrialBoard:IsShown())
+    environment.ProjectEbonholdTrialBoard:Hide()
+    assert(Integration.RequestTrialBoard(1, 8))
+    trials.RequestBoard(1, 8)
+    environment.ProjectEbonholdTrialBoard:Show()
+    listener("board", { trial = 1, classFilter = 8, rows = {} })
+    assert(environment.ProjectEbonholdTrialBoard:IsShown())
+    environment.ProjectEbonholdTrialBoard:Hide()
+    assert(Integration.RequestTrialBoard(1, 8))
+    listener("board", { trial = 1, classFilter = 1, rows = {} })
+    Tick(15)
+    assert(events[#events][1] == "timeout")
+    assert(Integration.RequestTrialBoard(3))
+    listener("board", { trial = 3, rows = {} })
+    assert(events[#events][1] == "board")
+    shouldFail = true
+    local ok, problem = Integration.RequestTrialBoard(3)
+    assert(not ok and problem:find("request failed", 1, true))
+    shouldFail = false
+    assert(Integration.RequestTrialBoard(3))
+    listener("board", { trial = 3, rows = {} })
+    print("Trial leaderboard integration checks passed.")
+    return
+end
+
 local function CurrentAccount()
     for _, account in ipairs(Data.GetRoster()) do
         if account.isCurrent then return account end
@@ -151,7 +205,7 @@ environment.AshoholicDB = {
 }
 Data.Initialize()
 local database = environment.AshoholicDB
-assert(Schema.VERSION == 10 and database.schemaVersion == 10)
+assert(Schema.VERSION == 11 and database.schemaVersion == 11)
 local dashboardState = database.settings.ui.dashboard.state
 assert(dashboardState.mock == nil and dashboardState.window == loginWindow and dashboardState.tab == "Roster")
 local profiles = database.settings.ui.profiles.saved
@@ -168,11 +222,27 @@ for _, settings in ipairs({
 }) do
     local old = { schemaVersion = 6, accounts = {}, settings = settings }
     Schema.Migrate(old)
-    assert(old.schemaVersion == 10)
+    assert(old.schemaVersion == 11)
 end
 local packetShaped = { schemaVersion = 6, accounts = {} }
 Schema.Migrate(packetShaped)
-assert(packetShaped.schemaVersion == 10)
+assert(packetShaped.schemaVersion == 11)
+
+-- Theme icons move into profiles, while existing theme snapshots drop them.
+local oldTheme = { options = { iconStyle = "text", classIcons = false, logo = "old-logo" } }
+local oldProfile = { appearance = { options = {
+    iconStyle = "large", classIcons = false, classIconSize = 20, statusStyle = "icons", logo = "profile-logo",
+} }, options = { iconStyle = "text" } }
+local oldIcons = { schemaVersion = 10, accounts = {}, settings = { ui = {
+    dashboard = { appearance = { options = { classIcons = true } }, customThemes = { { appearance = oldTheme } } },
+    profiles = { saved = { Existing = oldProfile } },
+} } }
+Schema.Migrate(oldIcons)
+assert(oldIcons.schemaVersion == 11 and oldTheme.options.iconStyle == nil and oldTheme.options.classIcons == nil)
+assert(oldIcons.settings.ui.dashboard.appearance.options.classIcons == nil)
+assert(oldProfile.options.iconStyle == "text" and oldProfile.options.classIcons == false)
+assert(oldProfile.options.classIconSize == 20 and oldProfile.options.statusStyle == "icons")
+assert(oldProfile.options.logo == "profile-logo" and oldProfile.appearance.options.logo == nil)
 
 -- 2. Call Board observations: new optional fields, and a quest Ashoholic
 -- cannot identify is skipped instead of discarding the whole board.
@@ -440,7 +510,7 @@ assert(CurrentAccount().warband.gold == 150 and rosterChanges == 3)
 -- 5. Sync exports the new data, accepts older packets and merges the warband
 -- group by observation time.
 local exported = Codec.Decode(Codec.Encode(Data.ExportCurrentAccount()))
-assert(exported.schemaVersion == 10 and exported.account.warband.gold == 150)
+assert(exported.schemaVersion == 11 and exported.account.warband.gold == 150)
 assert(exported.account.realms.Realm.Main.activities.rail[1].items[1].name == string.rep("n", 64))
 local function OtherPacket(version, warbandGroup)
     return {
@@ -474,7 +544,7 @@ assert(otherWarband.gold == 888 and otherWarband.unlocked == false and otherWarb
 ExpectError("invalid Warband bank gold", function()
     Data.ImportAccount(OtherPacket(8, { gold = -5, updatedAt = 1700 }))
 end)
-ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(11)) end)
+ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(12)) end)
 assert(OtherAccount().warband.gold == 888)
 
 -- Only explicit renames are shared. They can describe another account, even
@@ -486,7 +556,7 @@ assert(namedExport.accountNames["other-account"].name == "Horse Squad")
 assert(namedExport.accountNames.account == nil and namedExport.account.name ~= "Account")
 assert(namedExport.account.realms.Realm.Alt == nil)
 
-local namesPacket = OtherPacket(9)
+local namesPacket = OtherPacket(10)
 namesPacket.accountNames = {
     account = { name = "New name", updatedAt = clock + 1, revision = 1, origin = "other-account" },
     ["third-account"] = { name = "Third name", updatedAt = clock + 1, revision = 1, origin = "other-account" },

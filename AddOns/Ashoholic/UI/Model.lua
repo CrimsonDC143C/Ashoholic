@@ -42,6 +42,16 @@ local state = UI.state
 local model = { accounts = {}, characters = {}, byKey = {}, rules = nil, stamp = 0 }
 UI.model = model
 
+-- Leaderboard data is session-only. The integration owns the companion API;
+-- pages use these adapters rather than reading the companion directly.
+function UI.TrialBoardOptions(observer)
+    return addon.Integrations.ProjectEbonhold.TrialBoardOptions(observer)
+end
+
+function UI.RequestTrialBoard(trial, classId)
+    return addon.Integrations.ProjectEbonhold.RequestTrialBoard(trial, classId)
+end
+
 -- True when saved data changed since the last read. It starts true, so the
 -- first page that needs the model reads it.
 local dirty = true
@@ -95,8 +105,8 @@ local function CharacterView(account, character, rules, now)
     local values = view.values
     values.level = character.level and tostring(character.level) or "Unknown"
     values.ilvl = character.itemLevel and tostring(character.itemLevel) or "Unknown"
-    values.runAsh = UI.FormatNumber(character.runAsh)
-    values.runShards = UI.FormatNumber(character.runShards)
+    values.runAsh = UI.FormatCurrency(character.runAsh, "ash")
+    values.runShards = UI.FormatCurrency(character.runShards, "shard")
     values.gold = UI.FormatCopper(character.gold)
     values.seen = UI.FormatLastSeen(character.lastSeen)
     values.bonus, values.offerings = "Unknown", "Unknown"

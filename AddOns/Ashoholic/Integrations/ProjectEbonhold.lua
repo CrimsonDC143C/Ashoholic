@@ -23,6 +23,95 @@ local function RequireObserver(callback, description)
     end
 end
 
+-- A leaderboard request has no request ID in the companion protocol. Allow
+-- only one at a time and match its trial/class before using its reply. The
+-- board window is hidden only if it was closed when we sent the request.
+local boardPending, boardObserver, boardTimer, boardWatching, sendingBoard
+local BOARD_TIMEOUT = 15
+
+local function BoardService()
+    local trials = ProjectEbonhold and ProjectEbonhold.Trials
+    if not trials or type(trials.OnChanged) ~= "function" or type(trials.RequestBoard) ~= "function"
+        or type(trials.MyClassId) ~= "function" or type(trials.TYPE) ~= "table"
+        or type(trials.CLASS_ORDER) ~= "table" or type(trials.CLASS_TOKEN) ~= "table"
+        or type(trials.CLASS_NAME) ~= "table" then
+        return nil, "ProjectEbonhold's Trials leaderboard API is unavailable."
+    end
+    return trials
+end
+
+function Integration.TrialBoardOptions(observer)
+    RequireObserver(observer, "Trials leaderboard")
+    local trials, problem = BoardService()
+    if not trials then return nil, problem end
+    boardObserver = observer
+    if not boardWatching then
+        hooksecurefunc(trials, "RequestBoard", function()
+            -- A request from the companion may open its own window while our
+            -- request is in flight. Do not close that window on our reply.
+            if boardPending and not sendingBoard then boardPending.hideWindow = false end
+        end)
+        trials.OnChanged(ProtectObserver(function(event, board)
+            if event ~= "board" or not boardPending or type(board) ~= "table" then return end
+            local request = boardPending
+            if board.trial ~= request.trial
+                or (request.trial == trials.TYPE.CHAMPION and board.classFilter ~= request.classId) then
+                -- A different board was opened while waiting; do not hide it.
+                request.hideWindow = false
+                return
+            end
+            boardPending = nil
+            boardTimer:SetScript("OnUpdate", nil)
+            if request.hideWindow and ProjectEbonholdTrialBoard and ProjectEbonholdTrialBoard:IsShown() then
+                ProjectEbonholdTrialBoard:Hide()
+            end
+            boardObserver("board", board, time())
+        end))
+        boardWatching = true
+    end
+    local classes = {}
+    for _, id in ipairs(trials.CLASS_ORDER) do
+        if trials.CLASS_TOKEN[id] and trials.CLASS_NAME[id] then
+            classes[#classes + 1] = { id = id, token = trials.CLASS_TOKEN[id], name = trials.CLASS_NAME[id] }
+        end
+    end
+    if #classes == 0 then return nil, "ProjectEbonhold supplied no Trials classes." end
+    return { champion = trials.TYPE.CHAMPION, crusader = trials.TYPE.CRUSADER,
+        classes = classes, playerClass = trials.MyClassId() }
+end
+
+function Integration.RequestTrialBoard(trial, classId)
+    local trials, problem = BoardService()
+    if not trials then return false, problem end
+    if not boardWatching or not boardObserver then return false, "Leaderboard observer is unavailable." end
+    if boardPending then return false, "A leaderboard request is already in progress." end
+    if trial ~= trials.TYPE.CHAMPION and trial ~= trials.TYPE.CRUSADER then
+        return false, "Unknown Trial."
+    end
+    if trial == trials.TYPE.CHAMPION and not trials.CLASS_TOKEN[classId] then
+        return false, "Choose a valid class."
+    end
+    if not boardTimer then boardTimer = CreateFrame("Frame") end
+    boardPending = { trial = trial, classId = classId, started = GetTime(),
+        hideWindow = ProjectEbonholdTrialBoard and not ProjectEbonholdTrialBoard:IsShown() }
+    boardTimer:SetScript("OnUpdate", function(self)
+        if boardPending and GetTime() - boardPending.started >= BOARD_TIMEOUT then
+            boardPending = nil
+            self:SetScript("OnUpdate", nil)
+            boardObserver("timeout")
+        end
+    end)
+    sendingBoard = true
+    local ok, failure = pcall(trials.RequestBoard, trial, classId)
+    sendingBoard = false
+    if not ok then
+        boardPending = nil
+        boardTimer:SetScript("OnUpdate", nil)
+        return false, "Could not request the leaderboard: " .. tostring(failure)
+    end
+    return true
+end
+
 -- Observe the companion's parsed state, not its server-message registrations.
 -- Its parser replaces the run table before calling PlayerRunUI.UpdateData,
 -- including when the HUD is hidden. Other HUD updates may reuse that table;

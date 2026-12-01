@@ -219,11 +219,11 @@ local function FillPrestigePanel(panel, account, rules)
     panel.title:SetText(account.name .. "  /  Prestige " .. UI.FormatNumber(prestige and prestige.count))
     UI.Paint(panel.title, account.color or GOLD)
     panel.status:SetText(PrestigeStatus(prestige, rules))
-    panel.gate:SetText(UI.FormatNumber(prestige and prestige.gateProgress) .. " / "
-        .. UI.FormatNumber(rules and rules.prestigeGate))
-    panel.shards:SetText(UI.FormatNumber(prestige and prestige.pendingShards))
+    panel.gate:SetText(UI.FormatCurrency(prestige and prestige.gateProgress, "ash") .. " / "
+        .. UI.FormatCurrency(rules and rules.prestigeGate, "ash"))
+    panel.shards:SetText(UI.FormatCurrency(prestige and prestige.pendingShards, "shard"))
     local essence = prestige and prestige.pendingEssence
-    panel.essence:SetText(essence and ("+" .. UI.FormatNumber(essence) .. " Essence") or "Unknown")
+    panel.essence:SetText(essence and ("+" .. UI.FormatCurrency(essence, "essence") .. " Essence") or "Unknown")
     UI.RefreshTip(panel)
 end
 

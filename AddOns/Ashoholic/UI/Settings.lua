@@ -7,7 +7,7 @@
     the bottom. The controls of each section live in their own files:
 
       UI/SettingsAppearance.lua  Themes, Customize Theme, Icons
-      UI/SettingsGeneral.lua     Roster Columns, Tabs & Views, Accounts,
+      UI/SettingsGeneral.lua     Roster Columns, Numbers & Currency, Tabs & Views, Accounts,
                                  Alerts, Profiles & Sharing, Sync, Help
 
     Those files register a section like this:
@@ -240,7 +240,7 @@ end
 -- onSaved (optional) runs after a successful save; the close prompt uses it
 -- to finish closing.
 function Settings.SaveCustomTheme(onSaved)
-    UI.Dialog("Save custom preset", "Save colors, fonts, icons and row layout as a custom preset on this installation.", {
+    UI.Dialog("Save custom preset", "Save colors, fonts and row layout as a custom preset on this installation.", {
         box = "My Ashoholic theme",
         primary = "Save",
         validate = function(value)

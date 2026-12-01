@@ -5,6 +5,34 @@ local UI, Data, Sync = addon.UI, addon.Data, addon.Sync
 local Settings, state, Profiles = UI.Settings, UI.state, UI.Profiles
 local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
 
+local function BuildNumbers(body)
+    UI.Label(body, "NUMBER FORMAT", 0, 0, 650, 11, GOLD)
+    UI.Label(body, "Choose how each currency is displayed throughout Ashoholic.", 0, 24, 650, 10, MUTED)
+    for index, currency in ipairs({
+        { "ash", "Soul Ash" }, { "shard", "Soul Shards" },
+        { "essence", "Soul Essence" }, { "artisan", "Artisan Soul" }, { "gold", "Gold" },
+    }) do
+        local key = currency[1]
+        local y = 52 + (index - 1) * 38
+        UI.Label(body, currency[2], 0, y + 7, 180, 11)
+        Settings.Choices(body, { { "full", "Full" }, { "compact", "Compact" } }, 190, y, 150, 2,
+            function() return state.numberFormats[key] end,
+            function(value)
+                state.numberFormats[key] = value
+                UI.ReadModel(true)
+                UI.Refresh()
+            end)
+    end
+    UI.Label(body, "GOLD DENOMINATIONS", 0, 256, 650, 11, GOLD)
+    Settings.Choices(body, { { "letters", "Letters: g / s / c" }, { "icons", "Coin icons" } },
+        0, 280, 220, 2, function() return state.goldDenominations end, function(value)
+            state.goldDenominations = value
+            UI.ReadModel(true)
+            UI.Refresh()
+        end)
+    UI.Label(body, "Compact values are rounded; hover for the exact amount.", 0, 330, 650, 10, MUTED)
+end
+
 local function BuildColumns(body)
     UI.Label(body, "Choose columns beside the character name. Use < / > to reorder; drag header edges to resize.",
         0, 0, 660, 11, GOLD)
@@ -583,7 +611,8 @@ local function BuildHelp(body)
         .. "Torment access and Prestige are account-wide; the selected Torment is character-specific.\n\n"
         .. "Raid Available / Looted describes the last complete loot reply, not access to a raid. "
         .. "Dungeon Tracked is a planning choice, not a kill or loot record.\n\n"
-        .. "Trials show last-observed personal records. Open the companion's boards to refresh them.\n\n"
+        .. "Trials show last-observed personal records. Use the Trials leaderboard Refresh button "
+        .. "or open the companion's boards to update them.\n\n"
         .. "Open the Call Board on each character to refresh activities and equipped item level.",
         0, 0, 620, 11)
     text:ClearAllPoints()
@@ -623,6 +652,12 @@ Settings.sections["Roster Columns"] = { build = BuildColumns, reset = function()
     UI.SetColumnOrder(UI.DEFAULT_COLUMN_ORDER)
     state.columnWidths, state.rosterSort, state.rosterOffset = {}, {}, 0
     state.detail = UI.STATE_DEFAULTS.detail
+end }
+Settings.sections["Numbers & Currency"] = { build = BuildNumbers, reset = function()
+    state.numberFormats = UI.Clone(UI.STATE_DEFAULTS.numberFormats)
+    state.goldDenominations = UI.STATE_DEFAULTS.goldDenominations
+    UI.ReadModel(true)
+    UI.Refresh()
 end }
 Settings.sections["Tabs & Views"] = { build = BuildTabs, reset = function()
     state.hiddenTabs, state.window = {}, UI.Clone(UI.STATE_DEFAULTS.window)

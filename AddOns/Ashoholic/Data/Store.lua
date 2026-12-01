@@ -1045,7 +1045,8 @@ function Data.ImportAccount(packet)
     -- Packets before version 9 have no shared alias revisions. Never infer
     -- one from their account name: it may be a login name or local-only alias.
     if packet.schemaVersion == 5 or packet.schemaVersion == 6
-        or packet.schemaVersion == 7 or packet.schemaVersion == 8 or packet.schemaVersion == 9 then
+        or packet.schemaVersion == 7 or packet.schemaVersion == 8
+        or packet.schemaVersion == 9 or packet.schemaVersion == 10 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = CopyTree(packet.account) },
@@ -1053,7 +1054,7 @@ function Data.ImportAccount(packet)
         Schema.Migrate(migrated)
         packet = {
             schemaVersion = Schema.VERSION, accountId = packet.accountId, account = migrated.accounts.imported,
-            accountNames = packet.schemaVersion == 9 and packet.accountNames or nil,
+            accountNames = packet.schemaVersion >= 9 and packet.accountNames or nil,
         }
     end
     if packet.schemaVersion ~= Schema.VERSION then

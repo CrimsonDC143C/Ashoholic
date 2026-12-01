@@ -70,7 +70,8 @@ UI.PANEL = { 0.075, 0.083, 0.105, 1 }
 UI.BORDER = { 0.19, 0.21, 0.26, 1 }
 UI.BUTTON_BG = { 0.10, 0.115, 0.145, 1 }
 UI.BUTTON_BORDER = { 0.24, 0.26, 0.31, 1 }
-UI.BACKGROUND = { 0.035, 0.042, 0.058, 0.99 }
+UI.DEFAULT_BACKGROUND_OPACITY = 0.99
+UI.BACKGROUND = { 0.035, 0.042, 0.058, UI.DEFAULT_BACKGROUND_OPACITY }
 
 -- Per-element colors that Customize Theme can change one by one.
 UI.STYLE = {
@@ -151,6 +152,7 @@ UI.STATE_DEFAULTS = {
     density = "comfortable",
     iconStyle = "icons",
     classIcons = true,
+    classIconSize = 14,
     statusStyle = "words",
     hiddenTabs = {},
     logo = "Interface\\Icons\\inv_soulash",
@@ -166,6 +168,8 @@ UI.STATE_DEFAULTS = {
     window = { openLogin = false, combatHide = false, lockWindow = false, escClose = true },
     alerts = { reset = true, cache = true, boss = true, prestige = false, stale = true },
     alertStyle = "chat",
+    numberFormats = { ash = "full", shard = "full", essence = "full", artisan = "full", gold = "full" },
+    goldDenominations = "letters",
 }
 
 UI.state = {}
@@ -192,7 +196,7 @@ UI.COLUMN_TITLES = {}
 for _, column in ipairs(UI.COLUMNS) do
     UI.COLUMN_TITLES[column.key] = column.title
 end
-UI.DEFAULT_COLUMN_ORDER = { "level", "ilvl", "runAsh", "runShards", "gold", "seen" }
+UI.DEFAULT_COLUMN_ORDER = { "level", "ilvl", "runAsh", "runShards", "gold", "location", "seen" }
 
 -- Like UI.state, this array is changed in place (wipe + refill), never replaced.
 UI.columnOrder = {}
@@ -515,7 +519,8 @@ function UI.ClassName(character)
     local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[character.class]
     if UI.state.classIcons and coords then
         icon = string.format(
-            "|TInterface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes:14:14:0:0:256:256:%d:%d:%d:%d|t ",
+            "|TInterface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes:%d:%d:0:0:256:256:%d:%d:%d:%d|t ",
+            UI.state.classIconSize, UI.state.classIconSize,
             coords[1] * 256, coords[2] * 256, coords[3] * 256, coords[4] * 256)
     end
     return string.format("%s|cff%02x%02x%02x%s|r", icon, r * 255, g * 255, b * 255, character.name)
@@ -606,7 +611,7 @@ function UI.FormatNumber(value)
     if type(value) ~= "number" then
         return "Unknown"
     end
-    local text = tostring(math.floor(value))
+    local text = string.format("%.0f", math.floor(value))
     local sign = ""
     if string.sub(text, 1, 1) == "-" then
         sign, text = "-", string.sub(text, 2)
@@ -620,13 +625,42 @@ function UI.FormatNumber(value)
     return sign .. table.concat(groups, ",")
 end
 
-function UI.FormatCopper(copper)
+-- Compact display never changes the stored value. Tooltips use the full
+-- formatter so rounding does not hide the exact amount.
+function UI.FormatCurrency(value, currency)
+    if type(value) ~= "number" then return "Unknown" end
+    if UI.state.numberFormats[currency] ~= "compact" then return UI.FormatNumber(value) end
+    local amount = math.abs(value)
+    local scales = { { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "K" } }
+    for _, scale in ipairs(scales) do
+        if amount >= scale[1] or (amount >= 1000 and amount >= scale[1] - scale[1] / 200000) then
+            return string.format("%.2f", value / scale[1]) .. scale[2]
+        end
+    end
+    return UI.FormatNumber(value)
+end
+
+local COIN_ICONS = {
+    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:0:0|t",
+    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t",
+    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t",
+}
+
+local function Denomination(letter)
+    return UI.state.goldDenominations == "icons" and COIN_ICONS[letter] or letter
+end
+
+function UI.FormatCopper(copper, exact)
     if type(copper) ~= "number" then
         return "Unknown"
     end
-    local gold = UI.FormatNumber(math.floor(copper / 10000))
+    local goldValue = math.floor(copper / 10000)
+    if not exact and UI.state.numberFormats.gold == "compact" and goldValue >= 1000 then
+        return UI.FormatCurrency(copper / 10000, "gold") .. Denomination("g")
+    end
+    local gold = UI.FormatNumber(goldValue)
     local silver = math.floor((copper % 10000) / 100)
-    return gold .. "g " .. silver .. "s " .. (copper % 100) .. "c"
+    return gold .. Denomination("g") .. " " .. silver .. Denomination("s") .. " " .. (copper % 100) .. Denomination("c")
 end
 
 -- Whole gold only, for small spaces such as a quest cost.
@@ -636,13 +670,13 @@ function UI.FormatGold(copper)
     end
     local gold = math.floor(copper / 10000)
     if gold > 0 then
-        return UI.FormatNumber(gold) .. "g"
+        return UI.FormatCurrency(copper / 10000, "gold") .. Denomination("g")
     end
     local silver = math.floor((copper % 10000) / 100)
     if silver > 0 then
-        return silver .. "s"
+        return silver .. Denomination("s")
     end
-    return (copper % 100) .. "c"
+    return (copper % 100) .. Denomination("c")
 end
 
 -- Ages use time() (seconds since 1970), the same clock as every saved updatedAt.

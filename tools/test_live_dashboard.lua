@@ -250,6 +250,114 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--builtin-themes" then
+    UI.ShowSettings("Themes")
+    UI.state.iconStyle = "text"
+    UI.state.classIcons = false
+    UI.state.numberFormats.ash = "compact"
+    UI.SetColumnOrder({ "gold", "location" })
+
+    local customAppearance
+    for _, preset in ipairs(UI.THEMES) do
+        UI.ApplyPreset(preset)
+        local expected = UI.CaptureTheme()
+
+        UI.state.font = "Fonts\\ARIALN.TTF"
+        UI.state.fontDelta = 2
+        UI.state.fontRoles = { title = { font = "Fonts\\MORPHEUS.TTF", delta = 2 } }
+        UI.state.density, UI.state.rowHeight, UI.state.rowGap = "spacious", 62, 9
+        UI.state.scale, UI.state.opacity, UI.state.borderSize = 1.2, 0.4, 4
+        for _, color in ipairs(UI.THEME_COLORS) do
+            color[1], color[4] = 0.4, 0.3
+        end
+        UI.ApplyScale()
+        customAppearance = UI.CaptureTheme()
+
+        local card
+        for _, object in ipairs(objects) do
+            if object.value == preset.name and object.text and object.text:GetText() == preset.name then
+                card = object
+                break
+            end
+        end
+        assert(card, "Built-in theme card not found: " .. preset.name)
+        card.scripts.OnClick(card)
+        assert(UI.SameTheme(UI.CaptureTheme(), expected), preset.name .. " must restore all theme defaults")
+        assert(not UI.ThemeChanged())
+        assert(math.abs(UI.frame:GetScale() - UI.BaseScale()) < 0.0001)
+        assert(UI.state.iconStyle == "text" and UI.state.classIcons == false)
+        assert(UI.state.numberFormats.ash == "compact")
+        assert(UI.columnOrder[1] == "gold" and UI.columnOrder[2] == "location")
+    end
+    UI.ApplyCustomTheme({ id = 100, name = "Custom", appearance = customAppearance })
+    assert(UI.SameTheme(UI.CaptureTheme(), customAppearance), "Custom themes must retain their saved options")
+    print("Built-in theme reset checks passed.")
+    return
+end
+if arg[1] == "--roster-defaults" then
+    local function HasLocation()
+        for _, key in ipairs(UI.columnOrder) do
+            if key == "location" then return true end
+        end
+        return false
+    end
+    assert(HasLocation(), "Location should be enabled for a new profile")
+    assert(UI.columnOrder[6] == "location" and UI.columnOrder[7] == "seen")
+    UI.SetColumnOrder({ "gold" })
+    UI.SaveSettings()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(not HasLocation(), "A saved column selection must remain unchanged")
+
+    UI.ShowSettings("Roster Columns")
+    local reset
+    for _, object in ipairs(objects) do
+        if object.parent == UI.settingsFrame and object.text and object.text:GetText() == "Reset section" then
+            reset = object
+            break
+        end
+    end
+    assert(reset)
+    reset.scripts.OnClick(reset)
+    local dialog = assert(env.AshoholicLiveDialog)
+    assert(dialog:IsShown())
+    dialog.primary.scripts.OnClick(dialog.primary)
+    assert(HasLocation(), "Resetting roster columns should enable Location")
+    assert(UI.columnOrder[6] == "location" and UI.columnOrder[7] == "seen")
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(HasLocation(), "The reset column selection should be saved")
+    print("Roster default column checks passed.")
+    return
+end
+if arg[1] == "--roster-hints" then
+    local function FindRow(name)
+        for _, object in ipairs(objects) do
+            if object.character and object.character.name == name and object.hint then return object end
+        end
+        error("Roster row not found: " .. name)
+    end
+    local player, alt = FindRow("Hero"), FindRow("Alt")
+    for _, density in ipairs({ "comfortable", "spacious" }) do
+        UI.state.density = density
+        UI.Refresh()
+        assert(player.hint:IsShown() and player.hint:GetText() == "Currently playing")
+        assert(not alt.hint:IsShown(), "Fresh saved characters should not show a generic hint")
+    end
+    env.time = function() return 1000000 end
+    UI.MarkModelDirty()
+    UI.Refresh()
+    assert(alt.hint:IsShown() and alt.hint:GetText() == "Snapshot over 7 days old; log in to refresh.")
+    env.time = function() return 100000 end
+    UI.MarkModelDirty()
+    UI.Refresh()
+    assert(not alt.hint:IsShown(), "A reused row must hide an obsolete stale warning")
+    UI.state.density = "compact"
+    UI.Refresh()
+    assert(not player.hint:IsShown())
+    print("Roster hint checks passed.")
+    return
+end
 if arg[1] == "--swap-visibility" then
     local altRow
     for _, object in ipairs(objects) do
@@ -308,6 +416,223 @@ for _, name in ipairs(UI.TAB_NAMES) do
     UI.Refresh()
 end
 for _, section in ipairs(UI.SECTIONS) do UI.ShowSettings(section.name) end
+if arg[1] == "--trial-leaderboard" then
+    local observe, requests = nil, {}
+    env.CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 }, WARRIOR = { 0.25, 0.5, 0, 0.25 } }
+    addon.Integrations.ProjectEbonhold = {
+        TrialBoardOptions = function(callback)
+            observe = callback
+            return { champion = 1, crusader = 3, playerClass = 8,
+                classes = { { id = 1, token = "WARRIOR", name = "Warrior" },
+                    { id = 8, token = "MAGE", name = "Mage" } } }
+        end,
+        RequestTrialBoard = function(trial, classId)
+            requests[#requests + 1] = { trial, classId }
+            return true
+        end,
+    }
+    UI.state.tab = "Trials"
+    UI.Refresh()
+    local function Click(text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.text and object.text:GetText() == text
+                and object:IsVisible()
+                and (text ~= "Refresh" or object.parent == env.AshoholicTrialLeaderboardScroll.parent) then
+                assert(object.scripts.OnClick)(object)
+                return
+            end
+        end
+        error("Button not found: " .. text)
+    end
+    Click("Leaderboard")
+    assert(requests[1][1] == 1 and requests[1][2] == 8)
+    local body = assert(env.AshoholicTrialLeaderboardScroll).child
+    local panel = env.AshoholicTrialLeaderboardScroll.parent
+    local classButton
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.parent == panel and object.points
+            and object.points[2] == 256 and object.points[3] == -60 then classButton = object end
+    end
+    assert(classButton and classButton.text:GetText():find(":14:14:", 1, true))
+    UI.state.classIconSize = 24
+    UI.Refresh()
+    assert(classButton.text:GetHeight() == 24 and classButton.text.points[3] == -2)
+    UI.state.classIconSize = 14
+    UI.Refresh()
+    local function ChooseClass(id)
+        classButton.scripts.OnClick(classButton)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.class and object.class.id == id and object:IsVisible() then
+                assert(object.text:GetText():find(":14:14:", 1, true))
+                object.scripts.OnClick(object)
+                return
+            end
+        end
+        error("Class option not found")
+    end
+    -- Switching before the first reply queues the selected uncached board.
+    ChooseClass(1)
+    assert(#requests == 1)
+    observe("board", { trial = 1, classFilter = 8, season = 1, seasonName = "Season One", total = 70, myRank = 70,
+        rows = { { rank = 1, name = "Mage", class = 8, score = 1000 },
+            { rank = 70, name = "Hero", class = 8, score = 140024 } } }, env.time())
+    assert(requests[2][1] == 1 and requests[2][2] == 1)
+    ChooseClass(8)
+    local own
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.entry and object.entry.name == "Hero" and object:IsShown() then own = object end
+    end
+    assert(own and own.mine and own.name:GetText():find("(you)", 1, true))
+    assert(own.gap:IsShown() and own.gap:GetText() == "68 more")
+    own.scripts.OnEnter(own)
+    local tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(tooltip:find("Rank: #70 of 70 (top 100%)", 1, true))
+    assert(tooltip:find("Damage: 140,024", 1, true))
+    own.scripts.OnLeave(own)
+    observe("board", { trial = 1, classFilter = 1, season = 1, seasonName = "Season One", total = 0,
+        rows = {} }, env.time())
+    Click("Crusader")
+    assert(requests[3][1] == 3 and requests[3][2] == nil)
+    observe("board", { trial = 3, season = 1, seasonName = "Season One", total = 976, myRank = 5,
+        rows = { { rank = 5, name = "Other", class = 1, score = 1099999834, teamSize = 2 } } }, env.time())
+    local team
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.entry and object.entry.name == "Other" and object:IsShown() then team = object end
+    end
+    assert(team and team.mine and team.name:GetText():find("(your team)", 1, true))
+    team.scripts.OnEnter(team)
+    tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(tooltip:find("Waves cleared: 10", 1, true))
+    assert(tooltip:find("Team: 2 players", 1, true))
+    team.scripts.OnLeave(team)
+    Click("Champion")
+    assert(#requests == 3 and own:IsShown())
+    Click("Crusader")
+    assert(#requests == 3 and team:IsShown())
+    Click("Refresh")
+    assert(#requests == 4 and requests[4][1] == 3)
+    observe("timeout")
+    assert(team:IsShown())
+    Click("Personal records")
+    assert(env.AshoholicTrialScroll:IsVisible())
+    print("Trial leaderboard dashboard checks passed.")
+    return
+end
+if arg[1] == "--class-icons" then
+    env.CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 }, WARRIOR = { 0.25, 0.5, 0, 0.25 } }
+    assert(UI.state.classIconSize == 14)
+
+    UI.ShowSettings("Icons")
+    local body, slider = UI.Settings.bodies["Icons"]
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.kind == "Slider" and object.low == 10 and object.high == 24 then
+            slider = object
+            break
+        end
+    end
+    assert(slider and slider:GetValue() == 14)
+    slider:SetValue(1)
+    assert(UI.state.classIconSize == 10)
+    assert(UI.ClassName(UI.model.accounts[1].characters[1]):find(":10:10:", 1, true))
+    slider:SetValue(24)
+    assert(UI.state.classIconSize == 24)
+    UI.SaveSettings()
+    UI.state.classIconSize = 14
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.classIconSize == 24)
+
+    local character = UI.model.accounts[1].characters[1]
+    assert(UI.ClassName(character):find(":24:24:", 1, true))
+    UI.state.classIcons = false
+    assert(not UI.ClassName(character):find("|T", 1, true))
+    UI.state.classIcons = true
+    for _, tab in ipairs({ "Roster", "Raids", "Activities", "Trials" }) do
+        UI.state.tab = tab
+        UI.Refresh()
+        local found = false
+        for _, object in ipairs(objects) do
+            if object.kind == "FontString" and object:IsVisible()
+                and object:GetText():find(":24:24:", 1, true) then
+                assert(object:GetHeight() >= 24, tab .. " class icon must fit its label")
+                if tab == "Roster" and object.parent.swap and object.parent.cells then
+                    assert(-object.parent.hint.points[3] >= -object.points[3] + object:GetHeight())
+                    assert(object.parent:GetHeight() >= -object.parent.hint.points[3] + 10)
+                elseif tab == "Activities" and object.parent.track then
+                    assert(-object.parent.track.points[3] >= object:GetHeight())
+                    assert(object.parent:GetHeight() >= -object.parent.track.points[3] + 5)
+                elseif tab == "Trials" and object.parent.cells then
+                    assert(-object.points[3] + object:GetHeight() <= object.parent:GetHeight())
+                end
+                found = true
+            end
+        end
+        assert(found, tab .. " must show the selected class icon size")
+    end
+    local raidScroll = assert(env.AshoholicLiveRaidMatrix)
+    assert(raidScroll.points[3] == -145)
+    UI.Settings.sections["Icons"].reset()
+    assert(UI.state.classIconSize == 14)
+    print("Class icon size checks passed.")
+    return
+end
+if arg[1] == "--theme-icons" then
+    UI.ApplyPreset(UI.THEMES[1])
+    local legacy = UI.CaptureTheme()
+    legacy.options.iconStyle, legacy.options.classIcons = "large", false
+    legacy.options.classIconSize, legacy.options.statusStyle = 22, "icons"
+    legacy.options.logo = "Interface\\Icons\\INV_Misc_QuestionMark"
+    local validated = UI.ValidAppearance(legacy)
+    assert(validated.options.iconStyle == nil and validated.options.logo == nil)
+
+    UI.ShowSettings("Icons")
+    local body = UI.Settings.bodies["Icons"]
+    local textOnly
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.text and object.text:GetText() == "Text only" then
+            textOnly = object
+            break
+        end
+    end
+    assert(textOnly)
+    textOnly.scripts.OnClick(textOnly)
+    assert(UI.state.iconStyle == "text" and not UI.ThemeChanged())
+    UI.Settings.RequestClose()
+    assert(not UI.settingsFrame:IsShown())
+
+    local columns = UI.Clone(UI.columnOrder)
+    UI.state.numberFormats.ash = "compact"
+    UI.ApplyCustomTheme({ id = 100, name = "Old theme", appearance = validated })
+    assert(UI.state.iconStyle == "text" and UI.state.classIcons)
+    assert(UI.SameTheme(UI.columnOrder, columns) and UI.state.numberFormats.ash == "compact")
+    assert(UI.CaptureTheme().options.classIconSize == nil)
+    UI.RememberTheme()
+    UI.GOLD[1] = UI.GOLD[1] / 2
+    UI.state.classIconSize = 24
+    assert(UI.ThemeChanged())
+    UI.RestoreThemeCheckpoint()
+    assert(not UI.ThemeChanged() and UI.state.classIconSize == 24)
+
+    local oldProfile = UI.Profiles.Capture()
+    oldProfile.appearance = legacy
+    for _, key in ipairs({ "iconStyle", "classIcons", "classIconSize", "statusStyle", "logo" }) do
+        oldProfile.options[key] = nil
+    end
+    UI.Profiles.store.saved.LegacyIcons = oldProfile
+    UI.Profiles.Use("LegacyIcons")
+    assert(UI.state.iconStyle == "large" and UI.state.classIcons == false)
+    assert(UI.state.classIconSize == 22 and UI.state.statusStyle == "icons")
+    assert(UI.state.logo == "Interface\\Icons\\INV_Misc_QuestionMark")
+    local newProfile = UI.Profiles.Capture()
+    assert(newProfile.options.classIcons == false and newProfile.options.classIconSize == 22)
+    assert(newProfile.appearance.options.classIconSize == nil)
+    UI.Profiles.store.saved.NewIcons = newProfile
+    UI.state.classIcons, UI.state.classIconSize = true, 14
+    UI.Profiles.Use("NewIcons")
+    assert(UI.state.classIcons == false and UI.state.classIconSize == 22)
+    print("Theme and icon separation checks passed.")
+    return
+end
 if arg[1] == "--dialog" then
     local cancelled, accepted = 0, nil
     local code = "ASHT1:" .. string.rep("a1", 10000)
@@ -647,11 +972,12 @@ UI.Refresh()
 
 -- The sync manager groups known characters without inferring trust or
 -- assigning an ambiguous name to either account.
-local originalOtherCharacters = roster[2].characters
+local originalOtherAccount = roster[2]
+local originalOtherCharacters = originalOtherAccount.characters
 local alt = UI.Clone(originalOtherCharacters[1])
 local beta, zed = UI.Clone(alt), UI.Clone(alt)
 beta.name, zed.name = "Beta", "Zed"
-roster[2].characters = { alt, zed, beta }
+originalOtherAccount.characters = { alt, zed, beta }
 local otherAlt, fresh = UI.Clone(alt), UI.Clone(alt)
 fresh.name = "Fresh"
 roster[#roster + 1] = { id = "three", name = "Alpha", isCurrent = false, characters = { otherAlt, fresh } }
@@ -706,8 +1032,10 @@ end
 assert(foundError)
 row.action.scripts.OnClick(row.action)
 assert(not trustedPeers[PeerKey("Beta")])
-roster[2].characters = originalOtherCharacters
-table.remove(roster, #roster)
+originalOtherAccount.characters = originalOtherCharacters
+for index, account in ipairs(roster) do
+    if account.id == "three" then table.remove(roster, index); break end
+end
 trustedPeers[PeerKey("Alt")], trustedPeers[PeerKey("Stranger")] = nil, nil
 listener()
 UI.Refresh()
@@ -768,6 +1096,90 @@ assert(UI.state.theme == "Blood Moon" and UI.state.customTheme == custom.id)
 table.remove(UI.customThemes)
 profiles.saved.Alternate.theme, profiles.saved.Alternate.customTheme = "Blood Crimson", nil
 UI.Profiles.Use("Alternate")
+
+-- Currency choices apply across displays without changing the saved values.
+UI.ShowSettings("Numbers & Currency")
+local numbersBody = UI.Settings.bodies["Numbers & Currency"]
+for _, object in ipairs(objects) do
+    if object.parent == numbersBody and object.text and object.text:GetText() == "Compact"
+        and object.points and object.points[3] == -52 then
+        object.scripts.OnClick(object)
+        break
+    end
+end
+assert(UI.state.numberFormats.ash == "compact")
+assert(UI.FormatCurrency(3698381, "ash") == "3.70M")
+assert(UI.FormatCurrency(999999, "ash") == "1.00M")
+assert(UI.FormatCurrency(3698381, "shard") == "3,698,381")
+assert(UI.FormatCurrency(nil, "ash") == "Unknown")
+local hero = roster[1].characters[1]
+local originalRunAsh = hero.runAsh
+hero.runAsh = 3698381
+UI.state.tab = "Roster"
+UI.ReadModel(true)
+UI.Refresh()
+assert(UI.model.accounts[1].characters[1].values.runAsh == "3.70M")
+local heroRow
+for _, object in ipairs(objects) do
+    if object.swap and object.character and object.character.name == "Hero" and object:IsShown() then
+        heroRow = object
+        break
+    end
+end
+assert(heroRow)
+heroRow.scripts.OnEnter(heroRow)
+assert(TooltipHas("Run Soul Ash: 3,698,381"))
+heroRow.scripts.OnLeave(heroRow)
+hero.runAsh = originalRunAsh
+UI.state.numberFormats.gold = "compact"
+assert(UI.FormatCopper(294911763) == "29.49Kg")
+assert(UI.FormatCopper(294911763, true) == "29,491g 17s 63c")
+UI.state.goldDenominations = "icons"
+assert(UI.FormatCopper(294911763, true):find("UI%-GoldIcon"))
+assert(UI.FormatCopper(294911763, true):find("UI%-SilverIcon"))
+assert(UI.FormatCopper(294911763, true):find("UI%-CopperIcon"))
+UI.SaveSettings()
+UI.loaded = false
+UI.LoadSettings()
+assert(UI.state.numberFormats.ash == "compact" and UI.state.numberFormats.gold == "compact"
+    and UI.state.goldDenominations == "icons")
+UI.state.numberFormats = UI.Clone(UI.STATE_DEFAULTS.numberFormats)
+UI.state.goldDenominations = "letters"
+UI.ReadModel(true)
+UI.SaveSettings()
+
+-- Trials show account headers, respect account visibility and share the
+-- roster's collapse state without losing the underlying Trial data.
+UI.state.tab = "Trials"
+UI.Refresh()
+local trialBody = env.AshoholicTrialScroll.child
+local function TrialHeader(id)
+    for _, object in ipairs(objects) do
+        if object.parent == trialBody and object.account and object.account.id == id and object:IsShown() then
+            return object
+        end
+    end
+end
+local function TrialRow(name)
+    for _, object in ipairs(objects) do
+        if object.parent == trialBody and object.character and object.character.name == name and object:IsShown() then
+            return object
+        end
+    end
+end
+assert(TrialHeader("one") and TrialHeader("two") and TrialRow("Hero") and TrialRow("Alt"))
+assert(TrialHeader("one").points[3] > TrialRow("Hero").points[3]
+    and TrialRow("Hero").points[3] > TrialHeader("two").points[3]
+    and TrialHeader("two").points[3] > TrialRow("Alt").points[3])
+local trialHeader = TrialHeader("one")
+trialHeader.scripts.OnClick(trialHeader)
+assert(not TrialRow("Hero") and TrialRow("Alt"))
+trialHeader.scripts.OnClick(trialHeader)
+UI.SetAccountVisible(UI.model.accounts[2], false)
+UI.Refresh()
+assert(not TrialHeader("two") and not TrialRow("Alt"))
+UI.SetAccountVisible(UI.model.accounts[2], true)
+UI.Refresh()
 
 UI.ShowSettings("Themes")
 local count = #objects

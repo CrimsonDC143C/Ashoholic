@@ -107,7 +107,8 @@ local function RewardText(rewards)
             if reward.field == "copper" then
                 rewardParts[#rewardParts + 1] = UI.FormatGold(amount)
             else
-                rewardParts[#rewardParts + 1] = UI.FormatNumber(amount) .. " " .. reward.short
+                local currency = reward.field == "shards" and "shard" or reward.field
+                rewardParts[#rewardParts + 1] = UI.FormatCurrency(amount, currency) .. " " .. reward.short
             end
         end
     end
@@ -329,13 +330,13 @@ local function RowTip(row)
     UI.TipLine("Objectives", quest.done .. " / " .. quest.max)
     UI.TipLine("Status", entry.status)
     if quest.cost then
-        UI.TipLine("Claim cost", UI.FormatCopper(quest.cost))
+        UI.TipLine("Claim cost", UI.FormatCopper(quest.cost, true))
     end
     if quest.rewards then
         for _, reward in ipairs(REWARDS) do
             local amount = quest.rewards[reward.field]
             if amount and amount > 0 then
-                UI.TipLine(reward.long, reward.field == "copper" and UI.FormatCopper(amount) or UI.FormatNumber(amount))
+                UI.TipLine(reward.long, reward.field == "copper" and UI.FormatCopper(amount, true) or UI.FormatNumber(amount))
             end
         end
     end
@@ -429,13 +430,18 @@ local function PlaceLine(panel, index, character, y, width, now)
         panel.lines[index] = line
     end
     local board = character.source.activities
+    local extra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
     line.character = character
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", 16, -y)
     line:SetWidth(width)
+    line:SetHeight(26 + extra)
+    line.name:SetHeight(14 + extra)
     line.name:SetText(UI.ClassName(character))
     line.value:SetText(board.cacheProgress .. " / " .. board.cacheRequired .. " contracts")
     Place(line.rail, width - RAIL_WIDTH, 1, RAIL_WIDTH, RailText(board, now))
+    line.track:ClearAllPoints()
+    line.track:SetPoint("TOPLEFT", 0, -(20 + extra))
     line.track:SetWidth(width)
     line.track.fullWidth = width
     UI.SetProgress(line.track, board.cacheProgress, board.cacheRequired)
@@ -503,7 +509,8 @@ local function FillPanel(panel, account, width, single, now)
     local y = LINE_FIRST
     for index, character in ipairs(info.observed) do
         PlaceLine(panel, index, character, y, inner, now)
-        y = y + LINE_STEP
+        local extra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
+        y = y + LINE_STEP + extra
     end
     for index = #info.observed + 1, #panel.lines do
         panel.lines[index]:Hide()

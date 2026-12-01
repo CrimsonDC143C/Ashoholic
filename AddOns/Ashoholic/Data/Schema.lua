@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 10,             -- which version of this blueprint the data uses
+     schemaVersion = 11,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -127,10 +127,12 @@
      e) Text that ProjectEbonhold shows in its own named frames, read only
         at a moment when its meaning is certain (the Soul Ash tree's bottom
         bar right after a successful Apply). Any unexpected text is ignored.
-   Ashoholic observes and does not send server requests, with one exception:
+   Ashoholic observes and does not send server requests, except that
    Integrations/ProjectEbonhold.lua may ask for the Soul Ash tree's loadout
-   reply once per UI session, only before the tree has asked for it (see the
-   currencies group below).
+   reply once per UI session (see the currencies group below), and may request
+   a Trials leaderboard when the user first selects an uncached board or
+   explicitly presses Refresh. Leaderboard rows are temporary display data,
+   not saved or synced character records.
 
  Rule 6 - Daily and weekly data saves its reset time.
    Groups with daily or weekly counts save when they reset (resetAt, a time()
@@ -479,7 +481,8 @@
                                account default and character GUID assignments;
                                a preset's options.window has the same shape
                                as state.window (renamed from options.mock);
-                               options.showSwap also defaults to true
+                               options.showSwap also defaults to true. Icon
+                               preferences are profile options, not themes.
    Dashboard state includes columns/sorting, tabs, window options and alert
    preferences. Alerts use saved lock end times, never a hardcoded reset day.
    Profiles and theme presets are local; manual theme strings share only
@@ -524,7 +527,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 10
+Schema.VERSION = 11
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
@@ -719,6 +722,43 @@ local function MigrateWindowOptions(database)
     end
 end
 
+-- Version 11 separates icon preferences from theme appearances. Profiles
+-- retain their old icon choices, but saved themes no longer carry them.
+local function MigrateThemeIcons(database)
+    local settings = database.settings
+    local ui = type(settings) == "table" and settings.ui
+    if type(ui) ~= "table" then return end
+
+    local iconKeys = { "iconStyle", "classIcons", "classIconSize", "statusStyle", "logo" }
+    local function MoveIcons(appearance, profile)
+        local options = type(appearance) == "table" and appearance.options
+        if type(options) ~= "table" then return end
+        for _, key in ipairs(iconKeys) do
+            if profile and options[key] ~= nil then
+                if type(profile.options) ~= "table" then profile.options = {} end
+                if profile.options[key] == nil then profile.options[key] = options[key] end
+            end
+            options[key] = nil
+        end
+    end
+
+    local dashboard = ui.dashboard
+    if type(dashboard) == "table" then
+        MoveIcons(dashboard.appearance)
+        if type(dashboard.customThemes) == "table" then
+            for _, theme in pairs(dashboard.customThemes) do
+                if type(theme) == "table" then MoveIcons(theme.appearance) end
+            end
+        end
+    end
+    local profiles = ui.profiles
+    if type(profiles) == "table" and type(profiles.saved) == "table" then
+        for _, profile in pairs(profiles.saved) do
+            if type(profile) == "table" then MoveIcons(profile.appearance, profile) end
+        end
+    end
+end
+
 function Schema.Migrate(database)
     local version = database.schemaVersion
     if type(version) ~= "number" then
@@ -775,6 +815,9 @@ function Schema.Migrate(database)
             -- The optional local Swap visibility preference defaults to true.
             -- Existing dashboards and profiles need no data conversion.
             version = 10
+        elseif version == 10 then
+            MigrateThemeIcons(database)
+            version = 11
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

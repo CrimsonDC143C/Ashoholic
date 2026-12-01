@@ -94,6 +94,11 @@ Use `/ash` or `/ashoholic` to open the live window.
   Click a character for its parked-run details: offering bonus,
   offerings remaining this run, Soul Anchor, active live Echo loadout, and
   selected/highest unlocked Torment. Hover a detail row for its source and age.
+- **Numbers & Currency:** choose full or compact display for each currency,
+  and letters or coin icons for gold. Hover a value for its exact amount;
+  formatting does not change saved balances or sorting.
+- **Icons:** show or hide class icons and choose their size (10-24 pixels)
+  across character displays; the default is 14 pixels.
 - **Progression:** account-wide Torment unlock ladders,
   alongside account Prestige count, committed Ash progress, and the next
   server-reported Essence reward. Access is shared by all characters on the
@@ -114,9 +119,14 @@ Use `/ash` or `/ashoholic` to open the live window.
   are per character; paid claims show their cost. Old daily or weekly objectives
   are marked as needing a fresh board after their reset.
 - **Trials:** saved Champion and Crusader bests, ranks and their independent
-  observation ages. Open the relevant companion leaderboard or complete a
-  ranked Trial to update a record. Practice runs are excluded. Team size stays
-  Unknown if the companion did not provide an unambiguous value.
+  observation ages. The **Leaderboard** view requests each Trial and Champion
+  class the first time you select it; **Refresh** requests a newer snapshot.
+  It shows the rows returned by the server and their observation age. Hover a
+  row for its exact score and rank. Leaderboard snapshots are session-only and
+  are not synced. The companion's leaderboard stays open if it was already open.
+  Viewing a relevant board or completing a ranked Trial also updates your personal
+  record. Practice runs are excluded. Team size stays Unknown if the companion
+  did not provide an unambiguous value.
 - **Freshness:** run currencies, offerings/anchor, Echo builds, Torment,
   Prestige and raid loot keep independent timestamps. Offline characters
   retain their last observations; missing observations display **Unknown**,
@@ -126,7 +136,9 @@ Ashoholic observes the companion's normal updates. The companion requests
 Prestige, Torment and contracts on entering the world, and requests Echo slots
 after its active-slot update. Opening the companion's Prestige panel obtains a
 fresh Prestige reply; the live **Refresh** button only redraws saved snapshots.
-The existing once-per-session currency request on opening `/ash` is unchanged.
+The existing once-per-session currency request on opening `/ash` is unchanged;
+Trials leaderboard requests occur on the first selection of a board and when
+you press its Refresh button.
 Raid loot updates normally arrive at login and after a new lock; Ashoholic does
 not request them. Open the game's **Raid Info** on a character to ask the
 companion for a fresh update if necessary. No Prestige, offering, anchor,
@@ -158,7 +170,10 @@ keep their selection.
 
 In **Customize Theme**, the font dropdowns preview each font by name. Scroll
 the list with the mouse wheel or its scrollbar; enable SharedMedia for its
-additional fonts. Role fonts can also inherit the global font.
+additional fonts. Role fonts can also inherit the global font. Themes do not
+change icon, roster column, or number and currency preferences; profiles can
+save those preferences as part of a complete setup. Choosing a built-in theme
+restores its colors and the default font, opacity, scale and roster layout.
 The square button beside each window's close button maximizes it proportionally;
 the overlapping-squares button restores its previous position and normal scale.
 
@@ -181,7 +196,9 @@ saved evidence, not live guarantees about offline characters.
 **Profiles & Sharing** creates, selects, copies and deletes local profiles,
 assigned to this character or this account. Changes save automatically.
 Export/import `ASHT1:` theme strings to share appearance; account-data sync
-intentionally does not copy profiles or other UI preferences.
+intentionally does not copy profiles or other UI preferences. Older theme
+strings can still be imported, but their icon choices are ignored. Update
+other installations before sharing account data with them.
 
 The minimap icon opens the roster; right-drag it to move it. **Swap** is shown
 only for characters on the current account and calls the separate FastSwap addon

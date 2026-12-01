@@ -107,6 +107,9 @@ local function RowTip(row)
     UI.TipLine("Character basics", UI.FormatLastSeen(source.lastSeen))
     UI.TipLine("Equipped item level", UI.FormatLastSeen(source.itemLevelUpdatedAt))
     UI.TipLine("Run currencies", UI.FormatLastSeen(source.runUpdatedAt))
+    UI.TipLine("Run Soul Ash", UI.FormatNumber(source.runAsh))
+    UI.TipLine("Run Soul Shards", UI.FormatNumber(source.runShards))
+    UI.TipLine("Gold", UI.FormatCopper(source.gold, true))
     UI.TipLine("Offerings / Soul Anchor", UI.FormatLastSeen(source.contracts and source.contracts.updatedAt))
     UI.TipLine("Echo build", UI.FormatLastSeen(source.echoBuild and source.echoBuild.updatedAt))
     UI.TipLine("Shared Torment access", UI.FormatLastSeen(source.torment and source.torment.accessUpdatedAt))
@@ -120,6 +123,11 @@ local function DetailTip(widget)
     end
     UI.TipTitle(character.name .. " / saved detail")
     UI.TipLine("Updated", UI.FormatLastSeen(character.detailTimes[widget.index]))
+    if widget.index == 1 then
+        UI.TipLine("Exact Soul Ash", UI.FormatNumber(character.source.runAsh))
+    elseif widget.index == 2 then
+        UI.TipLine("Exact Soul Shards", UI.FormatNumber(character.source.runShards))
+    end
     if widget.index == 8 then
         UI.TipLine("Access is shared account-wide.")
     else
@@ -163,7 +171,8 @@ local function BuildRoster(parent)
     -- class-icon setting change.
     local minimums, minimumSignature = {}, nil
     local function ColumnMinimum(key, title)
-        local signature = UI.model.stamp .. "/" .. (UI.measureStamp or 0) .. "/" .. tostring(state.classIcons)
+        local signature = UI.model.stamp .. "/" .. (UI.measureStamp or 0) .. "/"
+            .. tostring(state.classIcons) .. "/" .. tostring(state.classIconSize)
         if signature ~= minimumSignature then
             wipe(minimums)
             minimumSignature = signature
@@ -453,6 +462,11 @@ local function BuildRoster(parent)
         local _, accountSize = UI.FontFor("account", 11)
         rowHeight = math.max(rowHeight, characterSize + (density == "compact" and 16 or 33))
         local cellY = density == "spacious" and 11 or 8
+        local iconHeight = state.classIcons and state.classIconSize or 0
+        local hintY = math.max(27, cellY + iconHeight + 4)
+        if iconHeight > 14 then
+            rowHeight = math.max(rowHeight, density == "compact" and (cellY + iconHeight + 4) or (hintY + 16))
+        end
 
         local y, rowCount, labelCount, selectedY, selectedAccountY = 0, 0, 0, nil, nil
         local hasCharacters = false
@@ -511,12 +525,14 @@ local function BuildRoster(parent)
                             UI.SetVisible(cellLabel, cell.used)
                             if cell.used then
                                 PositionCell(cellLabel, cell, cellY)
-                                cellLabel:SetHeight(characterSize + 3)
+                                cellLabel:SetHeight(index == 1 and math.max(characterSize + 3, iconHeight) or characterSize + 3)
                                 cellLabel:SetText(index == 1 and UI.ClassName(character) or character.values[cell.key])
                             end
                         end
                         row.hint:SetText(character.action)
-                        UI.SetVisible(row.hint, density ~= "compact")
+                        row.hint:ClearAllPoints()
+                        row.hint:SetPoint("TOPLEFT", 12, -hintY)
+                        UI.SetVisible(row.hint, density ~= "compact" and (character.isPlayer or character.stale))
                         row:Show()
                         UI.RefreshTip(row)
                         y = y + rowHeight + state.rowGap

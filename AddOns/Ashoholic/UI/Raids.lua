@@ -603,7 +603,8 @@ local function BuildRaids(parent)
     page.Refresh = function()
         local watched = UI.Watchlist()
         local gain = state.raidsFocus and UI.FOCUS_HEIGHT_GAIN or 0
-        local matrixHeight, pickerHeight = MATRIX_HEIGHT + gain, PICKER_HEIGHT + gain
+        local iconExtra = state.classIcons and math.max(0, state.classIconSize - 14) or 0
+        local matrixHeight, pickerHeight = MATRIX_HEIGHT + gain - iconExtra, PICKER_HEIGHT + gain
         local showPicker = view.showPicker and catalog ~= nil
         statusTexts = STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words
         now = time()
@@ -613,6 +614,9 @@ local function BuildRaids(parent)
         compactToggle.text:SetText(view.compact and "[x] Compact columns" or "[ ] Compact columns")
         sortButton.text:SetText("Sort: " .. SORT_LABELS[raidSort])
         matrixScroll:SetHeight(matrixHeight)
+        matrixScroll:ClearAllPoints()
+        matrixScroll:SetPoint("TOPLEFT", 0, -(135 + iconExtra))
+        header:SetHeight(47 + iconExtra)
         pickerScroll:SetHeight(pickerHeight)
         hbar:ClearAllPoints()
         hbar:SetPoint("TOPLEFT", MATRIX_FIRST, -(PAGE_HEIGHT - 52 + gain))
@@ -659,6 +663,7 @@ local function BuildRaids(parent)
             cell.name:ClearAllPoints()
             cell.name:SetPoint("TOPLEFT", x, -26)
             cell.name:SetWidth(columnWidth - 6)
+            cell.name:SetHeight(14 + iconExtra)
             cell.name:SetText(character and UI.ClassName(character) or "")
             cell.name:Show()
             cell.account:ClearAllPoints()
