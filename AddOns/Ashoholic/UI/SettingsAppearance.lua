@@ -135,8 +135,9 @@ local function BuildThemes(body)
 
     -- Custom cards reuse the default presets' name and four swatches, with
     -- their editing actions on a second line inside each card.
-    local customY = 24 + math.ceil(#UI.THEMES / 2) * 82
-    UI.Label(gallery, "CUSTOM PRESETS", 0, customY, 630, 11, GOLD)
+    local columns = 2
+    local customY = 24 + math.ceil(#UI.THEMES / columns) * 82
+    local customHeading = UI.Label(gallery, "CUSTOM PRESETS", 0, customY, 630, 11, GOLD)
     local empty = UI.Label(gallery, "No custom presets yet. Customize a default preset, then save your own.",
         0, customY + 28, 630, 11, MUTED)
     local rows, sorted = {}, {}
@@ -174,6 +175,17 @@ local function BuildThemes(body)
     end
 
     body.Refresh = function()
+        customY = 24 + math.ceil(#UI.THEMES / columns) * 82
+        customHeading:ClearAllPoints()
+        customHeading:SetPoint("TOPLEFT", 0, -customY)
+        empty:ClearAllPoints()
+        empty:SetPoint("TOPLEFT", 0, -(customY + 28))
+        empty:SetWidth(gallery:GetWidth())
+        for index, card in ipairs(cards) do
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", ((index - 1) % columns) * 320,
+                -(24 + math.floor((index - 1) / columns) * 82))
+        end
         wipe(sorted)
         for index, theme in ipairs(UI.customThemes) do
             sorted[index] = theme
@@ -187,8 +199,8 @@ local function BuildThemes(body)
             end
             row.theme = theme
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", ((index - 1) % 2) * 320,
-                -(customY + 28 + math.floor((index - 1) / 2) * 86))
+            row:SetPoint("TOPLEFT", ((index - 1) % columns) * 320,
+                -(customY + 28 + math.floor((index - 1) / columns) * 86))
             row.text:SetText(theme.name)
             row:SetBackdropBorderColor(unpack(state.customTheme == theme.id and GOLD or BUTTON_BORDER))
             row.star.text:SetText(theme.starred and "* Star" or "Star")
@@ -204,22 +216,35 @@ local function BuildThemes(body)
             rows[index]:Hide()
         end
         UI.SetVisible(empty, #sorted == 0)
-        local height = customY + 28 + math.max(1, math.ceil(#sorted / 2)) * 86
+        local height = customY + 28 + math.max(1, math.ceil(#sorted / columns)) * 86
         gallery:SetHeight(height)
-        UI.ClampScroll(scroll, height, 350)
+        UI.ClampScroll(scroll, height, scroll:GetHeight())
     end
 
-    UI.Button(body, "Customize...", 0, 360, 180, 30, function()
+    local customize = UI.Button(body, "Customize...", 0, 360, 180, 30, function()
         Settings.ShowSection("Customize Theme")
     end)
-    UI.Button(body, "Save as custom...", 188, 360, 210, 30, function()
+    local save = UI.Button(body, "Save as custom...", 188, 360, 210, 30, function()
         Settings.SaveCustomTheme()
     end)
-    UI.Button(body, "Import...", 406, 360, 210, 30, function()
+    local import = UI.Button(body, "Import...", 406, 360, 210, 30, function()
         Settings.ShowSection("Profiles & Sharing")
     end)
-    UI.Label(body, "Default presets are read-only. Custom presets are saved on this installation;"
+    local footer = UI.Label(body, "Default presets are read-only. Custom presets are saved on this installation;"
         .. " account filters are never included.", 0, 400, 660, 10, MUTED)
+    footer:ClearAllPoints()
+    footer:SetPoint("BOTTOMLEFT", 0, 10)
+    body.Layout = function(width, height)
+        footer:SetWidth(width - 4)
+        local footerHeight = math.max(10, footer:GetStringHeight())
+        scroll:SetSize(width - 4 - UI.SCROLLBAR_WIDTH, height - footerHeight - 60)
+        gallery:SetWidth(scroll:GetWidth())
+        columns = math.max(2, math.floor((gallery:GetWidth() + 10) / 320))
+        for _, placement in ipairs({ { customize, 0 }, { save, 188 }, { import, 406 } }) do
+            placement[1]:ClearAllPoints()
+            placement[1]:SetPoint("BOTTOMLEFT", placement[2], footerHeight + 20)
+        end
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -643,15 +668,33 @@ local function BuildCustomize(body)
         end)
     end
 
-    UI.Button(body, "Save as new...", 0, 360, 190, 30, function()
+    local save = UI.Button(body, "Save as new...", 0, 360, 190, 30, function()
         Settings.SaveCustomTheme()
     end)
-    UI.Button(body, "Update selected", 198, 360, 210, 30, function()
+    local update = UI.Button(body, "Update selected", 198, 360, 210, 30, function()
         Settings.UpdateCustomTheme()
     end)
-    UI.Button(body, "Revert to default", 416, 360, 210, 30, RevertToPreset)
-    UI.Label(body, "Colors, fonts and row layout save together. Icon settings stay separate from themes.",
+    local revert = UI.Button(body, "Revert to default", 416, 360, 210, 30, RevertToPreset)
+    local footer = UI.Label(body, "Colors, fonts and row layout save together. Icon settings stay separate from themes.",
         0, 400, 660, 10, MUTED)
+    footer:ClearAllPoints()
+    footer:SetPoint("BOTTOMLEFT", 0, 10)
+    body.Layout = function(width, height)
+        footer:SetWidth(width - 4)
+        local footerHeight = math.max(10, footer:GetStringHeight())
+        local scrollWidth = width - 4 - UI.SCROLLBAR_WIDTH
+        local scrollHeight = height - footerHeight - 94
+        if scroll:GetWidth() ~= scrollWidth or scroll:GetHeight() ~= scrollHeight then
+            CloseFontMenu()
+        end
+        scroll:SetSize(scrollWidth, scrollHeight)
+        editor:SetWidth(scroll:GetWidth())
+        for _, placement in ipairs({ { save, 0 }, { update, 198 }, { revert, 416 } }) do
+            placement[1]:ClearAllPoints()
+            placement[1]:SetPoint("BOTTOMLEFT", placement[2], footerHeight + 20)
+        end
+        UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
+    end
 end
 
 local function ResetCustomize()

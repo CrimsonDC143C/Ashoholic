@@ -1931,6 +1931,42 @@ function Data.SaveEncounterPresets(presets)
     RequireTable(ui.raids, "encounter settings").presets = copy
 end
 
+local function CopySettingsWindow(geometry)
+    RequireTable(geometry, "Settings window geometry")
+    local function Finite(value)
+        return type(value) == "number" and value > -math.huge and value < math.huge
+    end
+    if not Finite(geometry.width) or geometry.width < Schema.SETTINGS_WINDOW_WIDTH
+        or not Finite(geometry.height) or geometry.height < Schema.SETTINGS_WINDOW_HEIGHT
+        or not ROSTER_ANCHOR_POINTS[geometry.point]
+        or not ROSTER_ANCHOR_POINTS[geometry.relativePoint]
+        or not Finite(geometry.x) or not Finite(geometry.y) then
+        error("Ashoholic cannot use invalid Settings window geometry.")
+    end
+    return {
+        width = geometry.width, height = geometry.height,
+        point = geometry.point, relativePoint = geometry.relativePoint,
+        x = geometry.x, y = geometry.y,
+    }
+end
+
+function Data.GetSettingsWindow()
+    if not database then error("Ashoholic Settings geometry requested before initialization.") end
+    local ui = database.settings.ui
+    if ui == nil then return nil end
+    RequireTable(ui, "UI settings")
+    return ui.settingsWindow ~= nil and CopySettingsWindow(ui.settingsWindow) or nil
+end
+
+-- This lives outside dashboard presets so profile/theme changes cannot
+-- replace the user's normal window size or position.
+function Data.SaveSettingsWindow(geometry)
+    if not database then error("Ashoholic Settings geometry saved before initialization.") end
+    local copy = CopySettingsWindow(geometry)
+    if database.settings.ui == nil then database.settings.ui = {} end
+    RequireTable(database.settings.ui, "UI settings").settingsWindow = copy
+end
+
 -- Return a small copy of the saved window position, never the settings table
 -- itself. A missing position means the UI should use its default placement.
 function Data.GetRosterPosition()

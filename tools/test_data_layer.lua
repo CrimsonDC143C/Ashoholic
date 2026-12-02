@@ -449,6 +449,33 @@ assert(oldProfile.options.iconStyle == "text" and oldProfile.options.classIcons 
 assert(oldProfile.options.classIconSize == 20 and oldProfile.options.statusStyle == "icons")
 assert(oldProfile.options.logo == "profile-logo" and oldProfile.appearance.options.logo == nil)
 
+if arg[1] == "--settings-window" then
+    assert(Data.GetSettingsWindow() == nil)
+    local geometry = { width = 1120, height = 780, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 20, y = -40 }
+    Data.SaveSettingsWindow(geometry)
+    geometry.width = 1200
+    local saved = Data.GetSettingsWindow()
+    assert(saved.width == 1120 and saved.height == 780 and saved.y == -40)
+    saved.width = 1400
+    assert(Data.GetSettingsWindow().width == 1120, "Geometry reads and writes must return independent copies")
+    for _, change in ipairs({
+        { "width", 899 }, { "height", 599 }, { "width", math.huge },
+        { "x", 0 / 0 }, { "y", -math.huge }, { "point", "invalid" }, { "relativePoint", "invalid" },
+    }) do
+        local invalid = Data.GetSettingsWindow()
+        invalid[change[1]] = change[2]
+        ExpectError("invalid Settings window geometry", function() Data.SaveSettingsWindow(invalid) end)
+        assert(Data.GetSettingsWindow().width == 1120, "Rejected geometry must not replace saved data")
+    end
+    local old = { schemaVersion = 15, accounts = {}, settings = { ui = { dashboard = { state = { tab = "Roster" } } } } }
+    Schema.Migrate(old)
+    assert(old.schemaVersion == Schema.VERSION and old.settings.ui.settingsWindow == nil)
+    assert(old.settings.ui.dashboard.state.tab == "Roster")
+    assert(Data.ExportCurrentAccount().settings == nil, "Window geometry must not enter character sync")
+    print("Settings geometry persistence, validation and migration checks passed.")
+    return
+end
+
 -- 2. Call Board observations: new optional fields, and a quest Ashoholic
 -- cannot identify is skipped instead of discarding the whole board.
 Data.SaveCharacterBasics("Realm", "Main", {

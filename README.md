@@ -198,8 +198,20 @@ additional fonts. Role fonts can also inherit the global font. Themes do not
 change icon, roster column, or number and currency preferences; profiles can
 save those preferences as part of a complete setup. Choosing a built-in theme
 restores its colors and the default font, opacity, scale and roster layout.
-The square button beside each window's close button maximizes it proportionally;
-the overlapping-squares button restores its previous position and normal scale.
+The main dashboard's square button maximizes it proportionally; its restore
+button returns to the previous position and normal scale.
+
+Settings is the first resizable window. Drag any corner to adjust width and
+height without enlarging its text; right-click a corner to reset to the
+900 x 600 default size while keeping its placement and normal scale. That
+default is also the minimum for this first pass. The window stays within the
+available screen space using its existing automatic screen-fit scale.
+Settings maximize fills the available screen at that same scale, and Restore
+returns to the previous custom size and position. Corners are inactive while
+maximized. Normal Settings geometry is saved locally, separately from
+profiles and theme strings. Larger account/search lists and scroll areas show
+more content; the theme gallery gains columns as it gets wider. Short control
+groups retain their existing readable widths. Other windows are unchanged.
 
 In **Settings > Accounts**, use **Rename** beside any account to choose an
 alias, including accounts received through sync. Chosen aliases are shared
@@ -371,6 +383,10 @@ Review the technical counts and statuses too before choosing to share them.
 `lua tools\test_live_dashboard.lua`, `lua tools\test_live_raids.lua` and
 `lua tools\test_data_layer.lua` exercise live UI and data paths with mocked WoW
 APIs. They do not validate rendering or server behavior in the game client.
+`lua tools\test_live_dashboard.lua --settings-resize` covers Settings corner
+resizing, size reset, maximize/restore and page reflow.
+`lua tools\test_data_layer.lua --settings-window` checks its local geometry
+validation and migration.
 `lua tools\test_data_layer.lua --selective-sync` focuses on category filtering,
 identity-only imports, excluded-group preservation and two-way Custom requests.
 `lua tools\test_live_dashboard.lua --sync-settings` covers the Sync controls.

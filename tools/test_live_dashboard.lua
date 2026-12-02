@@ -25,9 +25,18 @@ function methods:GetParent() return self.parent end
 function methods:SetPoint(...) self.points = { ... } end
 function methods:GetPoint() return unpack(self.points or { "CENTER", env.UIParent, "CENTER", 0, 0 }) end
 function methods:ClearAllPoints() self.points = {} end
-function methods:SetWidth(value) self.width = value end
-function methods:SetHeight(value) self.height = value end
-function methods:SetSize(width, height) self.width, self.height = width, height end
+function methods:SetWidth(value) self:SetSize(value, self.height) end
+function methods:SetHeight(value) self:SetSize(self.width, value) end
+function methods:SetSize(width, height)
+    local changed = width ~= self.width or height ~= self.height
+    self.width, self.height = width, height
+    if changed and self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, width, height) end
+end
+function methods:SetResizable(value) self.resizable = value end
+function methods:SetMinResize(width, height) self.minWidth, self.minHeight = width, height end
+function methods:SetMaxResize(width, height) self.maxWidth, self.maxHeight = width, height end
+function methods:StartSizing(corner) self.sizingCorner = corner end
+function methods:StopMovingOrSizing() self.sizingCorner = nil end
 function methods:GetWidth() return self.width end
 function methods:GetHeight() return self.height end
 function methods:GetLeft() return 0 end
@@ -96,7 +105,7 @@ for _, name in ipairs({
     "SetBackdropBorderColor", "SetTextColor", "SetJustifyH", "SetJustifyV",
     "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetFrameLevel", "SetClampedToScreen",
     "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
-    "SetOrientation", "SetValueStep", "StartMoving", "StopMovingOrSizing", "SetToplevel",
+    "SetOrientation", "SetValueStep", "StartMoving", "SetToplevel",
     "Raise", "SetAutoFocus", "SetMaxLetters",
     "UpdateScrollChildRect", "SetAlpha",
 }) do methods[name] = Noop end
@@ -166,6 +175,10 @@ local roster = {
     } },
 }
 local visible, dashboard, profiles, listener = {}, nil, nil, nil
+local settingsGeometry
+if arg[1] == "--settings-resize" then
+    settingsGeometry = { width = 1040, height = 720, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 48, y = -40 }
+end
 local Data = {}
 function Data.GetRoster() return roster end
 function Data.IsAccountVisible(id) return visible[id] ~= false end
@@ -179,6 +192,8 @@ function Data.GetUIProfiles() return profiles or { saved = {}, characters = {} }
 function Data.SaveUIProfiles(value) profiles = value end
 function Data.GetRosterPosition() return nil end
 function Data.SaveRosterPosition() end
+function Data.GetSettingsWindow() return settingsGeometry and env.Ashoholic.UI.Clone(settingsGeometry) end
+function Data.SaveSettingsWindow(value) settingsGeometry = env.Ashoholic.UI.Clone(value) end
 local raidBoss = { key = "raid:123", id = 123, name = "Test raid boss" }
 local otherRaidBoss = { key = "raid:124", id = 124, name = "Unwatched raid boss" }
 local dungeonBoss = { key = "dungeon:test", name = "Test dungeon boss" }
@@ -273,6 +288,119 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--settings-resize" then
+    local function Click(button) button.scripts.OnClick(button) end
+    local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
+    UI.ShowSettings("Accounts")
+    local frame = UI.settingsFrame
+    assert(frame:GetWidth() == 1040 and frame:GetHeight() == 720,
+        "Settings must load its saved normal dimensions")
+    local point, _, relativePoint, x, y = frame:GetPoint()
+    assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
+    local corner = frame.resizeHandles[4]
+    local theme, fontSize = UI.CaptureTheme(), UI.state.fontDelta
+    local scale = frame:GetScale()
+    corner.scripts.OnMouseDown(corner, "LeftButton")
+    assert(frame.sizingCorner == "BOTTOMRIGHT")
+    frame:SetSize(1220, 820)
+    local accounts = env.AshoholicSettingsAccounts
+    assert(accounts:GetHeight() == 560 and accounts:GetWidth() == 954,
+        "Resizing must expand the account viewport in both dimensions")
+    local current
+    for _, object in ipairs(objects) do
+        if object.account and object.account.isCurrent and object.characters then current = object end
+    end
+    assert(current and current:GetWidth() == 948 and current.name:GetWidth() == 465)
+    corner.scripts.OnMouseUp(corner, "LeftButton")
+    assert(not frame.sizing and not frame.sizingCorner)
+    assert(settingsGeometry.width == 1220 and settingsGeometry.height == 820)
+    Near(frame:GetScale(), scale)
+    assert(UI.state.fontDelta == fontSize and UI.SameTheme(theme, UI.CaptureTheme()))
+
+    local maximize = frame.maximizeButton
+    Click(maximize)
+    Near(frame:GetScale(), scale)
+    Near(frame:GetWidth() * scale, env.UIParent:GetWidth() - 32)
+    Near(frame:GetHeight() * scale, env.UIParent:GetHeight() - 32)
+    for _, handle in ipairs(frame.resizeHandles) do assert(handle.mouseEnabled == false) end
+    corner.scripts.OnMouseDown(corner, "RightButton")
+    assert(maximize.IsMaximized() and settingsGeometry.width == 1220)
+    UI.HideSettings()
+    assert(settingsGeometry.width == 1220 and settingsGeometry.height == 820,
+        "Closing maximized Settings must not save its temporary dimensions")
+    UI.ShowSettings("Themes")
+    assert(maximize.IsMaximized())
+    local gallery = env.AshoholicThemeGallery
+    assert(gallery:GetHeight() == frame:GetHeight() - 250)
+    local thirdCard
+    for _, object in ipairs(objects) do
+        if object.value == UI.THEMES[3].name and object.parent == gallery.child then thirdCard = object end
+    end
+    assert(thirdCard and thirdCard.points[2] == 640,
+        "A wider gallery must use more than the original two columns")
+    Click(maximize)
+    assert(frame:GetWidth() == 1220 and frame:GetHeight() == 820)
+    point, _, relativePoint, x, y = frame:GetPoint()
+    assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
+
+    UI.ShowSettings("Customize Theme")
+    assert(env.AshoholicThemeEditor:GetHeight() == 536)
+    UI.state.fontDelta = 2
+    UI.ApplyAppearance()
+    assert(env.AshoholicThemeEditor:GetHeight() == 534,
+        "Larger footer text must reserve space instead of overlapping the editor buttons")
+    UI.state.fontDelta = fontSize
+    UI.ApplyAppearance()
+    UI.ShowSettings("Help")
+    assert(env.AshoholicSettingsHelp:GetHeight() == 640)
+    assert(env.AshoholicSettingsHelp.child:GetWidth() == 954)
+    UI.ShowSettings("Sync")
+    assert(env.AshoholicSyncPage:GetHeight() == 640)
+    frame.search:SetText("font")
+    frame.search.scripts.OnTextChanged(frame.search)
+    assert(frame.searchResults:GetHeight() == 640 and frame.searchResults.rows[1]:GetWidth() == 950)
+    local pooled = #objects
+    frame:SetSize(1320, 900)
+    frame:SetSize(1220, 820)
+    assert(#objects == pooled, "Dragging must reuse page and search controls")
+    assert(frame.search:GetText() == "font" and frame.searchResults:IsShown())
+
+    UI.ApplyPreset(UI.THEMES[2])
+    assert(frame:GetWidth() == 1220 and frame:GetHeight() == 820)
+    assert(settingsGeometry.width == 1220, "Applying a theme must not replace window geometry")
+    UI.RememberTheme()
+    corner.scripts.OnMouseDown(corner, "RightButton")
+    assert(frame:GetWidth() == 900 and frame:GetHeight() == 600)
+    assert(settingsGeometry.width == 900 and settingsGeometry.height == 600)
+    Near(frame:GetScale(), scale)
+    point, _, relativePoint, x, y = frame:GetPoint()
+    assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40,
+        "Reset size must preserve normal placement")
+    for _, handle in ipairs(frame.resizeHandles) do
+        handle.scripts.OnMouseDown(handle, "LeftButton")
+        assert(frame.sizingCorner == handle.points[1], "Each corner must resize from its own edge")
+        handle.scripts.OnMouseUp(handle, "LeftButton")
+    end
+
+    corner.scripts.OnMouseDown(corner, "LeftButton")
+    frame:SetSize(4000, 3000)
+    corner.scripts.OnMouseUp(corner, "LeftButton")
+    assert(frame:GetWidth() * frame:GetScale() <= env.UIParent:GetWidth() - 32 + 0.001)
+    assert(frame:GetHeight() * frame:GetScale() <= env.UIParent:GetHeight() - 32 + 0.001)
+    env.UIParent:SetSize(1024, 768)
+    assert(frame:GetWidth() * frame:GetScale() <= 992.001)
+    assert(frame:GetHeight() * frame:GetScale() <= 736.001)
+    assert(frame.minWidth == 900 and frame.minHeight == 600)
+    corner.scripts.OnMouseDown(corner, "LeftButton")
+    UI.HideSettings()
+    assert(not frame.sizing and not frame.sizingCorner, "Closing during a resize must stop and save it")
+    UI.ShowSettings("Accounts")
+    assert(frame:GetWidth() == settingsGeometry.width and frame:GetHeight() == settingsGeometry.height)
+    assert(UI.frame:GetWidth() == 1320 and UI.frame:GetHeight() == 720,
+        "This pilot must not resize the dashboard")
+    print("Resizable Settings geometry, maximize/restore and reflow checks passed.")
+    return
+end
 if arg[1] == "--roster-gold" then
     UI.ShowSettings("Numbers & Currency")
     local body = UI.Settings.bodies["Numbers & Currency"]
@@ -1281,11 +1409,14 @@ if arg[1] == "--windows-cards" then
     local settingsMax = MaximizeButton(settings)
     settingsMax.scripts.OnClick(settingsMax)
     assert(settingsMax.windowIconParts[5]:IsShown() and settingsMax.windowIconParts[6]:IsShown())
-    Near(settings:GetScale(), math.min(1888 / 900, 1048 / 600))
+    Near(settings:GetScale(), UI.BaseScale())
+    Near(settings:GetWidth(), 1888 / UI.BaseScale())
+    Near(settings:GetHeight(), 1048 / UI.BaseScale())
     UI.ShowSettings("Themes")
-    Near(settings:GetScale(), math.min(1888 / 900, 1048 / 600))
+    Near(settings:GetScale(), UI.BaseScale())
     settingsMax.scripts.OnClick(settingsMax)
     assert(not settingsMax.windowIconParts[5]:IsShown() and not settingsMax.windowIconParts[6]:IsShown())
+    assert(settings:GetWidth() == 900 and settings:GetHeight() == 600)
     point, _, _, x, y = settings:GetPoint()
     assert(point == "TOPLEFT" and x == 22 and y == -44)
 
@@ -1324,6 +1455,7 @@ if arg[1] == "--fonts-no-media" then
         if object.kind == "Button" and object.text and object.text:GetText() == "Friz Quadrata"
             and object:IsVisible() then
             object.scripts.OnClick(object)
+            UI.RefreshSettings()
             for _, row in ipairs(objects) do
                 if row.kind == "Button" and row.text and row.text:GetText() == "Morpheus"
                     and row:IsVisible() then
@@ -1349,6 +1481,8 @@ if arg[1] == "--fonts" then
     local firstShared = assert(FindFontButton("Shared 01"))
     assert(firstShared.text.font[1] == sharedFonts["Shared 01"])
     local menu = firstShared.parent
+    UI.RefreshSettings()
+    assert(menu:IsVisible(), "A data refresh must not close an open font dropdown")
     local positions = {}
     for index, choice in ipairs(menu.options) do positions[choice[2]] = index end
     assert(positions["SWF!T"] < positions.Taurus and positions.Taurus < positions["Tellural Alt"]

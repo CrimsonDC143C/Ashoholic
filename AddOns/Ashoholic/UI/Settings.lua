@@ -17,8 +17,9 @@
           reset = function() ... end,     -- optional, for "Reset section"
       }
 
-    A section may also set body.Refresh = function() ... end. It runs every
-    time the section is shown, to redraw lists such as the saved presets.
+    A section may also set body.Refresh = function() ... end, to redraw
+    lists, and body.Layout(width, height), to adapt its scroll areas. Both
+    run when that page is shown or the Settings window changes size.
 
     Everything in Settings is a LOCAL preference of this WoW installation
     (see UI/Theme.lua). None of it is part of an account snapshot, so Sync
@@ -36,7 +37,7 @@
 
 local addonName = ...
 local addon = _G[addonName]
-local UI = addon.UI
+local UI, Data = addon.UI, addon.Data
 
 if not UI or not UI.Profiles then
     error("Ashoholic UI/Settings.lua loaded before UI/Theme.lua.")
@@ -59,6 +60,8 @@ local maximizeButton
 local closePrompt        -- the "Unsaved theme changes" window
 local closing = false    -- true while FinishClose hides the windows itself
 local closeWindow = false -- also close the main window once Settings closes
+local DEFAULT_WIDTH = addon.Schema.SETTINGS_WINDOW_WIDTH
+local DEFAULT_HEIGHT = addon.Schema.SETTINGS_WINDOW_HEIGHT
 
 -------------------------------------------------------------------------------
 -- Small helpers used by every section
@@ -102,6 +105,83 @@ function Settings.UpdateAll()
     for _, group in ipairs(Settings.groups) do
         group.Update()
     end
+end
+
+function Settings.BodySize()
+    return frame:GetWidth() - 236, frame:GetHeight() - 180
+end
+
+local function LayoutSearch()
+    local results = frame.searchResults
+    if not results then return end
+    local width, height = Settings.BodySize()
+    results:SetSize(width - UI.SCROLLBAR_WIDTH, height)
+    results.list:SetWidth(width - UI.SCROLLBAR_WIDTH)
+    results.empty:SetWidth(width - 44)
+    for _, row in ipairs(results.rows) do
+        row:SetWidth(width - 34)
+        row.text:SetWidth(width - 54)
+        row.sectionText:SetWidth(width - 54)
+    end
+    local contentHeight = math.max(height, (results.count or 0) * 58)
+    results.list:SetHeight(contentHeight)
+    UI.ClampScroll(results, contentHeight, height)
+end
+
+-- Only the visible page needs reflowing during a drag. Hidden pages adopt
+-- the current dimensions when opened; their controls are never rebuilt.
+function Settings.Layout()
+    if not frame or not frame.navigation then return end
+    local width, height = Settings.BodySize()
+    frame.navigation:SetHeight(frame:GetHeight() - 124)
+    frame.dragHandle:SetWidth(frame:GetWidth() - 100)
+    frame.sectionTitle:SetWidth(width)
+    frame.sectionText:SetWidth(width)
+    frame.status:SetWidth(frame:GetWidth() - 560)
+    LayoutSearch()
+    local body = Settings.current and Settings.bodies[Settings.current]
+    if body then
+        body:SetSize(width, height)
+        if body.Layout then body.Layout(width, height) end
+        if not frame.searching and body.Refresh then body.Refresh() end
+    end
+    for _, handle in ipairs(frame.resizeHandles) do
+        handle:EnableMouse(not maximizeButton.IsMaximized())
+        handle:SetAlpha(maximizeButton.IsMaximized() and 0.3 or 1)
+    end
+end
+
+local function SaveWindowGeometry()
+    if maximizeButton.IsMaximized() then return end
+    local point, relative, relativePoint, x, y = frame:GetPoint(1)
+    if relative and relative ~= UIParent then
+        error("Ashoholic Settings must be positioned relative to UIParent.")
+    end
+    Data.SaveSettingsWindow({
+        width = frame:GetWidth(), height = frame:GetHeight(),
+        point = point, relativePoint = relativePoint or point, x = x or 0, y = y or 0,
+    })
+end
+
+local function FitWindow()
+    maximizeButton.ApplyScale()
+    local scale = frame:GetScale()
+    local width = math.max(DEFAULT_WIDTH, (UIParent:GetWidth() - 32) / scale)
+    local height = math.max(DEFAULT_HEIGHT, (UIParent:GetHeight() - 32) / scale)
+    frame:SetMaxResize(width, height)
+    if not maximizeButton.IsMaximized() then
+        frame:SetSize(math.max(DEFAULT_WIDTH, math.min(width, frame:GetWidth())),
+            math.max(DEFAULT_HEIGHT, math.min(height, frame:GetHeight())))
+    end
+end
+
+local function StopSizing()
+    if not frame.sizing then return end
+    frame.sizing = false
+    frame:StopMovingOrSizing()
+    FitWindow()
+    Settings.Layout()
+    SaveWindowGeometry()
 end
 
 -------------------------------------------------------------------------------
@@ -319,7 +399,7 @@ function Settings.ShowSection(name)
     if not body then
         body = CreateFrame("Frame", nil, frame)
         body:SetPoint("TOPLEFT", 222, -126)
-        body:SetSize(664, 420)
+        body:SetSize(Settings.BodySize())
         Settings.bodies[name] = body
         Settings.sections[name].build(body)
     end
@@ -335,6 +415,9 @@ function Settings.ShowSection(name)
         end
     end
     Settings.UpdateAll()
+    local width, height = Settings.BodySize()
+    body:SetSize(width, height)
+    if body.Layout then body.Layout(width, height) end
     if body.Refresh then
         body.Refresh()
     end
@@ -400,10 +483,9 @@ local function SearchSettings(query)
         results.rows[index]:Hide()
     end
     UI.SetVisible(results.empty, #matches == 0)
-    local height = math.max(420, #matches * 58)
-    results.list:SetHeight(height)
+    results.count = #matches
     results:SetVerticalScroll(0)
-    UI.ClampScroll(results, height, 420)
+    LayoutSearch()
     for _, body in pairs(Settings.bodies) do body:Hide() end
     frame.searching = true
     frame.resetButton:Disable()
@@ -531,6 +613,9 @@ local function DeferredRequestClose()
 end
 
 local function OnHide()
+    StopSizing()
+    frame:StopMovingOrSizing()
+    SaveWindowGeometry()
     if not closing and not UI.hidingForCombat and UI.ThemeChanged() then
         UI.NextFrame(DeferredRequestClose)
         return
@@ -548,9 +633,18 @@ end
 -------------------------------------------------------------------------------
 
 local function BuildWindow()
-    frame = UI.Popup("AshoholicLiveSettings", 900, 600)
+    frame = UI.Popup("AshoholicLiveSettings", DEFAULT_WIDTH, DEFAULT_HEIGHT)
     frame:SetFrameLevel(40)
     UI.settingsFrame = frame
+    frame:SetResizable(true)
+    frame:SetMinResize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+    frame.resizeHandles = {}
+    local saved = Data.GetSettingsWindow()
+    if saved then
+        frame:SetSize(saved.width, saved.height)
+        frame:ClearAllPoints()
+        frame:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
+    end
 
     frame.logo = frame:CreateTexture(nil, "ARTWORK")
     frame.logo:SetPoint("TOPLEFT", 18, -14)
@@ -561,19 +655,43 @@ local function BuildWindow()
         60, 38, 760, 10, MUTED)
     maximizeButton = UI.MaximizeButton(frame, 820, 14, 26, function()
         return UI.BaseScale and UI.BaseScale() or 1
+    end, function()
+        StopSizing()
+        SaveWindowGeometry()
+    end, true)
+    maximizeButton:ClearAllPoints()
+    maximizeButton:SetPoint("TOPRIGHT", -52, -14)
+    maximizeButton:HookScript("OnClick", function()
+        FitWindow()
+        Settings.Layout()
     end)
-    frame:SetScript("OnDragStart", function(self)
-        if not maximizeButton.IsMaximized() then self:StartMoving() end
+    frame.maximizeButton = maximizeButton
+    -- Moving belongs to the title bar; nested sliders and corner drags
+    -- must not also move the whole window.
+    frame:RegisterForDrag()
+    frame:SetScript("OnDragStart", nil)
+    frame:SetScript("OnDragStop", nil)
+    frame.dragHandle = CreateFrame("Frame", nil, frame)
+    frame.dragHandle:SetPoint("TOPLEFT")
+    frame.dragHandle:SetHeight(58)
+    frame.dragHandle:EnableMouse(true)
+    frame.dragHandle:RegisterForDrag("LeftButton")
+    frame.dragHandle:SetScript("OnDragStart", function()
+        if not maximizeButton.IsMaximized() then frame:StartMoving() end
     end)
-    frame:SetScript("OnDragStop", function(self)
-        if not maximizeButton.IsMaximized() then self:StopMovingOrSizing() end
+    frame.dragHandle:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        SaveWindowGeometry()
     end)
-    UI.Button(frame, "X", 856, 14, 28, 26, function()
+    local close = UI.Button(frame, "X", 856, 14, 28, 26, function()
         Settings.RequestClose()
     end)
+    close:ClearAllPoints()
+    close:SetPoint("TOPRIGHT", -16, -14)
 
     -- Search stays above the navigation; results use the normal page area.
     local nav = UI.Surface(frame, 16, 70, 186, 476)
+    frame.navigation = nav
     UI.Surface(nav, 8, 8, 170, 28)
     frame.search = CreateFrame("EditBox", nil, nav)
     frame.search:SetPoint("TOPLEFT", 14, -9)
@@ -607,11 +725,55 @@ local function BuildWindow()
     frame.sectionTitle = UI.Label(frame, "", 222, 74, 660, 16, GOLD)
     frame.sectionText = UI.Label(frame, "", 222, 98, 660, 10, MUTED)
     frame.status = UI.Label(frame, "", 222, 567, 340, 10, TEAL)
+    frame.status:ClearAllPoints()
+    frame.status:SetPoint("BOTTOMLEFT", 222, 23)
     frame.resetButton = UI.Button(frame, "Reset section", 582, 558, 140, 30, ResetSection)
-    UI.Button(frame, "Close", 732, 558, 152, 30, function()
+    frame.resetButton:ClearAllPoints()
+    frame.resetButton:SetPoint("BOTTOMRIGHT", -178, 12)
+    local closeBottom = UI.Button(frame, "Close", 732, 558, 152, 30, function()
         Settings.RequestClose()
     end)
+    closeBottom:ClearAllPoints()
+    closeBottom:SetPoint("BOTTOMRIGHT", -16, 12)
+    for _, corner in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+        local handle = CreateFrame("Button", nil, frame)
+        handle:SetSize(16, 16)
+        handle:SetPoint(corner, frame, corner)
+        handle:SetFrameLevel(frame:GetFrameLevel() + 5)
+        handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        local texture = handle:CreateTexture(nil, "ARTWORK")
+        texture:SetAllPoints()
+        texture:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+        local left, top = corner:find("LEFT", 1, true), corner:find("TOP", 1, true)
+        texture:SetTexCoord(left and 1 or 0, left and 0 or 1, top and 1 or 0, top and 0 or 1)
+        handle:SetScript("OnMouseDown", function(_, button)
+            if maximizeButton.IsMaximized() then return end
+            if button == "RightButton" then
+                StopSizing()
+                frame:SetSize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+                Settings.Layout()
+                SaveWindowGeometry()
+            elseif button == "LeftButton" then
+                FitWindow()
+                frame.sizing = true
+                frame:StartSizing(corner)
+            end
+        end)
+        handle:SetScript("OnMouseUp", function(_, button)
+            if button == "LeftButton" then StopSizing() end
+        end)
+        UI.Tip(handle, "Resize Settings", "Drag to resize. Right-click to reset size.")
+        frame.resizeHandles[#frame.resizeHandles + 1] = handle
+    end
+    frame:SetScript("OnSizeChanged", Settings.Layout)
     frame:SetScript("OnHide", OnHide)
+    frame:RegisterEvent("UI_SCALE_CHANGED")
+    frame:SetScript("OnEvent", function()
+        if frame:IsShown() then FitWindow(); Settings.Layout() end
+    end)
+    UIParent:HookScript("OnSizeChanged", function()
+        if frame:IsShown() then FitWindow(); Settings.Layout() end
+    end)
 end
 
 -------------------------------------------------------------------------------
@@ -632,7 +794,8 @@ function UI.ShowSettings(section)
     end
     -- Settings fits the screen like the main window, but ignores the
     -- window-scale slider so its own controls never move while dragging it.
-    maximizeButton.ApplyScale()
+    FitWindow()
+    Settings.Layout()
     if not frame:IsShown() then
         Settings.Say("")
     end
@@ -665,9 +828,6 @@ function UI.RefreshSettings()
     if frame:IsShown() then
         PaintNav()
         Settings.UpdateAll()
-        local body = Settings.current and Settings.bodies[Settings.current]
-        if body and body.Refresh then
-            body.Refresh()
-        end
+        Settings.Layout()
     end
 end

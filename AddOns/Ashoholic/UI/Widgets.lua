@@ -367,9 +367,9 @@ function UI.Button(parent, text, x, y, width, height, onClick)
     return button
 end
 
--- Maximize without changing the saved theme scale or the normal position.
--- Both windows have fixed layouts, so fitting them preserves their proportions.
-function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize)
+-- Fixed-layout windows maximize by scaling. Settings opts into resizing
+-- instead, keeping text size unchanged and restoring its normal dimensions.
+function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize, resizeToFit)
     local button = UI.Button(window, "", x, y, 28, height)
     button.windowIconParts = {}
     local function IconLine(xOffset, yOffset, width, lineHeight)
@@ -391,12 +391,16 @@ function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize)
     local backRight = IconLine(5.5, 2, 1, 8)
     backTop:Hide()
     backRight:Hide()
-    local maximized, normalPosition = false, nil
+    local maximized, normalPosition, normalWidth, normalHeight = false, nil, nil, nil
     button.ApplyScale = function()
         local scale = normalScale()
         if maximized then
-            scale = math.min((UIParent:GetWidth() - 32) / window:GetWidth(),
-                (UIParent:GetHeight() - 32) / window:GetHeight())
+            if resizeToFit then
+                window:SetSize((UIParent:GetWidth() - 32) / scale, (UIParent:GetHeight() - 32) / scale)
+            else
+                scale = math.min((UIParent:GetWidth() - 32) / window:GetWidth(),
+                    (UIParent:GetHeight() - 32) / window:GetHeight())
+            end
         end
         window:SetScale(scale)
     end
@@ -404,10 +408,12 @@ function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize)
     button.Restore = function()
         if not maximized then return end
         maximized = false
+        if resizeToFit then window:SetSize(normalWidth, normalHeight) end
         button.ApplyScale()
         window:ClearAllPoints()
         window:SetPoint(unpack(normalPosition))
         normalPosition = nil
+        normalWidth, normalHeight = nil, nil
         backTop:Hide()
         backRight:Hide()
     end
@@ -419,6 +425,7 @@ function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize)
             local point, relative, relativePoint, offsetX, offsetY = window:GetPoint(1)
             if not point then error("Ashoholic cannot maximize a window without a position.") end
             normalPosition = { point, relative or UIParent, relativePoint or point, offsetX or 0, offsetY or 0 }
+            if resizeToFit then normalWidth, normalHeight = window:GetWidth(), window:GetHeight() end
             maximized = true
             button.ApplyScale()
             window:ClearAllPoints()

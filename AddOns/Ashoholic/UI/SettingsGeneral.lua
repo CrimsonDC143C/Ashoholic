@@ -168,7 +168,7 @@ local function BuildAccounts(body)
         row.swatch:SetTexture(UI.WHITE)
         row.swatch:SetPoint("TOPLEFT", 160, -10)
         row.swatch:SetSize(24, 20)
-        UI.Button(row, "Color...", 192, 6, 76, 28, function()
+        row.color = UI.Button(row, "Color...", 192, 6, 76, 28, function()
             local id = row.account and row.account.id
             if not id then return end
             local original = row.account.color and UI.Clone(row.account.color) or nil
@@ -187,7 +187,7 @@ local function BuildAccounts(body)
             end
             UI.PickColor(SetColor, row.account.color or UI.STYLE.accountText, function() SetColor(original) end)
         end)
-        UI.Button(row, "Rename", 276, 6, 78, 28, function()
+        row.rename = UI.Button(row, "Rename", 276, 6, 78, 28, function()
             local account = row.account
             if not account then return end
             local id = account.id
@@ -203,7 +203,7 @@ local function BuildAccounts(body)
                 end,
             })
         end)
-        Settings.Toggle(row, "Start collapsed", 362, 6, 154,
+        row.collapsed = Settings.Toggle(row, "Start collapsed", 362, 6, 154,
             function() return row.account and row.account.collapsed end,
             function(value)
                 if row.account then UI.SetAccountCollapsed(row.account, value); UI.Refresh() end
@@ -289,6 +289,8 @@ local function BuildAccounts(body)
 
     body.Refresh = function()
         local accounts = UI.ReadModel().accounts
+        local rowWidth = scroll:GetWidth() - 6
+        local extraWidth = rowWidth - 628
         local selected
         for _, account in ipairs(accounts) do
             if account.id == selectedAccountId then selected = account; break end
@@ -306,6 +308,12 @@ local function BuildAccounts(body)
                 local row = characterRows[index]
                 if not row then row = NewCharacterRow(index); characterRows[index] = row end
                 row.character, row.account = character, selected
+                row:SetWidth(rowWidth)
+                row.name:SetWidth(rowWidth - 234)
+                row.note:ClearAllPoints()
+                row.note:SetPoint("TOPLEFT", rowWidth - 206, -6)
+                row.remove:ClearAllPoints()
+                row.remove:SetPoint("TOPLEFT", rowWidth - 104, -6)
                 row.name:SetText(character.name
                     .. (character.isPlayer and "  (currently playing)" or ""))
                 UI.SetVisible(row.remove, selected.isCurrent and not character.isPlayer)
@@ -319,10 +327,22 @@ local function BuildAccounts(body)
                 local row = rows[index]
                 if not row then row = NewRow(index); rows[index] = row end
                 row.account = account
+                row:SetWidth(rowWidth)
+                row.name:SetWidth(145 + extraWidth)
                 row.name:SetText(account.name .. (account.isCurrent and "  (current)" or ""))
+                row.swatch:ClearAllPoints()
+                row.swatch:SetPoint("TOPLEFT", 160 + extraWidth, -10)
                 row.swatch:SetVertexColor(unpack(account.color or UI.STYLE.accountText))
+                for _, placement in ipairs({ { row.color, 192 }, { row.rename, 276 }, { row.collapsed, 362 } }) do
+                    placement[1]:ClearAllPoints()
+                    placement[1]:SetPoint("TOPLEFT", placement[2] + extraWidth, -6)
+                end
                 row.characters:ClearAllPoints()
-                row.characters:SetPoint("TOPLEFT", account.isCurrent and 358 or 422, -40)
+                row.characters:SetPoint("TOPLEFT", rowWidth - (account.isCurrent and 270 or 206), -40)
+                row.restore:ClearAllPoints()
+                row.restore:SetPoint("TOPLEFT", rowWidth - 168, -40)
+                row.remove:ClearAllPoints()
+                row.remove:SetPoint("TOPLEFT", rowWidth - 104, -40)
                 UI.SetVisible(row.restore, account.isCurrent)
                 UI.SetVisible(row.remove, not account.isCurrent)
                 row:Show()
@@ -338,6 +358,17 @@ local function BuildAccounts(body)
         list:SetHeight(height)
         UI.ClampScroll(scroll, height, viewportHeight)
         Settings.UpdateAll()
+    end
+    body.Layout = function(width, height)
+        viewportHeight = height - 80
+        scroll:SetSize(width - 4 - UI.SCROLLBAR_WIDTH, viewportHeight)
+        list:SetWidth(scroll:GetWidth())
+        heading:SetWidth(width - 194)
+        back:ClearAllPoints()
+        back:SetPoint("TOPLEFT", width - 174, 0)
+        footer:ClearAllPoints()
+        footer:SetPoint("TOPLEFT", 0, -(height - 30))
+        footer:SetWidth(width - 4)
     end
 end
 
@@ -663,7 +694,7 @@ local function BuildSync(body)
     local function RefreshTransferHitRects()
         local pageOffset, offset = pageScroll:GetVerticalScroll(), transferScroll:GetVerticalScroll()
         local visibleTop = math.max(offset, offset + pageOffset - transferTop)
-        local visibleBottom = math.min(offset + 154, offset + pageOffset + 420 - transferTop)
+        local visibleBottom = math.min(offset + 154, offset + pageOffset + pageScroll:GetHeight() - transferTop)
         for index, row in ipairs(transferRows) do
             if row:IsShown() then
                 local top = (index - 1) * 116
@@ -1065,7 +1096,7 @@ local function BuildSync(body)
         Position(progress, 0, y + 186)
         local height = y + 232
         body:SetHeight(height)
-        UI.ClampScroll(pageScroll, height, 420)
+        UI.ClampScroll(pageScroll, height, pageScroll:GetHeight())
         RefreshTransferHitRects()
     end
     local elapsed = 0
@@ -1077,6 +1108,11 @@ local function BuildSync(body)
         RefreshPeers()
         RefreshStatus()
         if review and review:IsShown() then RefreshReview() end
+    end
+    page.Layout = function(width, height)
+        pageScroll:SetSize(width - UI.SCROLLBAR_WIDTH, height)
+        body:SetWidth(pageScroll:GetWidth())
+        RefreshSummary()
     end
     RefreshSummary()
 end
@@ -1211,13 +1247,21 @@ local function BuildHelp(body)
     body.Refresh = function()
         local addonStatus, hookStatus = addon.Integrations.FastSwap.GetStatus()
         swapStatus:SetText("FastSwap: " .. addonStatus .. "\nHook: " .. hookStatus)
-        local height = math.max(420, math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
+        local height = math.max(scroll:GetHeight(), math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
             + diagnosticsHeading:GetStringHeight() + diagnosticsText:GetStringHeight() + generate:GetHeight() + 52
             + swapStatus:GetStringHeight() + 14
             + heading:GetStringHeight() + text:GetStringHeight()
             + syncHeading:GetStringHeight() + syncText:GetStringHeight() + 92))
         content:SetHeight(height)
-        UI.ClampScroll(scroll, height, 420)
+        UI.ClampScroll(scroll, height, scroll:GetHeight())
+    end
+    body.Layout = function(width, height)
+        scroll:SetSize(width - 4 - UI.SCROLLBAR_WIDTH, height)
+        content:SetWidth(scroll:GetWidth())
+        for _, label in ipairs({ diagnosticsHeading, diagnosticsText, swapHeading, swapStatus, swapText,
+            heading, text, syncHeading, syncText }) do
+            label:SetWidth(scroll:GetWidth() - 14)
+        end
     end
 end
 

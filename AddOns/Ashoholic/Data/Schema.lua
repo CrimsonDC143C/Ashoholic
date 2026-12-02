@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 15,             -- which version of this blueprint the data uses
+     schemaVersion = 16,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -475,6 +475,12 @@
      ui.roster.position { point, x, y }
        point             string  anchor on the screen, e.g. "CENTER"
        x, y              number  offsets from the matching UIParent anchor
+     ui.settingsWindow   table   optional normal Settings geometry:
+                               { width, height, point, relativePoint, x, y }
+                               dimensions are UI units, at least 900 x 600;
+                               anchors refer to UIParent, offsets are finite.
+                               Never save maximized dimensions here. This is
+                               local window placement, not a profile or theme.
      ui.raids.watched    table   { [stable encounter key] = true }
                                raid keys use real encounter IDs; dungeon keys
                                use their names, not invented server IDs
@@ -549,7 +555,9 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 15
+Schema.VERSION = 16
+Schema.SETTINGS_WINDOW_WIDTH = 900
+Schema.SETTINGS_WINDOW_HEIGHT = 600
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
@@ -883,6 +891,10 @@ function Schema.Migrate(database)
             -- Optional identity-only basics are created only by Custom
             -- imports. Existing full observations need no conversion.
             version = 15
+        elseif version == 15 then
+            -- Settings geometry is optional until the window is used.
+            -- An absent entry preserves its original centered 900x600 size.
+            version = 16
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end
