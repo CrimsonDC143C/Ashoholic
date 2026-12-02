@@ -321,6 +321,12 @@ function UI.ApplyAppearance()
             end
         end
     end
+    for handle in pairs(UI.resizeGrips) do
+        handle.PaintResizeGrip()
+    end
+    for bar in pairs(UI.scrollBars) do
+        UI.PaintScrollBar(bar)
+    end
     for fontString, entry in pairs(UI.labels) do
         local height = UI.ApplyFont(fontString, entry.role, entry.size)
         if entry.role == "button" or entry.role == "header" or entry.role == "character" then

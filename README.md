@@ -139,7 +139,8 @@ Use `/ash` or `/ashoholic` to open the live window.
 Ashoholic observes the companion's normal updates. The companion requests
 Prestige, Torment and contracts on entering the world, and requests Echo slots
 after its active-slot update. Opening the companion's Prestige panel obtains a
-fresh Prestige reply; the live **Refresh** button only redraws saved snapshots.
+fresh Prestige reply. The dashboard updates automatically when observations
+arrive and periodically redraws saved snapshots.
 The existing once-per-session currency request on opening `/ash` is unchanged;
 Trials leaderboard requests occur on the first selection of a board and when
 you press its Refresh button.
@@ -174,7 +175,9 @@ keep their selection.
 
 Use the search field above the Settings section list to find individual
 options by name or keyword (for example `font`, `compact ash` or `silver`).
-Select a result to open its section; X or Escape clears the search.
+Select a result to open its section, scroll to the option and briefly highlight
+it. If another choice is needed first, Settings highlights the next step
+instead of changing that choice. X or Escape clears the search.
 The muted **Search** hint is shown inside the empty field and disappears while typing.
 
 In **Settings > Accounts**, choose **Characters** beside an account to see its
@@ -198,10 +201,19 @@ additional fonts. Role fonts can also inherit the global font. Themes do not
 change icon, roster column, or number and currency preferences; profiles can
 save those preferences as part of a complete setup. Choosing a built-in theme
 restores its colors and the default font, opacity, scale and roster layout.
-The main dashboard's square button maximizes it proportionally; its restore
-button returns to the previous position and normal scale.
+The main dashboard and Settings are resizable. Drag any corner of the
+dashboard to adjust its size without changing text scale; right-click a
+corner to reset to the 1320 x 720 default, also its minimum. The diagonal
+corner grips follow the window border color and brighten on hover. Extra space
+expands its tab layouts and scroll areas. The dashboard keeps its window-scale
+preference and automatic screen fitting. Maximize fills the available screen,
+and Restore returns to the previous normal size and position. On small
+screens or at a large window scale, maximize may reduce the scale enough to
+fit the minimum layout. Resizing a Nexus-docked dashboard first detaches it.
+Normal dashboard geometry is saved locally, separately from profiles and theme
+strings; older saved positions remain in use until a new geometry is saved.
 
-Settings is the first resizable window. Drag any corner to adjust width and
+In Settings, drag any corner to adjust width and
 height without enlarging its text; right-click a corner to reset to the
 900 x 600 default size while keeping its placement and normal scale. That
 default is also the minimum for this first pass. The window stays within the
@@ -211,7 +223,9 @@ returns to the previous custom size and position. Corners are inactive while
 maximized. Normal Settings geometry is saved locally, separately from
 profiles and theme strings. Larger account/search lists and scroll areas show
 more content; the theme gallery gains columns as it gets wider. Short control
-groups retain their existing readable widths. Other windows are unchanged.
+groups retain their existing readable widths. Other windows are not resizable.
+Ashoholic's vertical scrollbars match the themed horizontal bars and appear
+only when there is more content to scroll.
 
 In **Settings > Accounts**, use **Rename** beside any account to choose an
 alias, including accounts received through sync. Chosen aliases are shared
@@ -342,7 +356,7 @@ must be renamed again to share them; automatically detected login names are
 never sent. Restoring a default sends a reset, not the local default name.
 Transfers are chunked and throttled and use a compact text
 format (Full uses sync protocol 2; Custom negotiates selective protocol 3
-and schema 15). Use the same updated addon on both installations. Large
+and requires matching current schema versions). Use the same updated addon on both installations. Large
 accounts with many Call Board activities can still take a few minutes. An
 account snapshot over 256 KiB is rejected rather than partially imported. If
 one side cannot prepare its snapshot, it tells the requesting character instead
@@ -386,6 +400,12 @@ APIs. They do not validate rendering or server behavior in the game client.
 `lua tools\test_live_dashboard.lua --settings-resize` covers Settings corner
 resizing, size reset, maximize/restore and page reflow.
 `lua tools\test_data_layer.lua --settings-window` checks its local geometry
+validation and migration.
+`lua tools\test_live_dashboard.lua --dashboard-resize` covers dashboard
+resizing, tab viewports, maximize/restore and docking handoff.
+`lua tools\test_live_dashboard.lua --scrollbars` checks themed vertical bars,
+visibility, wheel scrolling and theme repainting.
+`lua tools\test_data_layer.lua --dashboard-window` checks dashboard geometry
 validation and migration.
 `lua tools\test_data_layer.lua --selective-sync` focuses on category filtering,
 identity-only imports, excluded-group preservation and two-way Custom requests.

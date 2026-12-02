@@ -62,6 +62,8 @@ local closing = false    -- true while FinishClose hides the windows itself
 local closeWindow = false -- also close the main window once Settings closes
 local DEFAULT_WIDTH = addon.Schema.SETTINGS_WINDOW_WIDTH
 local DEFAULT_HEIGHT = addon.Schema.SETTINGS_WINDOW_HEIGHT
+local searchHighlight
+local searchGeneration = 0
 
 -------------------------------------------------------------------------------
 -- Small helpers used by every section
@@ -111,6 +113,10 @@ function Settings.BodySize()
     return frame:GetWidth() - 236, frame:GetHeight() - 180
 end
 
+function Settings.SearchArea(parent, x, y, width, height, scroll, message)
+    return { parent = parent, x = x, y = y, width = width, height = height, scroll = scroll, message = message }
+end
+
 local function LayoutSearch()
     local results = frame.searchResults
     if not results then return end
@@ -148,6 +154,10 @@ function Settings.Layout()
     for _, handle in ipairs(frame.resizeHandles) do
         handle:EnableMouse(not maximizeButton.IsMaximized())
         handle:SetAlpha(maximizeButton.IsMaximized() and 0.3 or 1)
+        if maximizeButton.IsMaximized() and handle.resizeGripHovered then
+            handle.resizeGripHovered = false
+            handle.PaintResizeGrip()
+        end
     end
 end
 
@@ -387,6 +397,8 @@ local function PaintNav()
 end
 
 function Settings.ShowSection(name)
+    searchGeneration = searchGeneration + 1
+    if searchHighlight then searchHighlight:Hide() end
     if not Settings.sections[name] then
         name = "Themes"
     end
@@ -430,6 +442,64 @@ function Settings.ShowSection(name)
         body.Refresh()
     end
     Settings.Persist()
+end
+
+-- Each page resolves its own search labels after it has built and refreshed.
+-- The marker is mouse-transparent and lives inside the relevant scroll child,
+-- so it moves and clips together with the control it points to.
+local function RevealSearchResult(section, label)
+    local generation = searchGeneration
+    UI.NextFrame(function()
+        if generation ~= searchGeneration or not frame:IsShown() or frame.searching then return end
+        local body = Settings.bodies[section]
+        local target = body and body.SearchTarget and body.SearchTarget(label)
+        if not target then
+            Settings.Say("This option is not currently available on this page.")
+            return
+        end
+        if target.scroll then
+            local child = target.scroll:GetScrollChild()
+            local childTop, parentTop = child:GetTop(), target.parent:GetTop()
+            if not childTop or not parentTop then
+                Settings.Say("Unable to locate this option. Please scroll to it manually.")
+                return
+            end
+            local top = childTop - parentTop + target.y
+            local maximum = math.max(0, child:GetHeight() - target.scroll:GetHeight())
+            local offset = math.max(0, math.min(maximum, top - 12))
+            local bar = _G[target.scroll:GetName() .. "ScrollBar"]
+            if bar then
+                -- A newly built page can still have the template's initial
+                -- zero range, even though its content is already scrollable.
+                target.scroll:UpdateScrollChildRect()
+                ScrollFrame_OnScrollRangeChanged(target.scroll, nil, maximum)
+                UI.UpdateScrollBarVisibility(target.scroll, maximum)
+                bar:SetValue(offset)
+            end
+            target.scroll:SetVerticalScroll(offset)
+        end
+        if not searchHighlight then
+            searchHighlight = CreateFrame("Frame", nil, frame)
+            searchHighlight:EnableMouse(false)
+            searchHighlight:SetBackdrop(UI.Backdrop(2))
+            searchHighlight:SetBackdropColor(0, 0, 0, 0)
+            searchHighlight:SetScript("OnUpdate", function(self, elapsed)
+                self.remaining = self.remaining - elapsed
+                if self.remaining <= 0 then self:Hide(); return end
+                self:SetAlpha(math.min(1, self.remaining))
+            end)
+        end
+        searchHighlight:SetParent(target.parent)
+        searchHighlight:SetFrameLevel(target.parent:GetFrameLevel() + 10)
+        searchHighlight:ClearAllPoints()
+        searchHighlight:SetPoint("TOPLEFT", target.parent, "TOPLEFT", target.x, -target.y)
+        searchHighlight:SetSize(target.width, target.height)
+        searchHighlight:SetBackdropBorderColor(unpack(GOLD))
+        searchHighlight.remaining = 3
+        searchHighlight:SetAlpha(1)
+        searchHighlight:Show()
+        if target.message then Settings.Say(target.message) end
+    end)
 end
 
 -- Search metadata is available before a section is built. Searching must
@@ -478,16 +548,19 @@ local function SearchSettings(query)
                 frame.search:ClearFocus()
                 Settings.Say("")
                 Settings.ShowSection(self.section)
+                RevealSearchResult(self.section, self.label)
             end)
             results.rows[index] = row
         end
         row.section = match.section
+        row.label = match.label
         row.text:SetText(match.label)
         row.sectionText:SetText("Settings > " .. match.section)
         row:Show()
     end
     for index = #matches + 1, #results.rows do
         results.rows[index].section = nil
+        results.rows[index].label = nil
         results.rows[index]:Hide()
     end
     UI.SetVisible(results.empty, #matches == 0)
@@ -659,8 +732,6 @@ local function BuildWindow()
     frame.logo:SetSize(32, 32)
     frame.logo:SetTexture(state.logo)
     UI.Label(frame, "ASHOHOLIC SETTINGS", 60, 15, 500, 18, GOLD)
-    UI.Label(frame, "Live dashboard / appearance and preferences are saved locally, not shared with account snapshots.",
-        60, 38, 760, 10, MUTED)
     maximizeButton = UI.MaximizeButton(frame, 820, 14, 26, function()
         return UI.BaseScale and UI.BaseScale() or 1
     end, function()
@@ -749,11 +820,6 @@ local function BuildWindow()
         handle:SetPoint(corner, frame, corner)
         handle:SetFrameLevel(frame:GetFrameLevel() + 5)
         handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        local texture = handle:CreateTexture(nil, "ARTWORK")
-        texture:SetAllPoints()
-        texture:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-        local left, top = corner:find("LEFT", 1, true), corner:find("TOP", 1, true)
-        texture:SetTexCoord(left and 1 or 0, left and 0 or 1, top and 1 or 0, top and 0 or 1)
         handle:SetScript("OnMouseDown", function(_, button)
             if maximizeButton.IsMaximized() then return end
             if button == "RightButton" then
@@ -771,6 +837,7 @@ local function BuildWindow()
             if button == "LeftButton" then StopSizing() end
         end)
         UI.Tip(handle, "Resize Settings", "Drag to resize. Right-click to reset size.")
+        UI.ResizeGrip(handle, corner)
         frame.resizeHandles[#frame.resizeHandles + 1] = handle
     end
     frame:SetScript("OnSizeChanged", Settings.Layout)

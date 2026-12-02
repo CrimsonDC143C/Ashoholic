@@ -785,6 +785,16 @@ local function BuildActivities(parent)
     page:HookScript("OnHide", function() characterMenu:Hide() end)
 
     page.Refresh = function()
+        local contentWidth = page:GetWidth()
+        local scrollWidth = contentWidth - UI.SCROLLBAR_WIDTH
+        local halfPanelWidth = (scrollWidth - PANEL_GAP) / 2
+        local viewport = page:GetHeight() - 109
+        scroll:SetSize(scrollWidth, viewport)
+        body:SetWidth(scrollWidth)
+        empty:SetWidth(scrollWidth)
+        footer:ClearAllPoints()
+        footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() - 9))
+        footer:SetWidth(contentWidth)
         local now = time()
         entriesUsed = 0
         local selected = filters.character and UI.model.byKey[filters.character]
@@ -795,7 +805,7 @@ local function BuildActivities(parent)
         rewardButton.Update()
         costButton.Update()
         local single = UI.VisibleAccountCount() == 1
-        local width = single and SCROLL_WIDTH or HALF_PANEL_WIDTH
+        local width = single and scrollWidth or halfPanelWidth
         -- The newest board of all visible accounts gives the footer's reset
         -- times. Resets are server-wide, so any board's times apply to all.
         local newest
@@ -816,7 +826,7 @@ local function BuildActivities(parent)
                 if board and (not newest or board.updatedAt > newest.updatedAt) then
                     newest = board
                 end
-                local height = math.max(VIEWPORT, FillPanel(panel, account, width, single, now))
+                local height = math.max(viewport, FillPanel(panel, account, width, single, now))
                 local column = (count - 1) % 2
                 panel:ClearAllPoints()
                 if column == 0 then
@@ -829,7 +839,7 @@ local function BuildActivities(parent)
                 else
                     rowHeight = math.max(rowHeight, height)
                     leftPanel:SetHeight(rowHeight)
-                    panel:SetPoint("TOPLEFT", HALF_PANEL_WIDTH + PANEL_GAP, -rowY)
+                    panel:SetPoint("TOPLEFT", halfPanelWidth + PANEL_GAP, -rowY)
                 end
                 panel:SetHeight(rowHeight)
                 panel:Show()
@@ -849,8 +859,8 @@ local function BuildActivities(parent)
         end
 
         local contentHeight = count > 0 and rowY + rowHeight or 0
-        body:SetHeight(math.max(VIEWPORT, contentHeight))
-        UI.ClampScroll(scroll, contentHeight, VIEWPORT)
+        body:SetHeight(math.max(viewport, contentHeight))
+        UI.ClampScroll(scroll, contentHeight, viewport)
     end
 
     return page

@@ -135,12 +135,13 @@ end
 -- Torment I is tier 2 (tier 1 is Normal), so the ladder has one pip per
 -- tier from 2 up to the ladder top, labelled 1, 2, 3 and so on. The count
 -- comes from the companion's rules, so pips are laid out again if it changes.
-local function LayoutPips(row, count)
-    if row.pipCount == count then
+local function LayoutPips(row, count, inner)
+    if row.pipCount == count and row.pipWidthAvailable == inner then
         return
     end
     row.pipCount = count
-    local pipWidth = count > 0 and (INNER - (count - 1) * PIP_GAP) / count or 0
+    row.pipWidthAvailable = inner
+    local pipWidth = count > 0 and (inner - (count - 1) * PIP_GAP) / count or 0
     for index = 1, count do
         local pip = row.pips[index]
         if not pip then
@@ -163,7 +164,7 @@ local function LayoutPips(row, count)
     end
 end
 
-local function FillLadderRow(row, account, rules, pipCount)
+local function FillLadderRow(row, account, rules, pipCount, inner)
     local torment = account.source.torment
     row.account = account
     row.name:SetText(account.name)
@@ -175,7 +176,9 @@ local function FillLadderRow(row, account, rules, pipCount)
     else
         row.note:SetText("Highest access: " .. UI.TierName(torment.highestUnlocked, rules))
     end
-    LayoutPips(row, pipCount)
+    row:SetWidth(inner)
+    row.note:SetWidth(inner - 155)
+    LayoutPips(row, pipCount, inner)
     for index = 1, pipCount do
         local pip = row.pips[index]
         local unlocked = torment and torment.unlockedTiers[pip.tier]
@@ -240,7 +243,7 @@ end
 
 local function BuildProgression(parent)
     local page = UI.Page(parent, "Torment & Prestige",
-        "Account-wide Torment access (the new Hardcore ladder), alongside account Prestige readiness.")
+        "Account-wide Torment access, alongside account Prestige readiness.")
 
     -- Left column: the ladder panel. Its rows sit in a scroll frame without
     -- a bar, which clips rows that do not fit.
@@ -254,7 +257,6 @@ local function BuildProgression(parent)
     ladderScroll:SetScrollChild(ladderBody)
     ladderScroll:EnableMouseWheel(true)
     ladderScroll:SetScript("OnMouseWheel", LadderWheel)
-    local ladderViewport = VIEWPORT - LADDER_TOP - 8
     local ladderEmpty = UI.Label(ladderBody, "No visible accounts.", 0, LADDER_FIRST, INNER, 11, MUTED)
 
     -- Right column: Prestige panels in a normal scroll frame.
@@ -262,12 +264,27 @@ local function BuildProgression(parent)
         HALF_PANEL_WIDTH + UI.SCROLLBAR_WIDTH, VIEWPORT)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    UI.Label(page, "Informational only. Open Ebonhold's Prestige panel for a fresh server snapshot.",
+    local footer = UI.Label(page, "Informational only. Open Ebonhold's Prestige panel for a fresh server snapshot.",
         0, PAGE_HEIGHT - 9, CONTENT_WIDTH, 10, MUTED)
 
     local rows, panels = {}, {}
 
     page.Refresh = function()
+        local viewport = page:GetHeight() - 75
+        local halfWidth = (page:GetWidth() - UI.SCROLLBAR_WIDTH - PANEL_GAP) / 2
+        local inner = halfWidth - 32
+        local ladderViewport = viewport - LADDER_TOP - 8
+        ladder:SetSize(halfWidth, viewport)
+        ladderTitle:SetWidth(inner)
+        ladderBody:SetWidth(inner)
+        ladderEmpty:SetWidth(inner)
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", halfWidth + PANEL_GAP, -57)
+        scroll:SetSize(halfWidth, viewport)
+        body:SetWidth(halfWidth)
+        footer:ClearAllPoints()
+        footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() - 9))
+        footer:SetWidth(page:GetWidth())
         local rules = UI.model.rules
         -- Without the rules the ladder size is unknown, so no pips are shown.
         local pipCount = rules and (rules.tormentLadderTop - 1) or 0
@@ -283,7 +300,7 @@ local function BuildProgression(parent)
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", 0, -(LADDER_FIRST + (count - 1) * LADDER_STEP))
                 row:Show()
-                FillLadderRow(row, account, rules, pipCount)
+                FillLadderRow(row, account, rules, pipCount, inner)
 
                 local panel = panels[count]
                 if not panel then
@@ -292,6 +309,12 @@ local function BuildProgression(parent)
                 end
                 panel:ClearAllPoints()
                 panel:SetPoint("TOPLEFT", 0, -((count - 1) * PRESTIGE_STEP))
+                panel:SetWidth(halfWidth)
+                panel.title:SetWidth(inner)
+                panel.status:SetWidth(inner)
+                panel.gate:SetWidth(halfWidth - 200)
+                panel.shards:SetWidth(halfWidth - 200)
+                panel.essence:SetWidth(halfWidth - 200)
                 panel:Show()
                 FillPrestigePanel(panel, account, rules)
             end
@@ -315,8 +338,8 @@ local function BuildProgression(parent)
         ladderTitle:SetText(maximum > 0 and (LADDER_TITLE .. UI.DIM .. "  /  scroll for more|r") or LADDER_TITLE)
 
         local prestigeHeight = count > 0 and (count - 1) * PRESTIGE_STEP + PRESTIGE_HEIGHT or 0
-        body:SetHeight(math.max(VIEWPORT, prestigeHeight))
-        UI.ClampScroll(scroll, prestigeHeight, VIEWPORT)
+        body:SetHeight(math.max(viewport, prestigeHeight))
+        UI.ClampScroll(scroll, prestigeHeight, viewport)
     end
 
     return page

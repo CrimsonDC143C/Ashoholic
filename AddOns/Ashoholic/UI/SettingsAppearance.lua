@@ -245,6 +245,20 @@ local function BuildThemes(body)
             placement[1]:SetPoint("BOTTOMLEFT", placement[2], footerHeight + 20)
         end
     end
+    body.SearchTarget = function(label)
+        if label == "Default presets" then
+            return Settings.SearchArea(gallery, 0, 0, 310, 96, scroll)
+        elseif label == "Custom presets" or label == "Star custom preset"
+            or label == "Rename custom preset" or label == "Delete custom preset" then
+            return Settings.SearchArea(gallery, 0, customY, 310, 100, scroll,
+                #sorted == 0 and "Save a custom preset first to use its controls." or
+                "Choose a custom preset to use its controls.")
+        elseif label == "Save as custom preset" then
+            return Settings.SearchArea(save, 0, 0, save:GetWidth(), save:GetHeight())
+        elseif label == "Import theme" then
+            return Settings.SearchArea(import, 0, 0, import:GetWidth(), import:GetHeight())
+        end
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -517,7 +531,7 @@ local function BuildColors(editor)
 
     local height = 28 + math.ceil(#COLOR_SLOTS / 2) * 52
     colorBody:SetHeight(height)
-    return height
+    return height, colorBody
 end
 
 -- Font and size choices for one text role.
@@ -574,7 +588,7 @@ local function BuildFonts(editor, top)
     local height = 156 + #FONT_ROLES * 132
     textBody:SetHeight(height)
     textBody:HookScript("OnHide", CloseFontMenu)
-    return height
+    return height, textBody
 end
 
 -- Row density, window scale, opacity, row height and spacing, borders.
@@ -635,7 +649,7 @@ local function BuildLayout(editor, top)
             state.borderSize = value
             UI.NextFrame(UI.ApplyAppearance)
         end, Pixels)
-    return 444
+    return 444, layoutBody
 end
 
 -- "Revert to default": restore the default preset this look started from.
@@ -653,10 +667,12 @@ local function BuildCustomize(body)
     scroll:HookScript("OnVerticalScroll", CloseFontMenu)
 
     -- The three groups are stacked in one scrolling editor, 24 pixels apart.
-    local colorHeight = BuildColors(editor)
+    local colorHeight, colorBody = BuildColors(editor)
     local fontTop = colorHeight + 24
-    local layoutTop = fontTop + BuildFonts(editor, fontTop) + 24
-    editor:SetHeight(layoutTop + BuildLayout(editor, layoutTop))
+    local fontHeight, textBody = BuildFonts(editor, fontTop)
+    local layoutTop = fontTop + fontHeight + 24
+    local layoutHeight, layoutBody = BuildLayout(editor, layoutTop)
+    editor:SetHeight(layoutTop + layoutHeight)
 
     -- Jump buttons above the editor. Moving the scroll bar moves the view,
     -- and the bar itself keeps the value inside the scrollable range.
@@ -694,6 +710,34 @@ local function BuildCustomize(body)
             placement[1]:SetPoint("BOTTOMLEFT", placement[2], footerHeight + 20)
         end
         UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
+    end
+    body.SearchTarget = function(label)
+        for index, slot in ipairs(COLOR_SLOTS) do
+            if label == slot[1] .. " color" then
+                return Settings.SearchArea(colorBody, ((index - 1) % 2) * 320,
+                    28 + math.floor((index - 1) / 2) * 52, 310, 44, scroll)
+            end
+        end
+        if label == "Global font" then return Settings.SearchArea(textBody, 0, 0, 310, 50, scroll) end
+        if label == "Text size" then return Settings.SearchArea(textBody, 0, 72, 630, 50, scroll) end
+        for index, role in ipairs(FONT_ROLES) do
+            local y = 156 + (index - 1) * 132
+            if label == role[2] .. " font" then return Settings.SearchArea(textBody, 0, y, 310, 50, scroll) end
+            if label == role[2] .. " size adjustment" then
+                return Settings.SearchArea(textBody, 0, y + 64, 540, 42, scroll)
+            end
+        end
+        local layout = {
+            ["Roster row density"] = { 0, 630, 50 }, ["Window scale"] = { 74, 540, 42 },
+            ["Background opacity"] = { 134, 540, 42 }, ["Roster row height"] = { 244, 540, 42 },
+            ["Roster row spacing"] = { 306, 540, 42 }, ["Panel & button border thickness"] = { 368, 540, 42 },
+        }
+        local area = layout[label]
+        if area then return Settings.SearchArea(layoutBody, 0, area[1], area[2], area[3], scroll) end
+        local button = label == "Save as new custom preset" and save
+            or label == "Update selected custom preset" and update
+            or label == "Revert to default" and revert
+        if button then return Settings.SearchArea(button, 0, 0, button:GetWidth(), button:GetHeight()) end
     end
 end
 
@@ -792,6 +836,16 @@ local function BuildIcons(body)
     Settings.AddGroup(logoButtons)
     UI.Button(body, "Use custom icon path...", 0, 340, 240, 30, AskCustomLogo)
     Settings.Toggle(body, "Show minimap icon", 0, 384, 320, MinimapShown, SetMinimapShown)
+    local targets = {
+        ["Currency icons"] = { 0, 0, 630, 50 }, ["Show class icons beside names"] = { 0, 94, 320, 28 },
+        ["Class icon size"] = { 0, 128, 540, 42 }, ["Raid loot status"] = { 0, 186, 640, 50 },
+        ["Ashoholic logo & minimap icon"] = { 0, 256, 400, 70 },
+        ["Use custom icon path"] = { 0, 340, 240, 30 }, ["Show minimap icon"] = { 0, 384, 320, 28 },
+    }
+    body.SearchTarget = function(label)
+        local area = targets[label]
+        if area then return Settings.SearchArea(body, unpack(area)) end
+    end
 end
 
 local ICON_KEYS = { "iconStyle", "statusStyle", "classIcons", "classIconSize", "logo" }

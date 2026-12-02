@@ -1302,7 +1302,8 @@ function Data.ImportAccount(packet)
         or packet.schemaVersion == 7 or packet.schemaVersion == 8
         or packet.schemaVersion == 9 or packet.schemaVersion == 10
         or packet.schemaVersion == 11 or packet.schemaVersion == 12
-        or packet.schemaVersion == 13 or packet.schemaVersion == 14 then
+        or packet.schemaVersion == 13 or packet.schemaVersion == 14
+        or packet.schemaVersion == 15 or packet.schemaVersion == 16 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = CopyTree(packet.account) },
@@ -1931,17 +1932,17 @@ function Data.SaveEncounterPresets(presets)
     RequireTable(ui.raids, "encounter settings").presets = copy
 end
 
-local function CopySettingsWindow(geometry)
-    RequireTable(geometry, "Settings window geometry")
+local function CopyWindowGeometry(geometry, name, minimumWidth, minimumHeight)
+    RequireTable(geometry, name .. " window geometry")
     local function Finite(value)
         return type(value) == "number" and value > -math.huge and value < math.huge
     end
-    if not Finite(geometry.width) or geometry.width < Schema.SETTINGS_WINDOW_WIDTH
-        or not Finite(geometry.height) or geometry.height < Schema.SETTINGS_WINDOW_HEIGHT
+    if not Finite(geometry.width) or geometry.width < minimumWidth
+        or not Finite(geometry.height) or geometry.height < minimumHeight
         or not ROSTER_ANCHOR_POINTS[geometry.point]
         or not ROSTER_ANCHOR_POINTS[geometry.relativePoint]
         or not Finite(geometry.x) or not Finite(geometry.y) then
-        error("Ashoholic cannot use invalid Settings window geometry.")
+        error("Ashoholic cannot use invalid " .. name .. " window geometry.")
     end
     return {
         width = geometry.width, height = geometry.height,
@@ -1955,16 +1956,37 @@ function Data.GetSettingsWindow()
     local ui = database.settings.ui
     if ui == nil then return nil end
     RequireTable(ui, "UI settings")
-    return ui.settingsWindow ~= nil and CopySettingsWindow(ui.settingsWindow) or nil
+    return ui.settingsWindow ~= nil and CopyWindowGeometry(ui.settingsWindow, "Settings",
+        Schema.SETTINGS_WINDOW_WIDTH, Schema.SETTINGS_WINDOW_HEIGHT) or nil
 end
 
 -- This lives outside dashboard presets so profile/theme changes cannot
 -- replace the user's normal window size or position.
 function Data.SaveSettingsWindow(geometry)
     if not database then error("Ashoholic Settings geometry saved before initialization.") end
-    local copy = CopySettingsWindow(geometry)
+    local copy = CopyWindowGeometry(geometry, "Settings", Schema.SETTINGS_WINDOW_WIDTH, Schema.SETTINGS_WINDOW_HEIGHT)
     if database.settings.ui == nil then database.settings.ui = {} end
     RequireTable(database.settings.ui, "UI settings").settingsWindow = copy
+end
+
+function Data.GetRosterWindow()
+    if not database then error("Ashoholic dashboard geometry requested before initialization.") end
+    local ui = database.settings.ui
+    if ui == nil then return nil end
+    RequireTable(ui, "UI settings")
+    if ui.roster == nil then return nil end
+    local roster = RequireTable(ui.roster, "roster settings")
+    return roster.window ~= nil and CopyWindowGeometry(roster.window, "dashboard",
+        Schema.ROSTER_WINDOW_WIDTH, Schema.ROSTER_WINDOW_HEIGHT) or nil
+end
+
+function Data.SaveRosterWindow(geometry)
+    if not database then error("Ashoholic dashboard geometry saved before initialization.") end
+    local copy = CopyWindowGeometry(geometry, "dashboard", Schema.ROSTER_WINDOW_WIDTH, Schema.ROSTER_WINDOW_HEIGHT)
+    if database.settings.ui == nil then database.settings.ui = {} end
+    local ui = RequireTable(database.settings.ui, "UI settings")
+    if ui.roster == nil then ui.roster = {} end
+    RequireTable(ui.roster, "roster settings").window = copy
 end
 
 -- Return a small copy of the saved window position, never the settings table

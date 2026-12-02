@@ -223,7 +223,7 @@ end
 -- The footer names the season of the newest saved record of each Trial.
 -- When both Trials report the same season it is named once.
 local function SeasonFooter(champion, crusader)
-    local suffix = "  /  Practice runs excluded  /  Ranks are last-observed snapshots."
+    local suffix = "  /  Practice runs excluded."
     if not champion and not crusader then
         return "Season: Unknown until a Trials leaderboard is viewed" .. suffix
     end
@@ -344,7 +344,7 @@ local function BuildLeaderboard(page)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local empty = UI.Label(body, "", 16, 12, SCROLL_WIDTH - 32, 12, MUTED)
-    UI.Label(panel, "Only the rows returned by the server are shown; standings can change.",
+    local footer = UI.Label(panel, "Only the rows returned by the server are shown; standings can change.",
         0, PAGE_HEIGHT - 42, CONTENT_WIDTH, 10, MUTED)
     local classesById = {}
     if options then
@@ -384,6 +384,16 @@ local function BuildLeaderboard(page)
     end
 
     Refresh = function()
+        local width, height = panel:GetWidth(), panel:GetHeight()
+        local viewport = height - 177
+        local scrollWidth = width - UI.SCROLLBAR_WIDTH
+        scroll:SetSize(scrollWidth, viewport)
+        body:SetWidth(scrollWidth)
+        empty:SetWidth(scrollWidth - 32)
+        info:SetWidth(width)
+        footer:ClearAllPoints()
+        footer:SetPoint("TOPLEFT", 0, -(height - 42))
+        footer:SetWidth(width)
         EnsureSelected()
         local key = options and Selection()
         local saved = key and snapshots[key]
@@ -453,6 +463,9 @@ local function BuildLeaderboard(page)
             end
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", 0, -y)
+            row:SetWidth(scrollWidth)
+            row.gap:SetWidth(scrollWidth - 32)
+            row.score:SetWidth(scrollWidth - 446)
             local ownClass = selectedTrial ~= options.champion or snapshot.classFilter == options.playerClass
             local sameName = playerName and entry.name == playerName
             row.mine = ownClass and ((snapshot.myRank and snapshot.myRank > 0 and entry.rank == snapshot.myRank)
@@ -482,8 +495,8 @@ local function BuildLeaderboard(page)
             rows[index].entry, rows[index].board = nil, nil
         end
         local height = y
-        body:SetHeight(math.max(PAGE_HEIGHT - 177, height))
-        UI.ClampScroll(scroll, height, PAGE_HEIGHT - 177)
+        body:SetHeight(math.max(viewport, height))
+        UI.ClampScroll(scroll, height, viewport)
     end
     panel.Refresh = Refresh
     return panel
@@ -491,7 +504,7 @@ end
 
 local function BuildTrials(parent)
     local page = UI.Page(parent, "Personal records",
-        "Compare saved bests across your roster. Rankings are last-observed snapshots, not live standings.")
+        "Compare saved bests across your roster.")
     local records = CreateFrame("Frame", nil, page)
     records:SetAllPoints(page)
     local leaderboard, showingLeaderboard
@@ -500,8 +513,9 @@ local function BuildTrials(parent)
         if showingLeaderboard and not leaderboard then leaderboard = BuildLeaderboard(page) end
         page.Refresh()
     end)
-    for _, column in ipairs(COLUMNS) do
-        UI.Label(records, column.title, column.x, 68, column.width - 12, 10, MUTED)
+    local columnLabels = {}
+    for index, column in ipairs(COLUMNS) do
+        columnLabels[index] = UI.Label(records, column.title, column.x, 68, column.width - 12, 10, MUTED)
     end
     local scroll, body = UI.Scroll(records, "AshoholicTrialScroll", 0, 98, CONTENT_WIDTH, VIEWPORT)
     scroll:EnableMouseWheel(true)
@@ -511,6 +525,23 @@ local function BuildTrials(parent)
     local rows, headers = {}, {}
 
     local function RefreshRecords()
+        local width, height = page:GetWidth(), page:GetHeight()
+        local scrollWidth, viewport = width - UI.SCROLLBAR_WIDTH, height - 156
+        scroll:SetSize(scrollWidth, viewport)
+        body:SetWidth(scrollWidth)
+        empty:SetWidth(scrollWidth - 32)
+        footer:ClearAllPoints()
+        footer:SetPoint("TOPLEFT", 16, -(height - 45))
+        footer:SetWidth(width - 32)
+        local x = 16
+        for index, column in ipairs(COLUMNS) do
+            column.x, column.width = x, (scrollWidth - 32) * column.share
+            local label = columnLabels[index]
+            label:ClearAllPoints()
+            label:SetPoint("TOPLEFT", x, -68)
+            label:SetWidth(column.width - 12)
+            x = x + column.width
+        end
         local now = time()
         local count, headerCount, characterCount, y = 0, 0, 0, 0
         -- The newest record of each Trial on the visible accounts (footer).
@@ -532,6 +563,8 @@ local function BuildTrials(parent)
                 header:SetBackdropColor(unpack(STYLE.rowAccount))
                 header:ClearAllPoints()
                 header:SetPoint("TOPLEFT", 0, -y)
+                header:SetWidth(scrollWidth)
+                header.text:SetWidth(scrollWidth - 18)
                 header:Show()
                 y = y + 30
                 for _, character in ipairs(account.characters) do
@@ -545,6 +578,12 @@ local function BuildTrials(parent)
                         end
                         row:ClearAllPoints()
                         row:SetPoint("TOPLEFT", 0, -y)
+                        row:SetWidth(scrollWidth)
+                        for index, cell in ipairs(row.cells) do
+                            cell:ClearAllPoints()
+                            cell:SetPoint("TOPLEFT", COLUMNS[index].x, -15)
+                            cell:SetWidth(COLUMNS[index].width - 12)
+                        end
                         row:Show()
                         FillRow(row, character, now)
                         y = y + ROW_STEP
@@ -581,17 +620,19 @@ local function BuildTrials(parent)
         footer:SetText(SeasonFooter(newestChampion, newestCrusader))
 
         local contentHeight = y
-        body:SetHeight(math.max(VIEWPORT, contentHeight))
-        UI.ClampScroll(scroll, contentHeight, VIEWPORT)
+        body:SetHeight(math.max(viewport, contentHeight))
+        UI.ClampScroll(scroll, contentHeight, viewport)
     end
 
     page.Refresh = function()
+        switch:ClearAllPoints()
+        switch:SetPoint("TOPLEFT", page:GetWidth() - 365, 0)
         UI.SetVisible(records, not showingLeaderboard)
         if leaderboard then UI.SetVisible(leaderboard, showingLeaderboard) end
         switch.text:SetText(showingLeaderboard and "Personal records" or "Leaderboard")
         page.heading:SetText(showingLeaderboard and "Trials leaderboard" or "Personal records")
         page.subtitle:SetText(showingLeaderboard and "Request current standings for one Trial and class."
-            or "Compare saved bests across your roster. Rankings are last-observed snapshots, not live standings.")
+            or "Compare saved bests across your roster.")
         if showingLeaderboard then leaderboard.Refresh() else RefreshRecords() end
     end
 

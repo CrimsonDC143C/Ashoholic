@@ -22,6 +22,7 @@ function methods:RegisterEvent(event) self.events = self.events or {}; self.even
 function methods:UnregisterEvent(event) if self.events then self.events[event] = nil end end
 function methods:GetName() return self.name end
 function methods:GetParent() return self.parent end
+function methods:SetParent(parent) self.parent = parent end
 function methods:SetPoint(...) self.points = { ... } end
 function methods:GetPoint() return unpack(self.points or { "CENTER", env.UIParent, "CENTER", 0, 0 }) end
 function methods:ClearAllPoints() self.points = {} end
@@ -38,15 +39,33 @@ function methods:SetMaxResize(width, height) self.maxWidth, self.maxHeight = wid
 function methods:StartSizing(corner) self.sizingCorner = corner end
 function methods:StopMovingOrSizing() self.sizingCorner = nil end
 function methods:GetWidth()
+    if self.allPoints then return self.allPoints:GetWidth() end
     if self.minimumSizeDrift and self.width == 900 then return 899.999986049 end
+    if self.minimumSizeDrift and self.width == 1320 then return 1319.999986049 end
     return self.width
 end
 function methods:GetHeight()
+    if self.allPoints then return self.allPoints:GetHeight() end
     if self.minimumSizeDrift and self.height == 600 then return 599.99999069934 end
+    if self.minimumSizeDrift and self.height == 720 then return 719.99999069934 end
     return self.height
 end
 function methods:GetLeft() return 0 end
 function methods:GetBottom() return 0 end
+function methods:GetTop()
+    local point = self.points
+    if not point or not point[1] then return self.parent and self.parent:GetTop() or 1000 end
+    local relative, relativePoint, y = self.parent, point[1], 0
+    if type(point[2]) == "table" then
+        relative, relativePoint, y = point[2], point[3], point[5] or 0
+    elseif type(point[2]) == "number" then
+        y = point[3] or 0
+    end
+    local top = relative and relative:GetTop() or 1000
+    if relativePoint and relativePoint:find("BOTTOM") then top = top - relative:GetHeight() end
+    if point[1]:find("BOTTOM") then top = top + self:GetHeight() end
+    return top + y
+end
 function methods:SetScale(value) self.scale = value end
 function methods:GetScale() return self.scale end
 function methods:GetEffectiveScale() return self.scale end
@@ -70,6 +89,10 @@ function methods:GetHighlightTexture() return self.highlight end
 function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) end
 function methods:GetThumbTexture() return self.thumb end
 function methods:SetFont(path, size) self.font = { path, size } end
+function methods:SetTexture(value) self.texture = value end
+function methods:SetTexCoord(...) self.texCoord = { ... } end
+function methods:SetBackdropColor(...) self.backdropColor = { ... } end
+function methods:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
 function methods:SetVertexColor(...) self.vertexColor = { ... } end
 function methods:SetText(text) self.textValue = text end
 function methods:GetText() return self.textValue or "" end
@@ -85,6 +108,7 @@ end
 function methods:GetValue() return self.value end
 function methods:GetMinMaxValues() return self.low, self.high end
 function methods:SetScrollChild(child) self.child = child end
+function methods:GetScrollChild() return self.child end
 function methods:GetVerticalScroll() return self.vertical or 0 end
 function methods:GetVerticalScrollRange() return self.verticalRange or 0 end
 function methods:SetVerticalScroll(value) self.vertical = value end
@@ -102,24 +126,34 @@ function methods:HasFocus() return self.focused end
 function methods:SetMultiLine(value) self.multiline = value end
 function methods:HighlightText() self.highlighted = true end
 function methods:EnableMouse(value) self.mouseEnabled = value end
+function methods:SetAlpha(value) self.alpha = value end
 function methods:SetHitRectInsets(...) self.hitInsets = { ... } end
+function methods:SetAllPoints(target) self.allPoints = target or self.parent end
 function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 for _, name in ipairs({
-    "SetAllPoints", "SetTexture", "SetTexCoord", "SetBackdrop", "SetBackdropColor",
-    "SetBackdropBorderColor", "SetTextColor", "SetJustifyH", "SetJustifyV",
+    "SetBackdrop", "SetTextColor", "SetJustifyH", "SetJustifyV",
     "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetFrameLevel", "SetClampedToScreen",
     "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
     "SetOrientation", "SetValueStep", "StartMoving", "SetToplevel",
     "Raise", "SetAutoFocus", "SetMaxLetters",
-    "UpdateScrollChildRect", "SetAlpha",
+    "UpdateScrollChildRect",
 }) do methods[name] = Noop end
 
 function env.CreateFrame(kind, name, parent, template)
     local object = NewObject(kind, name, parent)
-    if template == "UIPanelScrollFrameTemplate" then NewObject("Slider", name .. "ScrollBar", object) end
+    if template == "UIPanelScrollFrameTemplate" then
+        local bar = NewObject("Slider", name .. "ScrollBar", object)
+        bar.thumb = NewObject("Texture", name .. "ScrollBarThumbTexture", bar)
+        NewObject("Button", name .. "ScrollBarScrollUpButton", bar)
+        NewObject("Button", name .. "ScrollBarScrollDownButton", bar)
+        bar:SetScript("OnValueChanged", function(_, value) object:SetVerticalScroll(value) end)
+    end
     return object
+end
+function env.ScrollFrame_OnScrollRangeChanged(scroll, _, range)
+    env[scroll:GetName() .. "ScrollBar"]:SetMinMaxValues(0, range)
 end
 function env.wipe(value) for key in pairs(value) do value[key] = nil end end
 function env.time() return 100000 end
@@ -181,7 +215,7 @@ local roster = {
     } },
 }
 local visible, dashboard, profiles, listener = {}, nil, nil, nil
-local settingsGeometry
+local settingsGeometry, rosterGeometry
 if arg[1] == "--settings-resize" then
     settingsGeometry = { width = 1040, height = 720, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 48, y = -40 }
 end
@@ -198,6 +232,11 @@ function Data.GetUIProfiles() return profiles or { saved = {}, characters = {} }
 function Data.SaveUIProfiles(value) profiles = value end
 function Data.GetRosterPosition() return nil end
 function Data.SaveRosterPosition() end
+function Data.GetRosterWindow() return rosterGeometry and env.Ashoholic.UI.Clone(rosterGeometry) end
+function Data.SaveRosterWindow(value)
+    assert(value.width >= 1320 and value.height >= 720, "Invalid dashboard window geometry")
+    rosterGeometry = env.Ashoholic.UI.Clone(value)
+end
 function Data.GetSettingsWindow() return settingsGeometry and env.Ashoholic.UI.Clone(settingsGeometry) end
 function Data.SaveSettingsWindow(value)
     assert(value.width >= 900 and value.height >= 600, "Invalid Settings window geometry")
@@ -297,6 +336,188 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--scrollbars" then
+    local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
+    local function Check(scroll)
+        local name = scroll:GetName()
+        local bar = env[name .. "ScrollBar"]
+        local up, down = env[name .. "ScrollBarScrollUpButton"], env[name .. "ScrollBarScrollDownButton"]
+        assert(bar and bar:GetThumbTexture().texture == UI.WHITE)
+        assert(not up:IsShown() and not down:IsShown())
+        scroll.scripts.OnScrollRangeChanged(scroll, 0, 0)
+        assert(not bar:IsShown() and not bar:GetThumbTexture():IsShown())
+        scroll.scripts.OnScrollRangeChanged(scroll, 0, 0.5)
+        assert(bar:IsShown() and bar:GetThumbTexture():IsShown(), "A fractional scroll range must remain usable")
+        scroll.scripts.OnScrollRangeChanged(scroll, 0, 0)
+        env.ScrollFrame_OnScrollRangeChanged(scroll, nil, 200)
+        up:Show()
+        down:Show()
+        scroll.scripts.OnScrollRangeChanged(scroll, 0, 200)
+        assert(bar:IsShown() and not up:IsShown() and not down:IsShown())
+        bar:SetValue(100)
+        assert(scroll:GetVerticalScroll() == 100)
+        bar.scripts.OnMouseWheel(bar, 1)
+        assert(bar:GetValue() == 70 and scroll:GetVerticalScroll() == 70)
+        scroll.scripts.OnScrollRangeChanged(scroll, 0, 0)
+        assert(not bar:IsShown())
+        return bar
+    end
+    local rosterBar = Check(env.AshoholicLiveRosterScroll)
+    UI.ShowSettings("Themes")
+    local settingsBar = Check(env.AshoholicThemeGallery)
+    UI.Dialog("Scrollbar test", "Long text", { box = "Example" })
+    local dialogBar = Check(env.AshoholicDialogInputScroll)
+    UI.GOLD[1], UI.GOLD[2], UI.GOLD[3] = 0.2, 0.5, 0.9
+    UI.ApplyAppearance()
+    for _, bar in ipairs({ rosterBar, settingsBar, dialogBar }) do
+        Near(bar:GetThumbTexture().vertexColor[1], 0.2)
+        Near(bar:GetThumbTexture().vertexColor[2], 0.5)
+        Near(bar:GetThumbTexture().vertexColor[3], 0.9)
+    end
+    print("Vertical scrollbar skin, visibility, scrolling and repaint checks passed.")
+    return
+end
+if arg[1] == "--resize-grips" then
+    UI.ShowSettings("Themes")
+    local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
+    for _, frame in ipairs({ UI.frame, UI.settingsFrame }) do
+        for _, handle in ipairs(frame.resizeHandles) do
+            local pixel = assert(handle.resizeGripParts[1])
+            Near(pixel.vertexColor[1], UI.GOLD[1] * 0.6)
+            handle.scripts.OnEnter(handle)
+            assert(env.GameTooltip:IsOwned(handle), "Grip must retain its tooltip")
+            Near(pixel.vertexColor[1], UI.GOLD[1] * 0.6 + (1 - UI.GOLD[1] * 0.6) * 0.4)
+            handle.scripts.OnLeave(handle)
+            Near(pixel.vertexColor[1], UI.GOLD[1] * 0.6)
+        end
+    end
+    UI.GOLD[1], UI.GOLD[2], UI.GOLD[3] = 0.2, 0.5, 0.9
+    UI.ApplyAppearance()
+    for _, frame in ipairs({ UI.frame, UI.settingsFrame }) do
+        local handle = frame.resizeHandles[1]
+        local pixel = handle.resizeGripParts[1]
+        Near(pixel.vertexColor[1], 0.12)
+        Near(pixel.vertexColor[2], 0.3)
+        Near(pixel.vertexColor[3], 0.54)
+        handle.scripts.OnEnter(handle)
+        frame.maximizeButton.scripts.OnClick(frame.maximizeButton)
+        assert(not handle.mouseEnabled and not handle.resizeGripHovered)
+        Near(pixel.vertexColor[1], 0.12)
+        frame.maximizeButton.scripts.OnClick(frame.maximizeButton)
+        assert(handle.mouseEnabled)
+    end
+    print("Resize grips follow theme colors and preserve hover/disabled behavior.")
+    return
+end
+if arg[1] == "--raid-indent" then
+    raidBoss.name = string.rep("Long boss name ", 15)
+    UI.state.tab = "Raids"
+    local function FindRow(instance, boss)
+        for _, object in ipairs(objects) do
+            if object.instance == instance and object.boss == boss and object:IsVisible() then
+                return object
+            end
+        end
+        error("Encounter row not found")
+    end
+    for _, grouped in ipairs({ false, true, false }) do
+        UI.raidView.groupByExpansion = grouped
+        UI.Refresh()
+        for _, entry in ipairs({ { raidInstance, raidBoss }, { dungeonInstance, dungeonBoss } }) do
+            local parent = FindRow(entry[1], nil)
+            local boss = FindRow(entry[1], entry[2])
+            assert(boss.name.points[2] == parent.name.points[2] + 14)
+            assert(boss.name.points[2] + boss.name:GetWidth() < boss.cells[1].points[2],
+                "Boss names must stay inside the encounter column")
+            assert(parent.metadata.points[2] + parent.metadata:GetWidth() < boss.cells[1].points[2])
+        end
+    end
+    print("Raid and dungeon boss indentation checks passed.")
+    return
+end
+if arg[1] == "--dashboard-resize" then
+    local frame = UI.frame
+    local corner = frame.resizeHandles[4]
+    local scale = frame:GetScale()
+    frame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 25, -30)
+    corner.scripts.OnMouseDown(corner, "LeftButton")
+    assert(frame.sizingCorner == "BOTTOMRIGHT")
+    frame:SetSize(1520, 920)
+    corner.scripts.OnMouseUp(corner, "LeftButton")
+    assert(rosterGeometry.width == 1520 and rosterGeometry.height == 920)
+    assert(frame:GetScale() == scale)
+    assert(env.AshoholicLiveRosterScroll:GetHeight() == 578)
+    assert(env.AshoholicLiveRosterScroll:GetWidth() == 1090)
+
+    local viewports = {
+        { "Activities", "AshoholicActivityScroll", 599, 1446 },
+        { "Progression", "AshoholicProgressionScroll", 633, 713 },
+        { "Raids", "AshoholicLiveRaidMatrix", 514, 1090 },
+        { "Trials", "AshoholicTrialScroll", 552, 1446 },
+    }
+    for _, item in ipairs(viewports) do
+        UI.state.tab = item[1]
+        UI.Refresh()
+        assert(env[item[2]]:GetHeight() == item[3], item[1] .. " viewport must grow")
+        assert(env[item[2]]:GetWidth() == item[4], item[1] .. " viewport must widen")
+    end
+    UI.state.tab = "Raids"
+    UI.state.raidsFocus = true
+    UI.Refresh()
+    assert(env.AshoholicLiveRaidMatrix:GetHeight() == 568, "Focus must retain its extra height")
+    UI.state.raidsFocus = false
+
+    local maximize = frame.maximizeButton
+    maximize.scripts.OnClick(maximize)
+    assert(maximize.IsMaximized())
+    assert(math.abs(frame:GetWidth() * frame:GetScale() - (env.UIParent:GetWidth() - 32)) < 0.001)
+    assert(rosterGeometry.width == 1520 and rosterGeometry.height == 920)
+    for _, handle in ipairs(frame.resizeHandles) do assert(handle.mouseEnabled == false) end
+    maximize.scripts.OnClick(maximize)
+    assert(frame:GetWidth() == 1520 and frame:GetHeight() == 920)
+    local point, _, relativePoint, x, y = frame:GetPoint()
+    assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 25 and y == -30)
+    frame:Hide()
+    UI.ShowWindow()
+    assert(frame:GetWidth() == 1520 and frame:GetHeight() == 920)
+    corner.scripts.OnMouseDown(corner, "RightButton")
+    assert(frame:GetWidth() == 1320 and frame:GetHeight() == 720)
+    assert(rosterGeometry.width == 1320 and rosterGeometry.height == 720)
+    frame.minimumSizeDrift = true
+    maximize.scripts.OnClick(maximize)
+    assert(maximize.IsMaximized() and rosterGeometry.width == 1320 and rosterGeometry.height == 720)
+    maximize.scripts.OnClick(maximize)
+    frame.minimumSizeDrift = false
+    for _, handle in ipairs(frame.resizeHandles) do
+        handle.scripts.OnMouseDown(handle, "LeftButton")
+        assert(frame.sizingCorner == handle.points[1])
+        handle.scripts.OnMouseUp(handle, "LeftButton")
+    end
+    UI.state.scale = 1.5
+    UI.ApplyScale()
+    maximize.scripts.OnClick(maximize)
+    assert(frame:GetWidth() >= 1320 and frame:GetHeight() >= 720)
+    assert(math.abs(frame:GetWidth() * frame:GetScale() - 1888) < 0.001)
+    assert(math.abs(frame:GetHeight() * frame:GetScale() - 1048) < 0.001)
+    maximize.scripts.OnClick(maximize)
+    assert(frame:GetScale() == 1.5, "Restore must retain the user's normal scale")
+
+    local detachCount = 0
+    addon.Integrations.Nexus = { Detach = function(restore)
+        assert(restore, "Resizing and maximizing must restore the free position first")
+        detachCount = detachCount + 1
+        frame:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 25, -30)
+    end }
+    frame:SetPoint("TOPLEFT", env.UIParent, "BOTTOMLEFT", 500, 500)
+    corner.scripts.OnMouseDown(corner, "RightButton")
+    assert(detachCount == 1 and rosterGeometry.relativePoint == "TOPLEFT" and rosterGeometry.x == 25)
+    maximize.scripts.OnClick(maximize)
+    assert(detachCount == 2 and rosterGeometry.relativePoint == "TOPLEFT")
+    UI.RestoreRosterWindow()
+    for _, handle in ipairs(frame.resizeHandles) do assert(handle.mouseEnabled == true) end
+    print("Dashboard resizing, tab viewports and maximize/restore checks passed.")
+    return
+end
 if arg[1] == "--settings-resize" then
     local function Click(button) button.scripts.OnClick(button) end
     local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
@@ -1248,6 +1469,19 @@ if arg[1] == "--settings-search-profiles" then
         end
         error("Missing search result: " .. text)
     end
+    local function RunNextFrame()
+        for _, object in ipairs(objects) do
+            if object.kind == "Frame" and not object.parent and object:IsShown() and object.scripts.OnUpdate then
+                object.scripts.OnUpdate(object, 0.1)
+            end
+        end
+    end
+    local function Highlight()
+        for _, object in ipairs(objects) do
+            if object.remaining and object:IsShown() then return object end
+        end
+        error("Search highlight not shown")
+    end
     assert(not UI.Settings.bodies["Customize Theme"])
     local savedCount, saveProfiles = 0, Data.SaveUIProfiles
     Data.SaveUIProfiles = function(value) savedCount = savedCount + 1; saveProfiles(value) end
@@ -1259,8 +1493,60 @@ if arg[1] == "--settings-search-profiles" then
     assert(frame.resetButton.disabled and not body:IsShown())
     Click(Result("Global font"))
     assert(UI.Settings.current == "Customize Theme" and UI.Settings.bodies["Customize Theme"]:IsShown())
+    local editorBar = env.AshoholicThemeEditorScrollBar
+    editorBar:SetMinMaxValues(0, 0)
+    RunNextFrame()
+    assert(env.AshoholicThemeEditor:GetVerticalScroll() > 0, "A search result must scroll to its control")
+    assert(editorBar:GetValue() == env.AshoholicThemeEditor:GetVerticalScroll(),
+        "A newly built page must synchronize its scrollbar with the search position")
+    local marker = Highlight()
+    assert(not marker.mouseEnabled and marker.parent:GetParent() == env.AshoholicThemeEditor.child)
+    marker.scripts.OnUpdate(marker, 2.5)
+    assert(marker.alpha < 1 and marker:IsShown(), "The search highlight must fade")
+    marker.scripts.OnUpdate(marker, 0.5)
+    assert(not marker:IsShown(), "The search highlight must disappear")
     assert(frame.search:GetText() == "" and not frame.searchResults:IsShown())
     assert(frame.searchHint:IsVisible(), "Clearing search must restore the hint")
+    Search("window scale")
+    Click(Result("Window scale"))
+    editorBar:SetMinMaxValues(0, 0)
+    RunNextFrame()
+    local editor = env.AshoholicThemeEditor
+    local scaleTarget = UI.Settings.bodies["Customize Theme"].SearchTarget("Window scale")
+    local expected = editor.child:GetTop() - scaleTarget.parent:GetTop() + scaleTarget.y - 12
+    assert(math.abs(editor:GetVerticalScroll() - math.min(expected, editor.child:GetHeight() - editor:GetHeight())) < 0.001,
+        "Window scale must be brought into view regardless of the previous scroll position")
+    assert(editorBar:GetValue() == editor:GetVerticalScroll(), "The thumb must match the Window scale position")
+    Search("character notes")
+    Click(Result("Character notes"))
+    RunNextFrame()
+    assert(frame.status:GetText():find("Choose Custom", 1, true), "Hidden sync categories must explain the next step")
+    local custom = UI.Settings.bodies.Sync.SearchTarget("Character notes").parent
+    assert(custom.text:GetText() == "( ) Custom",
+        "Searching must not change Full sync into Custom")
+    Click(custom)
+    Search("character notes")
+    Click(Result("Character notes"))
+    RunNextFrame()
+    assert(Highlight().parent.text:GetText():find("Character notes", 1, true),
+        "A visible sync category must highlight its own checkbox")
+    assert(env.AshoholicSyncPage:GetVerticalScroll() > 0)
+    Search("character note")
+    Click(Result("Character note"))
+    RunNextFrame()
+    assert(frame.status:GetText():find("Choose an account", 1, true))
+    assert(Highlight().parent.text:GetText() == "Characters")
+    Search("how to sync accounts")
+    Click(Result("How to sync accounts"))
+    -- The mock does not measure wrapped help text; give it a scrollable height.
+    env.AshoholicSettingsHelp.child:SetHeight(1300)
+    RunNextFrame()
+    assert(env.AshoholicSettingsHelp:GetVerticalScroll() > 0, "Help results must scroll to their text")
+    Search("window scale")
+    Click(Result("Window scale"))
+    UI.Settings.ShowSection("Themes")
+    RunNextFrame()
+    assert(not marker:IsShown(), "A queued result must not highlight a page after navigating away")
     Search("compact ash")
     assert(Result("Soul Ash number format").section == "Numbers & Currency")
     Search("silver roster")
@@ -1275,6 +1561,18 @@ if arg[1] == "--settings-search-profiles" then
     assert(not frame.searchResults:IsShown() and not frame.resetButton.disabled)
     assert(UI.Settings.bodies["Numbers & Currency"]:IsShown())
     Data.SaveUIProfiles = saveProfiles
+
+    -- Every advertised result must identify a location, even when it needs
+    -- an account, a custom preset, or a sync choice before it can be used.
+    for _, entry in ipairs(UI.SECTIONS) do
+        UI.Settings.ShowSection(entry.name)
+        local section = UI.Settings.sections[entry.name]
+        local page = UI.Settings.bodies[entry.name]
+        for _, option in ipairs(section.search or {}) do
+            local label = type(option) == "table" and option[1] or option
+            assert(page.SearchTarget and page.SearchTarget(label), entry.name .. ": missing search target for " .. label)
+        end
+    end
 
     UI.Settings.ShowSection("Profiles & Sharing")
     local store = UI.Profiles.store
@@ -1379,6 +1677,19 @@ if arg[1] == "--dialog" then
         "Ordinary dialogs must return to the compact layout")
     UI.Dialog("Replace profile settings", "Confirm a longer message.", { primary = "Replace" })
     assert(dialog.text:GetHeight() == 158, "Messages without an editor need the full text area")
+    UI.ShowSettings("Profiles & Sharing")
+    local import
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Import theme..."
+            and object:IsVisible() then
+            import = object
+            break
+        end
+    end
+    assert(import, "Theme import button not found")
+    import.scripts.OnClick(import)
+    assert(dialog:GetWidth() == 740 and dialog:GetHeight() == 480)
+    assert(dialog.boxScroll:GetWidth() == 670 and dialog.boxScroll:GetHeight() == 308)
     print("Dialog scrolling and Escape checks passed.")
     return
 end
@@ -1404,10 +1715,12 @@ if arg[1] == "--windows-cards" then
     assert(not maximize.windowIconParts[5]:IsShown() and not maximize.windowIconParts[6]:IsShown())
     maximize.scripts.OnClick(maximize)
     assert(maximize.windowIconParts[5]:IsShown() and maximize.windowIconParts[6]:IsShown())
-    Near(roster:GetScale(), math.min(1888 / 1320, 1048 / 720))
+    Near(roster:GetScale(), UI.BaseScale() * UI.state.scale)
+    Near(roster:GetWidth() * roster:GetScale(), 1888)
+    Near(roster:GetHeight() * roster:GetScale(), 1048)
     assert(select(1, roster:GetPoint()) == "CENTER")
     UI.ApplyScale()
-    Near(roster:GetScale(), math.min(1888 / 1320, 1048 / 720))
+    Near(roster:GetScale(), UI.BaseScale() * UI.state.scale)
     UI.RestoreRosterWindow()
     assert(not maximize.windowIconParts[5]:IsShown() and not maximize.windowIconParts[6]:IsShown())
     Near(roster:GetScale(), UI.BaseScale() * UI.state.scale)

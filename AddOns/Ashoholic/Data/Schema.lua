@@ -475,6 +475,11 @@
      ui.roster.position { point, x, y }
        point             string  anchor on the screen, e.g. "CENTER"
        x, y              number  offsets from the matching UIParent anchor
+     ui.roster.window   table   optional normal dashboard geometry:
+                               { width, height, point, relativePoint, x, y }
+                               dimensions are UI units, at least 1320 x 720;
+                               anchors refer to UIParent, offsets are finite.
+                               Never save maximized or Nexus-docked geometry.
      ui.settingsWindow   table   optional normal Settings geometry:
                                { width, height, point, relativePoint, x, y }
                                dimensions are UI units, at least 900 x 600;
@@ -555,9 +560,11 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 16
+Schema.VERSION = 17
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
+Schema.ROSTER_WINDOW_WIDTH = 1320
+Schema.ROSTER_WINDOW_HEIGHT = 720
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
@@ -895,6 +902,10 @@ function Schema.Migrate(database)
             -- Settings geometry is optional until the window is used.
             -- An absent entry preserves its original centered 900x600 size.
             version = 16
+        elseif version == 16 then
+            -- Dashboard geometry is optional. Its old position remains the
+            -- fallback until the normal window is moved or resized.
+            version = 17
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

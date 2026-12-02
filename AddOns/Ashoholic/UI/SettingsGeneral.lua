@@ -38,6 +38,16 @@ local function BuildNumbers(body)
             UI.Refresh()
         end)
     UI.Label(body, "Compact values are rounded; hover for the exact amount.", 0, 360, 650, 10, MUTED)
+    local positions = {
+        ["Soul Ash number format"] = 52, ["Soul Shards number format"] = 90,
+        ["Soul Essence number format"] = 128, ["Artisan Soul number format"] = 166,
+        ["Gold number format"] = 204, ["Gold denominations"] = 256,
+        ["Show silver and copper in Roster"] = 320,
+    }
+    body.SearchTarget = function(label)
+        local y = positions[label]
+        if y then return Settings.SearchArea(body, 0, y, 500, label == "Gold denominations" and 52 or 28) end
+    end
 end
 
 local function BuildColumns(body)
@@ -93,6 +103,16 @@ local function BuildColumns(body)
         function() return state.detail end, function(value) state.detail = value; UI.Refresh() end)
     UI.Label(body, "Hiding the detail panel gives the roster the full width.", 0, 342, 660, 10, MUTED)
     body.Refresh = RefreshColumns
+    body.SearchTarget = function(label)
+        if label == "Column order and width" then return Settings.SearchArea(body, 0, 0, 660, 28) end
+        if label == "Show parked-run detail panel" then return Settings.SearchArea(body, 0, 273, 420, 28) end
+        for index, column in ipairs(UI.COLUMNS) do
+            if label == column.title .. " column" then
+                return Settings.SearchArea(body, ((index - 1) % 2) * 330,
+                    32 + math.floor((index - 1) / 2) * 38, 320, 28)
+            end
+        end
+    end
 end
 
 local function BuildTabs(body)
@@ -122,6 +142,18 @@ local function BuildTabs(body)
         function() return state.showSwap end,
         function(value) state.showSwap = value; UI.Refresh() end)
     UI.Label(body, "Combat hiding does not reopen the window automatically.", 0, 352, 660, 10, MUTED)
+    local targets = {
+        ["Show tabs"] = { 0, 0, 650, 84 }, ["When the window opens"] = { 0, 112, 650, 84 },
+        ["Open Ashoholic on login"] = { 0, 240, 320, 28 },
+        ["Hide automatically in combat"] = { 330, 240, 320, 28 },
+        ["Lock window position"] = { 0, 274, 320, 28 },
+        ["Escape closes the window"] = { 330, 274, 320, 28 },
+        ["Show Swap buttons"] = { 0, 308, 320, 28 },
+    }
+    body.SearchTarget = function(label)
+        local area = targets[label]
+        if area then return Settings.SearchArea(body, unpack(area)) end
+    end
 end
 
 local function BuildAccounts(body)
@@ -370,6 +402,31 @@ local function BuildAccounts(body)
         footer:SetPoint("TOPLEFT", 0, -(height - 30))
         footer:SetWidth(width - 4)
     end
+    body.SearchTarget = function(label)
+        if selectedAccountId then selectedAccountId = nil; body.Refresh() end
+        local message
+        local button
+        if label == "Character note" or label == "Remove character" or label == "Account characters" then
+            button = rows[1] and rows[1].characters
+            message = "Choose an account's Characters button to see its characters."
+        elseif label == "Remove account" then
+            for _, row in ipairs(rows) do
+                if row.account and not row.account.isCurrent then button = row.remove; break end
+            end
+            if not button then message = "There is no other account to remove." end
+        elseif label == "Restore default account name" then
+            for _, row in ipairs(rows) do
+                if row.account and row.account.isCurrent then button = row.restore; break end
+            end
+        elseif rows[1] then
+            button = label == "Rename account alias" and rows[1].rename
+                or label == "Account color" and rows[1].color
+                or label == "Start collapsed" and rows[1].collapsed
+        end
+        if button then return Settings.SearchArea(button, 0, 0, button:GetWidth(), button:GetHeight(), scroll, message) end
+        return Settings.SearchArea(scroll, 0, 0, scroll:GetWidth(), scroll:GetHeight(), nil,
+            message or "No account is available for this option.")
+    end
 end
 
 local function BuildAlerts(body)
@@ -389,6 +446,13 @@ local function BuildAlerts(body)
         UI.Refresh()
         Settings.Say("Test reminder sent.")
     end)
+    body.SearchTarget = function(label)
+        if label == "Show alerts as" then return Settings.SearchArea(body, 0, 202, 630, 50) end
+        if label == "Send test alert" then return Settings.SearchArea(body, 0, 274, 210, 30) end
+        for index, option in ipairs(UI.ALERT_OPTIONS) do
+            if label == option.label then return Settings.SearchArea(body, 0, 22 + (index - 1) * 34, 420, 28) end
+        end
+    end
 end
 
 local function BuildProfiles(body)
@@ -531,7 +595,7 @@ local function BuildProfiles(body)
     UI.Button(body, "Import theme...", 268, 274, 260, 30, function()
         local imported
         UI.Dialog("Import theme", "Paste a theme string (Ctrl+V).", {
-            box = "", primary = "Import",
+            box = "", largeBox = true, primary = "Import",
             validate = function(code)
                 local ok, result = pcall(function()
                     code = code:gsub("%s+", "")
@@ -558,6 +622,17 @@ local function BuildProfiles(body)
         .. "\nProfiles stay local; Sync shares character data, not UI preferences.",
         0, 320, 648, 10, MUTED)
     body.Refresh = function() active:SetText(state.profile) end
+    local targets = {
+        ["Choose profile"] = { 438, 22, 210, 28 },
+        ["Profile applies to this character or account"] = { 0, 88, 430, 50 },
+        ["New profile"] = { 0, 196, 210, 30 }, ["Copy from profile"] = { 218, 196, 210, 30 },
+        ["Delete profile"] = { 436, 196, 210, 30 }, ["Export current theme"] = { 0, 274, 260, 30 },
+        ["Import theme"] = { 268, 274, 260, 30 },
+    }
+    body.SearchTarget = function(label)
+        local area = targets[label]
+        if area then return Settings.SearchArea(body, unpack(area)) end
+    end
 end
 
 local function BuildSync(body)
@@ -836,7 +911,7 @@ local function BuildSync(body)
     UI.Button(body, "Trust", 350, 42, 100, 28, function() Run(Sync.Trust, input:GetText()) end)
     startButton = UI.Button(body, "Start sync", 0, 0, 160, 32, function() Run(StartSelected, input:GetText()) end)
     UI.Paint(startButton.text, UI.BACKGROUND)
-    UI.Button(body, "Manage sync characters...", 376, 184, 260, 30, function()
+    local manageButton = UI.Button(body, "Manage sync characters...", 376, 184, 260, 30, function()
         if not review then
             review = UI.Popup("AshoholicSyncReview", 660, 480)
             UI.Label(review, "MANAGE SYNC CHARACTERS", 18, 16, 620, 15, GOLD)
@@ -1114,6 +1189,33 @@ local function BuildSync(body)
         body:SetWidth(pageScroll:GetWidth())
         RefreshSummary()
     end
+    page.SearchTarget = function(label)
+        local target, message
+        if label == "Manage sync characters" then target = manageButton
+        elseif label == "Sync all trusted" then target = allButton
+        elseif label == "Full or Custom sync" then
+            return Settings.SearchArea(body, 0, 238, 636, 76, pageScroll)
+        elseif label == "Start sync" then target = startButton
+        elseif label == "Sync progress" or label == "Cancel sync" or label == "Retry sync" then
+            target = transferScroll
+            if label ~= "Sync progress" then message = "Choose an exchange with that action available." end
+        else
+            for index, category in ipairs(categories) do
+                if label == category.title or (label == "Include account names" and category.key == "names") then
+                    if full then
+                        target = customButton
+                        message = "Choose Custom to see the individual sync categories."
+                    else
+                        target = categoryButtons[index]
+                    end
+                    break
+                end
+            end
+        end
+        if target then
+            return Settings.SearchArea(target, 0, 0, target:GetWidth(), target:GetHeight(), pageScroll, message)
+        end
+    end
     RefreshSummary()
 end
 
@@ -1144,6 +1246,7 @@ local function BuildHelp(body)
                 "UIPanelScrollFrameTemplate")
             reportScroll:SetPoint("TOPLEFT", 10, -10)
             reportScroll:SetSize(620, 346)
+            UI.SkinScrollBar(reportScroll)
             reportScroll:EnableMouseWheel(true)
             reportScroll:SetScript("OnMouseWheel", UI.ScrollBy)
             reportBox = CreateFrame("EditBox", nil, reportScroll)
@@ -1262,6 +1365,17 @@ local function BuildHelp(body)
             heading, text, syncHeading, syncText }) do
             label:SetWidth(scroll:GetWidth() - 14)
         end
+    end
+    body.SearchTarget = function(label)
+        local target = label == "Generate diagnostics report" and generate
+            or label == "FastSwap installation and hook status" and swapHeading
+            or label == "What the data means" and heading
+            or label == "How to sync accounts" and syncHeading
+        if not target then return end
+        local top, targetTop = content:GetTop(), target:GetTop()
+        if not top or not targetTop then return end
+        return Settings.SearchArea(content, 0, top - targetTop,
+            math.min(content:GetWidth(), target:GetWidth()), math.max(20, target:GetHeight()), scroll)
     end
 end
 

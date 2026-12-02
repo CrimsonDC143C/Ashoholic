@@ -143,8 +143,7 @@ end
 -------------------------------------------------------------------------------
 
 local function BuildRoster(parent)
-    local page = UI.Page(parent, "Your next adventure",
-        "Characters first. Shared currencies stay at account level; run earnings stay with the character.")
+    local page = UI.Page(parent, "Your next adventure", "")
 
     page.focusButton = UI.Button(page, "Focus roster", UI.CONTENT_WIDTH - 140, 0, 140, 26, function()
         state.rosterFocus = not state.rosterFocus
@@ -384,17 +383,27 @@ local function BuildRoster(parent)
     page.Refresh = function()
         local model = UI.model
         local focus = state.rosterFocus
-        local viewport = NORMAL_VIEWPORT + (focus and UI.FOCUS_HEIGHT_GAIN or 0)
+        local viewport = page:GetHeight() - 130
+        local windowWidth = page:GetWidth() + 48
         local density = focus and "compact" or state.density
         page.focusButton.text:SetText(focus and "Exit Focus" or "Focus roster")
+        page.focusButton:ClearAllPoints()
+        page.focusButton:SetPoint("TOPLEFT", page:GetWidth() - 140, 0)
         scroll:SetHeight(viewport)
         hbar:ClearAllPoints()
         hbar:SetPoint("TOPLEFT", 0, -(84 + viewport + 4))
         local selected = UI.SelectedCharacter()
-        local width = WINDOW_WIDTH - (state.detail and 430 or 74)
+        local width = windowWidth - (state.detail and 430 or 74)
         scroll:SetWidth(width)
         headerScroll:SetWidth(width)
         hbar:SetWidth(width)
+        detail:ClearAllPoints()
+        detail:SetPoint("TOPLEFT", windowWidth - 380, -56)
+        detail:SetHeight(page:GetHeight() - 66)
+        detail.note:ClearAllPoints()
+        detail.note:SetPoint("BOTTOMLEFT", 16, 65)
+        detail.swap:ClearAllPoints()
+        detail.swap:SetPoint("BOTTOMLEFT", 16, 12)
         UI.SetVisible(detail, state.detail and selected ~= nil)
         UI.SetVisible(detail.swap,
             state.showSwap and selected ~= nil and selected.account.isCurrent and not selected.isPlayer)

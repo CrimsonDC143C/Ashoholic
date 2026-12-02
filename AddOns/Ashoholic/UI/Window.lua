@@ -6,7 +6,8 @@ local UI, Data = addon.UI, addon.Data
 local state = UI.state
 local GOLD, MUTED, TEAL, STYLE = UI.GOLD, UI.MUTED, UI.TEAL, UI.STYLE
 local WIDTH = UI.WINDOW_WIDTH
-local frame, accountMenu, accountButton, maximizeButton
+local frame, accountMenu, accountButton, maximizeButton, title
+local windowBuilt, FitWindow, StopSizing, LayoutWindow
 local pages, tabs, cards, checks = {}, {}, {}, {}
 
 local DEFINITIONS = {
@@ -23,13 +24,19 @@ function UI.BaseScale()
 end
 
 function UI.ApplyScale()
-    if maximizeButton then maximizeButton.ApplyScale()
+    if windowBuilt then
+        FitWindow()
+        UI.Refresh()
+    elseif maximizeButton then maximizeButton.ApplyScale()
     elseif frame then frame:SetScale(UI.BaseScale() * state.scale) end
 end
 
 -- Nexus docking needs a free, normal-sized window before it attaches.
 function UI.RestoreRosterWindow()
-    if maximizeButton then maximizeButton.Restore() end
+    if maximizeButton then
+        maximizeButton.Restore()
+        if windowBuilt then FitWindow(); LayoutWindow() end
+    end
 end
 
 function UI.PaintWindow()
@@ -281,11 +288,74 @@ function UI.Refresh()
         local active = state.tab == name
         page:ClearAllPoints()
         page:SetPoint("TOPLEFT", 24, -(focused and UI.FOCUS_PAGE_TOP or UI.PAGE_TOP))
-        page:SetHeight(UI.PAGE_HEIGHT + (focused and UI.FOCUS_HEIGHT_GAIN or 0))
+        page:SetSize(frame:GetWidth() - 48,
+            frame:GetHeight() - (UI.WINDOW_HEIGHT - UI.PAGE_HEIGHT) + (focused and UI.FOCUS_HEIGHT_GAIN or 0))
+        page.subtitle:SetWidth(page:GetWidth())
         UI.SetVisible(page, active)
         if active then page.Refresh() end
     end
     EscapeSetting()
+end
+
+local function SavedDimension(value, minimum)
+    if value < minimum and value >= minimum - 0.001 then return minimum end
+    return value
+end
+
+local function SaveWindowGeometry()
+    if maximizeButton.IsMaximized() then return end
+    local point, relative, relativePoint, x, y = frame:GetPoint(1)
+    if relative and relative ~= UIParent then
+        error("Ashoholic dashboard must be positioned relative to UIParent.")
+    end
+    Data.SaveRosterWindow({
+        width = SavedDimension(frame:GetWidth(), WIDTH),
+        height = SavedDimension(frame:GetHeight(), UI.WINDOW_HEIGHT),
+        point = point, relativePoint = relativePoint or point, x = x or 0, y = y or 0,
+    })
+end
+
+FitWindow = function()
+    maximizeButton.ApplyScale()
+    local scale = frame:GetScale()
+    local width = math.max(WIDTH, (UIParent:GetWidth() - 32) / scale)
+    local height = math.max(UI.WINDOW_HEIGHT, (UIParent:GetHeight() - 32) / scale)
+    frame:SetMaxResize(width, height)
+    if not maximizeButton.IsMaximized() then
+        frame:SetSize(math.max(WIDTH, math.min(width, frame:GetWidth())),
+            math.max(UI.WINDOW_HEIGHT, math.min(height, frame:GetHeight())))
+    end
+end
+
+StopSizing = function()
+    if not frame.sizing then return end
+    frame.sizing = false
+    frame:StopMovingOrSizing()
+    FitWindow()
+    SaveWindowGeometry()
+end
+
+LayoutWindow = function()
+    if not windowBuilt then return end
+    local width = frame:GetWidth()
+    title:SetWidth(width - 320)
+    local cardWidth = (width - 48 - (#DEFINITIONS - 1) * 18) / #DEFINITIONS
+    for index, card in ipairs(cards) do
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", 24 + (index - 1) * (cardWidth + 18), -(UI.TAB_TOP + 48))
+        card:SetWidth(cardWidth)
+        card.title:SetWidth(cardWidth - 24)
+        card.value:SetWidth(cardWidth - 24)
+    end
+    for _, handle in ipairs(frame.resizeHandles) do
+        handle:EnableMouse(not maximizeButton.IsMaximized())
+        handle:SetAlpha(maximizeButton.IsMaximized() and 0.3 or 1)
+        if maximizeButton.IsMaximized() and handle.resizeGripHovered then
+            handle.resizeGripHovered = false
+            handle.PaintResizeGrip()
+        end
+    end
+    UI.Refresh()
 end
 
 local function BuildWindow()
@@ -296,9 +366,11 @@ local function BuildWindow()
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
+    frame:SetResizable(true)
+    frame:SetMinResize(WIDTH, UI.WINDOW_HEIGHT)
     frame:EnableMouse(true)
     frame:SetBackdrop(UI.Backdrop(1))
-    local title = CreateFrame("Frame", nil, frame)
+    title = CreateFrame("Frame", nil, frame)
     title:SetPoint("TOPLEFT")
     title:SetSize(WIDTH - 320, 58)
     title:EnableMouse(true)
@@ -306,35 +378,49 @@ local function BuildWindow()
     title:SetScript("OnDragStart", function()
         if not state.window.lockWindow and not maximizeButton.IsMaximized() then
             if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach() end
+            title.moving = true
             frame:StartMoving()
         end
     end)
     title:SetScript("OnDragStop", function()
-        if maximizeButton.IsMaximized() then return end
+        if not title.moving then return end
+        title.moving = false
         frame:StopMovingOrSizing()
-        local point, _, _, x, y = frame:GetPoint()
-        if point then Data.SaveRosterPosition(point, x, y) end
+        SaveWindowGeometry()
     end)
     frame.logo = title:CreateTexture(nil, "ARTWORK")
     frame.logo:SetPoint("TOPLEFT", 24, -12)
     frame.logo:SetSize(30, 30)
     UI.Label(title, "ASHOHOLIC", 62, 15, 230, 24, GOLD)
-    UI.Label(title, "A new chapter for your roster", 282, 24, 400, 12, MUTED)
-    UI.Button(frame, "Refresh", WIDTH - 303, 14, 85, 28, function()
-        UI.ReadModel(true)
-        UI.UpdateAlerts()
-        UI.Refresh()
-    end)
-    UI.Button(frame, "Settings", WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
+    local settingsButton = UI.Button(frame, "Settings", WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
+    settingsButton:ClearAllPoints()
+    settingsButton:SetPoint("TOPRIGHT", -95, -14)
     maximizeButton = UI.MaximizeButton(frame, WIDTH - 80, 14, 28,
         function() return UI.BaseScale() * state.scale end,
-        function() if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach(true) end end)
-    UI.Button(frame, "X", WIDTH - 44, 14, 28, 28, function() frame:Hide() end)
+        function()
+            StopSizing()
+            if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach(true) end
+            SaveWindowGeometry()
+        end, true, function()
+            return math.min((UIParent:GetWidth() - 32) / WIDTH,
+                (UIParent:GetHeight() - 32) / UI.WINDOW_HEIGHT)
+        end)
+    maximizeButton:ClearAllPoints()
+    maximizeButton:SetPoint("TOPRIGHT", -52, -14)
+    maximizeButton:HookScript("OnClick", function() FitWindow(); LayoutWindow() end)
+    frame.maximizeButton = maximizeButton
+    local close = UI.Button(frame, "X", WIDTH - 44, 14, 28, 28, function() frame:Hide() end)
+    close:ClearAllPoints()
+    close:SetPoint("TOPRIGHT", -16, -14)
     accountButton = UI.Button(frame, "", WIDTH - 256, UI.TAB_TOP, 232, 30, function()
         UI.SetVisible(accountMenu, not accountMenu:IsShown())
     end)
+    accountButton:ClearAllPoints()
+    accountButton:SetPoint("TOPRIGHT", -24, -UI.TAB_TOP)
     UI.Tip(accountButton, "Accounts to display", "Choose which accounts appear in the roster, tabs and tooltip breakdowns.")
     accountMenu = UI.Surface(frame, WIDTH - 320, UI.TAB_TOP + 34, 296, 98)
+    accountMenu:ClearAllPoints()
+    accountMenu:SetPoint("TOPRIGHT", -24, -(UI.TAB_TOP + 34))
     accountMenu:SetFrameStrata("FULLSCREEN_DIALOG")
     accountMenu:EnableMouse(true)
     UI.Label(accountMenu, "SHOW ACCOUNTS", 12, 12, 270, 11, GOLD)
@@ -359,11 +445,53 @@ local function BuildWindow()
         UI.TipProvider(card, CardTip)
         cards[index] = card
     end
-    UI.Label(frame, "Saved observations / hover values for their freshness. Unknown is not zero.",
+    local footer = UI.Label(frame, "Saved observations / Hover for freshness.",
         24, 690, 800, 11, MUTED)
-    UI.Label(frame, "EBONHOLD / LIVE ROSTER", WIDTH - 251, 690, 227, 10, GOLD)
+    footer:ClearAllPoints()
+    footer:SetPoint("BOTTOMLEFT", 24, 19)
+    frame.resizeHandles = {}
+    for _, corner in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+        local handle = CreateFrame("Button", nil, frame)
+        handle:SetSize(16, 16)
+        handle:SetPoint(corner, frame, corner)
+        handle:SetFrameLevel(frame:GetFrameLevel() + 5)
+        handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        handle:SetScript("OnMouseDown", function(_, button)
+            if maximizeButton.IsMaximized() then return end
+            if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach(true) end
+            if button == "RightButton" then
+                StopSizing()
+                frame:SetSize(WIDTH, UI.WINDOW_HEIGHT)
+                SaveWindowGeometry()
+            elseif button == "LeftButton" then
+                FitWindow()
+                frame.sizing = true
+                frame:StartSizing(corner)
+            end
+        end)
+        handle:SetScript("OnMouseUp", function(_, button)
+            if button == "LeftButton" then StopSizing() end
+        end)
+        UI.Tip(handle, "Resize dashboard", "Drag to resize. Right-click to reset size.")
+        UI.ResizeGrip(handle, corner)
+        frame.resizeHandles[#frame.resizeHandles + 1] = handle
+    end
+    windowBuilt = true
+    frame:SetScript("OnSizeChanged", LayoutWindow)
+    frame:RegisterEvent("UI_SCALE_CHANGED")
+    frame:SetScript("OnEvent", function()
+        if frame:IsShown() then FitWindow(); LayoutWindow() end
+    end)
+    UIParent:HookScript("OnSizeChanged", function()
+        if frame:IsShown() then FitWindow(); LayoutWindow() end
+    end)
     frame:SetScript("OnHide", function()
+        StopSizing()
         frame:StopMovingOrSizing()
+        if title.moving then
+            title.moving = false
+            SaveWindowGeometry()
+        end
         GameTooltip:Hide()
         accountMenu:Hide()
         UI.HideSettings()
@@ -378,8 +506,14 @@ function UI.ShowWindow()
     if not frame then BuildWindow() end
     if not frame:IsShown() then
         UI.ApplyScale()
-        local position = Data.GetRosterPosition()
-        if position and not maximizeButton.IsMaximized() then
+        local geometry = Data.GetRosterWindow()
+        local position = not geometry and Data.GetRosterPosition()
+        if geometry and not maximizeButton.IsMaximized() then
+            frame:SetSize(geometry.width, geometry.height)
+            FitWindow()
+            frame:ClearAllPoints()
+            frame:SetPoint(geometry.point, UIParent, geometry.relativePoint, geometry.x, geometry.y)
+        elseif position and not maximizeButton.IsMaximized() then
             frame:ClearAllPoints()
             frame:SetPoint(position.point, UIParent, position.point, position.x, position.y)
         end

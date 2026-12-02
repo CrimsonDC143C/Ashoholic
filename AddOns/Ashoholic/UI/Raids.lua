@@ -558,7 +558,7 @@ local function BuildRaids(parent)
     end
     local presetButton = UI.Button(page, "Choose preset", PICKER_X, 153, 222, 28, function()
         if not presetMenu then
-            presetMenu = UI.Surface(page, PICKER_X, 182, 222, 220)
+            presetMenu = UI.Surface(page, PICKER_X + page:GetWidth() - CONTENT_WIDTH, 182, 222, 220)
             presetMenu:SetFrameLevel(page:GetFrameLevel() + 15)
             presetMenu:EnableMouse(true)
             presetMenu.scroll, presetMenu.body = UI.Scroll(presetMenu, "AshoholicRaidPresetMenu", 4, 4, 214, 212)
@@ -828,7 +828,8 @@ local function BuildRaids(parent)
         local row = MatrixRow(matrixCount)
         local metadata = instance and not boss and RaidMetadata(instance)
         local height = metadata and 34 or 28
-        local indent = group and 14 or (instance and not boss and (view.groupByExpansion and 28 or 14) or 0)
+        local indent = group and 14 or (instance and ((view.groupByExpansion and 28 or 14)
+            + (boss and 14 or 0)) or 0)
         row.category, row.instance, row.boss, row.group, row.title = category, instance, boss, group, title
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -matrixY)
@@ -837,10 +838,12 @@ local function BuildRaids(parent)
         -- grouping is toggled or a different kind of row occupies the frame.
         row.name:ClearAllPoints()
         row.name:SetPoint("TOPLEFT", 7 + indent, -7)
-        row.name:SetWidth(198 - indent)
+        -- Keep the text inside the encounter column even at the deepest
+        -- indentation; the first character's status starts at MATRIX_FIRST.
+        row.name:SetWidth(MATRIX_FIRST - 12 - indent)
         row.metadata:ClearAllPoints()
         row.metadata:SetPoint("TOPLEFT", 7 + indent, -19)
-        row.metadata:SetWidth(198 - indent)
+        row.metadata:SetWidth(MATRIX_FIRST - 12 - indent)
         row.name:SetText(text)
         row.metadata:SetText(metadata or "")
         UI.SetVisible(row.metadata, metadata)
@@ -883,9 +886,30 @@ local function BuildRaids(parent)
     -- Refresh: redraw everything from UI.model and the watchlist.
     ---------------------------------------------------------------------------
 
+    local function LayoutPickerControls(pickerX)
+        local function Place(widget, x, y)
+            widget:ClearAllPoints()
+            widget:SetPoint("TOPLEFT", x, -y)
+        end
+        Place(focusButton, pickerX - 164, 0)
+        Place(pickerToggle, pickerX, 0)
+        Place(compactToggle, pickerX + 168, 0)
+        Place(pickerTitle, pickerX, 61)
+        Place(watchAll, pickerX, 84)
+        Place(clear, pickerX + 127, 84)
+        Place(pickerHint, pickerX + 247, 92)
+        Place(searchBg, pickerX, 120)
+        Place(presetButton, pickerX, 153)
+        Place(manageButton, pickerX + 230, 153)
+        Place(pickerScroll, pickerX, 190)
+        if presetMenu then Place(presetMenu, pickerX, 182) end
+    end
+
     page.Refresh = function()
         local watched = UI.Watchlist()
-        local gain = state.raidsFocus and UI.FOCUS_HEIGHT_GAIN or 0
+        local gain = page:GetHeight() - PAGE_HEIGHT
+        local extraWidth = page:GetWidth() - CONTENT_WIDTH
+        local pickerX = PICKER_X + extraWidth
         local iconExtra = state.classIcons and math.max(0, state.classIconSize - 14) or 0
         local matrixHeight, pickerHeight = MATRIX_HEIGHT + gain - iconExtra, PICKER_HEIGHT + gain
         local showPicker = view.showPicker and catalog ~= nil
@@ -900,6 +924,8 @@ local function BuildRaids(parent)
         watchAll.text:SetText(query == "" and "Watch all" or "Watch results")
         clear.text:SetText(query == "" and "Clear" or "Clear results")
         UI.SetVisible(searchHint, search:GetText() == "")
+        LayoutPickerControls(pickerX)
+        note:SetWidth(page:GetWidth())
         matrixScroll:SetHeight(matrixHeight)
         matrixScroll:ClearAllPoints()
         matrixScroll:SetPoint("TOPLEFT", 0, -(135 + iconExtra))
@@ -918,7 +944,7 @@ local function BuildRaids(parent)
 
         -- The matrix fills the space the selection tree leaves free. Columns
         -- keep a compact (80) or wide (110) minimum width.
-        matrixWidth = showPicker and MATRIX_WITH_PICKER or UI.SCROLL_WIDTH
+        matrixWidth = (showPicker and MATRIX_WITH_PICKER or UI.SCROLL_WIDTH) + extraWidth
         columnCount = math.max(1, math.floor((matrixWidth - MATRIX_FIRST) / (view.compact and 80 or 110)))
         columnWidth = (matrixWidth - MATRIX_FIRST) / columnCount
         matrixScroll:SetWidth(matrixWidth)

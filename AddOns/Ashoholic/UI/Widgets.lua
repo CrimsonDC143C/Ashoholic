@@ -42,8 +42,8 @@ addon.UI = UI
 
 UI.WHITE = "Interface\\Buttons\\WHITE8X8"
 UI.FONT = "Fonts\\FRIZQT__.TTF"
-UI.WINDOW_WIDTH = 1320
-UI.WINDOW_HEIGHT = 720
+UI.WINDOW_WIDTH = addon.Schema.ROSTER_WINDOW_WIDTH
+UI.WINDOW_HEIGHT = addon.Schema.ROSTER_WINDOW_HEIGHT
 UI.CONTENT_WIDTH = UI.WINDOW_WIDTH - 48
 UI.SCROLLBAR_WIDTH = 26
 UI.SCROLL_WIDTH = UI.CONTENT_WIDTH - UI.SCROLLBAR_WIDTH
@@ -234,6 +234,8 @@ end
 UI.labels = {}        -- [fontString] = { color = table, size = number, role = string }
 UI.surfaces = {}      -- [frame] = background color table
 UI.buttons = {}       -- [button] = true
+UI.resizeGrips = {}   -- [corner handle] = true
+UI.scrollBars = {}    -- [vertical slider] = true
 UI.progressFills = {} -- [texture] = true
 UI.popups = {}        -- [frame] = true (Settings, dialogs and prompts)
 
@@ -367,9 +369,45 @@ function UI.Button(parent, text, x, y, width, height, onClick)
     return button
 end
 
+-- WoW 3.3.5 does not need a rotated texture: small overlapping squares
+-- form two diagonal strokes, mirrored toward the appropriate corner.
+function UI.ResizeGrip(handle, corner)
+    local left = corner:find("LEFT", 1, true)
+    local top = corner:find("TOP", 1, true)
+    handle.resizeGripParts = {}
+    for _, distance in ipairs({ 6, 10 }) do
+        for x = 2, distance - 2 do
+            local pixel = handle:CreateTexture(nil, "ARTWORK")
+            pixel:SetTexture(WHITE)
+            pixel:SetSize(1.5, 1.5)
+            pixel:SetPoint(corner, handle, corner, left and x or -x,
+                top and -(distance - x) or (distance - x))
+            handle.resizeGripParts[#handle.resizeGripParts + 1] = pixel
+        end
+    end
+    handle.PaintResizeGrip = function()
+        local hover = handle.resizeGripHovered and 0.4 or 0
+        local red, green, blue = GOLD[1] * 0.6, GOLD[2] * 0.6, GOLD[3] * 0.6
+        for _, pixel in ipairs(handle.resizeGripParts) do
+            pixel:SetVertexColor(red + (1 - red) * hover, green + (1 - green) * hover,
+                blue + (1 - blue) * hover, 1)
+        end
+    end
+    handle:HookScript("OnEnter", function()
+        handle.resizeGripHovered = true
+        handle.PaintResizeGrip()
+    end)
+    handle:HookScript("OnLeave", function()
+        handle.resizeGripHovered = false
+        handle.PaintResizeGrip()
+    end)
+    UI.resizeGrips[handle] = true
+    handle.PaintResizeGrip()
+end
+
 -- Fixed-layout windows maximize by scaling. Settings opts into resizing
 -- instead, keeping text size unchanged and restoring its normal dimensions.
-function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize, resizeToFit)
+function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize, resizeToFit, maxScale)
     local button = UI.Button(window, "", x, y, 28, height)
     button.windowIconParts = {}
     local function IconLine(xOffset, yOffset, width, lineHeight)
@@ -396,6 +434,7 @@ function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize, re
         local scale = normalScale()
         if maximized then
             if resizeToFit then
+                if maxScale then scale = math.min(scale, maxScale()) end
                 window:SetSize((UIParent:GetWidth() - 32) / scale, (UIParent:GetHeight() - 32) / scale)
             else
                 scale = math.min((UIParent:GetWidth() - 32) / window:GetWidth(),
@@ -440,12 +479,64 @@ function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize, re
     return button
 end
 
--- A scroll frame with the standard WoW scroll bar. The name is required by
--- UIPanelScrollFrameTemplate, which names its bar "<name>ScrollBar".
+function UI.PaintScrollBar(bar)
+    bar:SetBackdropColor(unpack(UI.BUTTON_BG))
+    bar:SetBackdropBorderColor(unpack(UI.BORDER))
+    bar:GetThumbTexture():SetVertexColor(unpack(UI.GOLD))
+end
+
+function UI.UpdateScrollBarVisibility(scroll, range)
+    local bar = _G[scroll:GetName() .. "ScrollBar"]
+    local visible = range > 0
+    UI.SetVisible(bar, visible)
+    UI.SetVisible(bar:GetThumbTexture(), visible)
+end
+
+-- Keep the template's slider and range handlers, but replace its artwork.
+-- The template may show its arrow buttons again when the range changes;
+-- their OnShow hooks keep them hidden without interfering with its handlers.
+function UI.SkinScrollBar(scroll)
+    local name = scroll:GetName()
+    local bar = _G[name .. "ScrollBar"]
+    local up = _G[name .. "ScrollBarScrollUpButton"]
+    local down = _G[name .. "ScrollBarScrollDownButton"]
+    if not bar or not up or not down or not bar:GetThumbTexture() then
+        error("Ashoholic cannot find the scrollbar parts for " .. tostring(name) .. ".")
+    end
+    scroll.scrollBarHideable = true
+    for _, arrow in ipairs({ up, down }) do
+        arrow:HookScript("OnShow", function(self) self:Hide() end)
+        arrow:Hide()
+    end
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, 0)
+    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, 0)
+    bar:SetWidth(10)
+    bar:SetBackdrop(UI.Backdrop(1))
+    local thumb = bar:GetThumbTexture()
+    thumb:SetTexture(UI.WHITE)
+    thumb:SetTexCoord(0, 1, 0, 1)
+    local function SizeThumb()
+        thumb:SetSize(10, math.min(70, math.max(10, scroll:GetHeight() / 3)))
+    end
+    SizeThumb()
+    scroll:HookScript("OnSizeChanged", SizeThumb)
+    scroll:HookScript("OnScrollRangeChanged", function(self, _, range)
+        UI.UpdateScrollBarVisibility(self, range or self:GetVerticalScrollRange())
+    end)
+    bar:EnableMouseWheel(true)
+    bar:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
+    UI.scrollBars[bar] = true
+    UI.PaintScrollBar(bar)
+    UI.UpdateScrollBarVisibility(scroll, scroll:GetVerticalScrollRange())
+end
+
+-- The name is required by UIPanelScrollFrameTemplate, which names its slider.
 function UI.Scroll(parent, name, x, y, width, height)
     local scroll = CreateFrame("ScrollFrame", name, parent, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", x, -y)
     scroll:SetSize(width - UI.SCROLLBAR_WIDTH, height)
+    UI.SkinScrollBar(scroll)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(width - UI.SCROLLBAR_WIDTH, height)
     scroll:SetScrollChild(child)
@@ -464,6 +555,7 @@ end
 function UI.ClampScroll(scroll, contentHeight, viewportHeight)
     local maximum = math.max(0, contentHeight - viewportHeight)
     scroll:UpdateScrollChildRect()
+    UI.UpdateScrollBarVisibility(scroll, maximum)
     if scroll:GetVerticalScroll() > maximum then
         scroll:SetVerticalScroll(maximum)
     end
@@ -815,6 +907,7 @@ local function BuildDialog()
         "UIPanelScrollFrameTemplate")
     dialog.boxScroll:SetPoint("TOPLEFT", 8, -8)
     dialog.boxScroll:SetSize(390, 62)
+    UI.SkinScrollBar(dialog.boxScroll)
     dialog.boxScroll:EnableMouseWheel(true)
     dialog.boxScroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local bar = _G[dialog.boxScroll:GetName() .. "ScrollBar"]
@@ -868,7 +961,7 @@ end
     options (all optional):
       box       - starting text; shows the text box when not nil
       readOnly  - display the scrollable text box without editing or focusing
-      largeBox  - larger window and text area for long exported strings
+      largeBox  - larger window and text area for long theme strings
       primary   - main button text; also shows a Cancel button
       validate  - function(value) returning an error text, or nil when valid
       onAccept  - function(value) called after a valid accept

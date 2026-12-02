@@ -449,6 +449,37 @@ assert(oldProfile.options.iconStyle == "text" and oldProfile.options.classIcons 
 assert(oldProfile.options.classIconSize == 20 and oldProfile.options.statusStyle == "icons")
 assert(oldProfile.options.logo == "profile-logo" and oldProfile.appearance.options.logo == nil)
 
+if arg[1] == "--dashboard-window" then
+    assert(Data.GetRosterWindow() == nil)
+    Data.SaveRosterPosition("TOPLEFT", 22, -33)
+    local old = { schemaVersion = 16, accounts = {}, settings = { ui = {
+        roster = { position = { point = "TOPLEFT", x = 22, y = -33 } },
+    } } }
+    Schema.Migrate(old)
+    assert(old.schemaVersion == Schema.VERSION and old.settings.ui.roster.window == nil)
+    assert(old.settings.ui.roster.position.x == 22)
+    local geometry = { width = 1450, height = 800, point = "TOPLEFT", relativePoint = "BOTTOMLEFT", x = 20, y = 40 }
+    Data.SaveRosterWindow(geometry)
+    geometry.width = 1600
+    local saved = Data.GetRosterWindow()
+    assert(saved.width == 1450 and saved.relativePoint == "BOTTOMLEFT")
+    saved.width = 1700
+    assert(Data.GetRosterWindow().width == 1450)
+    for _, change in ipairs({
+        { "width", 1319 }, { "height", 719 }, { "width", math.huge },
+        { "x", 0 / 0 }, { "point", "invalid" }, { "relativePoint", "invalid" },
+    }) do
+        local invalid = Data.GetRosterWindow()
+        invalid[change[1]] = change[2]
+        ExpectError("invalid dashboard window geometry", function() Data.SaveRosterWindow(invalid) end)
+        assert(Data.GetRosterWindow().width == 1450)
+    end
+    assert(Data.GetRosterPosition().x == 22)
+    assert(Data.ExportCurrentAccount().settings == nil)
+    print("Dashboard geometry validation and migration checks passed.")
+    return
+end
+
 if arg[1] == "--settings-window" then
     assert(Data.GetSettingsWindow() == nil)
     local geometry = { width = 1120, height = 780, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 20, y = -40 }
@@ -1087,6 +1118,8 @@ ExpectError("invalid Warband bank gold", function()
     Data.ImportAccount(OtherPacket(8, { gold = -5, updatedAt = 1700 }))
 end)
 assert(Data.ImportAccount(OtherPacket(13)) == false)
+assert(Data.ImportAccount(OtherPacket(15)) == false)
+assert(Data.ImportAccount(OtherPacket(16)) == false)
 ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(Schema.VERSION + 1)) end)
 assert(OtherAccount().warband.gold == 888)
 
