@@ -37,8 +37,14 @@ function methods:SetMinResize(width, height) self.minWidth, self.minHeight = wid
 function methods:SetMaxResize(width, height) self.maxWidth, self.maxHeight = width, height end
 function methods:StartSizing(corner) self.sizingCorner = corner end
 function methods:StopMovingOrSizing() self.sizingCorner = nil end
-function methods:GetWidth() return self.width end
-function methods:GetHeight() return self.height end
+function methods:GetWidth()
+    if self.minimumSizeDrift and self.width == 900 then return 899.999986049 end
+    return self.width
+end
+function methods:GetHeight()
+    if self.minimumSizeDrift and self.height == 600 then return 599.99999069934 end
+    return self.height
+end
 function methods:GetLeft() return 0 end
 function methods:GetBottom() return 0 end
 function methods:SetScale(value) self.scale = value end
@@ -193,7 +199,10 @@ function Data.SaveUIProfiles(value) profiles = value end
 function Data.GetRosterPosition() return nil end
 function Data.SaveRosterPosition() end
 function Data.GetSettingsWindow() return settingsGeometry and env.Ashoholic.UI.Clone(settingsGeometry) end
-function Data.SaveSettingsWindow(value) settingsGeometry = env.Ashoholic.UI.Clone(value) end
+function Data.SaveSettingsWindow(value)
+    assert(value.width >= 900 and value.height >= 600, "Invalid Settings window geometry")
+    settingsGeometry = env.Ashoholic.UI.Clone(value)
+end
 local raidBoss = { key = "raid:123", id = 123, name = "Test raid boss" }
 local otherRaidBoss = { key = "raid:124", id = 124, name = "Unwatched raid boss" }
 local dungeonBoss = { key = "dungeon:test", name = "Test dungeon boss" }
@@ -376,6 +385,14 @@ if arg[1] == "--settings-resize" then
     point, _, relativePoint, x, y = frame:GetPoint()
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40,
         "Reset size must preserve normal placement")
+    frame.minimumSizeDrift = true
+    corner.scripts.OnMouseDown(corner, "RightButton")
+    assert(settingsGeometry.width == 900 and settingsGeometry.height == 600,
+        "Frame rounding at minimum size must save valid dimensions")
+    Click(maximize)
+    assert(maximize.IsMaximized(), "Frame rounding at minimum size must not block maximizing")
+    Click(maximize)
+    frame.minimumSizeDrift = false
     for _, handle in ipairs(frame.resizeHandles) do
         handle.scripts.OnMouseDown(handle, "LeftButton")
         assert(frame.sizingCorner == handle.points[1], "Each corner must resize from its own edge")

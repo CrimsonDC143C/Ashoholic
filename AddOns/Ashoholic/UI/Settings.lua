@@ -151,6 +151,13 @@ function Settings.Layout()
     end
 end
 
+-- Scaled WoW frames can report a tiny fraction below their minimum size.
+-- Normalize only that rounding error; Data still rejects invalid geometry.
+local function SavedDimension(value, minimum)
+    if value < minimum and value >= minimum - 0.001 then return minimum end
+    return value
+end
+
 local function SaveWindowGeometry()
     if maximizeButton.IsMaximized() then return end
     local point, relative, relativePoint, x, y = frame:GetPoint(1)
@@ -158,7 +165,8 @@ local function SaveWindowGeometry()
         error("Ashoholic Settings must be positioned relative to UIParent.")
     end
     Data.SaveSettingsWindow({
-        width = frame:GetWidth(), height = frame:GetHeight(),
+        width = SavedDimension(frame:GetWidth(), DEFAULT_WIDTH),
+        height = SavedDimension(frame:GetHeight(), DEFAULT_HEIGHT),
         point = point, relativePoint = relativePoint or point, x = x or 0, y = y or 0,
     })
 end
