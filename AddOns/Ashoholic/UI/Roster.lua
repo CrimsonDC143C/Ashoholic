@@ -313,6 +313,27 @@ local function BuildRoster(parent)
             UI.NoWrap(cell)
             row.cells[index] = cell
         end
+        row.noteHit = CreateFrame("Button", nil, row)
+        row.noteHit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.noteHit:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then
+                local character = row.character
+                if character and UI.EditCharacterNote then
+                    UI.EditCharacterNote(character.account, character)
+                end
+            else
+                RowClick(row)
+            end
+        end)
+        UI.TipProvider(row.noteHit, function()
+            local character = row.character
+            if not character then return end
+            UI.TipTitle("Character note")
+            UI.TipLine("Right-click to edit this note.", nil, MUTED)
+            if not character.account.isCurrent then
+                UI.TipLine("Notes from another account are read-only.", nil, MUTED)
+            end
+        end)
         row.hint = UI.Label(row, "", 12, 27, 680, 10, MUTED)
         row.swap = UI.Button(row, "Swap", 620, 5, 60, 24, RowSwap)
         UI.Tip(row.swap, "Swap character",
@@ -530,6 +551,7 @@ local function BuildRoster(parent)
                             selectedY = y
                             selectedAccountY = accountY
                         end
+                        row.noteHit:Hide()
                         for index, cellLabel in ipairs(row.cells) do
                             local cell = layout[index]
                             UI.SetVisible(cellLabel, cell.used)
@@ -537,6 +559,13 @@ local function BuildRoster(parent)
                                 PositionCell(cellLabel, cell, cellY)
                                 cellLabel:SetHeight(index == 1 and math.max(characterSize + 3, iconHeight) or characterSize + 3)
                                 cellLabel:SetText(index == 1 and UI.ClassName(character) or character.values[cell.key])
+                            end
+                            if cell.used and cell.key == "note" then
+                                row.noteHit:ClearAllPoints()
+                                row.noteHit:SetPoint("TOPLEFT", cell.x + 10, -cellY)
+                                row.noteHit:SetSize(cell.width - 16, cellLabel:GetHeight())
+                                row.noteHit:Show()
+                                UI.RefreshTip(row.noteHit)
                             end
                         end
                         row.hint:SetText(character.action)

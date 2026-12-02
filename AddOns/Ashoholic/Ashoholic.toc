@@ -13,6 +13,9 @@ Core\Bootstrap.lua
 Data\Schema.lua
 Data\Encounters.lua
 Data\Store.lua
+Data\StoreSync.lua
+Data\StoreSettings.lua
+Data\StoreRoster.lua
 Collectors\Character.lua
 Integrations\ProjectEbonhold.lua
 Integrations\FastSwap.lua

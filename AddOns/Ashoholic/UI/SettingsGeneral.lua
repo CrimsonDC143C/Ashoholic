@@ -5,6 +5,27 @@ local UI, Data, Sync = addon.UI, addon.Data, addon.Sync
 local Settings, state, Profiles = UI.Settings, UI.state, UI.Profiles
 local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
 
+function UI.EditCharacterNote(account, character, onSaved)
+    if not account or not character then return end
+    local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
+    local note = character.source.note or ""
+    if not account.isCurrent then
+        UI.Dialog("Character note", "Notes from another account are read-only.", {
+            box = note ~= "" and note:gsub("|", "||") or "No note saved.", readOnly = true,
+        })
+        return
+    end
+    UI.Dialog("Edit character note", "Up to 256 characters. Notes are shared with trusted sync partners. "
+        .. "Save an empty note to clear it.", {
+        box = note, primary = "Save", validate = Data.ValidateCharacterNote,
+        onAccept = function(text)
+            Data.SaveCharacterNote(id, realm, name, guid, text)
+            UI.Refresh()
+            if onSaved then onSaved(text) end
+        end,
+    })
+end
+
 local function BuildNumbers(body)
     UI.Label(body, "NUMBER FORMAT", 0, 0, 650, 11, GOLD)
     UI.Label(body, "Choose how each currency is displayed throughout Ashoholic.", 0, 24, 650, 10, MUTED)
@@ -278,26 +299,10 @@ local function BuildAccounts(body)
         row.name:SetHeight(16)
         UI.NoWrap(row.name)
         row.note = UI.Button(row, "Note", 422, 6, 94, 28, function()
-            local character, account = row.character, row.account
-            if not character or not account then return end
-            local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
-            local note = character.source.note or ""
-            if not account.isCurrent then
-                UI.Dialog("Character note", "Notes from another account are read-only.", {
-                    box = note ~= "" and note:gsub("|", "||") or "No note saved.", readOnly = true,
-                })
-                return
-            end
-            UI.Dialog("Edit character note", "Up to 256 characters. Notes are shared with trusted sync partners. "
-                .. "Save an empty note to clear it.", {
-                box = note, primary = "Save", validate = Data.ValidateCharacterNote,
-                onAccept = function(text)
-                    Data.SaveCharacterNote(id, realm, name, guid, text)
-                    UI.Refresh()
-                    Settings.ShowSection("Accounts")
-                    Settings.Say(text == "" and "Character note cleared." or "Character note saved.")
-                end,
-            })
+            UI.EditCharacterNote(row.account, row.character, function(text)
+                Settings.ShowSection("Accounts")
+                Settings.Say(text == "" and "Character note cleared." or "Character note saved.")
+            end)
         end)
         row.remove = UI.Button(row, "Remove", 524, 6, 96, 28, function()
             local character, account = row.character, row.account
@@ -730,7 +735,8 @@ local function BuildSync(body)
         .. "The peer may send additional chosen aliases.", 14, 0, 610, 10, MUTED)
     local preservation = UI.Label(summary, "", 14, 0, 610, 10, MUTED)
     local actionHint = UI.Label(body, "", 0, 0, 640, 10, MUTED)
-    local startButton, allButton, progressHeading
+    local startButton, allButton, progressHeading, openMonitorButton
+    local OpenTransferMonitor
     local function StartSelected(name)
         summaryAll = false
         input:SetText(name)
@@ -752,6 +758,36 @@ local function BuildSync(body)
     progress:SetHeight(38)
     local transferRows = {}
     local transferTop = 220
+    local monitor, monitorStatus, monitorScroll, monitorBody, noMonitorTransfers
+    local monitorRows = {}
+    local RefreshStatus, DirectionText
+
+    local function ClockText(seconds)
+        seconds = math.max(0, math.ceil(seconds))
+        return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+    end
+
+    local function TransferDetail(transfer)
+        local detail = transfer.error and ("Error: " .. Settings.CleanError(transfer.error))
+            or transfer.cancel or transfer.diagnostic or "Waiting for exchange activity."
+        if transfer.receiveStalledSeconds and not transfer.error and not transfer.cancel then
+            detail = "No new chunks for " .. ClockText(math.floor(transfer.receiveStalledSeconds)) .. "."
+        end
+        if transfer.probeQueuePosition then
+            detail = "Version check queued (#" .. transfer.probeQueuePosition
+                .. "); reply countdown starts after sending."
+        end
+        if transfer.cancelSeconds then
+            detail = detail .. " Confirmation timeout in " .. ClockText(transfer.cancelSeconds) .. "."
+        end
+        if transfer.receiveWaitKind == "idle timeout" then
+            detail = "Receive idle timeout in " .. ClockText(transfer.receiveWaitSeconds) .. ". " .. detail
+        end
+        if transfer.elapsedSeconds then
+            detail = "Elapsed " .. ClockText(math.floor(transfer.elapsedSeconds)) .. "  /  " .. detail
+        end
+        return detail
+    end
 
     -- ScrollFrame clips the drawing, but in 3.3.5 its child frames can still
     -- receive mouse input outside that clipped area. Restrict each hit rect
@@ -790,15 +826,20 @@ local function BuildSync(body)
     pageScroll:HookScript("OnVerticalScroll", OnScrollChanged)
     transferScroll:HookScript("OnVerticalScroll", OnScrollChanged)
 
-    local function NewTransferRow()
-        local row = UI.Surface(transferBody, 0, 0, 596, 112)
-        row.name = UI.Label(row, "", 8, 6, 380, 11, GOLD)
-        row.send = UI.Label(row, "", 8, 26, 480, 10)
-        row.sendBar = UI.Progress(row, 8, 42, 480)
-        row.receive = UI.Label(row, "", 8, 53, 480, 10)
-        row.receiveBar = UI.Progress(row, 8, 69, 480)
-        row.detail = UI.Label(row, "", 8, 81, 578, 10, MUTED)
-        row.detail:SetHeight(24)
+    local function NewTransferRow(parent, monitorMode, rowScroll)
+        local rowWidth = monitorMode and 840 or 596
+        local rowHeight = monitorMode and 132 or 112
+        local row = UI.Surface(parent, 0, 0, rowWidth, rowHeight)
+        local dataWidth = monitorMode and rowWidth - 200 or 480
+        row.name = UI.Label(row, "", 8, 6, monitorMode and rowWidth - 220 or 380,
+            monitorMode and 12 or 11, GOLD)
+        row.send = UI.Label(row, "", 8, monitorMode and 28 or 26, dataWidth, monitorMode and 11 or 10)
+        row.sendBar = UI.Progress(row, 8, monitorMode and 45 or 42, dataWidth)
+        row.receive = UI.Label(row, "", 8, monitorMode and 62 or 53, dataWidth, monitorMode and 11 or 10)
+        row.receiveBar = UI.Progress(row, 8, monitorMode and 79 or 69, dataWidth)
+        row.detail = UI.Label(row, "", 8, monitorMode and 96 or 81,
+            monitorMode and rowWidth - 16 or 578, 10, MUTED)
+        row.detail:SetHeight(monitorMode and 28 or 24)
         row.cancel = UI.Button(row, "Cancel", 488, 5, 96, 28, function()
             if row.target then Run(Sync.Cancel, row.target) end
         end)
@@ -817,11 +858,19 @@ local function BuildSync(body)
                 onAccept = function() Run(Sync.StartWithoutReply, target) end,
             })
         end)
+        if monitorMode then
+            row.cancel:ClearAllPoints()
+            row.cancel:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -5)
+            row.retry:ClearAllPoints()
+            row.retry:SetPoint("RIGHT", row.cancel, "LEFT", -8, 0)
+            row.fallback:ClearAllPoints()
+            row.fallback:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -5)
+        end
         row:EnableMouseWheel(true)
-        row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(transferScroll, delta) end)
+        row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(rowScroll, delta) end)
         for _, button in ipairs({ row.cancel, row.retry, row.fallback }) do
             button:EnableMouseWheel(true)
-            button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(transferScroll, delta) end)
+            button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(rowScroll, delta) end)
         end
         UI.TipProvider(row, function()
             UI.TipTitle(row.target and Sync.DisplayPeer(row.target) or "Sync exchange")
@@ -832,10 +881,180 @@ local function BuildSync(body)
         return row
     end
 
-    local function DirectionText(label, status, count, total, seconds)
+    local function LayoutMonitorRow(row, width)
+        row:SetWidth(width)
+        row.name:SetWidth(width - 220)
+        local dataWidth = width - 32
+        row.send:SetWidth(dataWidth)
+        row.sendBar:SetWidth(dataWidth)
+        row.sendBar.fullWidth = dataWidth
+        row.receive:SetWidth(dataWidth)
+        row.receiveBar:SetWidth(dataWidth)
+        row.receiveBar.fullWidth = dataWidth
+        row.detail:SetWidth(width - 16)
+    end
+
+    local function RefreshMonitorHitRects()
+        if not monitorScroll then return end
+        local visibleTop = monitorScroll:GetVerticalScroll()
+        local visibleBottom = visibleTop + monitorScroll:GetHeight()
+        for index, row in ipairs(monitorRows) do
+            if row:IsShown() then
+                local top = (index - 1) * 142
+                ClipTransferMouse(row, top, 132, visibleTop, visibleBottom)
+                for _, button in ipairs({ row.cancel, row.retry, row.fallback }) do
+                    ClipTransferMouse(button, top + 5, 28, visibleTop, visibleBottom)
+                end
+            end
+        end
+    end
+
+    local function RefreshMonitor(transfers, status)
+        if not monitor then return end
+        monitorStatus:SetText(status)
+        for index, transfer in ipairs(transfers) do
+            local row = monitorRows[index] or NewTransferRow(monitorBody, true, monitorScroll)
+            monitorRows[index] = row
+            row.target, row.diagnostic, row.error, row.cancellation =
+                transfer.target, transfer.diagnostic, transfer.error, transfer.cancel
+            row.selection = transfer.selection
+            row.sent, row.sendTotal = transfer.sent, transfer.sendTotal
+            row.received, row.receiveTotal = transfer.received, transfer.receiveTotal
+            row.name:SetText(Sync.DisplayPeer(transfer.target):gsub("|", "||")
+                .. (transfer.selection and "  /  Custom sync" or "  /  Full sync"))
+            row.send:SetText(DirectionText("Sending", transfer.send, transfer.sent,
+                transfer.sendTotal, transfer.sendSeconds, transfer.sendWaitSeconds, transfer.sendWaitKind))
+            row.receive:SetText(DirectionText("Receiving", transfer.receive, transfer.received,
+                transfer.receiveTotal, transfer.receiveSeconds, transfer.receiveWaitSeconds, transfer.receiveWaitKind))
+            row.detail:SetText(TransferDetail(transfer))
+            UI.SetVisible(row.cancel, transfer.active and not transfer.cancel)
+            UI.SetVisible(row.retry, transfer.canRetry and not transfer.active)
+            UI.SetVisible(row.fallback, transfer.canFallback and not transfer.active)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 8, -((index - 1) * 142))
+            row:Show()
+            LayoutMonitorRow(row, monitorBody:GetWidth() - 16)
+            UI.SetProgress(row.sendBar, row.sent, row.sendTotal)
+            UI.SetProgress(row.receiveBar, row.received, row.receiveTotal)
+            UI.RefreshTip(row)
+        end
+        for index = #transfers + 1, #monitorRows do monitorRows[index]:Hide() end
+        UI.SetVisible(noMonitorTransfers, #transfers == 0)
+        local height = #transfers * 142
+        monitorBody:SetHeight(math.max(monitorScroll:GetHeight(), height))
+        UI.ClampScroll(monitorScroll, height, monitorScroll:GetHeight())
+        RefreshMonitorHitRects()
+    end
+
+    local function BuildTransferMonitor()
+        local defaultWidth, defaultHeight = 900, 580
+        local maxWidth = math.max(620, UIParent:GetWidth() - 32)
+        local maxHeight = math.max(400, UIParent:GetHeight() - 32)
+        defaultWidth, defaultHeight = math.min(defaultWidth, maxWidth), math.min(defaultHeight, maxHeight)
+        monitor = UI.Popup("AshoholicSyncMonitor", defaultWidth, defaultHeight)
+        monitor:SetResizable(true)
+        monitor:SetMinResize(620, 400)
+        monitor:SetMaxResize(maxWidth, maxHeight)
+        monitor.resizeHandles = {}
+        monitor:RegisterForDrag()
+        monitor:SetScript("OnDragStart", nil)
+        monitor:SetScript("OnDragStop", nil)
+
+        monitor.dragHandle = CreateFrame("Frame", nil, monitor)
+        monitor.dragHandle:SetPoint("TOPLEFT")
+        monitor.dragHandle:SetPoint("TOPRIGHT", -50, 0)
+        monitor.dragHandle:SetHeight(44)
+        monitor.dragHandle:EnableMouse(true)
+        monitor.dragHandle:RegisterForDrag("LeftButton")
+        monitor.dragHandle:SetScript("OnDragStart", function() monitor:StartMoving() end)
+        monitor.dragHandle:SetScript("OnDragStop", function() monitor:StopMovingOrSizing() end)
+
+        UI.Label(monitor, "SYNC TRANSFER MONITOR", 18, 14, 680, 16, GOLD)
+        UI.Label(monitor, "Expanded progress, chunk counts, estimates, and per-character actions.",
+            18, 40, 760, 10, MUTED)
+        local close = UI.Button(monitor, "X", 0, 0, 28, 26, function() monitor:Hide() end)
+        close:ClearAllPoints()
+        close:SetPoint("TOPRIGHT", -16, -12)
+        UI.Tip(close, "Close window")
+
+        monitorStatus = UI.Label(monitor, "", 18, 67, defaultWidth - 54, 10, TEAL)
+        monitorStatus:SetHeight(28)
+        monitorScroll, monitorBody = UI.Scroll(monitor, "AshoholicSyncMonitorScroll",
+            18, 102, defaultWidth - 36, defaultHeight - 120)
+        monitorScroll:EnableMouseWheel(true)
+        monitorScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+        monitorScroll:HookScript("OnVerticalScroll", function()
+            for _, row in ipairs(monitorRows) do
+                if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+            end
+            RefreshMonitorHitRects()
+        end)
+        noMonitorTransfers = UI.Label(monitorBody, "No exchanges this session.", 12, 12,
+            monitorBody:GetWidth() - 24, 12, MUTED)
+
+        local function LayoutMonitor()
+            if not monitorScroll then return end
+            monitorStatus:SetWidth(monitor:GetWidth() - 54)
+            monitorScroll:ClearAllPoints()
+            monitorScroll:SetPoint("TOPLEFT", 18, -102)
+            monitorScroll:SetSize(monitor:GetWidth() - 36 - UI.SCROLLBAR_WIDTH,
+                monitor:GetHeight() - 120)
+            monitorBody:SetWidth(monitorScroll:GetWidth())
+            noMonitorTransfers:SetWidth(monitorBody:GetWidth() - 24)
+            for _, row in ipairs(monitorRows) do
+                LayoutMonitorRow(row, monitorBody:GetWidth() - 16)
+                UI.SetProgress(row.sendBar, row.sent, row.sendTotal)
+                UI.SetProgress(row.receiveBar, row.received, row.receiveTotal)
+            end
+            RefreshMonitorHitRects()
+        end
+        monitor:SetScript("OnSizeChanged", LayoutMonitor)
+        monitor:SetScript("OnHide", function() monitor:StopMovingOrSizing() end)
+        local elapsed = 0
+        monitor:SetScript("OnUpdate", function(_, delta)
+            elapsed = elapsed + delta
+            if elapsed >= 0.5 then elapsed = 0; RefreshStatus() end
+        end)
+        for _, corner in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+            local resizeCorner = corner
+            local handle = CreateFrame("Button", nil, monitor)
+            handle:SetSize(16, 16)
+            handle:SetPoint(resizeCorner, monitor, resizeCorner)
+            handle:SetFrameLevel(monitor:GetFrameLevel() + 5)
+            handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            handle:SetScript("OnMouseDown", function(_, button)
+                if button == "RightButton" then
+                    monitor:StopMovingOrSizing()
+                    monitor:SetSize(defaultWidth, defaultHeight)
+                elseif button == "LeftButton" then
+                    monitor:StartSizing(resizeCorner)
+                end
+            end)
+            handle:SetScript("OnMouseUp", function(_, button)
+                if button == "LeftButton" then monitor:StopMovingOrSizing() end
+            end)
+            UI.Tip(handle, "Resize monitor", "Drag to resize. Right-click to reset size.")
+            UI.ResizeGrip(handle, resizeCorner)
+            monitor.resizeHandles[#monitor.resizeHandles + 1] = handle
+        end
+        LayoutMonitor()
+    end
+
+    OpenTransferMonitor = function()
+        if not monitor then BuildTransferMonitor() end
+        monitor:Show()
+        monitor:Raise()
+        RefreshStatus()
+    end
+
+    DirectionText = function(label, status, count, total, seconds, waitSeconds, waitKind)
         local text = label .. ": " .. (status or "Not observed")
         if count and total then text = text .. "  /  " .. count .. "/" .. total .. " chunks" end
-        if seconds then text = text .. "  /  ~" .. UI.RemainingTime(seconds) end
+        if waitSeconds and waitKind ~= "idle timeout" then
+            text = text .. "  /  " .. waitKind .. " in " .. ClockText(waitSeconds)
+        elseif seconds then
+            text = text .. "  /  ~" .. UI.RemainingTime(seconds)
+        end
         return text
     end
 
@@ -857,23 +1076,23 @@ local function BuildSync(body)
         if RefreshSummary then RefreshSummary() end
     end
     input:SetScript("OnTextChanged", RefreshPeers)
-    local function RefreshStatus()
+    RefreshStatus = function()
         local transfers = Sync.GetTransfers()
         for index, transfer in ipairs(transfers) do
-            local row = transferRows[index] or NewTransferRow()
+            local row = transferRows[index] or NewTransferRow(transferBody, false, transferScroll)
             transferRows[index] = row
             row.target, row.diagnostic, row.error, row.cancellation =
                 transfer.target, transfer.diagnostic, transfer.error, transfer.cancel
             row.selection = transfer.selection
             row.name:SetText(Sync.DisplayPeer(transfer.target):gsub("|", "||")
                 .. (transfer.selection and "  /  Custom" or "  /  Full sync"))
-            row.send:SetText(DirectionText("Send", transfer.send, transfer.sent, transfer.sendTotal, transfer.sendSeconds))
+            row.send:SetText(DirectionText("Send", transfer.send, transfer.sent, transfer.sendTotal,
+                transfer.sendSeconds, transfer.sendWaitSeconds, transfer.sendWaitKind))
             row.receive:SetText(DirectionText("Receive", transfer.receive, transfer.received,
-                transfer.receiveTotal, transfer.receiveSeconds))
+                transfer.receiveTotal, transfer.receiveSeconds, transfer.receiveWaitSeconds, transfer.receiveWaitKind))
             UI.SetProgress(row.sendBar, transfer.sent, transfer.sendTotal)
             UI.SetProgress(row.receiveBar, transfer.received, transfer.receiveTotal)
-            row.detail:SetText(transfer.error and ("Error: " .. Settings.CleanError(transfer.error))
-                or transfer.cancel or transfer.diagnostic or "Waiting for exchange activity.")
+            row.detail:SetText(TransferDetail(transfer))
             UI.SetVisible(row.cancel, transfer.active and not transfer.cancel)
             UI.SetVisible(row.retry, transfer.canRetry and not transfer.active)
             UI.SetVisible(row.fallback, transfer.canFallback and not transfer.active)
@@ -891,6 +1110,7 @@ local function BuildSync(body)
         local text = Sync.GetStatus()
         if actionError then text = text .. "\nError: " .. actionError end
         progress:SetText(text)
+        RefreshMonitor(transfers, text)
     end
     Run = function(action, argument)
         actionError = nil
@@ -1072,7 +1292,12 @@ local function BuildSync(body)
         review:Raise()
     end)
     allButton = UI.Button(body, "Sync all trusted", 176, 0, 190, 32, function() Run(StartAllSelected) end)
-    progressHeading = UI.Label(body, "EXCHANGE PROGRESS  /  estimates are approximate", 0, 0, 650, 11, GOLD)
+    progressHeading = UI.Label(body, "EXCHANGE PROGRESS", 0, 0, 450, 11, GOLD)
+    openMonitorButton = UI.Button(body, "Open monitor", 0, 0, 140, 28, function()
+        OpenTransferMonitor()
+    end)
+    UI.Tip(openMonitorButton, "Open transfer monitor",
+        "View wider progress cards and actions in a separate, resizable window.")
     RefreshSummary = function()
         UI.SetVisible(custom, not full)
         fullButton.text:SetText((full and "(o) " or "( ) ") .. "Full sync")
@@ -1166,10 +1391,11 @@ local function BuildSync(body)
         Position(allButton, 176, y)
         y = y + 54
         Position(progressHeading, 0, y)
-        transferTop = y + 24
+        Position(openMonitorButton, 492, y - 8)
+        transferTop = y + 30
         Position(transferScroll, 0, transferTop)
-        Position(progress, 0, y + 186)
-        local height = y + 232
+        Position(progress, 0, y + 192)
+        local height = y + 238
         body:SetHeight(height)
         UI.ClampScroll(pageScroll, height, pageScroll:GetHeight())
         RefreshTransferHitRects()
@@ -1177,7 +1403,10 @@ local function BuildSync(body)
     local elapsed = 0
     body:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
-        if elapsed >= 0.5 then elapsed = 0; RefreshStatus() end
+        if elapsed >= 0.5 then
+            elapsed = 0
+            if not monitor or not monitor:IsShown() then RefreshStatus() end
+        end
     end)
     page.Refresh = function()
         RefreshPeers()

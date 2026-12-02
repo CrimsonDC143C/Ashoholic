@@ -9,8 +9,8 @@ Ashoholic is a World of Warcraft addon for Project Ebonhold on WotLK 3.3.5. Its 
 - `AddOns/` contains the active addon sources. `AddOns/Ashoholic/` is the main Ashoholic addon; implement new functionality there.
 - `AddOns/Ashoholic/Ashoholic.toc` is the active load manifest and shows the main Lua load order.
 - `UI/Widgets.lua`, `UI/Theme.lua`, `UI/Model.lua` and `UI/Window.lua` provide the live dashboard's shared widgets, appearance, data adapter and window. Each tab and Settings section has its own file. `UI/Dashboard.lua` coordinates lifecycle and updates.
-- `AddOns/Ashoholic/Data/Schema.lua` defines the approved saved-data contract; `Data/Store.lua` initializes, reads, writes, validates, and merges the database. `Data/Encounters.lua` provides dungeon names and expansion mappings. Collectors save basics, run and account currencies, Ebonhold progression and contracts, complete raid loot, Call Board observations, and Trials. All companion access stays in `Integrations/ProjectEbonhold.lua`.
-- `AddOns/Ashoholic/Sync/` holds the bounded data-only codec and trusted in-game sharing; imports always go through `Data/Store.lua`.
+- `AddOns/Ashoholic/Data/Schema.lua` defines the approved saved-data contract; the `Data/Store*.lua` family initializes, reads, writes, validates, and merges the database. `Data/Encounters.lua` provides dungeon names and expansion mappings. Collectors save basics, run and account currencies, Ebonhold progression and contracts, complete raid loot, Call Board observations, and Trials. All companion access stays in `Integrations/ProjectEbonhold.lua`.
+- `AddOns/Ashoholic/Sync/` holds the bounded data-only codec and trusted in-game sharing; imports always go through the public `Data` API implemented by `Data/Store*.lua`.
 - `Archive/` contains the old Ashoholic implementation, offline merge, and design preview. They are references, not part of the active addon.
 - `AddOns/FastSwap/` is a separate addon and character-selection hook. Keep its installation helper separate from character-data syncing.
 - `AddOns/SharedMedia/` supplies the bundled media addon.
@@ -27,7 +27,7 @@ Use these internal layers as files are added or moved:
 - `Sync/`: in-game sharing; writes only through `Data/`.
 - `UI/`: main window, shared widgets, and one file per tab.
 
-Data flows Game -> Collectors -> Data -> UI. UI code must not read game data or `AshoholicDB` directly. Collectors and Sync must not write `AshoholicDB` except through `Data/`.
+Data flows Game -> Collectors -> Data -> UI. UI code must not read game data or `AshoholicDB` directly. Only `AddOns/Ashoholic/Data/Store*.lua` modules may create or change `AshoholicDB` records; they share private runtime state, while all callers use the public `Data.*` API. Collectors and Sync must not write `AshoholicDB` except through `Data/`.
 
 Store character records as Account -> Realm -> Character -> information plus last-updated time, regardless of whether data came from logging in or in-game sharing.
 

@@ -100,6 +100,9 @@ end
 
 Load("AddOns\\Ashoholic\\Data\\Schema.lua")
 Load("AddOns\\Ashoholic\\Data\\Store.lua")
+Load("AddOns\\Ashoholic\\Data\\StoreSync.lua")
+Load("AddOns\\Ashoholic\\Data\\StoreSettings.lua")
+Load("AddOns\\Ashoholic\\Data\\StoreRoster.lua")
 Load("AddOns\\Ashoholic\\Integrations\\ProjectEbonhold.lua")
 Load("AddOns\\Ashoholic\\Collectors\\Currencies.lua")
 Load("AddOns\\Ashoholic\\Sync\\Codec.lua")
@@ -890,6 +893,198 @@ if arg[1] == "--selective-sync" then
     return
 end
 
+if arg[1] == "--sync-timers" then
+    Data.SetTrustedPeer("timer-realm", "Timer")
+    Data.SetTrustedPeer("ahead-realm", "Ahead")
+    local function Transfer(name)
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == name then return entry end
+        end
+        error("Transfer not found: " .. name)
+    end
+    local function Near(actual, expected)
+        assert(math.abs(actual - expected) < 0.001, tostring(actual) .. " ~= " .. expected)
+    end
+    Sync.Start("Timer")
+    Sync.Start("Ahead")
+    assert(Transfer("Timer").probeQueuePosition == 2 and not Transfer("Timer").sendWaitSeconds)
+    Tick(0.3)
+    Near(Transfer("Ahead").sendWaitSeconds, 10)
+    Tick(2)
+    Near(Transfer("Timer").elapsedSeconds, 2.3)
+    Near(Transfer("Timer").sendWaitSeconds, 10)
+    Near(Transfer("Ahead").sendWaitSeconds, 8)
+    Tick(8.1)
+    assert(Transfer("Ahead").send == "No reply" and not Transfer("Ahead").sendWaitSeconds)
+    local stopped = Transfer("Ahead").elapsedSeconds
+    Tick(2)
+    Near(Transfer("Ahead").elapsedSeconds, stopped)
+
+    Sync.Start("Timer")
+    Near(Transfer("Timer").elapsedSeconds, 0)
+    Tick(0.3)
+    local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", "Timer")
+    Tick(0.3)
+    Near(Transfer("Timer").receiveWaitSeconds, 900)
+    Tick(5)
+    Near(Transfer("Timer").receiveWaitSeconds, 895)
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:abc:1:3:x", "WHISPER", "Timer")
+    assert(Transfer("Timer").receiveWaitKind == "idle timeout")
+    Near(Transfer("Timer").receiveWaitSeconds, 120)
+    Tick(5)
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:abc:1:3:x", "WHISPER", "Timer")
+    Near(Transfer("Timer").receiveWaitSeconds, 115)
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:abc:2:3:y", "WHISPER", "Timer")
+    Near(Transfer("Timer").receiveWaitSeconds, 120)
+    for _ = 1, 200 do
+        if Transfer("Timer").send == "Waiting for import confirmation" then break end
+        Tick(0.3)
+    end
+    assert(Transfer("Timer").send == "Waiting for import confirmation")
+    Near(Transfer("Timer").sendWaitSeconds, 900)
+    Tick(2)
+    Near(Transfer("Timer").sendWaitSeconds, 898)
+    Sync.Cancel("Timer")
+    Near(Transfer("Timer").cancelSeconds, 8)
+    Tick(8.1)
+    assert(not Transfer("Timer").cancelSeconds)
+    stopped = Transfer("Timer").elapsedSeconds
+    Tick(2)
+    Near(Transfer("Timer").elapsedSeconds, stopped)
+    Sync.Start("Timer")
+    Near(Transfer("Timer").elapsedSeconds, 0)
+    Data.SetTrustedPeer("receiver-realm", "Receiver")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:def:1:2:x", "WHISPER", "Receiver")
+    Near(Transfer("Receiver").receiveWaitSeconds, 120)
+    local importCount, import = 0, Data.ImportAccount
+    Data.ImportAccount = function(...)
+        importCount = importCount + 1
+        return import(...)
+    end
+    Tick(901)
+    assert(Transfer("Receiver").receive == "Transfer timed out")
+    assert(not Transfer("Receiver").receiveWaitSeconds and not Transfer("Receiver").active)
+    assert(importCount == 0, "Incomplete chunks must never reach saved-data import")
+    stopped = Transfer("Receiver").elapsedSeconds
+    Tick(2)
+    Near(Transfer("Receiver").elapsedSeconds, stopped)
+    Data.ImportAccount = import
+    print("Sync elapsed, queued probe, reply, inactivity and confirmation timer checks passed.")
+    return
+end
+
+if arg[1] == "--sync-stalls" then
+    Data.SetTrustedPeer("slow-realm", "Slow")
+    Data.SetTrustedPeer("stopped-realm", "Stopped")
+    local function Transfer(name)
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == name then return entry end
+        end
+        error("Transfer not found: " .. name)
+    end
+    local function Chunk(sender, id, index)
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:" .. id .. ":" .. index .. ":10:x", "WHISPER", sender)
+    end
+    local importCount, import = 0, Data.ImportAccount
+    Data.ImportAccount = function(...)
+        importCount = importCount + 1
+        return import(...)
+    end
+    local sentBefore = #sentMessages
+    Chunk("Slow", "abc", 1)
+    Chunk("Stopped", "def", 1)
+    Tick(29)
+    assert(Transfer("Slow").receive == "Receiving")
+    Tick(1)
+    assert(Transfer("Slow").receive == "Stalled - no progress")
+    assert(Transfer("Slow").receiveStalledSeconds == 30 and Transfer("Slow").receiveWaitSeconds == 90)
+    assert(not Transfer("Slow").receiveSeconds and Transfer("Slow").active)
+    Chunk("Slow", "abc", 1)
+    assert(Transfer("Slow").receiveStalledSeconds == 30, "Duplicate chunks must not clear a stall")
+    Chunk("Slow", "abc", 2)
+    assert(Transfer("Slow").receive == "Receiving" and not Transfer("Slow").receiveStalledSeconds)
+    assert(Transfer("Slow").receiveWaitSeconds == 120)
+    Tick(60)
+    Chunk("Slow", "abc", 3)
+    Tick(30)
+    assert(Transfer("Stopped").receive == "Transfer timed out", "Receive must expire at 120 seconds")
+    assert(not Transfer("Stopped").active and Transfer("Stopped").canRetry)
+    assert(Transfer("Slow").active and Transfer("Slow").receive == "Stalled - no progress")
+    local stoppedElapsed = Transfer("Stopped").elapsedSeconds
+    Chunk("Stopped", "def", 2)
+    assert(Transfer("Stopped").receive == "Transfer timed out" and not Transfer("Stopped").active,
+        "Late chunks must not resurrect an expired receive")
+    Tick(30)
+    Chunk("Slow", "abc", 4)
+    assert(Transfer("Slow").receive == "Receiving" and Transfer("Slow").elapsedSeconds == 150,
+        "Progressing transfers must be allowed to last longer than 2 minutes")
+    Tick(119)
+    assert(Transfer("Slow").active and Transfer("Slow").receiveWaitSeconds == 1)
+    Tick(1)
+    assert(Transfer("Slow").receive == "Transfer timed out" and not Transfer("Slow").active)
+    assert(Transfer("Slow").canRetry and Transfer("Slow").received == 4)
+    assert(Transfer("Stopped").elapsedSeconds == stoppedElapsed)
+    assert(importCount == 0 and #sentMessages == sentBefore, "Timeout must neither import nor retry automatically")
+    Sync.Start("Slow")
+    assert(Transfer("Slow").send == "Checking peer" and Transfer("Slow").elapsedSeconds == 0)
+    Chunk("Slow", "abc", 5)
+    assert(not Transfer("Slow").received, "Old chunks must stay discarded even during a new attempt")
+    Data.ImportAccount = import
+    print("Sync stall thresholds, recovery, timeout isolation and manual retry checks passed.")
+    return
+end
+
+if arg[1] == "--sync-restart" then
+    Data.SetTrustedPeer("friend-realm", "Friend")
+    local function Control(message)
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", message, "WHISPER", "Friend")
+    end
+    local function Transfer()
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == "Friend" then return entry end
+        end
+        error("Transfer not found")
+    end
+    Control("H:aaaa:2:" .. Schema.VERSION)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "V:aaaa:2:" .. Schema.VERSION)
+    Control("C:aaaa")
+    assert(Transfer().receive == "Cancelled by peer")
+    -- This fresh check arrives before the cancellation acknowledgement is sent.
+    Control("H:aaaa:2:" .. Schema.VERSION)
+    assert(Transfer().receive == "Cancelled by peer", "An old check must not restart cancelled work")
+    Control("H:bbbb:2:" .. Schema.VERSION)
+    assert(Transfer().receive == "Waiting for account" and not Transfer().cancel)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "V:bbbb:2:" .. Schema.VERSION,
+        "A fresh peer restart must receive a reply without a local Start")
+    Control("C:aaaa")
+    assert(Transfer().receive == "Waiting for account", "Old cancellation must not stop the restart")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:1", "WHISPER", "Friend")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message:match("^D:"),
+        "Restarted peer request must send a new snapshot")
+    Sync.Cancel("Friend")
+    Control("H:cccc:2:" .. Schema.VERSION)
+    assert(Transfer().receive == "Cancelled locally",
+        "A fresh peer check must not override explicit local cancellation")
+    Sync.Start("Friend")
+    Tick(0.3)
+    local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    Control("V:" .. token .. ":2:" .. Schema.VERSION)
+    assert(Transfer().send == "Queued")
+    Control("C:" .. token)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "K:" .. token)
+    Control("H:dddd:2:" .. Schema.VERSION)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "V:dddd:2:" .. Schema.VERSION,
+        "One-sided restart must also work after cancellation was acknowledged")
+    print("One-sided sync restart and local cancellation protection checks passed.")
+    return
+end
+
 if arg[1] == "--sync-controls" then
     Data.SetTrustedPeer("friend-realm", "Friend")
     Data.SetTrustedPeer("other-realm", "Other")
@@ -1298,10 +1493,10 @@ Whisper("Friend", "A:" .. longTransferId)
 local third = math.floor(#wire / 3)
 assert(third > 0 and #wire - third * 2 <= 200)
 Whisper("Friend", "D:abc124:1:3:" .. string.sub(wire, 1, third))
-uptime = uptime + 899
+uptime = uptime + 119
 Tick(0.3)
 Whisper("Friend", "D:abc124:2:3:" .. string.sub(wire, third + 1, third * 2))
-uptime = uptime + 899
+uptime = uptime + 119
 Tick(0.3)
 assert(CountPrinted("No account reply from Friend.") == 1)
 assert(CountPrinted("An incomplete account transfer timed out.") == 0)
@@ -1312,7 +1507,7 @@ assert(not transportFrame.shown)
 
 -- Repeated copies of the same chunk must not keep an abandoned transfer alive.
 Whisper("Friend", "D:abc125:1:2:x")
-uptime = uptime + 899
+uptime = uptime + 119
 Tick(0.3)
 Whisper("Friend", "D:abc125:1:2:x")
 uptime = uptime + 2

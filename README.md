@@ -312,13 +312,39 @@ item level belongs to **Call Board**, not Character details, because it comes
 from that independently timestamped observation.
 
 The progress area shows send and receive chunks separately for each peer.
-Estimates are approximate and may be unavailable, especially while waiting
-for a reply or import confirmation. **Cancel** stops local work for that peer
+**Open monitor** shows the same exchanges in a separate resizable window.
+Both views show elapsed time and live countdowns for peer replies, account
+replies, import confirmations and cancellation confirmations. A queued version
+check shows its queue position; its 10-second reply countdown begins only
+after the check is sent. The receive inactivity countdown resets only when a
+new chunk arrives. Elapsed time stops when the exchange has no remaining work
+and starts over on retry.
+
+Incomplete snapshots stay in session memory, not saved character data. After
+30 seconds without a new chunk, receiving shows **Stalled - no progress** and
+hides its completion estimate. A new chunk clears the stalled state and
+resets the inactivity timer; duplicate chunks do not. After 2 minutes without
+progress, the incomplete receive is discarded. Late chunks for that expired
+transfer ID are ignored for 15 minutes. Other peers and the outgoing direction
+continue independently; **Retry** becomes available once the exchange has no
+remaining work. There are no automatic retries.
+
+Cancellation and reload/logout also discard incomplete snapshots. Retrying
+sends a new complete snapshot, not a continuation of the previous chunks.
+Each direction imports independently only after its full snapshot is received
+and validated. Completed imports are not undone. Peer version checks, account
+reply waits and import-confirmation timeouts retain their existing durations.
+
+Completion estimates are approximate and may be unavailable, especially while
+waiting for a reply or import confirmation. **Cancel** stops local work for that peer
 and asks an updated peer to stop its remaining work; it reports whether the
 peer confirmed. An older or unreachable peer may continue sending, and an
-already completed import cannot be undone. After cancelling, start sync on
-the cancelled character to allow that peer to send again; late chunks are
-otherwise ignored until the normal 15-minute timeout.
+already completed import cannot be undone. After cancelling locally, start
+sync on that character to allow the peer to send again. The character that
+received the cancellation accepts a fresh version check from the cancelling
+character, so starting on both characters is unnecessary. Old checks and late
+chunks remain blocked until a fresh exchange starts or the 15-minute block
+expires.
 
 Updated peers exchange protocol and schema versions over a separate control
 prefix. Before initiating a sync, Ashoholic waits up to 10 seconds after each

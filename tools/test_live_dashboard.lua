@@ -706,6 +706,16 @@ if arg[1] == "--sync-scroll" then
         if object.text and object.text:GetText() == "( ) Custom" then custom = object end
     end
     assert(first and second and custom)
+    syncTransfers[1].elapsedSeconds = 12
+    syncTransfers[1].probeQueuePosition = 3
+    syncTransfers[2].elapsedSeconds = 65
+    syncTransfers[2].sendWaitSeconds, syncTransfers[2].sendWaitKind = 8.2, "reply timeout"
+    syncTransfers[2].receiveWaitSeconds, syncTransfers[2].receiveWaitKind = 119.2, "idle timeout"
+    UI.Settings.bodies.Sync.Refresh()
+    assert(first.detail:GetText():find("Elapsed 0:12", 1, true))
+    assert(first.detail:GetText():find("queued (#3)", 1, true))
+    assert(second.send:GetText():find("reply timeout in 0:09", 1, true))
+    assert(second.detail:GetText():find("Receive idle timeout in 2:00", 1, true))
     assert(custom.points[2] + custom:GetWidth() <= outer:GetWidth(), "Custom card must fit inside the page viewport")
     assert(inner:GetWidth() + UI.SCROLLBAR_WIDTH <= outer:GetWidth(), "Progress scrollbar needs a separate visible gutter")
     assert(not first.mouseEnabled and not first.retry.mouseEnabled, "Off-page progress rows must not capture input")
@@ -727,6 +737,58 @@ if arg[1] == "--sync-scroll" then
     outer.scripts.OnVerticalScroll(outer, outer:GetVerticalScroll())
     assert(first.mouseEnabled and first.hitInsets[3] == 100, "Outer viewport must also clip row hit areas")
     assert(not first.retry.mouseEnabled, "A button outside the outer page must not capture input")
+    local openMonitor
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "Open monitor" then openMonitor = object end
+    end
+    assert(openMonitor)
+    openMonitor.scripts.OnClick(openMonitor)
+    local monitor = assert(env.AshoholicSyncMonitor)
+    local monitorScroll = assert(env.AshoholicSyncMonitorScroll)
+    local monitorFirst, monitorSecond
+    for _, object in ipairs(objects) do
+        if object.parent == monitorScroll.child then
+            if object.target == "First" then monitorFirst = object end
+            if object.target == "Second" then monitorSecond = object end
+        end
+    end
+    assert(monitorFirst and monitorSecond and monitor:IsShown())
+    assert(monitorSecond.detail:GetText():find("Elapsed 1:05", 1, true))
+    assert(monitorSecond.send:GetText():find("reply timeout in 0:09", 1, true))
+    monitorFirst.retry.scripts.OnClick()
+    assert(syncTargets[#syncTargets] == "First")
+    monitorSecond.cancel.scripts.OnClick()
+    assert(cancelledTarget == "Second")
+    UI.HideSettings()
+    syncTransfers[2].sent, syncTransfers[2].sendTotal = 3, 10
+    syncTransfers[2].elapsedSeconds, syncTransfers[2].sendWaitSeconds = 66, 7.2
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    assert(monitorSecond.send:GetText():find("3/10 chunks", 1, true),
+        "Monitor must keep refreshing after Settings closes")
+    assert(monitorSecond.send:GetText():find("reply timeout in 0:08", 1, true))
+    assert(monitorSecond.detail:GetText():find("Elapsed 1:06", 1, true))
+    syncTransfers[2].receive = "Stalled - no progress"
+    syncTransfers[2].receiveStalledSeconds, syncTransfers[2].receiveWaitSeconds = 30, 90
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    assert(second.receive:GetText():find("Stalled - no progress", 1, true))
+    assert(monitorSecond.receive:GetText():find("Stalled - no progress", 1, true))
+    assert(monitorSecond.detail:GetText():find("No new chunks for 0:30.", 1, true))
+    syncTransfers[2].receive, syncTransfers[2].canRetry = "Transfer timed out", true
+    syncTransfers[2].receiveStalledSeconds, syncTransfers[2].receiveWaitSeconds = nil, nil
+    syncTransfers[2].receiveWaitKind = nil
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    assert(not monitorSecond.retry:IsShown(), "Retry must wait for the other direction to finish")
+    syncTransfers[2].active = false
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    assert(monitorSecond.retry:IsShown() and second.retry:IsShown())
+    monitor:SetSize(1100, 700)
+    assert(math.abs(monitorSecond.sendBar.fill:GetWidth()
+        - monitorSecond.sendBar.fullWidth * 0.3) < 0.001)
+    for _, handle in ipairs(monitor.resizeHandles) do
+        handle.scripts.OnMouseDown(handle, "LeftButton")
+        assert(monitor.sizingCorner == handle.points[1])
+        handle.scripts.OnMouseUp(handle, "LeftButton")
+    end
     print("Sync nested scrollbar layout and clipped mouse interaction checks passed.")
     return
 end
@@ -990,6 +1052,38 @@ if arg[1] == "--character-notes" then
     assert(saved[1] == "one" and saved[2] == "Realm" and saved[3] == "Hero")
     assert(saved[4] == "hero-guid" and saved[5] == "New note")
     assert(UI.model.accounts[1].characters[1].values.note == "New note")
+    UI.HideSettings()
+    heroRow.noteHit.scripts.OnClick(heroRow.noteHit, "RightButton")
+    assert(dialog:IsShown() and dialog.box:GetText() == "New note")
+    heroRow.character = UI.model.accounts[2].characters[1]
+    dialog.box:SetText("")
+    dialog.primary.scripts.OnClick()
+    assert(saved[1] == "one" and saved[3] == "Hero" and saved[5] == "",
+        "Saving must retain the character captured before a pooled row changes")
+    heroRow.noteHit.scripts.OnClick(heroRow.noteHit, "RightButton")
+    assert(dialog:IsShown() and dialog.box:GetText() == "",
+        "Empty Notes cells must open the editor")
+    UI.HideDialog()
+    local otherRow
+    for _, object in ipairs(objects) do
+        if object.noteHit and object.character and object.character.name == "Alt" then otherRow = object end
+    end
+    otherRow.noteHit.scripts.OnClick(otherRow.noteHit, "RightButton")
+    assert(dialog.title:GetText() == "Character note" and not dialog.box.mouseEnabled)
+    UI.HideDialog()
+    heroRow.noteHit.scripts.OnClick(heroRow.noteHit, "LeftButton")
+    assert(UI.state.selectedKey == heroRow.character.key and not dialog:IsShown())
+    UI.SetColumnOrder({ "note", "gold" })
+    UI.Refresh()
+    UI.SetColumnOrder({ "gold", "note" })
+    UI.Refresh()
+    assert(heroRow.noteHit:IsShown(), "Moving Notes must keep its click target visible")
+    UI.SetColumnOrder({ "note" })
+    UI.Refresh()
+    assert(heroRow.noteHit:IsShown(), "Removing an earlier column must keep Notes clickable")
+    UI.SetColumnOrder({ "gold" })
+    UI.Refresh()
+    assert(not heroRow.noteHit:IsShown(), "Hiding Notes must remove its click target")
     print("Character note UI checks passed.")
     return
 end

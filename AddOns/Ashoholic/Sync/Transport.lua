@@ -26,6 +26,8 @@ local MAX_ENCODED = Codec.MAX_WIRE_BYTES
 local MAX_PARTS = math.ceil(MAX_ENCODED / (PART_SIZE - 2))
 local SEND_INTERVAL = 0.30
 local TIMEOUT = 900
+local RECEIVE_STALL = 30
+local RECEIVE_TIMEOUT = 120
 -- A peer may ask for a new exchange only this many seconds after its last.
 local REQUEST_COOLDOWN = 10
 -- An untrusted sender is reported in chat once per WARNING_MEMORY seconds.
@@ -37,6 +39,9 @@ local MAX_WARNINGS = 50
 -- lastRequest and warned map a peer key to the GetTime() of its last request
 -- or warning; both are forgotten once they no longer matter.
 local outgoing, incoming, lastRequest, warned = {}, {}, {}, {}
+-- Remember only IDs, not payloads, so late chunks cannot restart an expired
+-- receive. Expired entries are pruned on updates and before receiving data.
+local discardedIncoming = {}
 local awaiting, requests = {}, {}
 local peers, exchanges, blocked = {}, {}, {}
 local ready, controlReady, elapsed = false, true, 0
@@ -133,8 +138,10 @@ end
 local function Exchange(key, target)
     local exchange = exchanges[key]
     if not exchange then
-        exchange = { key = key, target = target }
+        exchange = { key = key, target = target, startedAt = GetTime() }
         exchanges[key] = exchange
+    elseif exchange.finishedAt then
+        exchange.startedAt, exchange.finishedAt = GetTime(), nil
     end
     exchange.target = target
     return exchange
@@ -171,6 +178,19 @@ local function PeerHasWork(key)
     if peers[key] and peers[key].checking then return true end
     for _, job in ipairs(outgoing) do if NormalizePeer(job.target) == key then return true end end
     return PeerHasTransfer(key)
+end
+
+-- Session clocks use uptime, never SavedVariables. Freeze elapsed time once
+-- all directions and any cancellation confirmation have stopped.
+local function RefreshExchangeClocks()
+    local now = GetTime()
+    for key, exchange in pairs(exchanges) do
+        if PeerHasWork(key) or exchange.cancelAt then
+            exchange.finishedAt = nil
+        elseif not exchange.finishedAt then
+            exchange.finishedAt = now
+        end
+    end
 end
 
 local function VersionMessage(protocol, schema, expected)
@@ -266,7 +286,8 @@ end
 function Sync.GetStatus()
     local lines = {}
     for _, record in pairs(incoming) do
-        lines[#lines + 1] = "Receiving " .. Sync.DisplayPeer(record.sender) .. ": " .. record.count .. "/" .. record.total .. " chunks"
+        local label = GetTime() - record.lastProgressAt >= RECEIVE_STALL and "Stalled receiving from " or "Receiving "
+        lines[#lines + 1] = label .. Sync.DisplayPeer(record.sender) .. ": " .. record.count .. "/" .. record.total .. " chunks"
     end
     local job = outgoing[1]
     if job then
@@ -294,6 +315,8 @@ function Sync.GetTransfers()
             sent = exchange.sent, sendTotal = exchange.sendTotal,
             received = exchange.received, receiveTotal = exchange.receiveTotal,
             selection = exchange.selection,
+            elapsedSeconds = math.max(0, (exchange.finishedAt or now) - exchange.startedAt),
+            cancelSeconds = exchange.cancelAt and math.max(0, CANCEL_WAIT - (now - exchange.cancelAt)),
         }
         byKey[key], result[#result + 1] = item, item
     end
@@ -301,6 +324,7 @@ function Sync.GetTransfers()
         local item = byKey[NormalizePeer(job.target)]
         if item then
             item.active = true
+            if job.probeToken then item.probeQueuePosition = index end
         end
         if job.parts then
             if item then
@@ -314,15 +338,45 @@ function Sync.GetTransfers()
         if item then
             item.active = true
             item.received, item.receiveTotal = record.count, record.total
+            local idle = now - record.lastProgressAt
+            item.receiveWaitSeconds = math.max(0, RECEIVE_TIMEOUT - idle)
+            item.receiveWaitKind = "idle timeout"
+            if idle >= RECEIVE_STALL then
+                item.receive = "Stalled - no progress"
+                item.receiveStalledSeconds = idle
+            end
             local seconds = now - record.startedAt
-            if seconds > 0 and record.count > 1 then
+            if idle < RECEIVE_STALL and seconds > 0 and record.count > 1 then
                 item.receiveSeconds = seconds * (record.total - record.count) / record.count
             end
         end
     end
-    for key in pairs(requests) do if byKey[key] then byKey[key].active = true end end
-    for _, record in pairs(awaiting) do if byKey[record.key] then byKey[record.key].active = true end end
-    for key, peer in pairs(peers) do if peer.checking and byKey[key] then byKey[key].active = true end end
+    for key, record in pairs(requests) do
+        local item = byKey[key]
+        if item then
+            item.active = true
+            item.receiveWaitSeconds = math.max(0, TIMEOUT - (now - record.startedAt))
+            item.receiveWaitKind = "reply timeout"
+        end
+    end
+    for _, record in pairs(awaiting) do
+        local item = byKey[record.key]
+        if item then
+            item.active = true
+            item.sendWaitSeconds = math.max(0, TIMEOUT - (now - record.startedAt))
+            item.sendWaitKind = "confirmation timeout"
+        end
+    end
+    for key, peer in pairs(peers) do
+        local item = byKey[key]
+        if peer.checking and item then
+            item.active = true
+            if peer.probeSentAt then
+                item.sendWaitSeconds = math.max(0, PROBE_WAIT - (now - peer.probeSentAt))
+                item.sendWaitKind = "reply timeout"
+            end
+        end
+    end
     table.sort(result, function(a, b) return a.key < b.key end)
     return result
 end
@@ -338,6 +392,7 @@ function Sync.GetDiagnosticsSummary()
         ["Waiting for peer"] = "waiting_for_peer", ["Waiting for reply"] = "waiting_for_reply",
         ["Queued"] = "queued", ["Waiting for account"] = "waiting_for_account",
         ["Sending"] = "sending", ["Receiving"] = "receiving",
+        ["Stalled - no progress"] = "receive_stalled",
         ["Waiting for request"] = "waiting_for_request",
         ["Waiting for import confirmation"] = "waiting_for_import_confirmation",
         ["Import confirmed"] = "import_confirmed", ["Imported"] = "imported",
@@ -401,6 +456,7 @@ function Sync.Cancel(name)
         WakeUpdater()
     end
     Say("Cancelled local sync with " .. Sync.DisplayPeer(target) .. "; completed imports are not undone.")
+    RefreshExchangeClocks()
 end
 
 function Sync.Start(name, selection)
@@ -424,6 +480,7 @@ function Sync.Start(name, selection)
     if controlReady and #outgoing >= 32 then error("Too many sync messages are already queued.") end
     blocked[key] = nil
     local exchange = Exchange(key, destination)
+    exchange.startedAt, exchange.finishedAt = GetTime(), nil
     exchange.selection, exchange.custom = selection, selection ~= nil
     exchange.peerProtocol, exchange.peerSchema = nil, nil
     exchange.send, exchange.receive = "Checking peer", "Waiting for peer"
@@ -459,6 +516,7 @@ function Sync.StartWithoutReply(name)
     end
     local _, destination = NormalizePeer(trusted)
     QueueExchange(key, destination)
+    exchange.startedAt, exchange.finishedAt = GetTime(), nil
     exchange.canFallback, exchange.canRetry, exchange.error = nil, nil, nil
     exchange.send, exchange.receive = "Queued", "Waiting for account"
     exchange.diagnostic = "Started without a reply; the other character may be offline or incompatible."
@@ -547,6 +605,11 @@ local function ReceiveData(senderKey, sender, message)
         error("Invalid sync chunk count.")
     end
     local key = senderKey .. ":" .. id
+    local now = GetTime()
+    for discarded, expiresAt in pairs(discardedIncoming) do
+        if now >= expiresAt then discardedIncoming[discarded] = nil end
+    end
+    if discardedIncoming[key] then return end
     local record = incoming[key]
     if not record then
         local active = 0
@@ -620,8 +683,15 @@ local function ReceiveControl(key, sender, message)
         if #token > 24 or #protocolText > 6 or #schemaText > 6 then error("Invalid sync version message.") end
         if blocked[key] and GetTime() >= blocked[key].untilTime then blocked[key] = nil end
         if kind == "H" and blocked[key] then
-            Exchange(key, sender).cancel = "Cancelled here. Start sync on this character to receive again."
-            return
+            local block, peer = blocked[key], peers[key]
+            -- A peer may restart the exchange it cancelled, but cannot undo
+            -- our own Cancel. Replayed checks from the old attempt stay blocked.
+            if not block.byPeer or token == block.token
+                or (peer and (token == peer.sentToken or token == peer.receivedToken)) then
+                return
+            end
+            ClearPeer(key)
+            blocked[key], peers[key] = nil, nil
         end
         local peer = peers[key] or {}
         local protocol = tonumber(protocolText)
@@ -686,12 +756,12 @@ local function ReceiveControl(key, sender, message)
     if not peer or (peer.sentToken ~= token and peer.receivedToken ~= token) then return end
     if kind == "C" then
         ClearPeer(key)
-        blocked[key] = { untilTime = GetTime() + TIMEOUT, token = token }
+        blocked[key] = { untilTime = GetTime() + TIMEOUT, token = token, byPeer = true }
         exchange = Exchange(key, sender)
         exchange.send, exchange.receive = "Cancelled by peer", "Cancelled by peer"
         exchange.error, exchange.canFallback, exchange.canRetry = nil, nil, nil
         exchange.cancelToken, exchange.cancelAt = nil, nil
-        exchange.cancel = "Peer cancelled. Completed imports remain; start sync here to receive again."
+        exchange.cancel = "Peer cancelled. Completed imports remain; either character can start a new sync."
         QueueControl(sender, "K:" .. token)
         Say(Sync.DisplayPeer(sender) .. " cancelled the remaining sync work.")
     elseif exchange and exchange.cancelToken == token then
@@ -832,6 +902,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         end
         Say("Transfer rejected: " .. tostring(problem))
     end
+    RefreshExchangeClocks()
 end)
 frame:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + delta
@@ -840,13 +911,19 @@ frame:SetScript("OnUpdate", function(_, delta)
     if ready then SendNext() end
     local now = GetTime()
     for key, record in pairs(incoming) do
-        if now - record.lastProgressAt > TIMEOUT then
+        if now - record.lastProgressAt >= RECEIVE_TIMEOUT then
             incoming[key] = nil
+            discardedIncoming[key] = now + TIMEOUT
             local exchange = Exchange(record.key, record.sender)
             exchange.receive = "Transfer timed out"
-            exchange.error = "The transfer stopped. Check the connection and both characters' sync status."
+            exchange.canRetry = true
+            exchange.error = "No new chunks for 2 minutes; incomplete receive discarded. "
+                .. "Check both characters are online, then Retry once the exchange has stopped."
             Say("An incomplete account transfer timed out.")
         end
+    end
+    for key, expiresAt in pairs(discardedIncoming) do
+        if now >= expiresAt then discardedIncoming[key] = nil end
     end
     for id, transfer in pairs(awaiting) do
         if now - transfer.startedAt > TIMEOUT then
@@ -894,6 +971,7 @@ frame:SetScript("OnUpdate", function(_, delta)
             exchange.cancelAt, exchange.cancelToken = nil, nil
         end
     end
+    RefreshExchangeClocks()
     -- Nothing left to send or time out: stop running every frame. Adding new
     -- work shows the frame again (WakeUpdater). elapsed is 0 here, so the
     -- next message still waits a full SEND_INTERVAL after the previous one.

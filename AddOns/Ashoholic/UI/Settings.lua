@@ -767,6 +767,7 @@ local function BuildWindow()
     end)
     close:ClearAllPoints()
     close:SetPoint("TOPRIGHT", -16, -14)
+    UI.Tip(close, "Close window")
 
     -- Search stays above the navigation; results use the normal page area.
     local nav = UI.Surface(frame, 16, 70, 186, 476)
