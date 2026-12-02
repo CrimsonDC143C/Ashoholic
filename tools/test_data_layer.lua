@@ -108,7 +108,7 @@ Load("AddOns\\Ashoholic\\Sync\\Transport.lua")
 assert(#frames == frameCount + 1, "Transport should create one frame")
 local transportFrame = frames[#frames]
 local addon = environment.Ashoholic
-local Schema, Data, Codec, Sync = addon.Schema, addon.Data, addon.Sync.Codec, addon.Sync
+local Schema, Data, Codec, Sync = addon.Data.Schema, addon.Data, addon.Sync.Codec, addon.Sync
 local Integration = addon.Integrations.ProjectEbonhold
 
 if arg[1] == "--character-notes" then

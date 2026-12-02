@@ -60,8 +60,8 @@ local maximizeButton
 local closePrompt        -- the "Unsaved theme changes" window
 local closing = false    -- true while FinishClose hides the windows itself
 local closeWindow = false -- also close the main window once Settings closes
-local DEFAULT_WIDTH = addon.Schema.SETTINGS_WINDOW_WIDTH
-local DEFAULT_HEIGHT = addon.Schema.SETTINGS_WINDOW_HEIGHT
+local DEFAULT_WIDTH = Data.Schema.SETTINGS_WINDOW_WIDTH
+local DEFAULT_HEIGHT = Data.Schema.SETTINGS_WINDOW_HEIGHT
 local searchHighlight
 local searchGeneration = 0
 

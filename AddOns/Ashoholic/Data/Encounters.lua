@@ -2,8 +2,11 @@
 -- Dungeon entries are names only: their keys are not server IDs.
 local addonName = ...
 local addon = _G[addonName]
+local Data = addon.Data
 
 local Encounters = {}
+Data.EncounterCatalog = Encounters
+-- Preserve the original root-level name for older preview/customization code.
 addon.EncounterCatalog = Encounters
 
 Encounters.raidExpansions = {

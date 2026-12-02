@@ -13,14 +13,13 @@
 
 local addonName = ...
 local addon = _G[addonName]
-local Schema = addon.Schema
+local Data = addon.Data
 
-if not Schema then
+if not Data or not Data.Schema then
     error("Ashoholic Data/Store.lua loaded before Data/Schema.lua.")
 end
 
-local Data = {}
-addon.Data = Data
+local Schema = Data.Schema
 
 local database
 local currentCharacter
@@ -286,10 +285,10 @@ end
 -- The collector supplies the companion's raids; the catalogue adds dungeon
 -- names without treating them as server encounters.
 function Data.SetEncounterCatalog(raids)
-    if not addon.EncounterCatalog then
+    if not Data.EncounterCatalog then
         error("Ashoholic cannot build encounters before Data/Encounters.lua is loaded.")
     end
-    encounterCatalog = addon.EncounterCatalog.Build(raids)
+    encounterCatalog = Data.EncounterCatalog.Build(raids)
 end
 
 function Data.GetEncounterCatalog()

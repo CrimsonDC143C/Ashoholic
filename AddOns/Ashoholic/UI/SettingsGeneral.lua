@@ -641,7 +641,7 @@ local function BuildSync(body)
     pageScroll, body = UI.Scroll(page, "AshoholicSyncPage", 0, 0, 664, 420)
     pageScroll:EnableMouseWheel(true)
     pageScroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local categories = addon.Schema.SYNC_CATEGORIES
+    local categories = Data.Schema.SYNC_CATEGORIES
     local full, expanded, summaryAll = true, false, false
     local selected, categoryButtons = {}, {}
     local RefreshSummary
@@ -1456,7 +1456,7 @@ Settings.sections.Sync.search = {
     { "Full or Custom sync", "categories selection" },
     { "Include account names", "aliases" }, "Start sync", "Sync progress", "Cancel sync", "Retry sync",
 }
-for _, category in ipairs(addon.Schema.SYNC_CATEGORIES) do
+for _, category in ipairs(Data.Schema.SYNC_CATEGORIES) do
     local options = Settings.sections.Sync.search
     options[#options + 1] = category.title
 end

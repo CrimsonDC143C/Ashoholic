@@ -9,7 +9,7 @@
 
 Libraries\Load_Libraries.xml
 
-Core.lua
+Core\Bootstrap.lua
 Data\Schema.lua
 Data\Encounters.lua
 Data\Store.lua
@@ -24,7 +24,7 @@ Collectors\Activities.lua
 Sync\Codec.lua
 Sync\Transport.lua
 Integrations\Diagnostics.lua
-ColorPicker.lua
+UI\ColorPicker.lua
 UI\Widgets.lua
 UI\Theme.lua
 UI\Model.lua
@@ -39,6 +39,6 @@ UI\SettingsAppearance.lua
 UI\SettingsGeneral.lua
 UI\Window.lua
 Integrations\Nexus.lua
-Minimap.lua
+UI\Minimap.lua
 UI\Dashboard.lua
 Core\Commands.lua

@@ -22,7 +22,7 @@
    - The UI only asks Data/ for values. It never reads AshoholicDB itself.
 
  WHEN IS IT LOADED?
-   Stage 2 loads this file after Core.lua. Data/Store.lua follows it and
+   Stage 2 loads this file after Core/Bootstrap.lua. Data/Store.lua follows it and
    prepares AshoholicDB; Collectors/Character.lua then saves the current
    character's basic information through that Data layer.
 
@@ -551,11 +551,16 @@
 ]]
 
 local addonName = ...
-local addon = _G[addonName] -- created by Core.lua, which loads first
+local addon = _G[addonName] -- created by Core/Bootstrap.lua, which loads first
 
--- Everything in this file lives in addon.Schema, so other files can write
--- addon.Schema.VERSION, addon.Schema.NewAccount(...) and so on.
+-- Data is created here before Store.lua loads, so the schema and data API can
+-- share one subsystem namespace.
+local Data = addon.Data or {}
+addon.Data = Data
+
 local Schema = {}
+Data.Schema = Schema
+-- Keep the original root-level name available for existing addon consumers.
 addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.

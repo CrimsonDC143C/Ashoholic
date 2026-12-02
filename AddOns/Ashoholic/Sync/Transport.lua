@@ -178,8 +178,8 @@ local function VersionMessage(protocol, schema, expected)
     if protocol ~= expected then
         return "Different sync protocols (local " .. expected .. ", peer " .. protocol
             .. "). Update both addons; compatibility is not confirmed."
-    elseif schema ~= addon.Schema.VERSION then
-        return "Different data schema versions (local " .. addon.Schema.VERSION .. ", peer " .. schema
+    elseif schema ~= Data.Schema.VERSION then
+        return "Different data schema versions (local " .. Data.Schema.VERSION .. ", peer " .. schema
             .. "). Update both addons if an import fails."
     end
     return "Peer reported matching protocol and data schema."
@@ -361,7 +361,7 @@ function Sync.GetDiagnosticsSummary()
         if exchange and exchange.peerProtocol then
             local expected = exchange.custom and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
             compatibility = exchange.peerProtocol ~= expected and "protocol_mismatch"
-                or exchange.peerSchema ~= addon.Schema.VERSION and "schema_mismatch" or "matching"
+                or exchange.peerSchema ~= Data.Schema.VERSION and "schema_mismatch" or "matching"
         end
         summary.transfers[index] = {
             mode = transfer.selection and "custom" or "full",
@@ -405,7 +405,7 @@ end
 
 function Sync.Start(name, selection)
     if not ready then error("Sync is not ready until login finishes.") end
-    addon.Schema.ValidateSyncSelection(selection)
+    Data.Schema.ValidateSyncSelection(selection)
     if selection and not controlReady then error("Custom sync requires working version checks on both accounts.") end
     local key, target = NormalizePeer(name)
     local trusted = Data.GetTrustedPeers()[key]
@@ -438,7 +438,7 @@ function Sync.Start(name, selection)
         peer.sentToken, peer.sentConfirmed, peer.updated, peer.checking = token, false, GetTime(), true
         peers[key] = peer
         local protocol = selection and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
-        QueueControl(destination, "H:" .. token .. ":" .. protocol .. ":" .. addon.Schema.VERSION, token)
+        QueueControl(destination, "H:" .. token .. ":" .. protocol .. ":" .. Data.Schema.VERSION, token)
     else
         peers[key] = nil
         NoProbeReply(key, destination, "Version check unavailable: the sync control prefix could not be registered.")
@@ -466,7 +466,7 @@ function Sync.StartWithoutReply(name)
 end
 
 function Sync.StartAll(selection)
-    addon.Schema.ValidateSyncSelection(selection)
+    Data.Schema.ValidateSyncSelection(selection)
     local names = {}
     for _, name in pairs(Data.GetTrustedPeers()) do names[#names + 1] = name end
     table.sort(names)
@@ -657,10 +657,10 @@ local function ReceiveControl(key, sender, message)
         exchange.diagnostic = VersionMessage(protocol, tonumber(schemaText), expected)
         if kind == "H" then
             local replyProtocol = protocol == SELECTIVE_PROTOCOL and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
-            QueueControl(sender, "V:" .. token .. ":" .. replyProtocol .. ":" .. addon.Schema.VERSION)
+            QueueControl(sender, "V:" .. token .. ":" .. replyProtocol .. ":" .. Data.Schema.VERSION)
         else
             peer.checking, peer.probeSentAt = false, nil
-            if protocol ~= expected or (exchange.custom and tonumber(schemaText) ~= addon.Schema.VERSION) then
+            if protocol ~= expected or (exchange.custom and tonumber(schemaText) ~= Data.Schema.VERSION) then
                 exchange.send, exchange.receive = "Incompatible protocol", "Not started"
                 exchange.canRetry = true
                 Say("Sync with " .. Sync.DisplayPeer(sender) .. " was not started: update both addons to compatible versions.")
@@ -737,11 +737,11 @@ local function Receive(prefix, message, distribution, sender)
             token, selection = string.match(message, "^Q:2:(%x+):([01]+)$")
             local peer = peers[key]
             if not token or #token > 24 or not peer or peer.receivedToken ~= token
-                or peer.receivedProtocol ~= SELECTIVE_PROTOCOL or peer.receivedSchema ~= addon.Schema.VERSION
+                or peer.receivedProtocol ~= SELECTIVE_PROTOCOL or peer.receivedSchema ~= Data.Schema.VERSION
                 or GetTime() - peer.updated >= TIMEOUT then
                 error("Custom sync requires a matching, recent version check.")
             end
-            addon.Schema.ValidateSyncSelection(selection)
+            Data.Schema.ValidateSyncSelection(selection)
             if PeerHasTransfer(key) and exchange.selection ~= selection then
                 error("A different sync selection is already in progress. Finish or cancel it first.")
             end

@@ -111,12 +111,12 @@ function environment.wipe(value) for key in pairs(value) do value[key] = nil end
 local function Forbidden() error("Preview attempted a live operation") end
 environment.Logout, environment.FastSwap_PerformSwap = Forbidden, Forbidden
 environment.ProjectEbonhold.sendToServer = Forbidden
-environment.Ashoholic = {}
+environment.Ashoholic = { Data = {} }
 environment.ColorPickerFrame = NewObject("Frame", nil, environment.UIParent)
 environment.ColorPickerFrame:Hide()
 environment.ColorPickerFrameOpacitySlider = NewObject("Slider", nil, environment.ColorPickerFrame)
 environment.ColorPickerFrameOpacitySlider:SetMinMaxValues(0, 1)
-setfenv(assert(loadfile("ColorPicker.lua")), environment)("Ashoholic")
+setfenv(assert(loadfile("UI\\ColorPicker.lua")), environment)("Ashoholic")
 setfenv(assert(loadfile("Data\\Encounters.lua")), environment)("Ashoholic")
 setfenv(assert(loadfile("..\\..\\Archive\\Preview\\DashboardRenderer.lua")), environment)("Ashoholic")
 setfenv(assert(loadfile("..\\..\\Archive\\Preview\\SampleRecords.lua")), environment)("Ashoholic")

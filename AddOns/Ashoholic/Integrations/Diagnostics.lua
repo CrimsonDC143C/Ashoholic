@@ -2,6 +2,7 @@
 -- than exporting a database/log and trying to remove private strings later.
 local addonName = ...
 local addon = _G[addonName]
+local Data = addon.Data
 local Diagnostics = {}
 addon.Integrations.Diagnostics = Diagnostics
 
@@ -30,7 +31,7 @@ function Diagnostics.BuildReport()
         "",
         "ENVIRONMENT",
         "Ashoholic: " .. Version(GetAddOnMetadata(addonName, "Version")),
-        "Data schema: " .. Number(data.schemaVersion) .. " (expected " .. Number(addon.Schema.VERSION) .. ")",
+        "Data schema: " .. Number(data.schemaVersion) .. " (expected " .. Number(Data.Schema.VERSION) .. ")",
         "Client: " .. Version(client) .. "; build: "
             .. (type(build) == "string" and string.match(build, "^%d+$") and #build <= 10 and build or "unavailable")
             .. "; interface: " .. Number(interface),
@@ -58,9 +59,9 @@ function Diagnostics.BuildReport()
             .. ", old " .. Number(counts.old) .. ", missing " .. Number(counts.missing)
             .. ", future " .. Number(counts.future) .. ", invalid " .. Number(counts.invalid)
     end
-    for _, group in ipairs(addon.Schema.ACCOUNT_GROUPS) do GroupLine("account", group, data.accountGroups[group]) end
-    for _, group in ipairs(addon.Schema.CHARACTER_GROUPS) do GroupLine("character", group, data.characterGroups[group]) end
-    for _, group in ipairs(addon.Schema.TRIAL_GROUPS) do
+    for _, group in ipairs(Data.Schema.ACCOUNT_GROUPS) do GroupLine("account", group, data.accountGroups[group]) end
+    for _, group in ipairs(Data.Schema.CHARACTER_GROUPS) do GroupLine("character", group, data.characterGroups[group]) end
+    for _, group in ipairs(Data.Schema.TRIAL_GROUPS) do
         GroupLine("character", "trials." .. group, data.characterGroups["trials." .. group])
     end
     lines[#lines + 1] = ""

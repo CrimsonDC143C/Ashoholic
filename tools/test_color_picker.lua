@@ -70,7 +70,7 @@ local owner = New("Frame")
 owner:SetSize(900, 600)
 owner.scale = 0.5
 owner:SetFrameLevel(40)
-local load = assert(loadfile("AddOns\\Ashoholic\\ColorPicker.lua"))
+local load = assert(loadfile("AddOns\\Ashoholic\\UI\\ColorPicker.lua"))
 setfenv(load, env)
 load("Ashoholic")
 
