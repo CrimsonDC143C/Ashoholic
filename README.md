@@ -88,8 +88,9 @@ Use `/ash` or `/ashoholic` to open the live window.
   offerings remaining this run, Soul Anchor, active live Echo loadout, and
   selected/highest unlocked Torment. Hover a detail row for its source and age.
 - **Numbers & Currency:** choose full or compact display for each currency,
-  and letters or coin icons for gold. Hover a value for its exact amount;
-  formatting does not change saved balances or sorting.
+  and letters or coin icons for gold. Optionally hide silver and copper in
+  the Roster; balances under one gold then show zero gold. Hover a value for
+  its exact amount; formatting does not change saved balances or sorting.
 - **Icons:** show or hide class icons and choose their size (10-24 pixels)
   across character displays; the default is 14 pixels.
 - **Progression:** account-wide Torment unlock ladders,
@@ -171,6 +172,11 @@ their tooltips also show totals across all accounts, including hidden ones.
 The current character is selected on first opening each session; later clicks
 keep their selection.
 
+Use the search field above the Settings section list to find individual
+options by name or keyword (for example `font`, `compact ash` or `silver`).
+Select a result to open its section; X or Escape clears the search.
+The muted **Search** hint is shown inside the empty field and disappears while typing.
+
 In **Settings > Accounts**, choose **Characters** beside an account to see its
 saved members. Use **Remove** beside an offline character on the current account
 to delete its saved Ashoholic record after confirmation. This does not delete
@@ -198,6 +204,8 @@ the overlapping-squares button restores its previous position and normal scale.
 In **Settings > Accounts**, use **Rename** beside any account to choose an
 alias, including accounts received through sync. Chosen aliases are shared
 with trusted sync partners; automatically detected login names remain local.
+The card marked **(current)** also has **Restore default** to restore its
+original account name.
 Use **Remove** to delete another account's saved snapshot from this installation
 after confirmation. Trust and other installations are unchanged, so a later
 sync can import the account again.
@@ -213,10 +221,17 @@ saved evidence, not live guarantees about offline characters.
 
 **Profiles & Sharing** creates, selects, copies and deletes local profiles,
 assigned to this character or this account. Changes save automatically.
+Choose profiles and copy sources from scrollable lists; copying requires
+confirmation before replacing the active profile's settings. Character
+assignments override the account default. Editing a shared profile affects
+other characters assigned to that same profile on this installation.
 Export/import `ASHT1:` theme strings to share appearance; account-data sync
 intentionally does not copy profiles or other UI preferences. Older theme
 strings can still be imported, but their icon choices are ignored. Update
 other installations before sharing account data with them.
+The larger theme export window keeps the complete string selected for Ctrl+C.
+Drag its title bar to move it; use the text area's scrollbar or mouse wheel
+to review the string.
 
 The minimap icon opens the roster; right-drag it to move it. **Swap** is shown
 only for characters on the current account and calls the separate FastSwap addon
@@ -330,6 +345,27 @@ installation, old `OfflineMerge.ps1`, `Sync\Offline.lua`, and
 `Sync\OfflineInbox.lua` files can be removed; the old inbox may contain private
 account snapshots. The FastSwap installation helper remains separate.
 
+### Redacted diagnostics
+
+Open **Settings > Help > Troubleshooting** and click **Generate diagnostics
+report...**. Review the report, click **Select all**, then press **Ctrl+C** to
+copy it for a support request. Nothing is uploaded, sent to chat or synced;
+generating a report does not initiate server requests or transfers. Reports
+are not saved and the report window's text is cleared when closed.
+
+The report includes addon/client versions, schema version, relevant addon
+availability, FastSwap hook evidence, account/character counts, aggregate
+observation age buckets and up to 20 session sync exchanges with fixed status
+codes and chunk counts. Peer labels are temporary and do not identify their
+accounts. A detected FastSwap marker does not prove that swapping works.
+Age buckets are not proof that reset-sensitive data is still valid, and
+group health only checks the presence/container/timestamp, not every field.
+
+Character/account names, aliases, realms, IDs, notes, balances, builds, exact
+observation times, raw errors and packet contents are excluded. The report is
+built from approved fields, not by dumping saved data and redacting afterward.
+Review the technical counts and statuses too before choosing to share them.
+
 ### Developer checks
 
 `lua tools\test_live_dashboard.lua`, `lua tools\test_live_raids.lua` and
@@ -338,6 +374,14 @@ APIs. They do not validate rendering or server behavior in the game client.
 `lua tools\test_data_layer.lua --selective-sync` focuses on category filtering,
 identity-only imports, excluded-group preservation and two-way Custom requests.
 `lua tools\test_live_dashboard.lua --sync-settings` covers the Sync controls.
+`lua tools\test_live_dashboard.lua --account-cards` checks account-card
+renaming, restoring the current account's default name, and list layout.
+`lua tools\test_live_dashboard.lua --settings-search-profiles` covers option
+search and profile selection/copying; `lua tools\test_live_dashboard.lua --dialog`
+checks the shared editor's sizing and scrolling callbacks.
+`lua tools\test_data_layer.lua --diagnostics` checks report redaction and
+read-only collection; `lua tools\test_live_dashboard.lua --diagnostics` checks
+the report window and copy controls.
 The original design preview is archived as reference only and is not included
 in the addon.
 
