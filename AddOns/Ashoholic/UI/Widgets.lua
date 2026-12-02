@@ -170,6 +170,7 @@ UI.STATE_DEFAULTS = {
     alertStyle = "chat",
     numberFormats = { ash = "full", shard = "full", essence = "full", artisan = "full", gold = "full" },
     goldDenominations = "letters",
+    rosterGoldDenominations = true,
 }
 
 UI.state = {}
@@ -651,11 +652,14 @@ local function Denomination(letter)
     return UI.state.goldDenominations == "icons" and COIN_ICONS[letter] or letter
 end
 
-function UI.FormatCopper(copper, exact)
+function UI.FormatCopper(copper, exact, wholeGoldOnly)
     if type(copper) ~= "number" then
         return "Unknown"
     end
     local goldValue = math.floor(copper / 10000)
+    if wholeGoldOnly and not exact then
+        return UI.FormatCurrency(goldValue, "gold") .. Denomination("g")
+    end
     if not exact and UI.state.numberFormats.gold == "compact" and goldValue >= 1000 then
         return UI.FormatCurrency(copper / 10000, "gold") .. Denomination("g")
     end
@@ -782,6 +786,19 @@ end
 
 local function BuildDialog()
     dialog = UI.Popup("AshoholicLiveDialog", 460, 262)
+    -- Only the header moves this window. Dragging a nested scrollbar must
+    -- not also drag its movable parent in the opposite direction.
+    dialog:RegisterForDrag()
+    dialog:SetScript("OnDragStart", nil)
+    dialog:SetScript("OnDragStop", nil)
+    dialog.dragHandle = CreateFrame("Frame", nil, dialog)
+    dialog.dragHandle:SetPoint("TOPLEFT")
+    dialog.dragHandle:SetPoint("TOPRIGHT")
+    dialog.dragHandle:SetHeight(40)
+    dialog.dragHandle:EnableMouse(true)
+    dialog.dragHandle:RegisterForDrag("LeftButton")
+    dialog.dragHandle:SetScript("OnDragStart", function() dialog:StartMoving() end)
+    dialog.dragHandle:SetScript("OnDragStop", function() dialog:StopMovingOrSizing() end)
     dialog.title = UI.Label(dialog, "", 18, 16, 424, 15, GOLD)
     dialog.text = UI.Label(dialog, "", 18, 46, 424, 11)
     dialog.boxBg = UI.Surface(dialog, 14, 118, 432, 78, { 0.02, 0.025, 0.035, 1 })
@@ -793,6 +810,9 @@ local function BuildDialog()
     dialog.boxScroll:SetSize(390, 62)
     dialog.boxScroll:EnableMouseWheel(true)
     dialog.boxScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local bar = _G[dialog.boxScroll:GetName() .. "ScrollBar"]
+    bar:HookScript("OnMouseDown", function() dialog.scrolling = true end)
+    bar:HookScript("OnMouseUp", function() dialog.scrolling = false end)
     dialog.box = CreateFrame("EditBox", nil, dialog.boxScroll)
     dialog.box:SetSize(390, 62)
     dialog.box:SetMultiLine(true)
@@ -807,6 +827,9 @@ local function BuildDialog()
         dialog.boxScroll:UpdateScrollChildRect()
     end)
     dialog.box:SetScript("OnCursorChanged", function(_, _, y, _, height)
+        -- Scrolling can notify the focused edit box about its cursor.
+        -- Revealing the caret then would fight the player's scrollbar drag.
+        if dialog.scrolling then return end
         local scroll = dialog.boxScroll
         local top, offset = -y, scroll:GetVerticalScroll()
         local bottom = top + height
@@ -818,6 +841,8 @@ local function BuildDialog()
     end)
     dialog.box:SetScript("OnEscapePressed", function() dialog:Hide() end)
     dialog:SetScript("OnHide", function(self)
+        self:StopMovingOrSizing()
+        self.scrolling = false
         self.box:ClearFocus()
         local options = self.options
         self.options = nil
@@ -836,6 +861,7 @@ end
     options (all optional):
       box       - starting text; shows the text box when not nil
       readOnly  - display the scrollable text box without editing or focusing
+      largeBox  - larger window and text area for long exported strings
       primary   - main button text; also shows a Cancel button
       validate  - function(value) returning an error text, or nil when valid
       onAccept  - function(value) called after a valid accept
@@ -852,6 +878,22 @@ function UI.Dialog(title, text, options)
     end
     options = options or {}
     dialog:SetScale(UI.settingsFrame and UI.settingsFrame:GetScale() or 1)
+    local width, height = options.largeBox and 740 or 460, options.largeBox and 480 or 262
+    local boxTop = options.largeBox and 90 or 118
+    local boxHeight = height - boxTop - 66
+    dialog:SetSize(width, height)
+    dialog.title:SetWidth(width - 36)
+    dialog.text:SetWidth(width - 36)
+    dialog.text:SetHeight(options.box ~= nil and boxTop - 56 or height - 104)
+    dialog.boxBg:ClearAllPoints()
+    dialog.boxBg:SetPoint("TOPLEFT", 14, -boxTop)
+    dialog.boxBg:SetSize(width - 28, boxHeight)
+    dialog.boxScroll:SetSize(width - 70, boxHeight - 16)
+    dialog.box:SetSize(width - 70, boxHeight - 16)
+    dialog.primary:ClearAllPoints()
+    dialog.primary:SetPoint("TOPLEFT", 18, -(height - 46))
+    dialog.secondary:ClearAllPoints()
+    dialog.secondary:SetPoint("TOPLEFT", width - 218, -(height - 46))
     dialog.title:SetText(title)
     dialog.text:SetText(text)
     UI.SetVisible(dialog.boxBg, options.box ~= nil)

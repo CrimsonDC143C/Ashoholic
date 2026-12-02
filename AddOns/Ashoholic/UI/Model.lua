@@ -126,7 +126,7 @@ local function CharacterView(account, character, rules, now)
     values.ilvl = character.itemLevel and tostring(character.itemLevel) or "Unknown"
     values.runAsh = UI.FormatCurrency(character.runAsh, "ash")
     values.runShards = UI.FormatCurrency(character.runShards, "shard")
-    values.gold = UI.FormatCopper(character.gold)
+    values.gold = UI.FormatCopper(character.gold, false, not state.rosterGoldDenominations)
     values.seen = UI.FormatLastSeen(character.lastSeen)
     values.bonus, values.offerings = "Unknown", "Unknown"
     values.anchor, values.build = "Unknown", "Unknown"

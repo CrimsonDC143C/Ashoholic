@@ -327,6 +327,57 @@ function Sync.GetTransfers()
     return result
 end
 
+-- Only fixed status codes leave this adapter. In particular, diagnostic,
+-- error and cancellation sentences can contain character names and must not
+-- be copied into a support report.
+function Sync.GetDiagnosticsSummary()
+    local statuses = {
+        ["Trust removed"] = "trust_removed", ["Not started"] = "not_started",
+        ["No reply"] = "no_probe_reply", ["Cancelled locally"] = "cancelled_locally",
+        ["Cancelled by peer"] = "cancelled_by_peer", ["Checking peer"] = "checking_peer",
+        ["Waiting for peer"] = "waiting_for_peer", ["Waiting for reply"] = "waiting_for_reply",
+        ["Queued"] = "queued", ["Waiting for account"] = "waiting_for_account",
+        ["Sending"] = "sending", ["Receiving"] = "receiving",
+        ["Waiting for request"] = "waiting_for_request",
+        ["Waiting for import confirmation"] = "waiting_for_import_confirmation",
+        ["Import confirmed"] = "import_confirmed", ["Imported"] = "imported",
+        ["Import failed"] = "import_failed", ["Import rejected"] = "import_rejected",
+        ["Incompatible protocol"] = "incompatible_versions",
+        ["Could not prepare transfer"] = "preparation_failed",
+        ["Peer could not prepare its snapshot"] = "peer_preparation_failed",
+        ["Transfer timed out"] = "transfer_timed_out",
+        ["Confirmation timed out"] = "confirmation_timed_out",
+        ["Reply timed out"] = "reply_timed_out",
+    }
+    local summary = { ready = ready, controlReady = controlReady,
+        protocol = PROTOCOL_VERSION, selectiveProtocol = SELECTIVE_PROTOCOL, trusted = 0, transfers = {} }
+    for _ in pairs(Data.GetTrustedPeers()) do summary.trusted = summary.trusted + 1 end
+    local transfers = Sync.GetTransfers()
+    summary.totalTransfers = #transfers
+    for index = 1, math.min(20, #transfers) do
+        local transfer = transfers[index]
+        local exchange = exchanges[transfer.key]
+        local compatibility = "not_checked"
+        if exchange and exchange.peerProtocol then
+            local expected = exchange.custom and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
+            compatibility = exchange.peerProtocol ~= expected and "protocol_mismatch"
+                or exchange.peerSchema ~= addon.Schema.VERSION and "schema_mismatch" or "matching"
+        end
+        summary.transfers[index] = {
+            mode = transfer.selection and "custom" or "full",
+            send = transfer.send == nil and "not_observed" or statuses[transfer.send] or "unclassified",
+            receive = transfer.receive == nil and "not_observed" or statuses[transfer.receive] or "unclassified",
+            compatibility = compatibility, errorPresent = transfer.error ~= nil,
+            peerProtocol = exchange and exchange.peerProtocol,
+            peerSchema = exchange and exchange.peerSchema,
+            active = transfer.active == true,
+            sent = transfer.sent, sendTotal = transfer.sendTotal,
+            received = transfer.received, receiveTotal = transfer.receiveTotal,
+        }
+    end
+    return summary
+end
+
 -- Cancel is local immediately. A peer can confirm it stopped its remaining
 -- work, but neither side can undo an import that already completed.
 function Sync.Cancel(name)
@@ -374,6 +425,7 @@ function Sync.Start(name, selection)
     blocked[key] = nil
     local exchange = Exchange(key, destination)
     exchange.selection, exchange.custom = selection, selection ~= nil
+    exchange.peerProtocol, exchange.peerSchema = nil, nil
     exchange.send, exchange.receive = "Checking peer", "Waiting for peer"
     exchange.sent, exchange.sendTotal, exchange.received, exchange.receiveTotal = nil, nil, nil, nil
     exchange.error, exchange.cancel, exchange.cancelToken, exchange.cancelAt = nil, nil, nil, nil
@@ -589,6 +641,7 @@ local function ReceiveControl(key, sender, message)
                 exchange.error, exchange.cancel, exchange.cancelToken, exchange.cancelAt = nil, nil, nil, nil
                 exchange.canFallback, exchange.canRetry = nil, nil
                 exchange.selection, exchange.custom = nil, protocol == SELECTIVE_PROTOCOL
+                exchange.peerProtocol, exchange.peerSchema = nil, nil
             end
             peer.receivedToken = token
             peer.receivedProtocol = protocol
@@ -599,6 +652,7 @@ local function ReceiveControl(key, sender, message)
         peer.confirmed, peer.updated = true, GetTime()
         peers[key] = peer
         local exchange = Exchange(key, sender)
+        exchange.peerProtocol, exchange.peerSchema = protocol, tonumber(schemaText)
         local expected = exchange.custom and SELECTIVE_PROTOCOL or PROTOCOL_VERSION
         exchange.diagnostic = VersionMessage(protocol, tonumber(schemaText), expected)
         if kind == "H" then

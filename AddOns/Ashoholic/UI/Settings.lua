@@ -47,7 +47,7 @@ local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
 local BORDER, BUTTON_BORDER, STYLE = UI.BORDER, UI.BUTTON_BORDER, UI.STYLE
 
 local Settings = {
-    sections = {}, -- [section name] = { build = function(body), reset = function() or nil }
+    sections = {}, -- [section name] = { build, reset (optional), search (option labels and keywords) }
     groups = {},   -- controls with an Update() method (see Settings.AddGroup)
     bodies = {},   -- [section name] = body frame, created on the first visit
     current = nil, -- name of the section shown now
@@ -292,7 +292,7 @@ end
 local function PaintNav()
     for _, entry in ipairs(UI.SECTIONS) do
         local button = frame.nav[entry.name]
-        local active = entry.name == Settings.current
+        local active = not frame.searching and entry.name == Settings.current
         button:SetBackdropBorderColor(unpack(active and GOLD or BUTTON_BORDER))
         UI.Paint(button.text, active and GOLD or STYLE.buttonText)
     end
@@ -303,6 +303,14 @@ function Settings.ShowSection(name)
         name = "Themes"
     end
     Settings.current = name
+    frame.searching = false
+    frame.updatingSearch = true
+    frame.search:SetText("")
+    frame.updatingSearch = false
+    frame.searchHint:Show()
+    frame.searchClear:Hide()
+    if frame.searchResults then frame.searchResults:Hide() end
+    frame.resetButton:Enable()
 
     -- Build the section the first time it is shown. The body is stored
     -- before building, so a building error is reported once instead of
@@ -331,6 +339,78 @@ function Settings.ShowSection(name)
         body.Refresh()
     end
     Settings.Persist()
+end
+
+-- Search metadata is available before a section is built. Searching must
+-- not construct every hidden page or run its refresh/save side effects.
+local function SearchSettings(query)
+    query = string.lower(Settings.Trim(query))
+    UI.SetVisible(frame.searchHint, query == "")
+    UI.SetVisible(frame.searchClear, frame.search:GetText() ~= "")
+    if query == "" then
+        Settings.ShowSection(Settings.current or "Themes")
+        return
+    end
+    local words, matches = {}, {}
+    for word in query:gmatch("%S+") do words[#words + 1] = word end
+    for _, entry in ipairs(UI.SECTIONS) do
+        local section = Settings.sections[entry.name]
+        for _, option in ipairs(section.search or {}) do
+            local label = type(option) == "table" and option[1] or option
+            local keywords = type(option) == "table" and option[2] or ""
+            local text = string.lower(entry.name .. " " .. label .. " " .. keywords)
+            local match = true
+            for _, word in ipairs(words) do
+                if not text:find(word, 1, true) then match = false; break end
+            end
+            if match then matches[#matches + 1] = { label = label, section = entry.name } end
+        end
+    end
+    if not frame.searchResults then
+        local scroll, list = UI.Scroll(frame, "AshoholicSettingsSearch", 222, 126, 664, 420)
+        scroll:EnableMouseWheel(true)
+        scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+        scroll.list, scroll.rows = list, {}
+        scroll.empty = UI.Label(list, "No matching options. Try another word, such as font, gold or profile.",
+            8, 12, 620, 11, MUTED)
+        frame.searchResults = scroll
+    end
+    local results = frame.searchResults
+    for index, match in ipairs(matches) do
+        local row = results.rows[index]
+        if not row then
+            row = UI.Button(results.list, "", 0, (index - 1) * 58, 630, 52)
+            row.text:SetWidth(610)
+            UI.NoWrap(row.text)
+            row.sectionText = UI.Label(row, "", 9, 31, 610, 10, MUTED)
+            row:SetScript("OnClick", function(self)
+                frame.search:ClearFocus()
+                Settings.Say("")
+                Settings.ShowSection(self.section)
+            end)
+            results.rows[index] = row
+        end
+        row.section = match.section
+        row.text:SetText(match.label)
+        row.sectionText:SetText("Settings > " .. match.section)
+        row:Show()
+    end
+    for index = #matches + 1, #results.rows do
+        results.rows[index].section = nil
+        results.rows[index]:Hide()
+    end
+    UI.SetVisible(results.empty, #matches == 0)
+    local height = math.max(420, #matches * 58)
+    results.list:SetHeight(height)
+    results:SetVerticalScroll(0)
+    UI.ClampScroll(results, height, 420)
+    for _, body in pairs(Settings.bodies) do body:Hide() end
+    frame.searching = true
+    frame.resetButton:Disable()
+    frame.sectionTitle:SetText("SEARCH RESULTS")
+    frame.sectionText:SetText(#matches .. " matching options. Select a result to open its section.")
+    results:Show()
+    PaintNav()
 end
 
 -- "Reset section": ask first, then restore the section's defaults.
@@ -492,12 +572,33 @@ local function BuildWindow()
         Settings.RequestClose()
     end)
 
-    -- Section list on the left.
+    -- Search stays above the navigation; results use the normal page area.
     local nav = UI.Surface(frame, 16, 70, 186, 476)
+    UI.Surface(nav, 8, 8, 170, 28)
+    frame.search = CreateFrame("EditBox", nil, nav)
+    frame.search:SetPoint("TOPLEFT", 14, -9)
+    frame.search:SetSize(132, 26)
+    frame.search:SetFontObject(ChatFontNormal)
+    frame.search:SetAutoFocus(false)
+    frame.search:SetMaxLetters(100)
+    -- Parent the hint to the input so the search background cannot cover it.
+    frame.searchHint = UI.Label(frame.search, "Search", 0, 8, 132, 10, MUTED)
+    frame.searchClear = UI.Button(nav, "X", 151, 9, 26, 26, function()
+        frame.search:SetText("")
+        frame.search:ClearFocus()
+    end)
+    frame.search:SetScript("OnTextChanged", function(self)
+        if not frame.updatingSearch then SearchSettings(self:GetText()) end
+    end)
+    frame.search:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
     frame.nav = {}
     for index, entry in ipairs(UI.SECTIONS) do
         local name = entry.name
-        frame.nav[name] = UI.Button(nav, name, 8, 8 + (index - 1) * 42, 170, 34, function()
+        frame.nav[name] = UI.Button(nav, name, 8, 44 + (index - 1) * 38, 170, 34, function()
+            frame.search:ClearFocus()
             Settings.Say("")
             Settings.ShowSection(name)
         end)
@@ -506,7 +607,7 @@ local function BuildWindow()
     frame.sectionTitle = UI.Label(frame, "", 222, 74, 660, 16, GOLD)
     frame.sectionText = UI.Label(frame, "", 222, 98, 660, 10, MUTED)
     frame.status = UI.Label(frame, "", 222, 567, 340, 10, TEAL)
-    UI.Button(frame, "Reset section", 582, 558, 140, 30, ResetSection)
+    frame.resetButton = UI.Button(frame, "Reset section", 582, 558, 140, 30, ResetSection)
     UI.Button(frame, "Close", 732, 558, 152, 30, function()
         Settings.RequestClose()
     end)

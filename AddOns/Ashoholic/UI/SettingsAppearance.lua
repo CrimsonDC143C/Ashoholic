@@ -767,9 +767,29 @@ end
 
 Settings.sections["Themes"] = {
     build = BuildThemes,
+    search = { "Default presets", "Custom presets", "Star custom preset", "Rename custom preset",
+        "Delete custom preset", "Save as custom preset", "Import theme" },
     reset = function()
         UI.ApplyPreset(UI.THEMES[1])
     end,
 }
 Settings.sections["Customize Theme"] = { build = BuildCustomize, reset = ResetCustomize }
 Settings.sections["Icons"] = { build = BuildIcons, reset = ResetIcons }
+
+-- Use the same names as the controls, including dynamically listed colors
+-- and text roles. No editor frames are needed to search these options.
+local appearanceSearch = {
+    "Global font", "Text size", "Roster row density", "Window scale", "Background opacity",
+    "Roster row height", "Roster row spacing", "Panel & button border thickness",
+    "Save as new custom preset", "Update selected custom preset", "Revert to default",
+}
+for _, slot in ipairs(COLOR_SLOTS) do appearanceSearch[#appearanceSearch + 1] = slot[1] .. " color" end
+for _, role in ipairs(FONT_ROLES) do
+    appearanceSearch[#appearanceSearch + 1] = role[2] .. " font"
+    appearanceSearch[#appearanceSearch + 1] = role[2] .. " size adjustment"
+end
+Settings.sections["Customize Theme"].search = appearanceSearch
+Settings.sections.Icons.search = {
+    "Currency icons", "Show class icons beside names", "Class icon size", "Raid loot status",
+    "Ashoholic logo & minimap icon", "Use custom icon path", "Show minimap icon",
+}

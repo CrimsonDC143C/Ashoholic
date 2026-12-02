@@ -87,6 +87,7 @@ function methods:HasFocus() return self.focused end
 function methods:SetMultiLine(value) self.multiline = value end
 function methods:HighlightText() self.highlighted = true end
 function methods:EnableMouse(value) self.mouseEnabled = value end
+function methods:SetHitRectInsets(...) self.hitInsets = { ... } end
 function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
@@ -97,7 +98,7 @@ for _, name in ipairs({
     "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
     "SetOrientation", "SetValueStep", "StartMoving", "StopMovingOrSizing", "SetToplevel",
     "Raise", "SetAutoFocus", "SetMaxLetters",
-    "UpdateScrollChildRect", "SetHitRectInsets", "SetAlpha",
+    "UpdateScrollChildRect", "SetAlpha",
 }) do methods[name] = Noop end
 
 function env.CreateFrame(kind, name, parent, template)
@@ -272,6 +273,130 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--roster-gold" then
+    UI.ShowSettings("Numbers & Currency")
+    local body = UI.Settings.bodies["Numbers & Currency"]
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.text
+            and object.text:GetText() == "[x] Show silver and copper in Roster" then
+            toggle = object
+            break
+        end
+    end
+    assert(toggle)
+    local hero = roster[1].characters[1]
+    hero.gold = 123456789
+    toggle.scripts.OnClick(toggle)
+    assert(not UI.state.rosterGoldDenominations)
+    local heroView = UI.model.accounts[1].characters[1]
+    assert(heroView.values.gold == "12,345g" and heroView.sortValues.gold == 123456789)
+    local heroRow
+    for _, object in ipairs(objects) do
+        if object.swap and object.character and object.character.name == "Hero" and object:IsShown() then
+            heroRow = object
+            break
+        end
+    end
+    assert(heroRow)
+    heroRow.scripts.OnEnter(heroRow)
+    local exactGold
+    for _, line in ipairs(env.GameTooltip.lines) do
+        if line == "Gold: 12,345g 67s 89c" then exactGold = true end
+    end
+    assert(exactGold)
+    heroRow.scripts.OnLeave(heroRow)
+    assert(UI.FormatCopper(9999, false, true) == "0g")
+    assert(UI.FormatCopper(nil, false, true) == "Unknown")
+    assert(UI.FormatCopper(123456789) == "12,345g 67s 89c")
+    assert(UI.Profiles.Capture().options.rosterGoldDenominations == false)
+    UI.state.rosterGoldDenominations = true
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.rosterGoldDenominations == false)
+    UI.state.numberFormats.gold = "compact"
+    assert(UI.FormatCopper(123456789, false, true) == "12.35Kg")
+    UI.state.goldDenominations = "icons"
+    assert(UI.FormatCopper(9999, false, true):find("UI%-GoldIcon"))
+    toggle.scripts.OnClick(toggle)
+    assert(UI.state.rosterGoldDenominations)
+    toggle.scripts.OnClick(toggle)
+    assert(not UI.state.rosterGoldDenominations)
+    UI.Settings.sections["Numbers & Currency"].reset()
+    assert(UI.state.rosterGoldDenominations)
+    print("Roster gold display checks passed.")
+    return
+end
+if arg[1] == "--sync-scroll" then
+    syncTransfers[1] = { target = "First", send = "No reply", receive = "No reply",
+        canRetry = true, canFallback = true }
+    syncTransfers[2] = { target = "Second", send = "Sending", receive = "Receiving", active = true }
+    UI.ShowSettings("Sync")
+    local outer, inner = env.AshoholicSyncPage, env.AshoholicSyncTransfers
+    local first, second, custom
+    for _, object in ipairs(objects) do
+        if object.target == "First" and object.sendBar then first = object end
+        if object.target == "Second" and object.sendBar then second = object end
+        if object.text and object.text:GetText() == "( ) Custom" then custom = object end
+    end
+    assert(first and second and custom)
+    assert(custom.points[2] + custom:GetWidth() <= outer:GetWidth(), "Custom card must fit inside the page viewport")
+    assert(inner:GetWidth() + UI.SCROLLBAR_WIDTH <= outer:GetWidth(), "Progress scrollbar needs a separate visible gutter")
+    assert(not first.mouseEnabled and not first.retry.mouseEnabled, "Off-page progress rows must not capture input")
+    local transferTop = -inner.points[3]
+    outer:SetVerticalScroll(transferTop - 200)
+    outer.scripts.OnVerticalScroll(outer, outer:GetVerticalScroll())
+    assert(first.mouseEnabled and first.retry.mouseEnabled, "A visible row and button must accept input")
+    inner:SetVerticalScroll(60)
+    inner.scripts.OnVerticalScroll(inner, 60)
+    assert(first.mouseEnabled and first.hitInsets[3] == 60, "Partially visible row must clip its top hit area")
+    assert(not first.retry.mouseEnabled and second.cancel.mouseEnabled, "Clipped buttons must not capture clicks")
+    env.GameTooltip:SetOwner(first)
+    inner:SetVerticalScroll(116)
+    inner.scripts.OnVerticalScroll(inner, 116)
+    assert(not first.mouseEnabled and not env.GameTooltip:IsShown(), "Scrolling away must hide the old tooltip")
+    assert(second.mouseEnabled and second.cancel.mouseEnabled, "Visible rows must remain interactive")
+    inner:SetVerticalScroll(0)
+    outer:SetVerticalScroll(transferTop + 100)
+    outer.scripts.OnVerticalScroll(outer, outer:GetVerticalScroll())
+    assert(first.mouseEnabled and first.hitInsets[3] == 100, "Outer viewport must also clip row hit areas")
+    assert(not first.retry.mouseEnabled, "A button outside the outer page must not capture input")
+    print("Sync nested scrollbar layout and clipped mouse interaction checks passed.")
+    return
+end
+if arg[1] == "--diagnostics" then
+    local generated = 0
+    addon.Integrations.Diagnostics = { BuildReport = function()
+        generated = generated + 1
+        return "Approved report " .. generated .. "\nNo identifying data."
+    end }
+    UI.ShowSettings("Help")
+    local generate
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "Generate diagnostics report..." then generate = object end
+    end
+    assert(generate and generated == 0, "Opening Help must not generate a report automatically")
+    generate.scripts.OnClick()
+    local window, box = env.AshoholicDiagnosticsReport, env.AshoholicDiagnosticsScroll.child
+    assert(window:IsShown() and box:GetText() == "Approved report 1\nNo identifying data.")
+    local selectAll
+    for _, object in ipairs(objects) do
+        if object.parent == window and object.text and object.text:GetText() == "Select all" then selectAll = object end
+    end
+    selectAll.scripts.OnClick()
+    assert(box.focused and box.highlighted, "Report text must be selectable for Ctrl+C")
+    box:SetText("Accidental edit")
+    box.scripts.OnTextChanged(box, true)
+    assert(box:GetText() == "Approved report 1\nNo identifying data.", "Editing must not alter the generated report")
+    local count = #objects
+    window:Hide()
+    assert(box:GetText() == "" and not box.focused, "Closing must clear the report")
+    generate.scripts.OnClick()
+    assert(generated == 2 and box:GetText() == "Approved report 2\nNo identifying data.")
+    assert(#objects == count, "The report window must reuse frames")
+    print("Diagnostics report window and copy controls checks passed.")
+    return
+end
 if arg[1] == "--sync-settings" then
     local started = false
     addon.Sync.StartAll = function() started = true end
@@ -367,6 +492,60 @@ if arg[1] == "--sync-settings" then
     Button("Start sync").scripts.OnClick()
     assert(lastSelection == nil, "Full sync must retain the full export path")
     print("In-game sync settings checks passed.")
+    return
+end
+if arg[1] == "--account-cards" then
+    UI.ShowSettings("Accounts")
+    local body, scroll = UI.Settings.bodies.Accounts, env.AshoholicSettingsAccounts
+    local function AccountRow(id)
+        for _, object in ipairs(objects) do
+            if object.account and object.account.id == id and object.characters and object:IsVisible() then
+                return object
+            end
+        end
+        error("Account row not found: " .. id)
+    end
+    local function Button(parent, text)
+        for _, object in ipairs(objects) do
+            if object.parent == parent and object.text and object.text:GetText() == text then return object end
+        end
+        error("Button not found: " .. text)
+    end
+    local current, other = AccountRow("one"), AccountRow("two")
+    assert(current.restore:IsVisible() and not current.remove:IsShown())
+    assert(other.remove:IsVisible() and not other.restore:IsShown())
+    assert(current.name:GetText():find("(current)", 1, true))
+    assert(scroll:GetHeight() > 270 and -scroll.points[3] < 104,
+        "Removing the duplicate form must free space for the account list")
+    assert(current.restore.points[2] >= current.characters.points[2] + current.characters:GetWidth(),
+        "Restore default must not overlap Characters")
+    for _, object in ipairs(objects) do
+        assert(not (object.parent == body and object.kind == "EditBox"),
+            "The duplicate current-account input must be removed")
+    end
+    local original = current.account.name
+    Button(current, "Rename").scripts.OnClick()
+    local dialog = assert(env.AshoholicLiveDialog)
+    dialog.box:SetText("My renamed account")
+    dialog.primary.scripts.OnClick(dialog.primary)
+    assert(AccountRow("one").account.name == "My renamed account")
+    local restored, restore = nil, Data.RestoreAccountName
+    Data.RestoreAccountName = function(id, name)
+        restored = { id, name }
+        restore(id, name)
+    end
+    AccountRow("one").restore.scripts.OnClick()
+    assert(restored[1] == "one" and restored[2] == original,
+        "The card must use the dedicated default-name restore API")
+    assert(AccountRow("one").account.name == original)
+    AccountRow("one").characters.scripts.OnClick()
+    assert(not current:IsVisible())
+    Button(body, "Back to accounts").scripts.OnClick()
+    assert(AccountRow("one").restore:IsVisible() and not AccountRow("two").restore:IsShown())
+    local count = #objects
+    UI.Settings.ShowSection("Accounts")
+    assert(#objects == count, "Refreshing Accounts must reuse its cards")
+    print("Account card rename, restore and layout checks passed.")
     return
 end
 if arg[1] == "--character-notes" then
@@ -673,7 +852,9 @@ for _, name in ipairs(UI.TAB_NAMES) do
     UI.state.tab = name
     UI.Refresh()
 end
-for _, section in ipairs(UI.SECTIONS) do UI.ShowSettings(section.name) end
+if arg[1] ~= "--settings-search-profiles" then
+    for _, section in ipairs(UI.SECTIONS) do UI.ShowSettings(section.name) end
+end
 if arg[1] == "--trial-leaderboard" then
     local observe, requests = nil, {}
     env.CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 }, WARRIOR = { 0.25, 0.5, 0, 0.25 } }
@@ -891,6 +1072,127 @@ if arg[1] == "--theme-icons" then
     print("Theme and icon separation checks passed.")
     return
 end
+if arg[1] == "--settings-search-profiles" then
+    local function Button(parent, text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.parent == parent and object.text
+                and object.text:GetText() == text and object:IsVisible() then return object end
+        end
+        error("Missing button: " .. text)
+    end
+    local function Click(button) button.scripts.OnClick(button) end
+    UI.ShowSettings("Profiles & Sharing")
+    local frame, body = UI.settingsFrame, UI.Settings.bodies["Profiles & Sharing"]
+    assert(frame.searchHint:GetParent() == frame.search and frame.searchHint:IsVisible(),
+        "The empty-input hint must render above the search background")
+    Click(Button(body, "Copy from..."))
+    local empty
+    for _, object in ipairs(objects) do
+        if object.parent == env.AshoholicProfileList.child and object.kind == "FontString" then empty = object end
+    end
+    assert(empty and empty:IsVisible() and empty:GetText():find("No other profiles", 1, true))
+    env.AshoholicProfilePicker:Hide()
+    local function Search(text)
+        frame.search:SetText(text)
+        frame.search.scripts.OnTextChanged(frame.search)
+        return frame.searchResults
+    end
+    local function Result(text)
+        for _, row in ipairs(frame.searchResults.rows) do
+            if row:IsShown() and row.text:GetText() == text then return row end
+        end
+        error("Missing search result: " .. text)
+    end
+    assert(not UI.Settings.bodies["Customize Theme"])
+    local savedCount, saveProfiles = 0, Data.SaveUIProfiles
+    Data.SaveUIProfiles = function(value) savedCount = savedCount + 1; saveProfiles(value) end
+    Search("  GLOBAL font ")
+    assert(not frame.searchHint:IsShown(), "Typing must hide the search hint")
+    assert(Result("Global font").section == "Customize Theme")
+    assert(not UI.Settings.bodies["Customize Theme"] and savedCount == 0,
+        "Searching must not build sections or save preferences")
+    assert(frame.resetButton.disabled and not body:IsShown())
+    Click(Result("Global font"))
+    assert(UI.Settings.current == "Customize Theme" and UI.Settings.bodies["Customize Theme"]:IsShown())
+    assert(frame.search:GetText() == "" and not frame.searchResults:IsShown())
+    assert(frame.searchHint:IsVisible(), "Clearing search must restore the hint")
+    Search("compact ash")
+    assert(Result("Soul Ash number format").section == "Numbers & Currency")
+    Search("silver roster")
+    Click(Result("Show silver and copper in Roster"))
+    assert(UI.Settings.current == "Numbers & Currency")
+    Search("%[")
+    assert(frame.searchResults.empty:IsShown(), "Search punctuation must be literal, not a Lua pattern")
+    local count = #objects
+    Search("%[")
+    assert(#objects == count, "Repeated queries must reuse search rows")
+    Search("   ")
+    assert(not frame.searchResults:IsShown() and not frame.resetButton.disabled)
+    assert(UI.Settings.bodies["Numbers & Currency"]:IsShown())
+    Data.SaveUIProfiles = saveProfiles
+
+    UI.Settings.ShowSection("Profiles & Sharing")
+    local store = UI.Profiles.store
+    local source = UI.Profiles.Capture()
+    source.options.numberFormats.ash = "compact"
+    store.saved.Source = source
+    for index = 1, 12 do store.saved["Extra" .. index] = UI.Clone(source) end
+    local function ProfileRow(name)
+        for _, object in ipairs(objects) do
+            if object.profileName == name and object:IsVisible() then return object end
+        end
+        error("Missing profile: " .. name)
+    end
+    Click(Button(body, "Choose profile..."))
+    local picker, scroll = env.AshoholicProfilePicker, env.AshoholicProfileList
+    assert(scroll.child:GetHeight() > scroll:GetHeight(), "Long profile lists must scroll")
+    Click(ProfileRow("Source"))
+    assert(UI.state.profile == "Source" and not picker:IsShown())
+    assert(store.account == "Source" and UI.state.numberFormats.ash == "compact")
+    Click(Button(body, "Choose profile..."))
+    Click(ProfileRow("Default"))
+    Click(Button(body, "This character"))
+    assert(store.characters.guid == "Default")
+    local original = store.saved.Default.options.numberFormats.ash
+    local sourceBeforeCopy = UI.Clone(store.saved.Source)
+    Click(Button(body, "Copy from..."))
+    Click(ProfileRow("Source"))
+    local dialog = assert(env.AshoholicLiveDialog)
+    assert(dialog:IsShown() and dialog.text:GetText():find("'Default'", 1, true))
+    assert(store.saved.Default.options.numberFormats.ash == original, "Copy needs confirmation")
+    Click(dialog.secondary)
+    assert(store.saved.Default.options.numberFormats.ash == original, "Cancelling must preserve the target")
+    Click(Button(body, "Copy from..."))
+    Click(ProfileRow("Source"))
+    Click(dialog.primary)
+    assert(UI.state.profile == "Default" and UI.state.numberFormats.ash == "compact")
+    assert(store.characters.guid == "Default" and UI.SameTheme(store.saved.Source, sourceBeforeCopy))
+    store.saved.Default.options.numberFormats.ash = "full"
+    assert(store.saved.Source.options.numberFormats.ash == "compact", "Copied profiles must not share nested tables")
+    Click(Button(body, "Copy from..."))
+    Click(ProfileRow("Source"))
+    UI.Profiles.Use("Source")
+    Click(dialog.primary)
+    assert(store.saved.Default.options.numberFormats.ash == "full",
+        "A changed active profile must not overwrite the old target")
+    Click(Button(body, "Export current theme..."))
+    assert(dialog:GetWidth() == 740 and dialog.boxScroll:GetHeight() == 308)
+    UI.HideDialog()
+    local pooled = #objects
+    Click(Button(body, "Choose profile..."))
+    picker:Hide()
+    Click(Button(body, "Copy from..."))
+    picker:Hide()
+    assert(#objects == pooled, "Profile selection must reuse its window and rows")
+    Click(Button(body, "Copy from..."))
+    local stale = ProfileRow("Extra1")
+    store.saved.Extra1 = nil
+    Click(stale)
+    assert(not dialog:IsShown() and UI.state.profile == "Source",
+        "A stale picker row must not copy a missing profile")
+    print("Settings search and profile selection checks passed.")
+    return
+end
 if arg[1] == "--dialog" then
     local cancelled, accepted = 0, nil
     local code = "ASHT1:" .. string.rep("a1", 10000)
@@ -904,6 +1206,17 @@ if arg[1] == "--dialog" then
     dialog.boxScroll.verticalRange = 400
     dialog.box.scripts.OnCursorChanged(dialog.box, 0, -180, 1, 12)
     assert(dialog.boxScroll:GetVerticalScroll() == 130)
+    local bar = assert(env.AshoholicDialogInputScrollScrollBar)
+    bar.scripts.OnMouseDown(bar)
+    dialog.boxScroll:SetVerticalScroll(240)
+    dialog.box.scripts.OnCursorChanged(dialog.box, 0, 0, 1, 12)
+    assert(dialog.boxScroll:GetVerticalScroll() == 240,
+        "Caret notifications must not fight a scrollbar drag")
+    bar.scripts.OnMouseUp(bar)
+    dialog.box.scripts.OnCursorChanged(dialog.box, 0, 0, 1, 12)
+    assert(dialog.boxScroll:GetVerticalScroll() == 0)
+    assert(not dialog.scripts.OnDragStart and dialog.dragHandle.scripts.OnDragStart,
+        "Only the header should move the dialog")
     dialog.box.scripts.OnEscapePressed(dialog.box)
     assert(not dialog:IsShown() and not dialog.box.focused and cancelled == 1)
     UI.Dialog("Import theme", "Paste a string.", {
@@ -912,6 +1225,15 @@ if arg[1] == "--dialog" then
     dialog.box:SetText(code)
     dialog.primary.scripts.OnClick(dialog.primary)
     assert(accepted == code and not dialog:IsShown() and cancelled == 1)
+    UI.Dialog("Export theme", "Copy this string.", { box = code, largeBox = true })
+    assert(dialog:GetWidth() == 740 and dialog:GetHeight() == 480)
+    assert(dialog.boxScroll:GetWidth() == 670 and dialog.boxScroll:GetHeight() == 308)
+    assert(dialog.box:GetText() == code and dialog.box.focused and dialog.box.highlighted)
+    UI.Dialog("New profile", "Enter a name.", { box = "Example" })
+    assert(dialog:GetWidth() == 460 and dialog.boxScroll:GetHeight() == 62,
+        "Ordinary dialogs must return to the compact layout")
+    UI.Dialog("Replace profile settings", "Confirm a longer message.", { primary = "Replace" })
+    assert(dialog.text:GetHeight() == 158, "Messages without an editor need the full text area")
     print("Dialog scrolling and Escape checks passed.")
     return
 end

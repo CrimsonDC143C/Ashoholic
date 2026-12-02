@@ -30,7 +30,14 @@ local function BuildNumbers(body)
             UI.ReadModel(true)
             UI.Refresh()
         end)
-    UI.Label(body, "Compact values are rounded; hover for the exact amount.", 0, 330, 650, 10, MUTED)
+    Settings.Toggle(body, "Show silver and copper in Roster", 0, 320, 350,
+        function() return state.rosterGoldDenominations end,
+        function(value)
+            state.rosterGoldDenominations = value
+            UI.ReadModel(true)
+            UI.Refresh()
+        end)
+    UI.Label(body, "Compact values are rounded; hover for the exact amount.", 0, 360, 650, 10, MUTED)
 end
 
 local function BuildColumns(body)
@@ -118,17 +125,7 @@ local function BuildTabs(body)
 end
 
 local function BuildAccounts(body)
-    UI.Label(body, "CURRENT ACCOUNT ALIAS", 0, 0, 660, 11, GOLD)
-    local input = CreateFrame("EditBox", nil, body, "InputBoxTemplate")
-    input:SetPoint("TOPLEFT", 8, -26)
-    input:SetSize(300, 28)
-    input:SetAutoFocus(false)
-    input:SetMaxLetters(32)
-    local function Current()
-        for _, account in ipairs(UI.ReadModel().accounts) do
-            if account.isCurrent then return account end
-        end
-    end
+    local viewportHeight = 340
     local function ValidateName(name)
         name = Settings.Trim(name)
         if name == "" or #name > 32 or name:find("[%c|]") then
@@ -143,31 +140,18 @@ local function BuildAccounts(body)
         else
             UI.RenameAccount(account, Settings.Trim(name))
         end
-        input:ClearFocus()
         UI.Refresh()
         Settings.ShowSection("Accounts")
         Settings.Say("Account alias saved.")
     end
-    local function RenameCurrent(name)
-        local account = Current()
-        if not account then Settings.Say("The current account is not available yet."); return end
-        Rename(account, name)
-    end
-    UI.Button(body, "Rename", 322, 26, 120, 28, function() RenameCurrent(input:GetText()) end)
-    UI.Button(body, "Restore default", 452, 26, 160, 28, function()
-        local account = Current()
-        if account then Rename(account, UI.AccountConfig(account.id).originalName or account.name, true) end
-    end)
-    input:SetScript("OnEnterPressed", function() RenameCurrent(input:GetText()) end)
-    input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    local heading = UI.Label(body, "ALL ACCOUNTS", 0, 82, 470, 11, GOLD)
+    local heading = UI.Label(body, "ALL ACCOUNTS", 0, 6, 470, 11, GOLD)
     UI.NoWrap(heading)
-    local scroll, list = UI.Scroll(body, "AshoholicSettingsAccounts", 0, 104, 660, 270)
+    local scroll, list = UI.Scroll(body, "AshoholicSettingsAccounts", 0, 34, 660, viewportHeight)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local rows, characterRows = {}, {}
     local selectedAccountId
-    local back = UI.Button(body, "Back to accounts", 490, 76, 158, 26, function()
+    local back = UI.Button(body, "Back to accounts", 490, 0, 158, 26, function()
         selectedAccountId = nil
         scroll:SetVerticalScroll(0)
         Settings.ShowSection("Accounts")
@@ -229,6 +213,11 @@ local function BuildAccounts(body)
             selectedAccountId = row.account.id
             scroll:SetVerticalScroll(0)
             Settings.ShowSection("Accounts")
+        end)
+        row.restore = UI.Button(row, "Restore default", 460, 40, 160, 28, function()
+            local account = row.account
+            if not account or not account.isCurrent then return end
+            Rename(account, UI.AccountConfig(account.id).originalName or account.name, true)
         end)
         row.remove = UI.Button(row, "Remove", 524, 40, 96, 28, function()
             local account = row.account
@@ -300,8 +289,6 @@ local function BuildAccounts(body)
 
     body.Refresh = function()
         local accounts = UI.ReadModel().accounts
-        local current = Current()
-        if not input:HasFocus() then input:SetText(current and current.name or "") end
         local selected
         for _, account in ipairs(accounts) do
             if account.id == selectedAccountId then selected = account; break end
@@ -334,6 +321,9 @@ local function BuildAccounts(body)
                 row.account = account
                 row.name:SetText(account.name .. (account.isCurrent and "  (current)" or ""))
                 row.swatch:SetVertexColor(unpack(account.color or UI.STYLE.accountText))
+                row.characters:ClearAllPoints()
+                row.characters:SetPoint("TOPLEFT", account.isCurrent and 358 or 422, -40)
+                UI.SetVisible(row.restore, account.isCurrent)
                 UI.SetVisible(row.remove, not account.isCurrent)
                 row:Show()
             end
@@ -344,9 +334,9 @@ local function BuildAccounts(body)
             characterRows[index].character, characterRows[index].account = nil, nil
             characterRows[index]:Hide()
         end
-        local height = math.max(270, selected and count * 46 or #accounts * 80)
+        local height = math.max(viewportHeight, selected and count * 46 or #accounts * 80)
         list:SetHeight(height)
-        UI.ClampScroll(scroll, height, 270)
+        UI.ClampScroll(scroll, height, viewportHeight)
         Settings.UpdateAll()
     end
 end
@@ -371,20 +361,103 @@ local function BuildAlerts(body)
 end
 
 local function BuildProfiles(body)
+    local picker, pickerScroll, pickerList, pickerEmpty, pickerHelp
+    local profileRows = {}
+    local function OpenProfiles(copy)
+        if not picker then
+            picker = UI.Popup("AshoholicProfilePicker", 520, 410)
+            picker.title = UI.Label(picker, "", 18, 16, 484, 15, GOLD)
+            pickerHelp = UI.Label(picker, "", 18, 46, 484, 11, MUTED)
+            pickerHelp:SetHeight(34)
+            pickerScroll, pickerList = UI.Scroll(picker, "AshoholicProfileList", 18, 90, 484, 260)
+            pickerScroll:EnableMouseWheel(true)
+            pickerScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            pickerEmpty = UI.Label(pickerList, "No other profiles to copy. Create another profile first.",
+                8, 12, 440, 11, MUTED)
+            UI.Button(picker, "Close", 344, 364, 158, 28, function() picker:Hide() end)
+            body:HookScript("OnHide", function() picker:Hide() end)
+        end
+        local target = state.profile
+        picker:SetScale(UI.settingsFrame:GetScale())
+        picker.title:SetText(copy and "COPY FROM PROFILE" or "CHOOSE PROFILE")
+        pickerHelp:SetText(copy and ("Choose settings to copy into '" .. target .. "'. You will confirm before replacing it.")
+            or "Select a saved profile to use it for the scope chosen below.")
+        local names = {}
+        for _, name in ipairs(Profiles.Names()) do
+            if not copy or name ~= target then names[#names + 1] = name end
+        end
+        for index, name in ipairs(names) do
+            local row = profileRows[index]
+            if not row then
+                row = UI.Button(pickerList, "", 0, (index - 1) * 36, 452, 30)
+                row.text:SetWidth(430)
+                UI.NoWrap(row.text)
+                row:SetScript("OnClick", function(self)
+                    local sourceName, targetName = self.profileName, picker.target
+                    local copying = picker.copying
+                    picker:Hide()
+                    if type(Profiles.store.saved[sourceName]) ~= "table" then
+                        Settings.Say("That profile is no longer available. Open the list again.")
+                        return
+                    end
+                    if not copying then
+                        Profiles.Use(sourceName)
+                        Settings.ShowSection("Profiles & Sharing")
+                        return
+                    end
+                    -- Capture the chosen source, not a pooled row that can
+                    -- be reassigned before the confirmation is accepted.
+                    local source = UI.Clone(Profiles.store.saved[sourceName])
+                    UI.Dialog("Replace profile settings", "Replace all settings in '" .. targetName
+                        .. "' with a copy of '" .. sourceName .. "'? The source profile stays unchanged.", {
+                        primary = "Replace",
+                        onAccept = function()
+                            if state.profile ~= targetName or not Profiles.store.saved[targetName] then
+                                Settings.Say("The active profile changed. Choose Copy from again.")
+                                return
+                            end
+                            Profiles.store.saved[targetName] = source
+                            Profiles.Use(targetName)
+                            Settings.ShowSection("Profiles & Sharing")
+                            Settings.Say("Copied '" .. sourceName .. "' into '" .. targetName .. "'.")
+                        end,
+                    })
+                end)
+                profileRows[index] = row
+            end
+            row.profileName = name
+            row.text:SetText(name .. (name == target and "  (active)" or ""))
+            row:SetBackdropBorderColor(unpack(name == target and GOLD or UI.BUTTON_BORDER))
+            row:Show()
+        end
+        for index = #names + 1, #profileRows do
+            profileRows[index].profileName = nil
+            profileRows[index]:Hide()
+        end
+        picker.target, picker.copying = target, copy
+        UI.SetVisible(pickerEmpty, #names == 0)
+        local height = math.max(260, #names * 36)
+        pickerList:SetHeight(height)
+        pickerScroll:SetVerticalScroll(0)
+        UI.ClampScroll(pickerScroll, height, 260)
+        picker:Show()
+        picker:Raise()
+    end
     UI.Label(body, "ACTIVE PROFILE", 0, 0, 640, 11, GOLD)
-    local active = UI.Label(body, "", 0, 28, 380, 12)
+    local active = UI.Label(body, "", 0, 28, 420, 12)
+    UI.NoWrap(active)
     UI.Button(body, "Choose profile...", 438, 22, 210, 28, function()
-        UI.Dialog("Choose profile", "Saved profiles: " .. table.concat(Profiles.Names(), ", "), {
-            box = state.profile, primary = "Use",
-            validate = function(name) if not Profiles.store.saved[name] then return "Enter an existing profile name." end end,
-            onAccept = function(name) Profiles.Use(name); Settings.ShowSection("Profiles & Sharing") end,
-        })
+        OpenProfiles(false)
     end)
-    UI.Label(body, "PROFILE APPLIES TO", 0, 72, 400, 11, GOLD)
-    Settings.Choices(body, { { "character", "This character" }, { "account", "This account" } }, 0, 94, 210, 2,
+    UI.Label(body, "Changes save automatically on this installation.", 0, 54, 648, 10, MUTED)
+    UI.Label(body, "PROFILE APPLIES TO", 0, 88, 400, 11, GOLD)
+    Settings.Choices(body, { { "character", "This character" }, { "account", "This account" } }, 0, 110, 210, 2,
         function() return state.profileScope end,
         function(scope) state.profileScope = scope; Profiles.Bind(state.profile) end)
-    UI.Button(body, "New profile...", 0, 146, 210, 30, function()
+    UI.Label(body, "This character overrides the account default."
+        .. "\nEdits affect every character assigned to this profile.",
+        0, 148, 648, 10, MUTED)
+    UI.Button(body, "New profile...", 0, 196, 210, 30, function()
         UI.Dialog("New profile", "Copies your current settings; changes save automatically.", {
             box = "", primary = "Create",
             validate = function(value)
@@ -400,19 +473,10 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Button(body, "Copy from...", 218, 146, 210, 30, function()
-        UI.Dialog("Copy profile", "Enter an existing profile to copy into '" .. state.profile .. "'.", {
-            box = "", primary = "Copy",
-            validate = function(name) if not Profiles.store.saved[name] then return "Enter an existing profile name." end end,
-            onAccept = function(name)
-                local target = state.profile
-                Profiles.store.saved[target] = UI.Clone(Profiles.store.saved[name])
-                Profiles.Use(target)
-                Settings.ShowSection("Profiles & Sharing")
-            end,
-        })
+    UI.Button(body, "Copy from...", 218, 196, 210, 30, function()
+        OpenProfiles(true)
     end)
-    UI.Button(body, "Delete profile", 436, 146, 210, 30, function()
+    UI.Button(body, "Delete profile", 436, 196, 210, 30, function()
         local name = state.profile
         if name == "Default" then Settings.Say("The Default profile cannot be deleted."); return end
         UI.Dialog("Delete profile", "Delete '" .. name .. "' and return its assignments to Default?", {
@@ -427,12 +491,13 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Label(body, "SHARE THEMES", 0, 202, 400, 11, GOLD)
-    UI.Button(body, "Export current theme...", 0, 224, 260, 30, function()
+    UI.Label(body, "SHARE THEME APPEARANCE", 0, 250, 400, 11, GOLD)
+    UI.Button(body, "Export current theme...", 0, 274, 260, 30, function()
         local code = "ASHT1:" .. Sync.Codec.Encode({ name = state.theme or "Imported theme", appearance = UI.CaptureTheme() })
-        UI.Dialog("Export theme", "Copy this string (Ctrl+C) and share it with friends.", { box = code })
+        UI.Dialog("Export theme", "Copy the complete string (Ctrl+C) and share it with friends."
+            .. " It contains appearance only, not a full profile.", { box = code, largeBox = true })
     end)
-    UI.Button(body, "Import theme...", 268, 224, 260, 30, function()
+    UI.Button(body, "Import theme...", 268, 274, 260, 30, function()
         local imported
         UI.Dialog("Import theme", "Paste a theme string (Ctrl+V).", {
             box = "", primary = "Import",
@@ -458,8 +523,10 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Label(body, "Profiles and themes are local; character-data sync does not transmit settings.", 0, 274, 660, 10, MUTED)
-    body.Refresh = function() active:SetText(state.profile .. " / changes save automatically") end
+    UI.Label(body, "Theme strings share colors, fonts and layout only."
+        .. "\nProfiles stay local; Sync shares character data, not UI preferences.",
+        0, 320, 648, 10, MUTED)
+    body.Refresh = function() active:SetText(state.profile) end
 end
 
 local function BuildSync(body)
@@ -494,7 +561,7 @@ local function BuildSync(body)
     input:SetAutoFocus(false)
     input:SetMaxLetters(120)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    local trustPanel = UI.Surface(body, 0, 84, 640, 92)
+    local trustPanel = UI.Surface(body, 0, 84, 636, 92)
     UI.Label(trustPanel, "2. TRUST THIS CHARACTER ON THE OTHER ACCOUNT", 12, 10, 616, 11, TEAL)
     local reciprocal = UI.Label(trustPanel, "", 12, 32, 616, 11)
     reciprocal:SetHeight(30)
@@ -506,19 +573,19 @@ local function BuildSync(body)
     local actionError, Run
     UI.Label(body, "3. CHOOSE WHAT TO EXCHANGE", 0, 238, 330, 11, GOLD)
     UI.Label(body, "Same categories in both directions", 350, 238, 290, 10, TEAL)
-    local fullButton = UI.Button(body, "Full sync", 0, 260, 314, 54, function()
+    local fullButton = UI.Button(body, "Full sync", 0, 260, 312, 54, function()
         full = true
         RefreshSummary()
     end)
-    local customButton = UI.Button(body, "Custom", 326, 260, 314, 54, function()
+    local customButton = UI.Button(body, "Custom", 324, 260, 312, 54, function()
         full = false
         RefreshSummary()
     end)
     UI.Label(fullButton, "Exchange all supported shared data.", 9, 32, 296, 10, MUTED)
     UI.Label(customButton, "Choose the categories to exchange.", 9, 32, 296, 10, MUTED)
-    local custom = UI.Surface(body, 0, 326, 640, 354)
+    local custom = UI.Surface(body, 0, 326, 636, 354)
     UI.Label(custom, "Include in this exchange", 12, 12, 350, 11, MUTED)
-    local toggleAll = UI.Button(custom, "Clear selection", 476, 6, 152, 26, function()
+    local toggleAll = UI.Button(custom, "Clear selection", 472, 6, 152, 26, function()
         local all = true
         for index = 1, #categories do if not selected[index] then all = false end end
         for index = 1, #categories do selected[index] = not all end
@@ -526,7 +593,7 @@ local function BuildSync(body)
     end)
     for index, category in ipairs(categories) do
         local categoryIndex = index
-        local x, y = 12 + ((index - 1) % 2) * 314, 44 + math.floor((index - 1) / 2) * 48
+        local x, y = 12 + ((index - 1) % 2) * 310, 44 + math.floor((index - 1) / 2) * 48
         local button = UI.Button(custom, "", x, y, 300, 25, function()
             selected[categoryIndex] = not selected[categoryIndex]
             RefreshSummary()
@@ -539,7 +606,7 @@ local function BuildSync(body)
         .. "Identity changes can discard obsolete character data.", 12, 298, 616, 10, MUTED)
     identityHelp:SetHeight(42)
     local reviewHeading = UI.Label(body, "4. REVIEW AND START", 0, 0, 640, 11, GOLD)
-    local summary = UI.Surface(body, 0, 0, 640, 230)
+    local summary = UI.Surface(body, 0, 0, 636, 230)
     UI.Label(summary, "Exchange summary", 14, 12, 440, 13, GOLD)
     UI.Label(summary, "BOTH DIRECTIONS", 490, 14, 140, 10, TEAL)
     UI.Label(summary, "With", 14, 42, 105, 11, MUTED)
@@ -569,32 +636,72 @@ local function BuildSync(body)
         RefreshSummary()
         Sync.StartAll(Selection())
     end
-    local transferScroll, transferBody = UI.Scroll(body, "AshoholicSyncTransfers", 0, 220, 650, 154)
+    -- Both scrollbars need their own gutter inside the outer page's clipped
+    -- width. The progress scrollbar must not extend into the outer scrollbar.
+    local transferScroll, transferBody = UI.Scroll(body, "AshoholicSyncTransfers", 0, 220, 630, 154)
     transferScroll:EnableMouseWheel(true)
     transferScroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local noTransfers = UI.Label(transferBody, "No exchanges this session.", 8, 8, 590, 11, MUTED)
     local progress = UI.Label(body, "", 0, 380, 650, 10, TEAL)
     progress:SetHeight(38)
     local transferRows = {}
+    local transferTop = 220
+
+    -- ScrollFrame clips the drawing, but in 3.3.5 its child frames can still
+    -- receive mouse input outside that clipped area. Restrict each hit rect
+    -- to the intersection of BOTH scroll viewports, including partial rows.
+    local function ClipTransferMouse(widget, top, height, visibleTop, visibleBottom)
+        local first, last = math.max(top, visibleTop), math.min(top + height, visibleBottom)
+        if last <= first then
+            widget:EnableMouse(false)
+            widget:SetHitRectInsets(0, 0, 0, 0)
+        else
+            widget:SetHitRectInsets(0, 0, first - top, top + height - last)
+            widget:EnableMouse(true)
+        end
+    end
+    local function RefreshTransferHitRects()
+        local pageOffset, offset = pageScroll:GetVerticalScroll(), transferScroll:GetVerticalScroll()
+        local visibleTop = math.max(offset, offset + pageOffset - transferTop)
+        local visibleBottom = math.min(offset + 154, offset + pageOffset + 420 - transferTop)
+        for index, row in ipairs(transferRows) do
+            if row:IsShown() then
+                local top = (index - 1) * 116
+                ClipTransferMouse(row, top, 112, visibleTop, visibleBottom)
+                for _, button in ipairs({ row.cancel, row.retry, row.fallback }) do
+                    ClipTransferMouse(button, top + 5, 28, visibleTop, visibleBottom)
+                end
+            end
+        end
+    end
+    local function OnScrollChanged()
+        -- A tooltip can otherwise remain open after its owner scrolls away.
+        for _, row in ipairs(transferRows) do
+            if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+        end
+        RefreshTransferHitRects()
+    end
+    pageScroll:HookScript("OnVerticalScroll", OnScrollChanged)
+    transferScroll:HookScript("OnVerticalScroll", OnScrollChanged)
 
     local function NewTransferRow()
-        local row = UI.Surface(transferBody, 0, 0, 610, 112)
+        local row = UI.Surface(transferBody, 0, 0, 596, 112)
         row.name = UI.Label(row, "", 8, 6, 380, 11, GOLD)
         row.send = UI.Label(row, "", 8, 26, 480, 10)
         row.sendBar = UI.Progress(row, 8, 42, 480)
         row.receive = UI.Label(row, "", 8, 53, 480, 10)
         row.receiveBar = UI.Progress(row, 8, 69, 480)
-        row.detail = UI.Label(row, "", 8, 81, 590, 10, MUTED)
+        row.detail = UI.Label(row, "", 8, 81, 578, 10, MUTED)
         row.detail:SetHeight(24)
-        row.cancel = UI.Button(row, "Cancel", 502, 5, 96, 28, function()
+        row.cancel = UI.Button(row, "Cancel", 488, 5, 96, 28, function()
             if row.target then Run(Sync.Cancel, row.target) end
         end)
-        row.retry = UI.Button(row, "Retry", 410, 5, 78, 28, function()
+        row.retry = UI.Button(row, "Retry", 396, 5, 78, 28, function()
             if row.target then
                 Run(function(target) Sync.Start(target, row.selection) end, row.target)
             end
         end)
-        row.fallback = UI.Button(row, "Send anyway", 492, 5, 106, 28, function()
+        row.fallback = UI.Button(row, "Send anyway", 478, 5, 106, 28, function()
             local target = row.target
             if not target then return end
             UI.Dialog("Sync without reply", Sync.DisplayPeer(target):gsub("|", "||")
@@ -674,6 +781,7 @@ local function BuildSync(body)
         local height = #transfers * 116
         transferBody:SetHeight(math.max(154, height))
         UI.ClampScroll(transferScroll, height, 154)
+        RefreshTransferHitRects()
         local text = Sync.GetStatus()
         if actionError then text = text .. "\nError: " .. actionError end
         progress:SetText(text)
@@ -697,7 +805,7 @@ local function BuildSync(body)
     UI.Button(body, "Trust", 350, 42, 100, 28, function() Run(Sync.Trust, input:GetText()) end)
     startButton = UI.Button(body, "Start sync", 0, 0, 160, 32, function() Run(StartSelected, input:GetText()) end)
     UI.Paint(startButton.text, UI.BACKGROUND)
-    UI.Button(body, "Manage sync characters...", 380, 184, 260, 30, function()
+    UI.Button(body, "Manage sync characters...", 376, 184, 260, 30, function()
         if not review then
             review = UI.Popup("AshoholicSyncReview", 660, 480)
             UI.Label(review, "MANAGE SYNC CHARACTERS", 18, 16, 620, 15, GOLD)
@@ -952,11 +1060,13 @@ local function BuildSync(body)
         Position(allButton, 176, y)
         y = y + 54
         Position(progressHeading, 0, y)
-        Position(transferScroll, 0, y + 24)
+        transferTop = y + 24
+        Position(transferScroll, 0, transferTop)
         Position(progress, 0, y + 186)
         local height = y + 232
         body:SetHeight(height)
         UI.ClampScroll(pageScroll, height, 420)
+        RefreshTransferHitRects()
     end
     local elapsed = 0
     body:SetScript("OnUpdate", function(_, delta)
@@ -975,7 +1085,79 @@ local function BuildHelp(body)
     local scroll, content = UI.Scroll(body, "AshoholicSettingsHelp", 0, 0, 660, 420)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local diagnosticsHeading = UI.Label(content, "TROUBLESHOOTING", 0, 0, 620, 11, GOLD)
+    local diagnosticsText = UI.Label(content, "Generate a redacted technical report to review and copy for support. "
+        .. "Names, notes, balances and raw errors are excluded. Nothing is uploaded or posted to chat.",
+        0, 0, 620, 11, MUTED)
+    diagnosticsText:ClearAllPoints()
+    diagnosticsText:SetPoint("TOPLEFT", diagnosticsHeading, "BOTTOMLEFT", 0, -14)
+    local reportWindow, reportBox, reportScroll, reportText
+    local generate = UI.Button(content, "Generate diagnostics report...", 0, 0, 300, 30, function()
+        -- Build only on this explicit click. The report's adapters inspect
+        -- existing state without requesting data or serializing raw records.
+        local generated = addon.Integrations.Diagnostics.BuildReport()
+        if not reportWindow then
+            reportWindow = UI.Popup("AshoholicDiagnosticsReport", 700, 530)
+            UI.Label(reportWindow, "REDACTED DIAGNOSTICS REPORT", 18, 16, 664, 15, GOLD)
+            local instructions = UI.Label(reportWindow, "Review the complete report below. Click Select all, then "
+                .. "press Ctrl+C to copy. Sharing is your choice; no data is sent automatically.",
+                18, 46, 664, 11, MUTED)
+            instructions:SetHeight(38)
+            local background = UI.Surface(reportWindow, 18, 94, 664, 366)
+            reportScroll = CreateFrame("ScrollFrame", "AshoholicDiagnosticsScroll", background,
+                "UIPanelScrollFrameTemplate")
+            reportScroll:SetPoint("TOPLEFT", 10, -10)
+            reportScroll:SetSize(620, 346)
+            reportScroll:EnableMouseWheel(true)
+            reportScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            reportBox = CreateFrame("EditBox", nil, reportScroll)
+            reportBox:SetSize(620, 346)
+            reportBox:SetMultiLine(true)
+            reportBox:SetMaxLetters(0)
+            reportBox:SetAutoFocus(false)
+            reportBox:SetFontObject(ChatFontNormal)
+            reportScroll:SetScrollChild(reportBox)
+            reportBox:EnableMouseWheel(true)
+            reportBox:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(reportScroll, delta) end)
+            reportBox:SetScript("OnTextChanged", function(self, userInput)
+                -- Keep the generated report intact while allowing selection
+                -- and Ctrl+C. Mouse/keyboard disabling would prevent copying.
+                if userInput then self:SetText(reportText or "") end
+                reportScroll:UpdateScrollChildRect()
+            end)
+            reportBox:SetScript("OnCursorChanged", function(_, _, y, _, height)
+                local top, offset = -y, reportScroll:GetVerticalScroll()
+                if top < offset then reportScroll:SetVerticalScroll(math.max(0, top))
+                elseif top + height > offset + reportScroll:GetHeight() then
+                    reportScroll:SetVerticalScroll(math.min(reportScroll:GetVerticalScrollRange(),
+                        top + height - reportScroll:GetHeight()))
+                end
+            end)
+            reportBox:SetScript("OnEscapePressed", function() reportWindow:Hide() end)
+            reportWindow:SetScript("OnHide", function()
+                reportBox:ClearFocus()
+                reportText = nil
+                reportBox:SetText("")
+            end)
+            UI.Button(reportWindow, "Select all", 18, 480, 160, 30, function()
+                reportBox:SetFocus()
+                reportBox:HighlightText()
+            end)
+            UI.Button(reportWindow, "Close", 522, 480, 160, 30, function() reportWindow:Hide() end)
+            body:HookScript("OnHide", function() reportWindow:Hide() end)
+        end
+        reportText = generated
+        reportBox:SetText(reportText)
+        reportScroll:SetVerticalScroll(0)
+        reportWindow:SetScale(UI.settingsFrame:GetScale())
+        reportWindow:Show()
+        reportWindow:Raise()
+    end)
+    generate:ClearAllPoints()
+    generate:SetPoint("TOPLEFT", diagnosticsText, "BOTTOMLEFT", 0, -14)
     local swapHeading = UI.Label(content, "SETTING UP SWAP", 0, 0, 620, 11, GOLD)
+    swapHeading:ClearAllPoints()
+    swapHeading:SetPoint("TOPLEFT", generate, "BOTTOMLEFT", 0, -24)
     local swapStatus = UI.Label(content, "", 0, 0, 620, 11, TEAL)
     swapStatus:ClearAllPoints()
     swapStatus:SetPoint("TOPLEFT", swapHeading, "BOTTOMLEFT", 0, -14)
@@ -1030,6 +1212,7 @@ local function BuildHelp(body)
         local addonStatus, hookStatus = addon.Integrations.FastSwap.GetStatus()
         swapStatus:SetText("FastSwap: " .. addonStatus .. "\nHook: " .. hookStatus)
         local height = math.max(420, math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
+            + diagnosticsHeading:GetStringHeight() + diagnosticsText:GetStringHeight() + generate:GetHeight() + 52
             + swapStatus:GetStringHeight() + 14
             + heading:GetStringHeight() + text:GetStringHeight()
             + syncHeading:GetStringHeight() + syncText:GetStringHeight() + 92))
@@ -1046,6 +1229,7 @@ end }
 Settings.sections["Numbers & Currency"] = { build = BuildNumbers, reset = function()
     state.numberFormats = UI.Clone(UI.STATE_DEFAULTS.numberFormats)
     state.goldDenominations = UI.STATE_DEFAULTS.goldDenominations
+    state.rosterGoldDenominations = UI.STATE_DEFAULTS.rosterGoldDenominations
     UI.ReadModel(true)
     UI.Refresh()
 end }
@@ -1074,3 +1258,52 @@ Settings.sections.Sync = { build = BuildSync, reset = function()
     for key in pairs(Data.GetTrustedPeers()) do Data.SetTrustedPeer(key, nil) end
 end }
 Settings.sections.Help = { build = BuildHelp }
+
+Settings.sections["Roster Columns"].search = {
+    "Column order and width", "Show parked-run detail panel",
+}
+for _, column in ipairs(UI.COLUMNS) do
+    local options = Settings.sections["Roster Columns"].search
+    options[#options + 1] = column.title .. " column"
+end
+Settings.sections["Numbers & Currency"].search = {
+    { "Soul Ash number format", "full compact" }, { "Soul Shards number format", "full compact" },
+    { "Soul Essence number format", "full compact" }, { "Artisan Soul number format", "full compact" },
+    { "Gold number format", "full compact" }, { "Gold denominations", "letters coin icons g s c" },
+    "Show silver and copper in Roster",
+}
+Settings.sections["Tabs & Views"].search = {
+    { "Show tabs", "raids dungeons activities progression trials" },
+    { "When the window opens", "last used tab roster raids dungeons activities progression trials" },
+    "Open Ashoholic on login", "Hide automatically in combat", "Lock window position",
+    "Escape closes the window", "Show Swap buttons",
+}
+Settings.sections.Accounts.search = {
+    "Rename account alias", "Restore default account name", "Account color", "Start collapsed",
+    "Account characters", "Character note", "Remove character", "Remove account",
+}
+Settings.sections.Alerts.search = {
+    { "Show alerts as", "chat message center screen silent badge" }, "Send test alert",
+}
+for _, option in ipairs(UI.ALERT_OPTIONS) do
+    local options = Settings.sections.Alerts.search
+    options[#options + 1] = option.label
+end
+Settings.sections["Profiles & Sharing"].search = {
+    "Choose profile", "Profile applies to this character or account", "New profile", "Copy from profile",
+    "Delete profile", "Export current theme", "Import theme",
+}
+Settings.sections.Sync.search = {
+    { "Manage sync characters", "trust untrust known peers" }, "Sync all trusted",
+    { "Full or Custom sync", "categories selection" },
+    { "Include account names", "aliases" }, "Start sync", "Sync progress", "Cancel sync", "Retry sync",
+}
+for _, category in ipairs(addon.Schema.SYNC_CATEGORIES) do
+    local options = Settings.sections.Sync.search
+    options[#options + 1] = category.title
+end
+Settings.sections.Help.search = {
+    { "Generate diagnostics report", "support troubleshooting redacted" },
+    { "FastSwap installation and hook status", "character swap glue repair" },
+    "What the data means", "How to sync accounts",
+}

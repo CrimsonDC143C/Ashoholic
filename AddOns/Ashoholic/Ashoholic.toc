@@ -23,6 +23,7 @@ Collectors\Raids.lua
 Collectors\Activities.lua
 Sync\Codec.lua
 Sync\Transport.lua
+Integrations\Diagnostics.lua
 ColorPicker.lua
 UI\Widgets.lua
 UI\Theme.lua

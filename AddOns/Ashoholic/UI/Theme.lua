@@ -693,7 +693,7 @@ UI.Profiles = Profiles
 -- Non-theme options that also belong to a profile.
 local PROFILE_OPTIONS = {
     "hiddenTabs", "openTab", "detail", "showSwap", "columnWidths", "rosterSort",
-    "window", "alerts", "alertStyle", "numberFormats", "goldDenominations",
+    "window", "alerts", "alertStyle", "numberFormats", "goldDenominations", "rosterGoldDenominations",
     "iconStyle", "classIcons", "classIconSize", "statusStyle", "logo",
 }
 

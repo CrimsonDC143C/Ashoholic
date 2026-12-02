@@ -638,6 +638,64 @@ local warband = CurrentAccount().warband
 assert(warband.gold == 123456789012 and warband.unlocked == true and warband.updatedAt == 2000)
 assert(not transportFrame.shown)
 
+if arg[1] == "--diagnostics" then
+    clock = 800000
+    local account = environment.AshoholicDB.accounts[Data.GetLocalAccountId()]
+    local main = account.realms.Realm.Main
+    main.echoBuild = { updatedAt = clock - 7 * 86400 }
+    main.contracts = { updatedAt = clock + 1 }
+    main.run = "PrivateBadGroup"
+    main.trials = {}
+    local summary = Data.GetDiagnosticsSummary()
+    assert(summary.accounts == 1 and summary.characters == 1)
+    assert(summary.characterGroups.echoBuild.old == 1)
+    assert(summary.characterGroups.contracts.future == 1 and summary.characterGroups.run.invalid == 1)
+    assert(summary.characterGroups["trials.champion"].missing == 1)
+    assert(summary.characterGroups["trials.crusader"].invalid == 0)
+    main.basics.gold, main.basics.location = 918273645, "PrivateLocation"
+    account.name = "PrivateAlias"
+    account.characterNotes = { ["main-guid"] = { text = "PrivateNotes", revision = 1, updatedAt = clock } }
+    account.realms = { PrivateRealm = { PrivateCharacter = main } }
+    environment.AshoholicDB.accounts[environment.AshoholicDB.myAccountId] = nil
+    environment.AshoholicDB.myAccountId = "PrivateAccountId"
+    environment.AshoholicDB.accounts.PrivateAccountId = account
+    environment.GetBuildInfo = function() return "3.3.5", "12340", "PrivateBuildDate", 30300 end
+    environment.GetAddOnMetadata = function() return "3.0.0-ptr.6" end
+    environment.IsAddOnLoaded = function(name) return name == "ProjectEbonhold" or name == "FastSwap" end
+    environment.FastSwap_PerformSwap = function() error("Diagnostics attempted a character swap") end
+    environment.FastSwap_IsHookReady = function() return true end
+    Load("AddOns\\Ashoholic\\Integrations\\FastSwap.lua")
+    Load("AddOns\\Ashoholic\\Integrations\\Diagnostics.lua")
+    Data.SetTrustedPeer("privatepeer-realm", "PrivatePeer")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "H:abcd:2:" .. Schema.VERSION, "WHISPER", "PrivatePeer")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:beef:1:1:invalid", "WHISPER", "PrivatePeer")
+    local originalTransfers = Sync.GetTransfers
+    Sync.GetTransfers = function()
+        local transfers = originalTransfers()
+        transfers[1].receive = "PrivateUnrecognizedStatus"
+        return transfers
+    end
+    local before = Codec.Encode(environment.AshoholicDB)
+    local sentBefore, printedBefore = #sentMessages, #printed
+    local report = addon.Integrations.Diagnostics.BuildReport()
+    assert(report:find("Ashoholic: 3.0.0-ptr.6", 1, true))
+    assert(report:find("hook evidence: marker_detected", 1, true))
+    assert(report:find("compatibility matching", 1, true))
+    assert(report:find("receive unclassified", 1, true))
+    assert(report:find("Error recorded: yes (free-text details omitted)", 1, true))
+    assert(report:find("character.echoBuild: recent 0, old 1", 1, true))
+    for _, private in ipairs({ "Private", "main-guid", "918273645", Data.GetLocalAccountId() }) do
+        assert(not report:find(private, 1, true), "Report exposed a private value: " .. private)
+    end
+    assert(Codec.Encode(environment.AshoholicDB) == before, "Generating diagnostics changed saved data")
+    assert(#sentMessages == sentBefore and #printed == printedBefore, "Generating diagnostics sent a message")
+    environment.GetAddOnMetadata = function() return "PrivateMetadata\nPrivateAlias" end
+    report = addon.Integrations.Diagnostics.BuildReport()
+    assert(report:find("unrecognized (value omitted)", 1, true) and not report:find("Private", 1, true))
+    print("Redacted diagnostics health, privacy and read-only checks passed.")
+    return
+end
+
 if arg[1] == "--selective-sync" then
     local notesMask, namesMask = "000000010", "000000001"
     local localId = Data.GetLocalAccountId()

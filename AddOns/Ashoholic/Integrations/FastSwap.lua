@@ -8,17 +8,30 @@ addon.Integrations.FastSwap = Integration
 
 -- The GlueXML marker can be hidden or left over from an earlier session, so
 -- it is diagnostic evidence only and must never decide whether to swap.
-function Integration.GetStatus()
+function Integration.GetDiagnosticState()
     if type(_G.FastSwap_PerformSwap) ~= "function" then
-        return "Not loaded (enable FastSwap at character selection).", "Unknown while FastSwap is not loaded."
+        return "not_loaded", "unknown"
     end
     if type(_G.FastSwap_IsHookReady) ~= "function" then
-        return "Loaded.", "Unknown (this FastSwap version has no hook check)."
+        return "loaded", "check_unavailable"
     end
     if _G.FastSwap_IsHookReady() then
-        return "Loaded.", "Marker detected; this does not guarantee the hook is installed."
+        return "loaded", "marker_detected"
     end
-    return "Loaded.", "Marker not detected; the hook may still work."
+    return "loaded", "marker_not_detected"
+end
+
+function Integration.GetStatus()
+    local loaded, hook = Integration.GetDiagnosticState()
+    if loaded == "not_loaded" then
+        return "Not loaded (enable FastSwap at character selection).", "Unknown while FastSwap is not loaded."
+    end
+    local descriptions = {
+        check_unavailable = "Unknown (this FastSwap version has no hook check).",
+        marker_detected = "Marker detected; this does not guarantee the hook is installed.",
+        marker_not_detected = "Marker not detected; the hook may still work.",
+    }
+    return "Loaded.", descriptions[hook]
 end
 
 function Integration.CanSwap(account, character)
