@@ -11,6 +11,8 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- <de> is one 0/1 per card (owner, 2026-11-30): a 1 is a card the character could disenchant (enough Enchanting), with a
 -- Disenchant button under it that sends "<index>|de" - its materials instead of the item; "FAIL|disenchant" keeps the cards.
 -- The Pass button under the cards sends "skip": none of them is taken, the server answers "SKIP|<choices still waiting>".
+-- "OPENED|<choices waiting>" follows the OFFER of a Hero's Call cache the player just opened: the add-on asks again and
+-- shows the cards, even when they were closed with the cross (bug 4787).
 --
 -- The card, as validated on the proposal page (https://claude.ai/artifact/MAnUU2cjCA9XmZLFeaxfw2, v13):
 --   the echo card's stone, rim and breathing edge light, tinted with the item's QUALITY (perks.lua qualityInfo colours);
@@ -152,7 +154,12 @@ for _, k in ipairs(PRIMARY) do IS_PRIMARY[k] = true end
 
 -- MAX_LINES stat rows at most (fewer when the name takes two lines): more reads as a wall of numbers (owner,
 -- 2026-11-28); the rest is in the tooltip, and the last row says how many are left out
-local CARD_W, CARD_H, PITCH, MAX_LINES, ROW_H = 216, 340, 248, 6, 14
+local CARD_W, CARD_H, PITCH, MAX_LINES, ROW_H = 216, 340, 232, 6, 14
+-- The echo cards' place and size (a player, 2026-11-30: "let loot cards go to the same spot as the echo cards with the
+-- same size"): perks.lua's row (CARD_PITCH above, CARD_ROW_Y, CARD_ARC: the outer cards sit lower) around the centre of
+-- the echo frame, wherever Edit Mode put it, and the whole screen at the echo cards' scale (perkUIScale)
+local ROW_Y, ARC = 70, 14
+local ECHO_FRAME_Y = -40        -- perks.lua: where the echo frame sits until Edit Mode moves it (used if it is missing)
 local ART_INSET, ART_H, ICON_Y = 8, 146, -118          -- icon centre from the top of the card
 local ICON, RING, MAT = 68, 82, 128                    -- MAT: gen_cache_card_art.py draws its hole and disc for these
 local DEAL_SEC, DEAL_STAGGER, FLIP_HALF, TEXT_SEC, DEAL_DROP = 0.36, 0.11, 0.13, 0.18, 420
@@ -173,18 +180,30 @@ local INFO_WAIT = 3                                      -- seconds to wait for 
 local frame, cards, offer, state = nil, {}, nil, "hidden"
 local stateAt, waitingPick, pickedIndex = 0, nil, nil
 local waitingDisenchant, pickedDisenchant = false, false   -- the pick asked is a disenchant: that card burns too
+-- what the row is laid out around (the echo frame, else UIParent at ECHO_FRAME_Y), and where a picked card flies to
+local anchor, anchorY, flyX, flyY = UIParent, ECHO_FRAME_Y, 0, 0
+
+-- "Skip Card Animations" (perks.lua IsSkipCardAnimations, same setting): dealt face up at once, a pick closes at once
+local function SkipAnimations()
+    return ProjectEbonholdOptionsService and ProjectEbonholdOptionsService:GetSetting("skipCardAnimations")
+end
+
+local function EchoScale()
+    local perkUI = ProjectEbonhold.PerkUI
+    return (perkUI and perkUI.GetScale and perkUI.GetScale()) or 1
+end
 
 local function clamp(v) if v < 0 then return 0 elseif v > 1 then return 1 end return v end
 local function easeOut(t) return 1 - (1 - t) ^ 3 end
 local function easeIn(t) return t * t * t end
 local function smooth(t) return t * t * (3 - 2 * t) end
 
--- One screen pixel in UIParent units: a card moved by a fraction of a pixel has its text snap to the next pixel at
+-- One screen pixel in this frame's units (it takes the echo cards' scale): a card moved by a fraction of a pixel has its text snap to the next pixel at
 -- another moment than its textures, and the lift on hover jitters. Every position is rounded to this.
 local pixel = 1
 local function MeasurePixel()
     local h = tonumber((GetCVar("gxResolution") or ""):match("%d+x(%d+)"))
-    local scale = UIParent:GetEffectiveScale()
+    local scale = frame:GetEffectiveScale()
     pixel = (h and h > 0 and scale > 0) and (768 / (h * scale)) or 1
 end
 local function Snap(v) return math.floor(v / pixel + 0.5) * pixel end
@@ -490,14 +509,14 @@ end
 
 -- ---------------------------------------------------------------- the window
 
--- Moves a card to (x, y) from the centre of the screen, on whole pixels, and only when it really moved: anchoring a
+-- Moves a card to (x, y) from the centre of the echo frame (anchor), on whole pixels, and only when it really moved: anchoring a
 -- frame again each frame re-lays out all its text (the hover used to stutter on that)
 local function Place(c, x, y)
     x, y = Snap(x), Snap(y)
     if c.x == x and c.y == y then return end
     c.x, c.y = x, y
     c.root:ClearAllPoints()
-    c.root:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    c.root:SetPoint("CENTER", anchor, "CENTER", x, anchorY + y)
 end
 
 local function SetAlphaOnce(c, key, f, a)
@@ -528,7 +547,8 @@ local function OnUpdate(self, elapsed)
             local card = offer.cards[i]
             if card then FillCard(c, card) end
         end
-        state, stateAt = "dealing", now
+        -- no animations: the deal is dated far enough back that every card is already face up in this frame
+        state, stateAt = "dealing", SkipAnimations() and (now - 10) or now
     end
     if state == "hidden" then return end
 
@@ -542,7 +562,7 @@ local function OnUpdate(self, elapsed)
     end
     for i, c in ipairs(cards) do
         if offer.cards[i] then
-            local slotX = c.slotX
+            local slotX, slotY = c.slotX, c.slotY
             local t = now - stateAt - (i - 1) * DEAL_STAGGER
             if t < 0 then
                 SetAlphaOnce(c, "alpha", c.root, 0); settled = false
@@ -556,21 +576,20 @@ local function OnUpdate(self, elapsed)
                 local others = 0
                 for j, o in ipairs(cards) do if j ~= i and offer.cards[j] then others = math.max(others, smooth(o.h)) end end
                 local h = smooth(c.h)
-                local x, y = slotX, -DEAL_DROP * (1 - p) + LIFT_Y * h
+                local x, y = slotX, slotY - DEAL_DROP * (1 - p) + LIFT_Y * h
                 local alpha = clamp(t / (DEAL_SEC * 0.4)) * (1 - (1 - DIM_ALPHA) * others * (1 - h))
                 local glowA = GLOW_REST + (GLOW_HOT - GLOW_REST) * h
                 if state == "picked" then
                     local pt = now - stateAt
                     if i == pickedIndex and not pickedDisenchant then
                         local r = easeOut(clamp(pt / PICK_SEC))
-                        y = LIFT_Y + PICK_RISE * r; glowA = GLOW_HOT; alpha = 1; h = 1
+                        y = slotY + LIFT_Y + PICK_RISE * r; glowA = GLOW_HOT; alpha = 1; h = 1
                         local fl = easeIn(clamp((pt - PICK_SEC) / FLY_SEC))
-                        local bx, by = UIParent:GetWidth() / 2 - 80, -UIParent:GetHeight() / 2 + 80
-                        x = x + (bx - x) * fl; y = y + (by - y) * fl
+                        x = x + (flyX - x) * fl; y = y + (flyY - y) * fl
                         alpha = 1 - clamp((fl - 0.5) / 0.5)
                     else
                         local b = clamp(pt / BURN_SEC)
-                        y = -BURN_DROP * easeIn(b); alpha = 1 - b
+                        y = slotY - BURN_DROP * easeIn(b); alpha = 1 - b
                     end
                 end
                 Place(c, x, y)
@@ -639,13 +658,14 @@ local yieldingToEcho = false   -- the cards are hidden for an echo choice, not c
 -- boss's hand does for this character, kept by the server (LootCards::Mode). Changed from the player frame's right-click
 -- menu (owner: "met le dans le PlayerFrame"), the bag (right-click) or /lootmode. A gear cache is always a choice.
 -- 0 = Always choose, the default, on top (owner: "par defaut c'est always choose tout en haut"); no Sell mode (owner:
--- "retire la derniere option").
+-- "retire la derniere option"). 3 = Auto Disenchant (owner, 2026-12-01, a player's request: dungeons and raids).
 local lootMode = 0
-local MODE_COUNT = 3
+local MODE_COUNT = 4
 local MODE_NAMES = {
     [0] = L["Always choose"],
     [1] = L["Choose in raids, automatic in dungeons"],
     [2] = L["Automatic: the best piece goes to my bags"],
+    [3] = L["Automatic, and disenchant what is no upgrade (needs Enchanting)"],
 }
 local modeMenu
 
@@ -789,9 +809,9 @@ local function CreateOnce()
     frame:SetAllPoints(UIParent)
     frame:SetFrameStrata("DIALOG")
     frame:Hide()
-    local sub = Font(frame, "Fonts\\FRIZQT__.TTF", 15)
-    sub:SetPoint("CENTER", UIParent, "CENTER", 0, 215)
+    local sub = Font(frame, "Fonts\\FRIZQT__.TTF", 15)   -- placed over the row in ShowOffer
     sub:SetTextColor(0.95, 0.9, 0.8)
+    frame.sub = sub
     sub:SetText(L["Choose one. The others are lost."])
     local more = Font(frame, "Fonts\\FRIZQT__.TTF", 12)
     more:SetPoint("TOP", sub, "BOTTOM", 0, -4)
@@ -823,8 +843,7 @@ local function CreateOnce()
     local pass = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     pass:SetSize(130, 24)
     pass:SetText(PASS or L["Pass"])
-    pass:SetPoint("CENTER", UIParent, "CENTER", 0, -(CARD_H / 2) - 62)
-    pass:SetFrameLevel(frame:GetFrameLevel() + 65)
+    pass:SetFrameLevel(frame:GetFrameLevel() + 65)   -- placed under the middle card in ShowOffer
     pass:SetScript("OnClick", function()
         if state ~= "dealt" or waitingPick then return end
         waitingPick, waitingDisenchant = "skip", false
@@ -841,6 +860,24 @@ local function CreateOnce()
     pass:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     pass:Hide()   -- shown by OnUpdate once the cards are dealt
     frame.pass = pass
+    -- "Skip Card Animations", the twin of the echo cards' box (same setting): right of Pass, its child, shown with it
+    local skip = CreateFrame("CheckButton", "EbonholdLootCardsSkipAnimCheck", pass, "ChatConfigCheckButtonTemplate")
+    skip:SetPoint("LEFT", pass, "RIGHT", 14, 0)
+    _G[skip:GetName() .. "Text"]:SetText(L["Skip Card Animations"])
+    skip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Skip Card Animations"])
+        GameTooltip:AddLine(L["Echo and loot cards appear at once, and a pick takes them away at once."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    skip:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+    skip:SetChecked(SkipAnimations() and true or false)
+    skip:SetScript("OnShow", function(self) self:SetChecked(SkipAnimations() and true or false) end)
+    skip:SetScript("OnClick", function(self)
+        if ProjectEbonholdOptionsService then
+            ProjectEbonholdOptionsService:SetSetting("skipCardAnimations", self:GetChecked() and true or false)
+        end
+    end)
     for i = 1, 3 do cards[i] = BuildCard(i) end
     frame:SetScript("OnUpdate", OnUpdate)
     frame:SetScript("OnHide", function()
@@ -914,19 +951,35 @@ local function ShowOffer(body)
     else
         frame.more:Hide()
     end
+    -- the echo cards' size and place: their scale on the whole screen, the row around the echo frame's centre
+    frame:SetScale(EchoScale())
+    local echo = _G["ProjectEbonholdPerkFrame"]
+    if echo and echo:GetCenter() then anchor, anchorY = echo, 0 else anchor, anchorY = UIParent, ECHO_FRAME_Y end
     MeasurePixel()
+    -- a picked card flies to the bottom-right corner of the screen, 80 from each edge (in this frame's units, from the anchor)
+    do
+        local s, as = frame:GetEffectiveScale(), anchor:GetEffectiveScale()
+        local ax, ay = anchor:GetCenter()
+        flyX = UIParent:GetWidth() * UIParent:GetEffectiveScale() / s - 80 - ax * as / s
+        flyY = 80 - ay * as / s - anchorY
+    end
     local n = #offer.cards
+    local function SlotY(i) return ROW_Y - math.abs((i - 1) - (n - 1) / 2) * ARC end
+    frame.sub:ClearAllPoints()
+    frame.sub:SetPoint("CENTER", anchor, "CENTER", 0, anchorY + ROW_Y + 215)
+    frame.pass:ClearAllPoints()
+    frame.pass:SetPoint("CENTER", anchor, "CENTER", 0, anchorY + ROW_Y - CARD_H / 2 - 62)
     -- the close cross sits on the top-right corner of the last card, overhanging it a little
     frame.close:ClearAllPoints()
-    frame.close:SetPoint("CENTER", UIParent, "CENTER", Snap((n - (n + 1) / 2) * PITCH + CARD_W / 2 - 4), Snap(CARD_H / 2 - 4))
+    frame.close:SetPoint("CENTER", anchor, "CENTER", Snap((n - (n + 1) / 2) * PITCH + CARD_W / 2 - 4), anchorY + Snap(SlotY(n) + CARD_H / 2 - 4))
     for i, c in ipairs(cards) do
         c.h, c.hover, c.shineAt, c.entry = 0, false, nil, nil
         c.x, c.y, c.alpha, c.textA, c.turned = nil, nil, 0, nil, false
         c.root:SetAlpha(0)                              -- nothing shows while the items load
         -- the hit area is placed once, where the card rests: moved each frame, it made the mouse leave and enter again
-        c.slotX = Snap((i - (n + 1) / 2) * PITCH)
+        c.slotX, c.slotY = Snap((i - (n + 1) / 2) * PITCH), Snap(SlotY(i))
         c.hit:ClearAllPoints()
-        c.hit:SetPoint("CENTER", UIParent, "CENTER", c.slotX, 0)
+        c.hit:SetPoint("CENTER", anchor, "CENTER", c.slotX, anchorY + c.slotY)
         if offer.cards[i] then c.root:Show(); c.hit:Show() else c.root:Hide(); c.hit:Hide() end
         c.de:Hide()
     end
@@ -957,6 +1010,14 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_LOOT_CARDS_OFFER, functi
         -- Auto mode put a boss's pieces in the bags: the Toolbelt's automatic sale (if owned and on) gets them
         local toolbelt = ProjectEbonhold.ToolbeltService
         if toolbelt and toolbelt.AutoSellSoon then toolbelt.AutoSellSoon() end
+    elseif kind == "OPENED" then
+        -- the player opened a Hero's Call cache: he asked for its cards, so they come on screen even after the cross or
+        -- in the quiet seconds after login (bug 4787: the cache was gone and only the bag lit up)
+        if not (frame and frame:IsShown()) then
+            HideBag()
+            dismissed, quietUntil = false, nil
+            ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_OFFER, "")
+        end
     elseif kind == "WAITING" then
         -- Auto mode, a hand the bags could not take: it waits in the bag
         if not (frame and frame:IsShown()) then ShowBag(tonumber(body:match("^WAITING|(%d+)")) or 1) end
@@ -974,10 +1035,18 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_LOOT_CARDS_OFFER, functi
         end
     elseif kind == "OK" then
         if frame and frame:IsShown() and waitingPick then
-            pickedIndex, waitingPick = waitingPick, nil
-            pickedDisenchant, waitingDisenchant = waitingDisenchant, false
-            state, stateAt = "picked", GetTime()
             PlaySound("igQuestListComplete")
+            if SkipAnimations() then
+                -- no rise, no flight: the cards go now and the next waiting choice is asked at once
+                waitingPick, waitingDisenchant = nil, false
+                state = "hidden"   -- not the cross: no "your cards are waiting" bag
+                frame:Hide()
+                ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_OFFER, "")
+            else
+                pickedIndex, waitingPick = waitingPick, nil
+                pickedDisenchant, waitingDisenchant = waitingDisenchant, false
+                state, stateAt = "picked", GetTime()
+            end
         end
         -- a card taken out of combat: no combat end follows to run the Toolbelt's automatic sale, so it runs now
         local toolbelt = ProjectEbonhold.ToolbeltService

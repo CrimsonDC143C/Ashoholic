@@ -10,13 +10,19 @@
 --     is teleported to the raid's entrance, in a fresh instance at the Torment queued for;
 --   * a party is queued by its leader, every member with the roles they picked here;
 --   * someone leaves a raid the finder formed: the tab shows the raid's seats, and its leader or an
---     assistant can search for replacements (players queued for the same raid and Torment join it in place).
+--     assistant can search for replacements (players queued for the same raid and Torment join it in place);
+--   * "Fill empty spots" under the Torment ladder, as on the Dungeons tab (owner, 2026-12-02). Ticked = the
+--     queue above. Unticked (the default, as on the Dungeons tab) = the player, or the party as it is, is
+--     invited at once, any size, any roles; once in, Find Replacements opens the empty seats.
+--     Remembered per character (ProjectEbonholdDB.raidFinderStartNow).
 -- The Dungeons tab is the stock frame, untouched (modules/dungeonFinder).
 --
 -- Wire (requests and answers never share a number: the self-whisper echoes requests back):
 --   CS.REQUEST_RAID_FINDER_DATA   (1254) ""             -> SS.SEND_RAID_FINDER_DATA (1258) + STATE (1259)
 --   CS.REQUEST_RAID_FINDER_ROLES  (1255) "<mask>"       -> SS.SEND_RAID_FINDER_DATA
---   CS.REQUEST_RAID_FINDER_JOIN   (1256) "<map>|<tier>" -> SS.SEND_RAID_FINDER_RESULT (1265) "OK" / "FAIL,<reason>"
+--   CS.REQUEST_RAID_FINDER_JOIN   (1256) "<map>,<map>|<tier>[|1]" -> SS.SEND_RAID_FINDER_RESULT (1265) "OK" / "FAIL,<reason>"
+--                                        "|1" = start now (box unticked); left out when filling, so a server
+--                                        without it still takes the ordinary queue
 --   CS.REQUEST_RAID_FINDER_LEAVE  (1257) ""
 --   CS.REQUEST_RAID_FINDER_ANSWER (1266) "1" / "0"
 --   CS.REQUEST_RAID_FINDER_SEARCH (1267) "1" / "0"    -- leader of a Raid Finder raid: search for replacements
@@ -192,6 +198,19 @@ end
 
 local function InParty() return (GetNumPartyMembers() or 0) > 0 or (GetNumRaidMembers() or 0) > 0 end
 
+-- "Fill empty spots" unticked = start now. Kept per character; nil (never touched) = unticked, as on the Dungeons tab.
+local function CharKey() return (GetRealmName() or "?") .. "-" .. (UnitName("player") or "?") end
+local function StartNow()
+  local saved = ProjectEbonholdDB and ProjectEbonholdDB.raidFinderStartNow
+    and ProjectEbonholdDB.raidFinderStartNow[CharKey()]
+  return saved ~= false
+end
+local function SetStartNow(now)
+  ProjectEbonholdDB = ProjectEbonholdDB or {}
+  ProjectEbonholdDB.raidFinderStartNow = ProjectEbonholdDB.raidFinderStartNow or {}
+  ProjectEbonholdDB.raidFinderStartNow[CharKey()] = now and true or false
+end
+
 local function SecondsLeft(field)
   local q = state.queue
   local v = tonumber(q[field]) or -1
@@ -279,7 +298,7 @@ local function OnFindClicked()
   end
   local maps = {}
   for _, raid in ipairs(SelectedRaids()) do maps[#maps + 1] = raid.map end
-  Send(CS.REQUEST_RAID_FINDER_JOIN, table.concat(maps, ",") .. "|" .. state.tier)
+  Send(CS.REQUEST_RAID_FINDER_JOIN, table.concat(maps, ",") .. "|" .. state.tier .. (StartNow() and "|1" or ""))
 end
 
 local function ToggleRole(role)
@@ -442,13 +461,13 @@ local function CreatePanel()
   local roleOrder = { ROLE_TANK, ROLE_HEALER, ROLE_DAMAGE }
   for i, role in ipairs(roleOrder) do
     local btn = CreateRoleButton(panel, role)
-    btn:SetPoint("TOPLEFT", panel, "TOPLEFT", X + 42 + (i - 1) * 96, -54)
+    btn:SetPoint("TOPLEFT", panel, "TOPLEFT", X + 42 + (i - 1) * 96, -46)
     panel.roles[role] = btn
   end
 
   -- Raid picker
   panel.raidLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  panel.raidLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -132)
+  panel.raidLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -124)
   panel.raidLabel:SetText(L["Raid:"])
   panel.dropdown = CreateFrame("Frame", "ProjectEbonholdRaidFinderDropDown", panel, "UIDropDownMenuTemplate")
   panel.dropdown:SetPoint("LEFT", panel.raidLabel, "RIGHT", -8, -2)
@@ -482,11 +501,40 @@ local function CreatePanel()
       GameTooltip:Show()
     end,
   })
-  panel.selector:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -166)
+  panel.selector:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -158)
+
+  -- "Fill empty spots", between the ladder and the group, as on the Dungeons tab. The client's own check button.
+  local fill = CreateFrame("CheckButton", "ProjectEbonholdRaidFinderFillCheck", panel, "UICheckButtonTemplate")
+  fill:SetSize(20, 20)
+  fill:SetPoint("LEFT", panel, "TOPLEFT", X - 2, -258)
+  fill.label = _G[fill:GetName() .. "Text"]
+  fill.label:SetFontObject("GameFontNormal")
+  fill.label:SetText(L["Fill empty spots"])
+  fill:SetHitRectInsets(0, -fill.label:GetStringWidth() - 4, 0, 0)   -- the label is clickable too
+  fill:SetScript("OnClick", function(self)
+    if IsFrozen() then
+      self:SetChecked(not StartNow())
+      return
+    end
+    SetStartNow(not self:GetChecked())
+    RefreshPanel()
+  end)
+  fill:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L["Fill empty spots"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Ticked: other players join you. The raid starts with 1 tank, 1 healer and 3 DPS, up to 10."], 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Unticked: you go in at once, alone or with your own party only. Once inside, your leader can open the empty seats with Find Replacements."], 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Raid bosses are made for at least 5 players, however many you are."], 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  fill:SetScript("OnLeave", GameTooltip_Hide)
+  panel.fill = fill
 
   -- The group: five seats, then the extra damage seats as a count.
   local header = W.CreateSectionHeader(panel, WIDTH, L["The group"], L["5 to start, up to 10"])
-  header:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -258)
+  header:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -270)
   panel.seats = {}
   for i, role in ipairs(SEATS) do
     local seat = CreateSeat(panel, role, i)
@@ -625,6 +673,16 @@ RefreshPanel = function()
   state.tier = math.max(1, math.min(MaxTier(), state.tier))
   panel.selector:SetValue(state.tier)
   panel.selector:Redraw()
+
+  -- The box: frozen while queued, invited or searching (the ticket was built with it).
+  panel.fill:SetChecked(not StartNow())
+  if busy then
+    panel.fill:Disable()
+    panel.fill.label:SetTextColor(0.5, 0.5, 0.5)
+  else
+    panel.fill:Enable()
+    panel.fill.label:SetTextColor(1, 0.82, 0)
+  end
 
   RefreshSeats()
 

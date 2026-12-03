@@ -36,6 +36,13 @@ local function IsPerkShowSelectCountEnabled()
     return ProjectEbonholdOptionsService and ProjectEbonholdOptionsService:GetSetting("perkShowSelectCount")
 end
 
+-- "Skip Card Animations" (a player, 2026-11-30: picking many cards one after the other is slow): the echo AND loot cards
+-- are on the table at once, no deal, no turn, and a pick takes them away at once. Hover stays. One setting for both
+-- screens, a checkbox on each (here under "Auto Show Echoes", cache_cards.lua beside Pass).
+local function IsSkipCardAnimations()
+    return ProjectEbonholdOptionsService and ProjectEbonholdOptionsService:GetSetting("skipCardAnimations")
+end
+
 local function GetSelectLabel(count)
     if IsPerkShowSelectCountEnabled() and count then
         return T("Select ({count})", { count = count })
@@ -1121,6 +1128,11 @@ do
     -- Deals the card from the bottom of the row, face down, and turns it over
     function CardFx.Start(f, delay)
         if not f.visual then return end
+        if IsSkipCardAnimations() then
+            f._fxHiddenUntil = nil
+            FinishEntrance(f) -- face up where it rests; Step gives it its alpha
+            return
+        end
         f._fxT = -(delay or 0)
         f._fxFlipOnly = nil
         f._fxDX = -(f._cardX or 0)
@@ -1130,7 +1142,7 @@ do
 
     -- Only turns over, in place: the card that replaces a banished one
     function CardFx.StartFlip(f)
-        if not f.visual or f._fxNoFlip then return end
+        if not f.visual or f._fxNoFlip or IsSkipCardAnimations() then return end
         f._fxT = FLIP_START
         f._fxFlipOnly = true
         f._fxDX = 0
@@ -1479,6 +1491,13 @@ do
     function CardFx.PlayPick(chosen)
         local n = 0
         local now = GetTime()
+        if IsSkipCardAnimations() then
+            -- no ghosts: the row goes at once (it comes back by itself if the answer never comes)
+            for _, f in ipairs(perkFramePool) do
+                if f.inUse and f.visual and f:IsShown() then f._fxHiddenUntil = now + PICK_SAFETY_SEC end
+            end
+            return
+        end
         local baseScale = perkMainFrame:GetScale()
         for _, f in ipairs(perkFramePool) do
             if f.inUse and f.visual and f:IsShown() and f._qualityData then
@@ -1540,7 +1559,7 @@ function PlayCardEntrance(f, onDone, delay)
         CardFx.Start(f, delay)
         if onDone then onDone(f) end
     else
-        FadeFrame(f, CARD_FADE_DURATION, 0, 1, 0, onDone)
+        FadeFrame(f, IsSkipCardAnimations() and 0 or CARD_FADE_DURATION, 0, 1, 0, onDone)
     end
 end
 
@@ -2747,6 +2766,26 @@ local function InitializePerkUI()
     end)
     autoShowCB:Hide()
 
+    -- Under "Auto Show Echoes" and its child: shown and hidden with it. The loot cards' twin box writes the same setting,
+    -- so it is read again each time it shows.
+    local skipAnimCB = CreateFrame("CheckButton", "EbonholdSkipCardAnimCheck", autoShowCB, "ChatConfigCheckButtonTemplate")
+    skipAnimCB:SetPoint("TOPLEFT", autoShowCB, "BOTTOMLEFT", 0, 2)
+    _G[skipAnimCB:GetName() .. 'Text']:SetText(L["Skip Card Animations"])
+    skipAnimCB:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Skip Card Animations"])
+        GameTooltip:AddLine(L["Echo and loot cards appear at once, and a pick takes them away at once."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    skipAnimCB:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+    skipAnimCB:SetChecked(IsSkipCardAnimations() and true or false)
+    skipAnimCB:SetScript("OnShow", function(self) self:SetChecked(IsSkipCardAnimations() and true or false) end)
+    skipAnimCB:SetScript("OnClick", function(self)
+        if ProjectEbonholdOptionsService then
+            ProjectEbonholdOptionsService:SetSetting("skipCardAnimations", self:GetChecked() and true or false)
+        end
+    end)
+
     chooseButton = CreateFrame("Button", "PerkChooseButton", UIParent)
     chooseButton:SetPoint("TOP", perkMainFrame, "BOTTOM", 0, -10)
     chooseButton:SetFrameStrata("DIALOG")
@@ -3699,6 +3738,7 @@ ProjectEbonhold.PerkUI.RefreshLoadoutHighlights = function()
     end
 end
 ProjectEbonhold.PerkUI.ApplyScale = ApplyPerkUIScale
+ProjectEbonhold.PerkUI.GetScale = GetPerkUIScale -- the loot cards take the echo cards' size (cache_cards.lua)
 ProjectEbonhold.PerkUI.ResetSelection = function()
     isSelecting = false
     for _, f in ipairs(perkFramePool) do

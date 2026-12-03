@@ -45,6 +45,8 @@ local function parseLoadoutData(dataString)
     totalCommitedSoulPoints = totalCommitedSoulPoints or 0,
     maximumPermanentEchoes = maximumPermanentEchoes,
     pools = pools,
+    -- 11th number (2026-12-01): lifetime Soul Ashes, for the infinite node lock (skillTree_infinite.lua)
+    lifetimeSoulAshes = nums[11],
     loadouts = {}
   }
   if loadoutsPart and loadoutsPart ~= "" then

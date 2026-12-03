@@ -319,7 +319,8 @@ local INFINITE_NODE_RANK_COST_CAP = 100000000
 -- else has one spell per rank.
 local function nodeMaxRank(btn)
     if not btn or not btn.spells then return 0 end
-    if btn.infinite then return INFINITE_NODE_MAX_RANK end
+    -- tier I / II infinite nodes stop at 50 ranks (skillTree_infinite.lua)
+    if btn.infinite then return ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(btn.id) or INFINITE_NODE_MAX_RANK end
     return #btn.spells
 end
 
@@ -427,6 +428,9 @@ local function getNodeCost(btn, rank)
         -- ceil(base * growth^(rank-1) - 1e-6), capped, min 1 — or the local budget preview
         -- desyncs from server-side validation.
         local base = math.max(btn.soulPointsCosts[1] or 1, 1)
+        -- tier I / II (no per-rank cap) and the tier III tail (rising 1 M per rank): skillTree_infinite.lua
+        local tierCost = ProjectEbonhold.SkillTree.InfiniteTiers.Cost(btn.id, base, btn.infiniteGrowth or 1.15, rank)
+        if tierCost then return tierCost end
         local cost = math.ceil(base * (btn.infiniteGrowth or 1.15) ^ (rank - 1) - 0.000001)
         if cost >= INFINITE_NODE_RANK_COST_CAP then return INFINITE_NODE_RANK_COST_CAP end
         return math.max(cost, 1)
@@ -563,6 +567,14 @@ local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
             tooltip:AddLine(ProjectEbonhold.T("Next rank: {sep}", { sep = table.concat(deltas, sep) }), 0.8, 0.8, 0.8, true)
         end
     end
+
+    -- While the next rank is locked, why (skillTree_infinite.lua). No "Tier" line (owner, 2026-12-01).
+    local tiers = ProjectEbonhold.SkillTree.InfiniteTiers
+    local block = tiers.BlockReason(btn.id, getNodeRank(btn.id) + 1, getNodeRank)
+    if block then
+        tooltip:AddLine(tiers.BlockText(block, btn.id, getNodeRank), 1, 0.13, 0.13, true)
+        if block == "milestones" then tooltip:AddLine(tiers.ProgressText(), 1, 1, 1, true) end
+    end
 end
 
 
@@ -687,6 +699,9 @@ end
 
 -- Locked node tooltip: the whole path to it, its price, and the click hint when affordable.
 local function addUnlockPathLines(tooltip, nodeId)
+    -- Infinite nodes open on their own rule (the red lock line, skillTree_infinite.lua): a path of
+    -- one rank per node would never open them, and their click shows the lock instead of buying it.
+    if nodesById[nodeId] and nodesById[nodeId].infinite then return end
     local path, why = computeUnlockPath(nodeId)
     if not path then
         if why then tooltip:AddLine(ProjectEbonhold.T("Path: {why}", { why = why }), 0.6, 0.6, 0.6, false) end
@@ -1414,6 +1429,8 @@ function Addon.ApplyLoadoutsFromServer(parsedData)
 
     TALENT_POINTS_TOTAL = (parsedData.spendableSoulPoints or 0) - pendingClassCost()
     TALENT_POINT_TOTAL_BASE = parsedData.totalCommitedSoulPoints or 0
+    -- Infinite node lock: lifetime ashes + the ranks the account already holds (skillTree_infinite.lua)
+    ProjectEbonhold.SkillTree.InfiniteTiers.OnLoadoutData(parsedData)
     if parsedData.pools then
         for c, v in pairs(parsedData.pools) do
             if CURRENCY_POOLS[c] then
@@ -1853,205 +1870,12 @@ local function CreateBottomBar()
     end
 
 
-    -- Soul Ashes milestone bar (owner, 2026-11-26: "refais la barre du skill tree pareil, avec chaque
-    -- milestone"): the shared demonic bar (ProjectEbonhold.DemonBar, torment_widgets.lua) running
-    -- through EVERY milestone, each one sitting on the bar with the icon of its reward. Milestones
-    -- are evenly spaced (1M and 215M are far apart in ashes, a linear scale would crowd the first
-    -- ones); the fill crosses each gap in proportion to the ashes between its two milestones.
-    local progressBarWidth = 550
-    local progressBarHeight = 42
-    local progressFrame = CreateFrame("Frame", nil, skillTreeFrame)
-    progressFrame:SetSize(progressBarWidth, progressBarHeight)
-    progressFrame:SetPoint("TOP", skillTreeFrame, "TOP", 0, -20)
-    progressFrame:SetFrameLevel(skillTreeFrame:GetFrameLevel() + 15)
-
-
-    local milestoneData = ProjectEbonhold.SoulAshesMilestones or {}
-
-
-    local milestones = {}
-    local milestoneSpellIDs = {}
-    for i, data in ipairs(milestoneData) do
-        if type(data) == "table" then
-            -- Format: { soulAshes = 1000000, spellID = 101260 }
-            milestones[i] = data.soulAshes
-            milestoneSpellIDs[i] = data.spellID
-        elseif type(data) == "number" then
-            -- Format simple: 1000000
-            milestones[i] = data
-            -- Pas de spellID pour le format simple
-        end
-    end
-    local count = math.max(1, #milestones)
-
-    local BAR_H, ICON = 14, 20
-    local barW = progressBarWidth - 2 * 20
-    local bar = ProjectEbonhold.DemonBar.Create(progressFrame, barW, BAR_H, "blue")   -- blue: Soul Ashes
-    bar:SetPoint("LEFT", progressFrame, "LEFT", 20, 0)
-    progressFrame.bar = bar
-    local markerLevel = bar:GetFrameLevel() + 4
-
-    -- One marker per milestone: the reward's icon in the round frame of the old bar art, a blue
-    -- glow behind it once reached, the slow rotating light around the next one.
-    local ASSET = "Interface\\AddOns\\ProjectEbonhold\\assets\\"
-    local markers = {}
-    for i = 1, #milestones do
-        local m = CreateFrame("Button", nil, progressFrame)
-        m:SetSize(ICON + 6, ICON + 6)
-        m:SetPoint("CENTER", bar, "LEFT", bar:XAt(i / count), 0)
-        m:SetFrameLevel(markerLevel)
-        m.glow = m:CreateTexture(nil, "BACKGROUND")
-        m.glow:SetTexture(ASSET .. "torment_bar_edge")
-        m.glow:SetBlendMode("ADD")
-        m.glow:SetVertexColor(0.1, 0.45, 1)
-        m.glow:SetSize(ICON + 22, ICON + 22)
-        m.glow:SetPoint("CENTER", m, "CENTER", 0, 0)
-        m.light = m:CreateTexture(nil, "BORDER")
-        m.light:SetTexture(ASSET .. "progression_bar")
-        m.light:SetTexCoord(0.023438, 0.210938, 0.283203, 0.478516)
-        m.light:SetBlendMode("ADD")
-        m.light:SetSize(ICON + 26, ICON + 26)
-        m.light:SetPoint("CENTER", m, "CENTER", 0, 0)
-        m.light:Hide()
-        local spin = m.light:CreateAnimationGroup()
-        local rot = spin:CreateAnimation("Rotation")
-        rot:SetDegrees(360)
-        rot:SetDuration(8)
-        spin:SetLooping("REPEAT")
-        m.spin = spin
-        m.icon = m:CreateTexture(nil, "ARTWORK")
-        m.icon:SetSize(ICON, ICON)
-        m.icon:SetPoint("CENTER", m, "CENTER", 0, 0)
-        m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        local _, _, iconTexture = GetSpellInfo(milestoneSpellIDs[i] or 0)
-        m.icon:SetTexture(iconTexture or "Interface\\Icons\\INV_Misc_QuestionMark")
-        m.ring = m:CreateTexture(nil, "OVERLAY")
-        m.ring:SetTexture(ASSET .. "progression_bar")
-        m.ring:SetTexCoord(0.214844, 0.322266, 0.314453, 0.427734)
-        m.ring:SetSize(ICON + 12, ICON + 12)
-        m.ring:SetPoint("CENTER", m, "CENTER", 0, 0)
-        m:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if milestoneSpellIDs[i] then
-                GameTooltip:SetHyperlink("spell:" .. milestoneSpellIDs[i])
-            end
-            GameTooltip:AddLine(FormatThousands(milestones[i]) .. " |TInterface\\Icons\\inv_soulash:14:14:0:0|t", 1, 0.82, 0)
-            GameTooltip:Show()
-        end)
-        m:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        markers[i] = m
-    end
-
-    -- No count on or around the bar (owner, 2026-11-26: on it, it ran over the milestone icons;
-    -- above it, even on a plaque, it read badly - "retire le nombre"). The exact count opens the
-    -- bar's tooltip.
-    local ASH_ICON = "|TInterface\\Icons\\inv_soulash:14:14:0:0|t "
-
-    -- Kept for the callers that read it: the spell of the next milestone.
-    progressFrame.currentSpellID = 71
-    local drawnOnce = false
-
-    local function UpdateProgressBar()
-        local currentTotal = TALENT_POINT_TOTAL_BASE
-        local currentMilestoneIndex = 0
-        local previousMilestone = 0
-        local nextMilestone = milestones[1] or ProjectEbonhold.Constants.MAX_SOUL_ASHES
-        local hasReachedLastMilestone = false
-
-        for i, milestone in ipairs(milestones) do
-            if currentTotal >= milestone then
-                currentMilestoneIndex = i
-                previousMilestone = milestone
-                if milestones[i + 1] then
-                    nextMilestone = milestones[i + 1]
-                else
-                    -- Dernier milestone atteint, progresser vers le maximum
-                    nextMilestone = ProjectEbonhold.Constants.MAX_SOUL_ASHES
-                    hasReachedLastMilestone = true
-                end
-            else
-                -- On a trouvé le prochain milestone, on s'arrête
-                break
-            end
-        end
-
-        local spellIDIndex = math.min(currentMilestoneIndex + 1, #milestoneSpellIDs)
-        progressFrame.currentSpellID = milestoneSpellIDs[spellIDIndex] or 71
-
-        -- Whole journey: the milestones reached, plus the share of the gap to the next one.
-        local p
-        if hasReachedLastMilestone then
-            p = 1   -- no commit cap anymore: past the last milestone the bar just stays full
-        else
-            local seg = 0
-            if nextMilestone > previousMilestone then
-                seg = (currentTotal - previousMilestone) / (nextMilestone - previousMilestone)
-            end
-            p = (currentMilestoneIndex + math.max(0, math.min(1, seg))) / count
-        end
-        bar:SetProgress(p, not drawnOnce or not progressFrame:IsVisible())
-        drawnOnce = true
-
-        for i, m in ipairs(markers) do
-            local reached = i <= currentMilestoneIndex
-            m.icon:SetDesaturated(not reached)
-            m.icon:SetAlpha(reached and 1 or 0.6)
-            m.glow:SetAlpha(reached and 0.7 or 0)
-            if i == currentMilestoneIndex + 1 then
-                m.light:Show(); m.spin:Play()
-            else
-                m.spin:Stop(); m.light:Hide()
-            end
-        end
-
-        progressFrame.currentMilestoneIndex = currentMilestoneIndex
-        progressFrame.nextMilestone = nextMilestone
-        progressFrame.currentTotal = currentTotal
-        progressFrame.previousMilestone = previousMilestone
-    end
-    progressFrame.UpdateProgressBar = UpdateProgressBar
-
-
-    progressFrame:EnableMouse(true)
-    progressFrame:SetScript("OnEnter", function(self)
-        local maxSoulAshes = ProjectEbonhold.Constants.MAX_SOUL_ASHES
-        local currentTotal = self.currentTotal or TALENT_POINT_TOTAL_BASE
-        local nextMilestone = self.nextMilestone or maxSoulAshes
-        local previousMilestone = self.previousMilestone or 0
-        local currentMilestoneIndex = self.currentMilestoneIndex or 0
-
-        InfoTooltip:SetOwner(self, "ANCHOR_TOP")
-        InfoTooltip:SetText(ProjectEbonhold.L["Soul Ashes Progression"], 1, 0.82, 0)
-        -- The exact count (the bar itself shows none).
-        InfoTooltip:AddLine(ASH_ICON .. FormatThousands(currentTotal), 1, 1, 1)
-
-
-        -- Afficher la progression du milestone seulement si on n'a pas atteint le dernier
-        if currentMilestoneIndex < #milestones then
-            InfoTooltip:AddLine(ProjectEbonhold.L["Earn Soul Ashes to advance toward your next milestone."], 0.9, 0.9, 0.9, true)
-            InfoTooltip:AddLine(" ", 1, 1, 1)
-
-            InfoTooltip:AddLine(
-                ProjectEbonhold.T("Current Milestone: {currentTotal} / {nextMilestone}", { currentTotal = FormatThousands(currentTotal), nextMilestone = FormatThousands(nextMilestone) }),
-                1, 1, 1
-            )
-        else
-            InfoTooltip:AddLine(ProjectEbonhold.L["All milestones completed!"], 0, 1, 0, true)
-        end
-
-
-        InfoTooltip:Show()
-    end)
-
-    progressFrame:SetScript("OnLeave", function(self)
-        InfoTooltip:Hide()
-    end)
-
-
-    UpdateProgressBar()
-
-
-    skillTreeFrame.progressBar = progressFrame
+    -- No milestone bar any more (owner, 2026-12-01): the Soul Ash Well at the centre of the tree
+    -- shows the ashes earned and the milestones (skillTree_well.lua). The callers that refreshed
+    -- the bar refresh the well.
+    skillTreeFrame.progressBar = {
+        UpdateProgressBar = function() ProjectEbonhold.SkillTree.Well.Refresh() end,
+    }
 
 
     local castMonitorFrame = CreateFrame("Frame")
@@ -2409,8 +2233,9 @@ portraitRing:SetSize(78, 78)
 portraitRing:SetPoint("TOPLEFT", CollectionsJournal, "TOPLEFT", -14, 11)
 
 local Scroll = CreateFrame("ScrollFrame", "skillTreeScroll", skillTreeFrame)
--- The viewport itself stays clear of the progress bar (top) and the pools bar (bottom)
-Scroll:SetPoint("TOPLEFT", treeInset, "TOPLEFT", 4, -50)
+-- The viewport stays clear of the pools bar (bottom). No milestone bar on top any more (the Soul
+-- Ash Well replaced it, 2026-12-01): the view starts right under the frame's edge.
+Scroll:SetPoint("TOPLEFT", treeInset, "TOPLEFT", 4, -6)
 Scroll:SetPoint("BOTTOMRIGHT", treeInset, "BOTTOMRIGHT", -4, 44)
 Scroll:SetFrameLevel(treeInset:GetFrameLevel() + 1)
 Scroll:EnableMouse(true)
@@ -2740,16 +2565,13 @@ end
 local function CenterOnStartNodes(attempt)
     attempt = attempt or 1
 
-    local sumX, sumY, count = 0, 0, 0
-    for _, n in ipairs(TreeNodes) do
-        if n.isStart and not n.classId and n._ox and n._oy then
-            sumX = sumX + n._ox
-            sumY = sumY + n._oy
-            count = count + 1
-        end
-    end
-
-    if count == 0 then return end
+    -- A fixed point, the centre of the tree (node space -30, 0), no longer the average of the
+    -- starting nodes: the 30 class nodes are starters at the far ends of the map, and moving the
+    -- Soul Ash Well area must not move the camera with it (owner, 2026-12-01: "descend de 20px").
+    local toCanvas = ProjectEbonhold.SkillTree.ToCanvas
+    if not toCanvas then return end
+    local sumX, sumY = toCanvas(-30, 0)
+    local count = 1
 
     -- Force the range to reflect the canvas' current size/scale instead of waiting
     -- for the next layout pass (otherwise a fresh canvas reports 0 for a frame or two).
@@ -2922,8 +2744,9 @@ local function applyNodeVisual(btn)
     end
 
     -- Starting nodes: a soft static halo, always on, the shape of the node's frame
-    -- (assets/*_glow.tga: blurred ring / octagon).
-    if btn.isStart then
+    -- (assets/*_glow.tga: blurred ring / octagon). Not on the infinite nodes: they are starters
+    -- too, and the halo is gone from them (owner, 2026-12-01: "retire le halo sur les nodes").
+    if btn.isStart and not btn.infinite then
         if not btn.startGlow then
             local glow = btn:CreateTexture(nil, "BACKGROUND")
             glow:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\" .. (btn.permanent and "class_octagon_glow" or "class_ring_glow"))
@@ -2957,6 +2780,25 @@ local function applyNodeVisual(btn)
             btn.infiniteRing:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\" .. ringFile)
         end
         btn.infiniteRing:SetVertexColor(r, g, b)
+    end
+
+    -- Padlock on an infinite node held by the Soul Ash milestone lock or a tier rule
+    -- (btn.infiniteBlock, set by refreshAccessibility; skillTree_infinite.lua).
+    if btn.infiniteBlock then
+        if not btn.lockIcon then
+            -- On a child frame above the node's own children (border, ring, badge, glow): a texture
+            -- of the button itself drew under them, so the padlock sat behind the icon (owner, 2026-12-01).
+            local lockFrame = CreateFrame("Frame", nil, btn)
+            lockFrame:SetAllPoints(btn)
+            lockFrame:SetFrameLevel(btn:GetFrameLevel() + 6)
+            btn.lockIcon = lockFrame:CreateTexture(nil, "OVERLAY")
+            btn.lockIcon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+            btn.lockIcon:SetSize(btn._size * 0.45, btn._size * 0.45)
+            btn.lockIcon:SetPoint("CENTER", btn, "TOPLEFT", 2, -2)
+        end
+        btn.lockIcon:Show()
+    elseif btn.lockIcon then
+        btn.lockIcon:Hide()
     end
 
 
@@ -2996,7 +2838,7 @@ local function applyNodeVisual(btn)
             else
                 btn.rankText:SetText("")
             end
-        elseif btn.infinite then
+        elseif btn.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(btn.id) then
             -- Stack count lives in the corner badge; no "N/max" clutter
             btn.rankText:SetText("")
         else
@@ -3016,7 +2858,8 @@ local function applyNodeVisual(btn)
     end
 
     -- Infinite nodes: round badge at the top-right corner showing the purchased stack count
-    if btn.infinite then
+    -- (not on the 50-rank tier I / II nodes, which show "N/50" like any capped node)
+    if btn.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(btn.id) then
         if not btn.stackBadge then
             local badge = CreateFrame("Frame", nil, btn)
             badge:SetSize(24, 24)
@@ -3146,6 +2989,11 @@ local function canUpgradeNode(nodeId)
 
     if not hasPrerequisites(nodeId) then
         DebugPrint("Node %d cannot be upgraded - prerequisites not met", nodeId)
+        return false
+    end
+
+    -- Infinite nodes: Soul Ash milestone lock and tier rules (skillTree_infinite.lua)
+    if btn.infinite and ProjectEbonhold.SkillTree.InfiniteTiers.BlockReason(nodeId, getNodeRank(nodeId) + 1, getNodeRank) then
         return false
     end
 
@@ -3703,8 +3551,9 @@ local function updateNodeDisplay(btn, nodeId)
         btn.rankText:SetText(ProjectEbonhold.ClassTree and ProjectEbonhold.ClassTree.Has(nodeId) and "1/1" or "0/1")
     elseif btn.isMultipleChoice then
         btn.rankText:SetText(currentRank > 0 and "✓" or "")
-    elseif btn.infinite then
-        -- Current stack count lives in the corner badge, never "N/max"
+    elseif btn.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(nodeId) then
+        -- Uncapped: the stack count lives in the corner badge, never "N/max". Tiers I and II
+        -- (50 ranks) show "N/50" like applyNodeVisual does.
         btn.rankText:SetText("")
     else
         btn.rankText:SetText(currentRank .. "/" .. maxRank)
@@ -3801,6 +3650,16 @@ function refreshAccessibility()
                 btn.state = "locked"
             end
         end
+
+        -- Infinite nodes behind the Soul Ash milestone lock or a tier rule: grey, padlock, and the
+        -- reason in the tooltip. Owned ranks keep working (the ring stays grey only for the next one).
+        btn.infiniteBlock = nil
+        if btn.infinite and btn.state ~= "active" then
+            btn.infiniteBlock = ProjectEbonhold.SkillTree.InfiniteTiers.BlockReason(nid, getNodeRank(nid) + 1, getNodeRank)
+            if btn.infiniteBlock then
+                btn.state = hasProgress and "nopoints" or "locked"
+            end
+        end
     end
 
 
@@ -3867,7 +3726,13 @@ local function CreateNodes()
     for _, n in ipairs(TreeNodes) do
         local btn = CreateFrame("Button", "skillTreeNode" .. n.id, Canvas)
         -- Infinite nodes render bigger than normal nodes, re-centered on the same grid point
-        if n.infinite then
+        -- (_ox + 14, _oy - 9). The rings around the Soul Ash Well use 32 px so they all fit
+        -- (owner, 2026-12-02, layout C); the class nodes keep 40.
+        if n.infinite and ProjectEbonhold.SkillTree.InfiniteTiers.CENTRE[n.id] then
+            btn:SetSize(32, 32)
+            btn:SetPoint("TOPLEFT", Canvas, "TOPLEFT", n._ox - 2, n._oy + 7)
+            btn._size, btn._cx, btn._cy = 32, n._ox + 14, n._oy - 9
+        elseif n.infinite then
             btn:SetSize(40, 40)
             btn:SetPoint("TOPLEFT", Canvas, "TOPLEFT", n._ox - 6, n._oy + 11)
             btn._size, btn._cx, btn._cy = 40, n._ox + 14, n._oy - 9
@@ -3998,7 +3863,8 @@ local function CreateNodes()
                             end
 
                             CurrentRankTooltip:AddLine(
-                                node.infinite
+                                -- "Stacks" only on the nodes with no rank cap; the 50-rank ones read "Rank: N/50"
+                                node.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(node.id)
                                 and (ProjectEbonhold.T("\n|cff00FF00Stacks: {currentRank}|r", { currentRank = currentRank }))
                                 or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = currentRank, maxRank = maxRank })),
                                 1, 1, 1)
@@ -4028,7 +3894,7 @@ local function CreateNodes()
                             end
 
                             CurrentRankTooltip:AddLine(
-                                node.infinite
+                                node.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(node.id)
                                 and ProjectEbonhold.L["\n|cffFFFFFFStacks: 0|r"]
                                 or (ProjectEbonhold.T("\n|cffFFFFFFRank: 0/{maxRank}|r", { maxRank = maxRank })),
                                 1, 1, 1)
@@ -4155,7 +4021,8 @@ local function CreateNodes()
                                 end
 
                                 CurrentRankTooltip:AddLine(
-                                    self.infinite
+                                    -- "Stacks" only on the nodes with no rank cap; the 50-rank ones read "Rank: N/50"
+                                    self.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
                                     and (ProjectEbonhold.T("\n|cff00FF00Stacks: {currentRank}|r", { currentRank = currentRank }))
                                     or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = currentRank, maxRank = maxRank })),
                                     1, 1, 1)
@@ -4189,7 +4056,7 @@ local function CreateNodes()
                                 end
 
                                 CurrentRankTooltip:AddLine(
-                                    self.infinite
+                                    self.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
                                     and ProjectEbonhold.L["\n|cffFFFFFFStacks: 0|r"]
                                     or (ProjectEbonhold.T("\n|cffFFFFFFRank: 0/{maxRank}|r", { maxRank = maxRank })),
                                     1, 1, 1)
@@ -4217,8 +4084,11 @@ local function CreateNodes()
                             -- (SkillTreeHandler::RemoveAllExceptInfiniteAndPermanent keeps every rank).
                             CurrentRankTooltip:AddLine(
                                 ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                            CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
+                                or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
                             CurrentRankTooltip:AddLine(
-                                ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
+                                ProjectEbonhold.L["|cff00FF00Ctrl-click to learn every rank you can afford|r"], 1, 1, 1, true)
                         elseif (getNodeRank(self.id) or 0) <= getValidatedRank(self.id) then
                             -- Every rank held is applied: locked in for good, so
                             -- no unlearn hint (and no need to state the obvious)
@@ -4237,8 +4107,11 @@ local function CreateNodes()
                         CurrentRankTooltip:AddLine(
                             ProjectEbonhold.L["|cff00FF00Left-click to learn|r"], 1, 1, 1, true)
                         if self.infinite then
+                            CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
+                                or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
                             CurrentRankTooltip:AddLine(
-                                ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
+                                ProjectEbonhold.L["|cff00FF00Ctrl-click to learn every rank you can afford|r"], 1, 1, 1, true)
                         end
                         CurrentRankTooltip:Show();
                     elseif self.state == "locked" then
@@ -4330,8 +4203,12 @@ local function CreateNodes()
 
 
                 local btnSelf = self
-                -- Shift-click on an infinite node buys up to 10 stacks, as many as the pool covers
-                local count = (self.infinite and IsShiftKeyDown()) and 10 or 1
+                -- Shift-click on an infinite node buys up to 10 stacks, as many as the pool covers;
+                -- Ctrl-click spends the whole pool on it ("dump all"). The loop stops at the first rank
+                -- the pool, the tier cap or a lock refuses; the bound is only a guard.
+                local count = 1
+                if self.infinite and IsControlKeyDown() then count = 100000
+                elseif self.infinite and IsShiftKeyDown() then count = 10 end
                 local function learn()
                     if UnitAffectingCombat("player") then return end
                     if canUpgradeNode(nodeId) then
@@ -4356,6 +4233,9 @@ local function CreateNodes()
                         if currentRank >= maxRank then
                             DebugPrint(
                                 ProjectEbonhold.T("|cffFF0000Talent is already at maximum rank ({maxRank})!|r", { maxRank = maxRank }))
+                        elseif btnSelf.infiniteBlock then
+                            -- milestone lock or tier rule: say why on screen (skillTree_infinite.lua)
+                            UIErrorsFrame:AddMessage(ProjectEbonhold.SkillTree.InfiniteTiers.BlockText(btnSelf.infiniteBlock, btnSelf.id, getNodeRank), 1, 0.13, 0.13)
                         elseif btnSelf.state == "locked" then
                             -- deep node: buy everything leading to it, if the pools allow it
                             if unlockPath(nodeId) then
@@ -4477,7 +4357,8 @@ local function CreateLinks()
             local bx, by = NodeCenterOffsets(b)
 
 
-            local tex = MakeLinkTexture(ax, ay, bx, by, 3)
+            -- every link 1 px wider than the old 3 (owner, 2026-12-01: first the Soul Ash Well area, then all)
+            local tex = MakeLinkTexture(ax, ay, bx, by, 4)
             if tex then
                 lines[#lines + 1] = { tex = tex, a = a, b = b }
                 cullRegister(tex, math.min(ax, bx), math.min(-ay, -by), math.max(ax, bx), math.max(-ay, -by))
@@ -4584,6 +4465,14 @@ local function InitTree()
         BuildNeighborsAndParents()
         coroutine.yield()
         CreateNodes()
+        -- Soul Ash Well before the links: its class threads draw under everything (skillTree_well.lua)
+        ProjectEbonhold.SkillTree.Well.Create({
+            canvas = Canvas,
+            toCanvas = ProjectEbonhold.SkillTree.ToCanvas,
+            makeLine = MakeLinkTexture,
+            cull = cullRegister,
+            nodeCenter = function(id) local b = nodesById[id]; if b then return b._cx, b._cy end end,
+        })
         CreateLinks()
         if ProjectEbonhold.ClassTree then
             ProjectEbonhold.ClassTree.CreateHubs(Canvas, ProjectEbonhold.SkillTree.ToCanvas)

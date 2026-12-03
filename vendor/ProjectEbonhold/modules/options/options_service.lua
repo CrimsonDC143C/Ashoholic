@@ -19,6 +19,8 @@ local defaultSettings = {
     autoShowEchoes = false,
     autoAcceptLoadoutEchoes = false,
     perkShowSelectCount = false,
+    -- Echo and loot cards without the deal / turn / pick animations (perks.lua, cache_cards.lua checkboxes)
+    skipCardAnimations = false,
     hideTomeLearnedAlert = false,
     perkUIScale = 1.0,
     transparentDesign = false,

@@ -703,6 +703,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Automatic repair"] = "Automatische Reparatur",
     -- addon:toolbelt.tip_auto_sell_title:text
     ["Automatic sale"] = "Automatischer Verkauf",
+    -- addon:core.automatic_and_disenchant_what_is_no_upgr:text
+    ["Automatic, and disenchant what is no upgrade (needs Enchanting)"] = "Automatisch, und entzaubern, was keine Verbesserung ist (benötigt Verzauberkunst)",
     -- addon:core.automatic_the_best_piece_goes_to_my_bags:text
     ["Automatic: the best piece goes to my bags"] = "Automatisch: Das beste Teil kommt in meine Taschen",
     -- addon:scrap.automatically_sells_everything_matching_your:text
@@ -2171,6 +2173,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Echo Selection"] = "Echo-Auswahl",
     -- addon:editMode.echo_show_hide:text
     ["Echo Show/Hide"] = "Echos anzeigen/verbergen",
+    -- addon:core.echo_and_loot_cards_appear_at_once_and_a:text
+    ["Echo and loot cards appear at once, and a pick takes them away at once."] = "Echo- und Beutekarten erscheinen sofort, und eine Auswahl entfernt sie sofort.",
     -- addon:perks.fail_disabled:text
     ["Echo loadouts are disabled on this realm."] = "Echo-Konfigurationen sind auf diesem Realm deaktiviert.",
     -- addon:options.echoes:text
@@ -3343,6 +3347,14 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Increases Soul Ashes gained by %s and Soul Shards gained by %s (+10%% and +1%% per rank, doubled every 10 ranks)."] = "Erhöht die erhaltene Seelenasche um %s und die erhaltenen Seelensplitter um %s (+10%% und +1%% pro Rang, alle 10 Ränge verdoppelt).",
     -- addon:characterFrame.increases_spell_power_by_s:text
     ["Increases Spell Power by %s."] = "Erhöht die Zaubermacht um %s.",
+    -- addon:data.talent.increases_all_damage_you_deal_by_s_while_berserk_is_active:text
+    ["Increases all damage you deal by %s%% while Berserk is active."] = "Erhöht Euren gesamten verursachten Schaden um %s%%, solange Berserker aktiv ist.",
+    -- addon:data.talent.increases_all_damage_you_deal_by_s_while_hunger_for_blood_is_act:text
+    ["Increases all damage you deal by %s%% while Hunger for Blood is active."] = "Erhöht Euren gesamten verursachten Schaden um %s%%, solange Blutgier aktiv ist.",
+    -- addon:data.talent.increases_all_damage_you_deal_by_s_while_metamorphosis_is_active:text
+    ["Increases all damage you deal by %s%% while Metamorphosis is active."] = "Erhöht Euren gesamten verursachten Schaden um %s%%, solange Metamorphose aktiv ist.",
+    -- addon:data.talent.increases_all_damage_you_deal_by_s_while_shadow_dance_is_active:text
+    ["Increases all damage you deal by %s%% while Shadow Dance is active."] = "Erhöht Euren gesamten verursachten Schaden um %s%%, solange Schattentanz aktiv ist.",
     -- addon:data.affix_text.increases_damage_and_healing_done_by_val:text
     ["Increases damage and healing done by @value@8%@value@ @range@[2%-8%]@range@ (Does not stack)"] = "Erhöht den verursachten Schaden und die verursachte Heilung um @value@8%@value@ @range@[2%-8%]@range@ (Nicht stapelbar)",
     -- addon:data.affix_text.increases_experience_gained_from_all_sou:text
@@ -3365,6 +3377,72 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Increases mana regeneration by %s every 5 seconds."] = "Erhöht die Manaregeneration alle 5 Sek. um %s.",
     -- addon:characterFrame.increases_spell_damage_by_s_in_moonkin_f:text
     ["Increases spell damage by %s in Moonkin Form."] = "Erhöht den Zauberschaden in Mondkingestalt um %s.",
+    -- addon:data.talent.increases_the_s_on_your_gear_by_s_the_at:text
+    ["Increases the %s on your gear by %s%%. The attribute follows your class and talent specialization."] = "Erhöht die %s Eurer Ausrüstung um %s%%. Das Attribut richtet sich nach Eurer Klasse und Talentspezialisierung.",
+    -- addon:data.talent.increases_the_mastery_on_your_gear_by_s:text
+    ["Increases the Mastery on your gear by %s%%."] = "Erhöht die Meisterschaft Eurer Ausrüstung um %s%%.",
+    -- addon:data.talent.increases_the_stamina_on_your_gear_by_s:text
+    ["Increases the Stamina on your gear by %s%%."] = "Erhöht die Ausdauer Eurer Ausrüstung um %s%%.",
+    -- addon:data.talent.increases_the_damage_and_healing_of_penance_by_s:text
+    ["Increases the damage and healing of Penance by %s%%."] = "Erhöht den Schaden und die Heilung von Sühne um %s%%.",
+    -- addon:data.talent.increases_the_damage_and_healing_of_your:text
+    ["Increases the damage and healing of your area spells by %s%%."] = "Erhöht den Schaden und die Heilung Eurer Flächenzauber um %s%%.",
+    -- addon:data.talent.increases_the_damage_dealt_by_righteous_mending_by_s_of_the_amount_healed:text
+    ["Increases the damage dealt by Righteous Mending by %s%% of the amount healed."] = "Erhöht den von Rechtschaffene Heilung verursachten Schaden um %s%% der gewirkten Heilung.",
+    -- addon:data.talent.increases_the_damage_dealt_by_storm_mending_by_s_of_the_amount_healed:text
+    ["Increases the damage dealt by Storm Mending by %s%% of the amount healed."] = "Erhöht den von Sturmheilung verursachten Schaden um %s%% der gewirkten Heilung.",
+    -- addon:data.talent.increases_the_damage_dealt_by_thorned_mending_by_s_of_the_amount_healed:text
+    ["Increases the damage dealt by Thorned Mending by %s%% of the amount healed."] = "Erhöht den von Dornige Heilung verursachten Schaden um %s%% der gewirkten Heilung.",
+    -- addon:data.talent.increases_the_damage_dealt_by_wrathful_mending_by_s_of_the_amount_healed:text
+    ["Increases the damage dealt by Wrathful Mending by %s%% of the amount healed."] = "Erhöht den von Zornige Heilung verursachten Schaden um %s%% der gewirkten Heilung.",
+    -- addon:data.talent.increases_the_damage_of_arcane_barrage_by_s:text
+    ["Increases the damage of Arcane Barrage by %s%%."] = "Erhöht den Schaden von Arkanbeschuss um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_bladestorm_by_s:text
+    ["Increases the damage of Bladestorm by %s%%."] = "Erhöht den Schaden von Klingensturm um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_chaos_bolt_by_s:text
+    ["Increases the damage of Chaos Bolt by %s%%."] = "Erhöht den Schaden von Chaosblitz um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_chimera_shot_by_s:text
+    ["Increases the damage of Chimera Shot by %s%%."] = "Erhöht den Schaden von Schimärenschuss um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_deep_freeze_by_s:text
+    ["Increases the damage of Deep Freeze by %s%%."] = "Erhöht den Schaden von Tiefkühlen um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_divine_storm_by_s:text
+    ["Increases the damage of Divine Storm by %s%%."] = "Erhöht den Schaden von Göttlicher Sturm um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_explosive_shot_by_s:text
+    ["Increases the damage of Explosive Shot by %s%%."] = "Erhöht den Schaden von Explosivschuss um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_hammer_of_the_righteous_by_s:text
+    ["Increases the damage of Hammer of the Righteous by %s%%."] = "Erhöht den Schaden von Hammer der Rechtschaffenen um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_haunt_by_s:text
+    ["Increases the damage of Haunt by %s%%."] = "Erhöht den Schaden von Heimsuchung um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_howling_blast_by_s:text
+    ["Increases the damage of Howling Blast by %s%%."] = "Erhöht den Schaden von Heulende Böe um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_killing_spree_by_s:text
+    ["Increases the damage of Killing Spree by %s%%."] = "Erhöht den Schaden von Mordlust um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_living_bomb_by_s:text
+    ["Increases the damage of Living Bomb by %s%%."] = "Erhöht den Schaden von Lebende Bombe um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_mind_flay_by_s:text
+    ["Increases the damage of Mind Flay by %s%%."] = "Erhöht den Schaden von Gedankenschinden um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_shockwave_by_s:text
+    ["Increases the damage of Shockwave by %s%%."] = "Erhöht den Schaden von Schockwelle um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_starfall_by_s:text
+    ["Increases the damage of Starfall by %s%%."] = "Erhöht den Schaden von Sternenregen um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_thunderstorm_by_s:text
+    ["Increases the damage of Thunderstorm by %s%%."] = "Erhöht den Schaden von Gewitter um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_your_dancing_rune_weapon_by_s:text
+    ["Increases the damage of your Dancing Rune Weapon by %s%%."] = "Erhöht den Schaden Eurer Tanzenden Runenwaffe um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_your_ebon_gargoyle_by_s:text
+    ["Increases the damage of your Ebon Gargoyle by %s%%."] = "Erhöht den Schaden Eures Ebenholzgargoyles um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_your_spirit_wolves_by_s:text
+    ["Increases the damage of your Spirit Wolves by %s%%."] = "Erhöht den Schaden Eurer Geisterwölfe um %s%%.",
+    -- addon:data.talent.increases_the_damage_of_your_pet_by_s_while_you_know_beast_maste:text
+    ["Increases the damage of your pet by %s%% while you know Beast Mastery."] = "Erhöht den Schaden Eures Tiers um %s%%, solange Ihr Tierherrschaft beherrscht.",
+    -- addon:data.talent.increases_the_healing_bonus_of_guardian_spirit_by_s_of_its_value:text
+    ["Increases the healing bonus of Guardian Spirit by %s%% of its value."] = "Erhöht den Heilungsbonus von Schutzgeist um %s%% seines Werts.",
+    -- addon:data.talent.increases_the_healing_copied_by_your_beacon_of_light_by_s:text
+    ["Increases the healing copied by your Beacon of Light by %s%%."] = "Erhöht die von Eurer Flamme des Glaubens übertragene Heilung um %s%%.",
+    -- addon:data.talent.increases_the_healing_of_riptide_by_s:text
+    ["Increases the healing of Riptide by %s%%."] = "Erhöht die Heilung von Springflut um %s%%.",
+    -- addon:data.talent.increases_the_healing_of_wild_growth_by_s:text
+    ["Increases the healing of Wild Growth by %s%%."] = "Erhöht die Heilung von Wildwuchs um %s%%.",
     -- addon:data.talent.increases_your_stamina_by_s:text
     ["Increases your Stamina by %s."] = "Erhöht Eure Ausdauer um %s.",
     -- addon:data.talent.increases_your_strength_agility_intellec:text
@@ -3401,6 +3479,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Increases your chance to parry by @value@8%@value@ @range@[2%-8%]@range@ (Does not stack)"] = "Erhöht Eure Parierchance um @value@8%@value@ @range@[2%-8%]@range@ (Nicht stapelbar)",
     -- addon:data.affix_text.increases_your_critical_strike_chance_by:text
     ["Increases your critical strike chance by @value@10%@value@ @range@[2%-10%]@range@ but increases damage taken by @value@5%@value@ @range@[1%-5%]@range@ (Does not stack)"] = "Erhöht Eure kritische Trefferchance um @value@10%@value@ @range@[2%-10%]@range@, erhöht jedoch den erlittenen Schaden um @value@5%@value@ @range@[1%-5%]@range@ (Nicht stapelbar)",
+    -- addon:data.talent.increases_your_critical_strike_damage_an:text
+    ["Increases your critical strike damage and critical healing by %s%%."] = "Erhöht Euren kritischen Schaden und Eure kritische Heilung um %s%%.",
     -- addon:data.affix_text.increases_your_damage_against_undead_by:text
     ["Increases your damage against Undead by @value@20%@value@ @range@[4%-20%]@range@ (Does not stack)"] = "Erhöht Euren Schaden gegen Untote um @value@20%@value@ @range@[4%-20%]@range@ (Nicht stapelbar)",
     -- addon:data.affix_text.increases_your_damage_against_enemies_ab:text
@@ -3425,6 +3505,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Increases your mounted speed by @value@40%@value@ @range@[10%-50%]@range@. Does not stack with other mounted speed effects from items (Does not stack)"] = "Erhöht Euer Reittempo um @value@40%@value@ @range@[10%-50%]@range@. Nicht stapelbar mit anderen Effekten von Gegenständen, die das Reittempo erhöhen (Nicht stapelbar)",
     -- addon:data.affix_text.increases_your_mounted_speed_by_value_50:text
     ["Increases your mounted speed by @value@50%@value@ @range@[10%-50%]@range@. Does not stack with other mounted speed effects from items (Does not stack)"] = "Erhöht Euer Reittempo um @value@50%@value@ @range@[10%-50%]@range@. Nicht stapelbar mit anderen Effekten von Gegenständen, die das Reittempo erhöhen (Nicht stapelbar)",
+    -- addon:data.talent.increases_your_movement_speed_by_s_on_fo:text
+    ["Increases your movement speed by %s%%, on foot and mounted."] = "Erhöht Eure Bewegungsgeschwindigkeit um %s%%, zu Fuß und beritten.",
     -- addon:data.affix_text.increases_your_movement_speed_by_value_1:text
     ["Increases your movement speed by @value@12%@value@ @range@[12%-60%]@range@ but reduces your maximum health by @value@2%@value@ @range@[2%-10%]@range@ (Does not stack)"] = "Erhöht Euer Bewegungstempo um @value@12%@value@ @range@[12%-60%]@range@, verringert jedoch Eure maximale Gesundheit um @value@2%@value@ @range@[2%-10%]@range@ (Nicht stapelbar)",
     -- addon:data.affix_text.increases_your_movement_speed_by_value_2:text
@@ -3437,6 +3519,10 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Increases your movement speed by @value@50%@value@ @range@[10%-50%]@range@ while out of combat (Does not stack)"] = "Erhöht Euer Bewegungstempo außerhalb des Kampfes um @value@50%@value@ @range@[10%-50%]@range@ (Nicht stapelbar)",
     -- addon:data.affix_text.increases_your_movement_speed_by_value_6:text
     ["Increases your movement speed by @value@60%@value@ @range@[12%-60%]@range@ but reduces your maximum health by @value@10%@value@ @range@[2%-10%]@range@ (Does not stack)"] = "Erhöht Euer Bewegungstempo um @value@60%@value@ @range@[12%-60%]@range@, verringert jedoch Eure maximale Gesundheit um @value@10%@value@ @range@[2%-10%]@range@ (Nicht stapelbar)",
+    -- addon:data.talent.increases_your_physical_damage_by_s_while_you_know_titan_s_grip:text
+    ["Increases your physical damage by %s%% while you know Titan's Grip."] = "Erhöht Euren körperlichen Schaden um %s%%, solange Ihr Titanengriff beherrscht.",
+    -- addon:data.talent.increases_your_resistance_to_fire_nature:text
+    ["Increases your resistance to Fire, Nature, Frost, Shadow and Arcane by %s."] = "Erhöht Euren Widerstand gegen Feuer, Natur, Frost, Schatten und Arkan um %s.",
     -- addon:data.affix_text.increases_your_total_agility_by_value_10:text
     ["Increases your total Agility by @value@10%@value@ @range@[2%-10%]@range@ (Does not stack)"] = "Erhöht Eure gesamte Beweglichkeit um @value@10%@value@ @range@[2%-10%]@range@ (Nicht stapelbar)",
     -- addon:data.affix_text.increases_your_total_agility_by_value_2:text
@@ -3913,6 +3999,18 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Locked loadout slot.\nThe unlock applies to every character on your account."] = "Gesperrter Loadout-Platz.\nDie Freischaltung gilt für jeden Charakter Eures Accounts.",
     -- addon:journal.locked_slot:text
     ["Locked slot {n}"] = "Gesperrter Platz {n}",
+    -- addon:core.locked_critical_damage_mastery_on_gear_a:text
+    ["Locked: Critical Damage, Mastery on Gear and Movement Speed must all reach rank 50."] = "Gesperrt: Kritischer Schaden, Meisterschaft der Ausrüstung und Bewegungsgeschwindigkeit müssen alle Rang 50 erreichen.",
+    -- addon:core.locked_stamina_on_gear_and_main_stat_on:text
+    ["Locked: Stamina on Gear and Main Stat on Gear must both reach rank 50."] = "Gesperrt: Ausdauer der Ausrüstung und Primärattribut der Ausrüstung müssen beide Rang 50 erreichen.",
+    -- addon:core.locked_reach_every_soul_ash_milestone_as:text
+    ["Locked: reach every Soul Ash milestone ({ashes} Soul Ashes earned)."] = "Gesperrt: Erreicht alle Seelenasche-Meilensteine ({ashes} verdiente Seelenasche).",
+    -- addon:core.locked_this_node_unlocks_when_its_class_reaches_le:text
+    ["Locked: this node unlocks when its class reaches level 90 in its class tree."] = "Gesperrt: Dieser Knoten wird freigeschaltet, sobald seine Klasse in ihrem Klassenbaum Stufe 90 erreicht.",
+    -- addon:core.locked_node1_and_node2_must_both_reach_r:text
+    ["Locked: {node1} and {node2} must both reach rank 50."] = "Gesperrt: {node1} und {node2} müssen beide Rang 50 erreichen.",
+    -- addon:core.locked_node_must_reach_rank_50:text
+    ["Locked: {node} must reach rank 50."] = "Gesperrt: {node} muss Rang 50 erreichen.",
     -- addon:data.boss.loken:text
     ["Loken"] = "Loken",
     -- addon:data.mountdesc.23242:text
@@ -4169,6 +4267,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Midnight's Charge"] = "Mittnachts Sturmangriff",
     -- addon:prestige.milestones:text
     ["Milestones"] = "Meilensteine",
+    -- addon:core.milestones_reached_reached_count:text
+    ["Milestones reached: {reached} / {count}"] = "Erreichte Meilensteine: {reached} / {count}",
     -- addon:data.boss.mimiron:text
     ["Mimiron"] = "Mimiron",
     -- addon:editMode.minimap:text
@@ -4419,6 +4519,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Next ranged"] = "Nächster Fernkampfangriff",
     -- addon:skillTree.next_rank:text
     ["Next rank: {sep}"] = "Nächster Rang: {sep}",
+    -- addon:core.next_reward_at_ashes_soul_ashes:text
+    ["Next: {reward} at {ashes} Soul Ashes."] = "Nächster: {reward} bei {ashes} Seelenasche.",
     -- addon:data.boss.nexus_prince_shaffar:text
     ["Nexus-Prince Shaffar"] = "Nexusprinz Shaffar",
     -- addon:data.petdesc.10707:text
@@ -5109,6 +5211,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Raid adds"] = "Schlachtzugsdiener",
     -- addon:torment.raid_boss:text
     ["Raid boss"] = "Schlachtzugsboss",
+    -- addon:core.raid_bosses_are_made_for_at_least_5_play:text
+    ["Raid bosses are made for at least 5 players, however many you are."] = "Schlachtzugsbosse sind für mindestens 5 Spieler ausgelegt, egal wie viele Ihr seid.",
     -- addon:raidFinder.raid:text
     ["Raid:"] = "Schlachtzug:",
     -- addon:callboard.raids:text
@@ -5343,6 +5447,10 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Requires Level {CACHEMINLEVEL}"] = "Benötigt Stufe {CACHEMINLEVEL}",
     -- addon:journal.requires_tome_to_unlock:text
     ["Requires Tome to unlock"] = "Erfordert einen Folianten zum Freischalten",
+    -- addon:core.requires_class_level_90_in_this_node_s_c:text
+    ["Requires class level 90 in this node's class tree."] = "Erfordert Klassenstufe 90 im Klassenbaum dieses Knotens.",
+    -- addon:core.requires_every_soul_ash_milestone_ashes:text
+    ["Requires every Soul Ash milestone ({ashes} Soul Ashes earned)."] = "Erfordert alle Seelenasche-Meilensteine ({ashes} verdiente Seelenasche).",
     -- addon:dungeonFinder.requires_the_achievement:text
     ["Requires the achievement |cffFFD100{name}|r"] = "Benötigt den Erfolg |cffFFD100{name}|r",
     -- addon:torment.requires_this_tier_s_torment:text
@@ -5903,6 +6011,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Skill tree changes not applied"] = "Änderungen am Aschebaum nicht übernommen",
     -- addon:data.other.skinning:text
     ["Skinning"] = "Kürschnerei",
+    -- addon:core.skip_card_animations:text
+    ["Skip Card Animations"] = "Kartenanimationen überspringen",
     -- addon:lootBind.skip_the_will_bind_it:text
     ["Skip the \"will bind it to you\" loot confirmation"] = "Die Beutebestätigung „wird an Euch gebunden“ überspringen",
     -- addon:data.boss.skum:text
@@ -5969,6 +6079,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Sorting..."] = "Wird sortiert...",
     -- addon:core.soul_ash_multiplier:text
     ["Soul Ash Multiplier: +{mult}%"] = "Seelenasche-Multiplikator: +{mult}%",
+    -- addon:core.soul_ash_well:text
+    ["Soul Ash Well"] = "Brunnen der Seelenasche",
     -- addon:core.soul_ash_resurrection_not_enough:text
     ["Soul Ash resurrection: |cff888888not enough Soul Ashes|r ({used} used this run)"] = "Wiederbelebung mit Seelenasche: |cff888888nicht genug Seelenasche|r ({used} in diesem Durchlauf verwendet)",
     -- addon:core.soul_ash_resurrection_ashes_shards:text
@@ -5989,6 +6101,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Soul Ashes destroyed"] = "Vernichtete Seelenasche",
     -- addon:skillTree.soul_ashes_earned:text
     ["Soul Ashes earned"] = "Verdiente Seelenasche",
+    -- addon:core.soul_ashes_earned_earned_needed:text
+    ["Soul Ashes earned: {earned} / {needed}"] = "Verdiente Seelenasche: {earned} / {needed}",
     -- addon:skillTree.soul_ashes_have_no_cap:text
     ["Soul Ashes have no cap: keep committing them to push your infinite nodes ever further."] = "Seelenasche hat keine Obergrenze: Setzt sie weiter ein, um Eure unendlichen Knoten immer weiter voranzutreiben.",
     -- addon:core.soul_ashes_resurrection_confirmed_custom:text
@@ -6753,6 +6867,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["The volatile Durotar scorpion is a fierce desert predator. It's known for only occasionally stinging its owner."] = "Der launische Skorpion von Durotar ist ein wilder Wüstenräuber. Er ist dafür bekannt, seinen Besitzer nur gelegentlich zu stechen.",
     -- addon:data.mountdesc.59961:text
     ["The vrykul were the first to recognize their potential. Or maybe the second, depending on how you look at it."] = "Die Vrykul erkannten als Erste ihr Potenzial. Oder vielleicht als Zweite, je nachdem, wie man es betrachtet.",
+    -- addon:core.the_well_is_full_the_infinite_nodes_arou:text
+    ["The well is full: the infinite nodes around it are open."] = "Der Brunnen ist voll: Die unendlichen Knoten um ihn herum sind offen.",
     -- addon:data.mountdesc.23250:text
     ["The wolves of the Horde are befriended, not domesticated."] = "Die Wölfe der Horde werden nicht gezähmt, sondern zu Freunden gewonnen.",
     -- addon:data.mountdesc.35025:text
@@ -6945,6 +7061,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Tick every role you can play: you get the seat the raid is missing."] = "Kreuzt jede Rolle an, die Ihr spielen könnt: Ihr erhaltet den Platz, der dem Schlachtzug fehlt.",
     -- addon:dungeonFinder.ticked_other_players_join_you:text
     ["Ticked: other players join you until the run has 5 players. It starts with 2 to 5."] = "Angehakt: Andere Spieler schließen sich Euch an, bis der Durchlauf 5 Spieler hat. Er beginnt mit 2 bis 5.",
+    -- addon:core.ticked_other_players_join_you_the_raid_s:text
+    ["Ticked: other players join you. The raid starts with 1 tank, 1 healer and 3 DPS, up to 10."] = "Angehakt: Andere Spieler schließen sich Euch an. Der Schlachtzug beginnt mit 1 Tank, 1 Heiler und 3 DPS, bis zu 10.",
     -- addon:customTicket.ticket_d_created_a_gm:text
     ["Ticket #%d created. A GM will respond as soon as possible."] = "Ticket #%d erstellt. Ein GM wird so schnell wie möglich antworten.",
     -- addon:customTicket.ticket_creation_failed:text
@@ -6955,6 +7073,12 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Tidal Shield"] = "Gezeitenschild",
     -- addon:data.affix_family.tidal_wave:text
     ["Tidal Wave"] = "Gezeitenwelle",
+    -- addon:core.tier_i:text
+    ["Tier I"] = "Stufe I",
+    -- addon:core.tier_ii:text
+    ["Tier II"] = "Stufe II",
+    -- addon:core.tier_iii:text
+    ["Tier III"] = "Stufe III",
     -- addon:contracts.time:text
     ["Time"] = "Zeit",
     -- addon:raidFinder.time_searching_time:text
@@ -7039,6 +7163,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Torment"] = "Qual",
     -- addon:collections.torment_warpweaver_s_archive:text
     ["Torment - Warpweaver's Archive"] = "Qual - Archiv des Zerrwebers",
+    -- addon:core.torment_unlocked_by_the_achievement_achi:text
+    ["Torment - unlocked by the achievement {achievement}"] = "Qual - freigeschaltet durch den Erfolg {achievement}",
     -- addon:data.other.torment_i:text
     ["Torment I"] = "Qual I",
     -- addon:data.other.torment_ii:text
@@ -7359,6 +7485,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["Untick to leave this type on the corpse for manual looting."] = "Haken entfernen, um diesen Typ zum manuellen Plündern auf dem Leichnam zu lassen.",
     -- addon:dungeonFinder.unticked_you_go_in_as:text
     ["Unticked: you go in as you are, alone or with your own party only. The invitation comes at once."] = "Nicht angehakt: Ihr geht so hinein, wie Ihr seid, allein oder nur mit Eurer eigenen Gruppe. Die Einladung kommt sofort.",
+    -- addon:core.unticked_you_go_in_at_once_alone_or_with:text
+    ["Unticked: you go in at once, alone or with your own party only. Once inside, your leader can open the empty seats with Find Replacements."] = "Nicht angehakt: Ihr geht sofort hinein, allein oder nur mit Eurer eigenen Gruppe. Drinnen kann Euer Anführer die freien Plätze mit Ersatz suchen öffnen.",
     -- addon:playerRun.until_your_account_catches_up:text
     ["Until your account catches up with the previous patches."] = "Bis Euer Konto die vorherigen Patches aufgeholt hat.",
     -- addon:data.waystone.unu_pe_borean_tundra:text
@@ -7755,6 +7883,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["When it senses the impending death of a nearby creature, the skull will emit an ear-piercing cackle."] = "Wenn er den nahenden Tod einer Kreatur in der Nähe spürt, stößt der Schädel ein ohrenbetäubendes Gackern aus.",
     -- addon:data.petdesc.45125:text
     ["When the Burning Legion invaded Outland, Landro Longshot contributed this design to the war effort. Both the Alliance and Horde passed on production."] = "Als die Brennende Legion in die Scherbenwelt einfiel, steuerte Landro Fernblick diesen Entwurf zu den Kriegsanstrengungen bei. Sowohl die Allianz als auch die Horde lehnten die Produktion ab.",
+    -- addon:core.when_the_well_is_full_the_infinite_nodes:text
+    ["When the well is full, the infinite nodes around it awaken."] = "Ist der Brunnen voll, erwachen die unendlichen Knoten um ihn herum.",
     -- addon:prestige.when_to_do_it:text
     ["When to do it"] = "Wann Ihr es tun solltet",
     -- addon:data.mountdesc.63638:text
@@ -9303,6 +9433,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["|cff00FF00+ New Build...|r"] = "|cff00FF00+ Neue Konfiguration...|r",
     -- addon:skillTree.build_imported_successfully_talents:text
     ["|cff00FF00Build imported successfully! ({nodes} talents)|r"] = "|cff00FF00Konfiguration erfolgreich importiert! ({nodes} Talente)|r",
+    -- addon:core.cff00ff00ctrl_click_to_learn_every_rank:text
+    ["|cff00FF00Ctrl-click to learn every rank you can afford|r"] = "|cff00FF00Strg-Klick, um alle Ränge zu erlernen, die Ihr Euch leisten könnt|r",
     -- addon:skillTree.currently_selected:text
     ["|cff00FF00Currently Selected|r"] = "|cff00FF00Derzeit ausgewählt|r",
     -- addon:skillTree.left_click_to_learn:text
@@ -9311,6 +9443,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["|cff00FF00Left-click to select, then Apply|r"] = "|cff00FF00Linksklick zum Wählen, dann Übernehmen|r",
     -- addon:skillTree.left_click_to_unlock_the:text
     ["|cff00FF00Left-click to unlock the whole path|r"] = "|cff00FF00Linksklick, um den ganzen Pfad freizuschalten|r",
+    -- addon:core.cff00ff00shift_click_to_learn_10_ranks:text
+    ["|cff00FF00Shift-click to learn 10 ranks|r"] = "|cff00FF00Umschalt-Klick, um 10 Ränge zu erlernen|r",
     -- addon:skillTree.shift_click_to_learn_10:text
     ["|cff00FF00Shift-click to learn 10 stacks|r"] = "|cff00FF00Umschalt-Klick, um 10 Stapel zu erlernen|r",
     -- addon:spec.spec_name_updated_to:text
@@ -9505,6 +9639,8 @@ ProjectEbonhold.RegisterLocale("deDE", {
     ["|cffFFD100{tierName} unlocked!|r\n\n"] = "|cffFFD100{tierName} freigeschaltet!|r\n\n",
     -- addon:core.cffffd700full_skill_tree_r_send_every_n:text
     ["|cffFFD700Full skill tree|r\n\nSend every node at its max rank ({ranks} ranks, {cost})?\n\nIf the server accepts it, these ranks are |cffFF0000final|r and the currencies are spent, exactly like an Apply."] = "|cffFFD700Vollständiger Aschebaum|r\n\nJeden Knoten mit seinem Höchstrang senden ({ranks} Ränge, {cost})?\n\nWenn der Server zustimmt, sind diese Ränge |cffFF0000endgültig|r und die Währungen werden ausgegeben, genau wie beim Übernehmen.",
+    -- addon:skillTree.full_tree_confirm:text
+    ["|cffFFD700Full skill tree|r\n\nSend every node at its max rank ({ranks} ranks, {cost})?\n\nIf the server accepts it, these ranks are |cffFF0000permanent|r and the currencies are spent, exactly like an Apply."] = "|cffFFD700Vollständiger Aschebaum|r\n\nJeden Knoten auf seinen Höchstrang setzen ({ranks} Ränge, {cost})?\n\nWenn der Server zustimmt, sind diese Ränge |cffFF0000dauerhaft|r und die Währungen werden ausgegeben, genau wie beim Übernehmen der Änderungen.",
     -- addon:skillTree.kept_through_prestige_with_every:text
     ["|cffFFD700Kept through Prestige, with every rank.|r"] = "|cffFFD700Bleibt über Prestige hinweg erhalten, mit allen Rängen.|r",
     -- addon:skillTree.permanent_node_every_rank_you:text

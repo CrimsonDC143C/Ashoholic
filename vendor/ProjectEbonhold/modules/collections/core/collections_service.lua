@@ -222,37 +222,56 @@ function ez:SetFormLookHiddenOnServer(hidden) send("REQUEST_FORM_LOOK_SET", hidd
 
 --=============================================================================
 -- Wardrobe unlocks: a look of Data/transmog_unlock_data.lua (the server's
--- world.transmog_unlock) can be added to the collection without the item:
--- for Coins of Forgotten Appearances (taken), or, for the Archive's Torment
--- pieces, with the raid's Tormented Trophy in the bags (asked, never taken -
--- the vendor's rule). The server checks everything again and answers with
--- SEND_APPEARANCE_LEARNED (or a chat line saying why not).
+-- world.transmog_unlock) can be added to the collection without the item, for
+-- Coins of Forgotten Appearances (taken). The server checks everything again and
+-- answers with SEND_APPEARANCE_LEARNED (or a chat line saying why not).
+-- The Archive's Torment pieces are not unlocked by hand any more (owner,
+-- 2026-12-01): their raid's Torment XX / XXX achievement adds them all to the
+-- account. Their old trophy token (reqItem) only says which achievement.
 --=============================================================================
 ez.UnlockCoinItem = 190225
-local unlockPrice, collectors, torment
+local unlockPrice, collectors, torment, tormentAchievement
 local function BuildUnlock()
     if unlockPrice then return end
-    unlockPrice, collectors, torment = {}, {}, {}
+    unlockPrice, collectors, torment, tormentAchievement = {}, {}, {}, {}
     local E = _G.Ebonhold or {}
+    local tokenAchievement = {}
+    local pairsFlat = E.TransmogTormentAchievementFlat or {}
+    for i = 1, #pairsFlat - 1, 2 do tokenAchievement[pairsFlat[i]] = pairsFlat[i + 1] end
     local flat = E.TransmogUnlockFlat or {}
-    for i = 1, #flat - 2, 3 do unlockPrice[flat[i]] = { coins = flat[i + 1], req = flat[i + 2] } end
+    for i = 1, #flat - 2, 3 do
+        local item, coins, req = flat[i], flat[i + 1], flat[i + 2]
+        if req == 0 then
+            unlockPrice[item] = coins
+        elseif tokenAchievement[req] then
+            tormentAchievement[item] = tokenAchievement[req]
+        end
+    end
     for _, item in ipairs(E.TransmogCollectorsFlat or {}) do collectors[item] = true end
     for _, item in ipairs(E.TransmogTormentFlat or {}) do torment[item] = true end
-    E.TransmogUnlockFlat, E.TransmogCollectorsFlat, E.TransmogTormentFlat = nil, nil, nil
+    E.TransmogUnlockFlat, E.TransmogCollectorsFlat, E.TransmogTormentFlat, E.TransmogTormentAchievementFlat = nil, nil, nil, nil
 end
 
--- coins, itemID, reqItem of the unlock offered for this visual (the cheapest coin
--- price first, else an item-gated one); nil when collected or not unlockable.
--- coins is 0 for an item-gated unlock (reqItem asked, not taken).
+-- coins, itemID, reqItem of the coin unlock offered for this visual (the cheapest
+-- first); nil when collected or not unlockable. reqItem is always 0 now.
 function ez:GetVisualUnlock(visualID)
     BuildUnlock()
     if not visualID or ez:IsVisualCollected(visualID) then return nil end
     local best, bestItem
     for _, item in ipairs(ez:GetVisualSourceItems(visualID) or { visualID }) do
-        local p = unlockPrice[item]
-        if p and (not best or (p.req == 0 and (best.req ~= 0 or p.coins < best.coins))) then best, bestItem = p, item end
+        local coins = unlockPrice[item]
+        if coins and (not best or coins < best) then best, bestItem = coins, item end
     end
-    if best then return best.coins, bestItem, best.req end
+    if best then return best, bestItem, 0 end
+end
+
+-- The Torment XX / XXX achievement that adds this Torment look to the account, or nil.
+function ez:GetVisualUnlockAchievement(visualID)
+    BuildUnlock()
+    if not visualID then return nil end
+    for _, item in ipairs(ez:GetVisualSourceItems(visualID) or { visualID }) do
+        if tormentAchievement[item] then return tormentAchievement[item] end
+    end
 end
 
 local function sourcesIn(set, visualID)
@@ -266,18 +285,8 @@ end
 function ez:IsCollectorsVisual(visualID) return sourcesIn(collectors, visualID) end
 function ez:IsTormentVisual(visualID) return sourcesIn(torment, visualID) end
 
--- Name (or link) of the item an unlock asks for; queries the item cache when it is unknown.
-function ez:GetUnlockReqName(reqItem, asLink)
-    local name, link = GetItemInfo(reqItem)
-    if not name then ez:QueryItem(reqItem) end
-    return (asLink and link) or name or ProjectEbonhold.L["Tormented Trophy"]
-end
-
--- Short price text: "12 Coins" or "Tormented Trophy of Ragnaros (kept)".
-function ez:GetUnlockPriceText(coins, reqItem)
-    if reqItem and reqItem ~= 0 then
-        return ProjectEbonhold.T("{item} (kept)", { item = ez:GetUnlockReqName(reqItem) })
-    end
+-- Short price text: "12 Coins".
+function ez:GetUnlockPriceText(coins)
     return format(ProjectEbonhold.L["%d |4Coin:Coins;"], coins)
 end
 
@@ -295,23 +304,15 @@ StaticPopupDialogs["EBONHOLD_UNLOCK_APPEARANCE"] = {
 
 -- Confirm, then ask the server. Refuses early (chat line) when the bags lack the price.
 function ez:PromptUnlockAppearance(visualID)
-    local coins, itemID, reqItem = ez:GetVisualUnlock(visualID)
+    local coins, itemID = ez:GetVisualUnlock(visualID)
     if not coins then return end
-    if reqItem ~= 0 then
-        if (GetItemCount(reqItem) or 0) < 1 then
-            DEFAULT_CHAT_FRAME:AddMessage(ProjectEbonhold.T("|cffff2020You need {item} in your bags to unlock this appearance.|r", { item = ez:GetUnlockReqName(reqItem, true) }))
-            return
-        end
-    else
-        local have = GetItemCount(ez.UnlockCoinItem) or 0
-        if have < coins then
-            DEFAULT_CHAT_FRAME:AddMessage(ProjectEbonhold.T("|cffff2020You need {cost} Coins of Forgotten Appearances to unlock this appearance (you have {have}).|r", { cost = coins, have = have }))
-            return
-        end
+    local have = GetItemCount(ez.UnlockCoinItem) or 0
+    if have < coins then
+        DEFAULT_CHAT_FRAME:AddMessage(ProjectEbonhold.T("|cffff2020You need {cost} Coins of Forgotten Appearances to unlock this appearance (you have {have}).|r", { cost = coins, have = have }))
+        return
     end
     local name, link = GetItemInfo(itemID)
-    local price = reqItem ~= 0 and ProjectEbonhold.T("{item} in your bags (kept)", { item = ez:GetUnlockReqName(reqItem, true) })
-        or format(ProjectEbonhold.L["%d |4Coin:Coins; of Forgotten Appearances"], coins)
+    local price = format(ProjectEbonhold.L["%d |4Coin:Coins; of Forgotten Appearances"], coins)
     local dialog = StaticPopup_Show("EBONHOLD_UNLOCK_APPEARANCE", link or name or ProjectEbonhold.T("item {id}", { id = itemID }), price)
     if dialog then dialog.data = itemID end
 end

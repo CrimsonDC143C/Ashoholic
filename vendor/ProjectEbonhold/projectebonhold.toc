@@ -275,6 +275,10 @@ modules\collections\core\opener.lua
 # here so CollectionsJournal exists first. TalentDatabase/skillTree_service/
 # skillTreeDebug stay in their original early slot (pure data/service, no
 # frame creation, nothing here depends on their exact load position).
+# Infinite node tiers (2026-12-01): rules read by skillTree.lua, so loaded right before it.
+modules\skillTree\skillTree_infinite.lua
+# Soul Ash Well (2026-12-01): the centre of the tree, replaces the milestone bar.
+modules\skillTree\skillTree_well.lua
 modules\skillTree\skillTree.lua
 modules\skillTree\skillTree_classes.lua
 # Rebuild button: the tree saved before the last Prestige, bought back as the ashes return.

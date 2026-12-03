@@ -165,7 +165,7 @@ local CS = {
     REQUEST_RAID_RENEWAL                      = 1244, -- body: map id - drink one Elixir of Renewal on that raid (answered by SEND_RAID_RENEWAL)
     REQUEST_LOOT_CARDS_PICK                   = 1246, -- body: card index, 0-based - keep that card of the first loot card choice
     REQUEST_LOOT_CARDS_OFFER                  = 1247, -- body: empty - the first waiting loot card choice again (login, /reload, /cache, after a pick)
-    REQUEST_LOOT_CARDS_MODE                   = 1249, -- body: loot mode 0 always choose / 1 choose in raids, auto in dungeons / 2 auto, empty = ask (answered "MODE|<n>")
+    REQUEST_LOOT_CARDS_MODE                   = 1249, -- body: loot mode 0 always choose / 1 choose in raids, auto in dungeons / 2 auto / 3 auto disenchant, empty = ask (answered "MODE|<n>")
 
     -- Dungeon Finder (modules/dungeonFinder/dungeon_finder.lua): the Torment of the next run.
     REQUEST_LFG_TORMENT_DATA                  = 1250, -- body: "" - selected tier + highest queueable tier

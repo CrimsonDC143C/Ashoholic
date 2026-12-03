@@ -2102,12 +2102,15 @@ function WardrobeItemsCollectionMixin:UpdateItems()
 			-- favorite
 			model.Favorite.Icon:SetShown(visualInfo.isFavorite);
 			-- [shell] unlock price badge, top right of an uncollected unlockable look:
-			-- coin count + coin icon, or the icon of the Tormented Trophy it asks for
-			local unlockCost, _, unlockReq;
+			-- coin count + coin icon, or the icon of the Torment achievement that unlocks it
+			local unlockCost, unlockAchievement;
 			if ( self.transmogType == LE_TRANSMOG_TYPE_APPEARANCE and not visualInfo.isHideVisual ) then
-				unlockCost, _, unlockReq = ezCollections:GetVisualUnlock(visualInfo.visualID);
+				unlockCost = ezCollections:GetVisualUnlock(visualInfo.visualID);
+				if ( not unlockCost and not visualInfo.isCollected ) then
+					unlockAchievement = ezCollections:GetVisualUnlockAchievement(visualInfo.visualID);
+				end
 			end
-			if ( unlockCost ) then
+			if ( unlockCost or unlockAchievement ) then
 				local badge = model.UnlockBadge;
 				if ( not badge ) then
 					badge = CreateFrame("Frame", nil, model);
@@ -2125,8 +2128,8 @@ function WardrobeItemsCollectionMixin:UpdateItems()
 					badge.Text:SetPoint("RIGHT", badge.Icon, "LEFT", -2, 0);
 					model.UnlockBadge = badge;
 				end
-				if ( unlockReq ~= 0 ) then
-					badge.Icon:SetTexture(GetItemIcon(unlockReq) or "Interface\\Icons\\INV_Misc_Token_ArgentDawn3");
+				if ( unlockAchievement ) then
+					badge.Icon:SetTexture(select(10, GetAchievementInfo(unlockAchievement)) or "Interface\\Icons\\INV_Misc_Token_ArgentDawn3");
 					badge.Text:SetText("");
 					badge:SetWidth(20);
 				else
@@ -2436,17 +2439,22 @@ function WardrobeItemsCollectionMixin:RefreshAppearanceTooltip(cycle)
 	local selectedSource = WardrobeCollectionFrame_SetAppearanceTooltip(self, sources, chosenSourceID, ezCollections.Config.Wardrobe.ShowSetsInAppearances);
 	-- [shell] coin unlock / Collector's lines (item looks only)
 	if ( self.transmogType == LE_TRANSMOG_TYPE_APPEARANCE ) then
-		local unlockCost, _, unlockReq = ezCollections:GetVisualUnlock(self.tooltipVisualID);
+		local unlockCost = ezCollections:GetVisualUnlock(self.tooltipVisualID);
 		local collectors = ezCollections:IsCollectorsVisual(self.tooltipVisualID);
 		local torment = ezCollections:IsTormentVisual(self.tooltipVisualID);
 		if ( collectors ) then
 			GameTooltip:AddLine(ProjectEbonhold.L["Collector's - Warpweaver's Archive"], 1, 0.5, 0);
 		elseif ( torment ) then
-			GameTooltip:AddLine(ProjectEbonhold.L["Torment - Warpweaver's Archive"], 0.8, 0.1, 0.1);
+			-- Torment looks come with their raid's Torment XX / XXX achievement (2026-12-01)
+			local achievementID = ezCollections:GetVisualUnlockAchievement(self.tooltipVisualID);
+			local achievementName = achievementID and select(2, GetAchievementInfo(achievementID));
+			if ( achievementName ) then
+				GameTooltip:AddLine(ProjectEbonhold.T("Torment - unlocked by the achievement {achievement}", { achievement = achievementName }), 0.8, 0.1, 0.1, true);
+			else
+				GameTooltip:AddLine(ProjectEbonhold.L["Torment"], 0.8, 0.1, 0.1);
+			end
 		end
-		if ( unlockCost and unlockReq ~= 0 ) then
-			GameTooltip:AddLine(ProjectEbonhold.T("Right-click to unlock: requires {item} in your bags (kept)", { item = ezCollections:GetUnlockReqName(unlockReq) }), 0.1, 1, 0.1, true);
-		elseif ( unlockCost ) then
+		if ( unlockCost ) then
 			GameTooltip:AddLine(format(ProjectEbonhold.L["Right-click to unlock: %d |4Coin:Coins; of Forgotten Appearances"], unlockCost), 0.1, 1, 0.1, true);
 		end
 		if ( collectors or torment or unlockCost ) then
@@ -3126,9 +3134,9 @@ function WardrobeCollectionFrameRightClickDropDown_Init(self, level, menuList)
 	end
 	-- [shell] Unlock this look for Coins of Forgotten Appearances
 	if ( self.activeFrame:GetParent().transmogType == LE_TRANSMOG_TYPE_APPEARANCE ) then
-		local unlockCost, _, unlockReq = ezCollections:GetVisualUnlock(appearanceID);
+		local unlockCost = ezCollections:GetVisualUnlock(appearanceID);
 		if ( unlockCost ) then
-			info.text = ProjectEbonhold.T("Unlock ({price})", { price = ezCollections:GetUnlockPriceText(unlockCost, unlockReq) });
+			info.text = ProjectEbonhold.T("Unlock ({price})", { price = ezCollections:GetUnlockPriceText(unlockCost) });
 			info.notCheckable = true;
 			info.func = function() ezCollections:PromptUnlockAppearance(appearanceID); end;
 			UIDropDownMenu_AddButton(info);
