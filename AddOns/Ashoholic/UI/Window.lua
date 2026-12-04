@@ -52,7 +52,7 @@ function UI.HideAccountMenu()
 end
 
 -- Cards use the current account; tooltips can also sum visible or all accounts.
--- Missing observations are never zero, and partial totals are marked.
+-- Missing observations are never saved as zero. Partial tooltip totals are marked.
 local function IncludeAccount(account, scope)
     return scope == "all" or (scope == "current" and account.isCurrent)
         or (scope == "visible" and account.visible)
@@ -104,7 +104,7 @@ local function FormatTotal(amount, known, missing, format)
 end
 
 -- Run Ash is saved per character, not in the account's banked balance.
-local function RunAshTotal(account)
+local function RunAshTotals(account)
     local total, known, missing = 0, 0, 0
     for _, character in ipairs(account.characters) do
         local amount = character.source.runAsh
@@ -114,7 +114,7 @@ local function RunAshTotal(account)
             missing = missing + 1
         end
     end
-    return FormatTotal(total, known, missing, UI.FormatNumber)
+    return total, known, missing
 end
 
 local function CardTip(card)
@@ -136,12 +136,14 @@ local function CardTip(card)
                     UI.TipLine("  Balance updated", UI.FormatLastSeen(balances.updatedAt), MUTED)
                 end
                 if definition.field == "ash" then
-                    UI.TipLine("  Run Ash", RunAshTotal(account))
+                    local total, known, missingRuns = RunAshTotals(account)
+                    UI.TipLine("  Run Ash", FormatTotal(total, known, missingRuns, UI.FormatNumber))
                 end
             end
         end
         if missing > 0 then UI.TipLine("Partial total: some account balances are unknown.", nil, MUTED) end
         if definition.field == "ash" then
+            UI.TipLine("The card adds known spendable and Run Ash; unknown amounts are omitted.", nil, MUTED)
             UI.TipLine("Run Ash is unbanked and uses each character's last saved observation.", nil, MUTED)
         else
             UI.TipLine("Run earnings are separate from shared account balances.", nil, MUTED)
@@ -173,6 +175,14 @@ local function RefreshCards()
         if definition.field then
             local banked
             amount, banked, known, missing = CurrencyTotals(definition.field, "current")
+            if definition.field == "ash" then
+                for _, account in ipairs(UI.model.accounts) do
+                    if IncludeAccount(account, "current") then
+                        local runAmount, runKnown = RunAshTotals(account)
+                        amount, known = amount + runAmount, known + runKnown
+                    end
+                end
+            end
         else
             local pockets, warband, pocketsKnown, banksKnown
             pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals("current")
@@ -181,7 +191,11 @@ local function RefreshCards()
         end
         local format = definition.field and function(value) return UI.FormatCurrency(value, definition.field) end
             or UI.FormatGold
-        card.value:SetText(FormatTotal(amount, known, missing, format))
+        if definition.field == "ash" then
+            card.value:SetText(known > 0 and format(amount) or "Unknown")
+        else
+            card.value:SetText(FormatTotal(amount, known, missing, format))
+        end
         local size = state.iconStyle == "large" and 22 or 16
         card.title:SetText(state.iconStyle == "text" and definition.title
             or string.format("|TInterface\\Icons\\%s:%d|t %s", definition.icon, size, definition.title))

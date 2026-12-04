@@ -79,9 +79,12 @@ Ashoholic was originally a fork of [Altoholic](https://www.wowace.com/projects/a
 
 Use `/ash` or `/ashoholic` to open the live window.
 
-- **Roster:** saved character basics, run Ash/Shards, and spendable account
-  currency cards. The Soul Ash tooltip also totals each visible account's
-  last-observed, unbanked Run Ash separately; `*` marks a partial total.
+- **Roster:** saved character basics, run Ash/Shards, and account currency
+  cards. The Soul Ash card adds the current account's known spendable Ash
+  and its characters' last-observed Run Ash; unknown amounts are omitted
+  without an asterisk. Other currency cards show spendable balances. The Soul
+  Ash tooltip also totals each visible account's Run Ash separately; `*`
+  marks a partial tooltip total.
   Equipped item level comes from the latest Call Board reply,
   so it remains Unknown until observed and may be stale after a gear change.
   Click a character for its parked-run details: offering bonus,
@@ -282,23 +285,27 @@ the steps under **Settings > Sync**: on **each** account, enter the other online
 character's name and click **Trust**, then start the exchange on one account.
 Use `Character-Realm` when necessary (realm spaces are removed); a plain name
 means the current realm. Same-realm whispers use bare names, including peers
-previously saved with a realm suffix. You can also use **Manage sync characters**
-or **Sync all trusted**. Keep both characters online until receiving has
-finished and sending has been confirmed.
+previously saved with a realm suffix. Use **Choose characters** to select one,
+several, or all trusted characters, then review the summary and click **Start
+sync**. You can also start a single exchange from **Manage sync characters**.
+Keep both characters online until receiving has finished and sending has been
+confirmed.
 
 Choose **Full sync** to exchange all supported shared data, or **Custom** to
 show category checkboxes. Custom exchanges the selected categories in **both
-directions**, including when starting from **Manage sync characters** or
-**Sync all trusted**. Selecting only Character notes exchanges notes and
+directions**, including when starting from **Manage sync characters**.
+Selecting only Character notes exchanges notes and
 cleared notes without sending Call Board, raid or currency snapshots.
 Full is the default when the UI is first built; these choices are session-only.
 The existing slash commands start Full exchanges.
 
-The **Exchange summary**, directly above the start buttons, shows the recipient,
+The **Exchange summary**, directly above the start button, shows the recipients,
 included categories and actual outgoing explicitly chosen account names
 (including names assigned to other known accounts). Full sync has an expandable
-category list. Reset aliases are labelled as resets, never as the local default
-name. The other account may return additional explicitly chosen aliases.
+category list; longer recipient lists can also be expanded. Account groupings
+in the picker use saved observations and do not prove ownership or online
+status. Reset aliases are labelled as resets, never as the local default name.
+The other account may return additional explicitly chosen aliases.
 The summary stays in the window, not chat.
 
 Unchecked categories are removed before encoding, reducing data chunks rather
@@ -313,12 +320,38 @@ from that independently timestamped observation.
 
 The progress area shows send and receive chunks separately for each peer.
 **Open monitor** shows the same exchanges in a separate resizable window.
+Both lists put exchanges actively sending or receiving chunks first, followed
+by queued transfers. Other exchanges that have transferred chunks follow in
+the order they most recently began transferring; exchanges that have never
+transferred chunks appear alphabetically afterward. Individual chunks do not
+change the order. A stopped card keeps its recency below active and queued
+transfers.
 Both views show elapsed time and live countdowns for peer replies, account
 replies, import confirmations and cancellation confirmations. A queued version
 check shows its queue position; its 10-second reply countdown begins only
 after the check is sent. The receive inactivity countdown resets only when a
-new chunk arrives. Elapsed time stops when the exchange has no remaining work
-and starts over on retry.
+new chunk arrives and is shown when receiving stalls. Elapsed time stops when
+the exchange has no remaining work and starts over on retry.
+
+The send chunk count means messages were submitted for sending, not that the
+other character received them. Only **Import confirmed** confirms that the
+complete snapshot was received and imported.
+
+During sending and while waiting for import confirmation, updated peers
+periodically exchange small response checks.
+Once a peer has responded to a check, 30 seconds without another response
+pauses that peer's outgoing snapshot and shows **Peer not responding**. Other
+peers continue. If the peer responds after the pause, or if its addon session
+changed, the old send stops instead of resuming potentially lost chunks. If
+it remains unresponsive, the send stops after 2 minutes paused. Retry sends a
+fresh snapshot once remaining exchange work has finished; completed imports
+are not undone. This check cannot prove the peer disconnected or confirm
+individual chunks arrived.
+
+Both installations need the updated addon for response checks. If the first
+check receives no answer, Ashoholic cannot distinguish an older addon from an
+unreachable peer, so it displays that checks are unavailable and retains the
+existing sending behavior rather than blocking older peers.
 
 Incomplete snapshots stay in session memory, not saved character data. After
 30 seconds without a new chunk, receiving shows **Stalled - no progress** and

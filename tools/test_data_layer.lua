@@ -47,7 +47,10 @@ function environment.UnitName() return "Main" end
 function environment.GetItemInfo(itemId) return itemNames[itemId] end
 function environment.geterrorhandler() return function(problem) errors[#errors + 1] = problem end end
 function environment.print(message) printed[#printed + 1] = message end
-function environment.RegisterAddonMessagePrefix() return true end
+function environment.RegisterAddonMessagePrefix(prefix)
+    if prefix == "ASHO_SYNCLIVE" and arg[1] ~= "--sync-liveness" then return false end
+    return true
+end
 function environment.SendAddonMessage(prefix, message, channel, target)
     sentMessages[#sentMessages + 1] = { prefix = prefix, message = message, channel = channel, target = target }
 end
@@ -893,6 +896,44 @@ if arg[1] == "--selective-sync" then
     return
 end
 
+if arg[1] == "--sync-order" then
+    Data.SetTrustedPeer("zulu-realm", "Zulu")
+    Data.SetTrustedPeer("bravo-realm", "Bravo")
+    Data.SetTrustedPeer("sender-realm", "Sender")
+    local function Transfer(name)
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == name then return entry end
+        end
+        error("Transfer not found: " .. name)
+    end
+    local function Chunk(name, id, index)
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:" .. id .. ":" .. index .. ":3:x", "WHISPER", name)
+    end
+    Chunk("Zulu", "aaaa", 1)
+    local first = assert(Transfer("Zulu").progressOrder)
+    Chunk("Bravo", "bbbb", 1)
+    local second = assert(Transfer("Bravo").progressOrder)
+    assert(second > first, "A later exchange must get a newer position")
+    Chunk("Zulu", "aaaa", 2)
+    Chunk("Zulu", "aaaa", 2)
+    assert(Transfer("Zulu").progressOrder == first, "Chunks must not keep changing the position")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:1", "WHISPER", "Zulu")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message:match("^D:"))
+    assert(Transfer("Zulu").progressOrder == first, "Both directions must share the exchange position")
+    Sync.Cancel("Zulu")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:1", "WHISPER", "Sender")
+    Tick(0.3)
+    local third = assert(Transfer("Sender").progressOrder)
+    assert(third > second, "Sending a first chunk must establish a position")
+    Sync.Start("Zulu")
+    assert(Transfer("Zulu").progressOrder == first, "Checking a retry must preserve its previous position")
+    Chunk("Zulu", "cccc", 1)
+    assert(Transfer("Zulu").progressOrder > third, "A retry must get a new position once it transfers chunks")
+    print("Sync transfer start ordering and retry checks passed.")
+    return
+end
+
 if arg[1] == "--sync-timers" then
     Data.SetTrustedPeer("timer-realm", "Timer")
     Data.SetTrustedPeer("ahead-realm", "Ahead")
@@ -1032,6 +1073,160 @@ if arg[1] == "--sync-stalls" then
     assert(not Transfer("Slow").received, "Old chunks must stay discarded even during a new attempt")
     Data.ImportAccount = import
     print("Sync stall thresholds, recovery, timeout isolation and manual retry checks passed.")
+    return
+end
+
+if arg[1] == "--sync-liveness" then
+    Data.SetTrustedPeer("slow-realm", "Slow")
+    Data.SetTrustedPeer("other-realm", "Other")
+    Data.SetTrustedPeer("legacy-realm", "Legacy")
+    Data.ExportCurrentAccount = function() return { payload = string.rep("x", 50000) } end
+    local function Transfer(name)
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == name then return entry end
+        end
+        error("Transfer not found: " .. name)
+    end
+    local function Receive(prefix, sender, message)
+        Fire("CHAT_MSG_ADDON", prefix, message, "WHISPER", sender)
+    end
+    local function Start(name)
+        Sync.Start(name)
+        Tick(0.3)
+        local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+        Receive("ASHO_SYNCCTL", name, "V:" .. token .. ":2:" .. Schema.VERSION)
+        Tick(0.3)
+        assert(sentMessages[#sentMessages].message == "Q:1")
+        Tick(0.3)
+        local message = sentMessages[#sentMessages]
+        assert(message.target == name and message.prefix == "ASHO_SYNCLIVE")
+        local id, sequence = message.message:match("^P:(%x+):(%x+)$")
+        assert(id and sequence)
+        return id, sequence
+    end
+    local function Reply(name, id, sequence, session)
+        Receive("ASHO_SYNCLIVE", name, "R:" .. id .. ":" .. sequence .. ":" .. (session or "a1"))
+    end
+    local id, sequence = Start("Slow")
+    Reply("Slow", id, sequence)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message:match("^D:") and Transfer("Slow").sent == 1)
+    Tick(10)
+    sequence = assert(sentMessages[#sentMessages].message:match("^P:" .. id .. ":(%x+)$"))
+    Reply("Slow", id, sequence)
+    Tick(30)
+    assert(Transfer("Slow").send == "Peer not responding")
+    local pausedCount = Transfer("Slow").sent
+    local pending = assert(sentMessages[#sentMessages].message:match("^P:" .. id .. ":(%x+)$"))
+    -- Another peer's control and data jobs must pass the paused snapshot.
+    Receive("ASHO_SYNCCTL", "Other", "H:abcd:2:" .. Schema.VERSION)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "V:abcd:2:" .. Schema.VERSION)
+    Receive("ASHO_SYNC2", "Other", "Q:1")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Other"
+        and sentMessages[#sentMessages].prefix == "ASHO_SYNCLIVE")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Other" and sentMessages[#sentMessages].message:match("^D:"))
+    assert(Transfer("Slow").sent == pausedCount, "Paused chunks must not keep sending")
+    Reply("Slow", id, pending)
+    assert(Transfer("Slow").send == "Send stopped" and Transfer("Slow").canRetry)
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "X:" .. id)
+    assert(not Transfer("Slow").active, "Response after pause must stop rather than resume the snapshot")
+    Sync.Start("Slow")
+    assert(Transfer("Slow").send == "Checking peer", "Manual retry must start a fresh exchange")
+    Sync.Cancel("Slow")
+    Sync.Cancel("Other")
+    Tick(0.3)
+    Tick(0.3)
+
+    id, sequence = Start("Legacy")
+    Tick(10)
+    assert(Transfer("Legacy").diagnostic:find("checks unavailable", 1, true))
+    Tick(40)
+    assert(Transfer("Legacy").send == "Sending", "Older peers must not be paused without support")
+    Sync.Cancel("Legacy")
+    Tick(0.3)
+
+    Data.SetTrustedPeer("silent-realm", "Silent")
+    id, sequence = Start("Silent")
+    Reply("Silent", id, sequence)
+    Tick(30.1)
+    assert(Transfer("Silent").send == "Peer not responding", tostring(Transfer("Silent").send))
+    Tick(119)
+    assert(Transfer("Silent").send == "Peer not responding")
+    Tick(1.1)
+    assert(Transfer("Silent").send == "Send stopped" and Transfer("Silent").canRetry)
+    Reply("Silent", id, sequence)
+    assert(Transfer("Silent").send == "Send stopped", "Late replies must not restart a stopped send")
+    Data.SetTrustedPeer("receiver-realm", "Receiver")
+    Receive("ASHO_SYNC2", "Receiver", "D:aaaa:1:3:x")
+    Receive("ASHO_SYNC2", "Receiver", "D:bbbb:1:3:y")
+    Receive("ASHO_SYNCLIVE", "Receiver", "X:aaaa")
+    assert(Transfer("Receiver").receive == "Receiving" and Transfer("Receiver").received == 1,
+        "Discarding an old snapshot must not overwrite a newer receive")
+    Receive("ASHO_SYNCLIVE", "Receiver", "X:bbbb")
+    assert(Transfer("Receiver").receive == "Transfer stopped by peer")
+    Receive("ASHO_SYNC2", "Receiver", "D:bbbb:2:3:z")
+    assert(Transfer("Receiver").receive == "Transfer stopped by peer",
+        "Late chunks for a stopped snapshot must be ignored")
+    Receive("ASHO_SYNCLIVE", "Receiver", "P:beef:1")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message:match("^R:beef:1:%x+$"),
+        "Trusted peer checks must receive a response containing the session marker")
+    Tick(0.3)
+    Data.SetTrustedPeer("reload-realm", "Reload")
+    id, sequence = Start("Reload")
+    Reply("Reload", id, sequence, "a1")
+    Tick(10.1)
+    sequence = assert(sentMessages[#sentMessages].message:match("^P:" .. id .. ":(%x+)$"))
+    Reply("Reload", id, sequence, "b2")
+    assert(Transfer("Reload").send == "Send stopped",
+        "A changed peer session must not resume an old snapshot")
+    Tick(0.3)
+    Data.SetTrustedPeer("quick-realm", "Quick")
+    Data.ExportCurrentAccount = function() return { payload = "small" } end
+    id, sequence = Start("Quick")
+    Reply("Quick", id, sequence)
+    Tick(0.3)
+    assert(Transfer("Quick").send == "Waiting for import confirmation")
+    Tick(30.1)
+    assert(Transfer("Quick").send == "Peer not responding",
+        "A finished send must still detect a silent peer before confirmation: " .. tostring(Transfer("Quick").send))
+    pending = assert(sentMessages[#sentMessages].message:match("^P:" .. id .. ":(%x+)$"))
+    Reply("Quick", id, pending)
+    assert(Transfer("Quick").send == "Send stopped" and Transfer("Quick").canRetry,
+        "A returning peer must not make an unconfirmed import look successful")
+    Tick(0.3)
+    Data.SetTrustedPeer("longwait-realm", "Longwait")
+    id, sequence = Start("Longwait")
+    Reply("Longwait", id, sequence)
+    Tick(0.3)
+    for _ = 1, 88 do
+        Tick(10)
+        sequence = assert(sentMessages[#sentMessages].message:match("^P:" .. id .. ":(%x+)$"))
+        Reply("Longwait", id, sequence)
+    end
+    Tick(30)
+    assert(Transfer("Longwait").send == "Peer not responding"
+        and Transfer("Longwait").sendWaitSeconds == 120,
+        "The original confirmation timeout must not interrupt a newly paused send")
+    Tick(120)
+    assert(Transfer("Longwait").send == "Send stopped" and Transfer("Longwait").canRetry)
+    Tick(0.3)
+    Data.SetTrustedPeer("confirmed-realm", "Confirmed")
+    id, sequence = Start("Confirmed")
+    Reply("Confirmed", id, sequence)
+    Tick(0.3)
+    Tick(30.1)
+    assert(Transfer("Confirmed").send == "Peer not responding")
+    Receive("ASHO_SYNC2", "Confirmed", "A:" .. id)
+    assert(Transfer("Confirmed").send == "Import confirmed")
+    Tick(40)
+    assert(Transfer("Confirmed").send == "Import confirmed",
+        "A completed import must not be changed by later liveness timeouts")
+    print("Peer response capability, pause, recovery, timeout and queue isolation checks passed.")
     return
 end
 

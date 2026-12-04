@@ -13,6 +13,8 @@ local PREFIX = "ASHO_SYNC2"
 -- Discovery and cancellation use a separate prefix. Older clients ignore it
 -- and continue using the unchanged snapshot protocol above.
 local CONTROL_PREFIX = "ASHO_SYNCCTL"
+-- Older clients ignore this separate prefix rather than rejecting new control messages.
+local LIVENESS_PREFIX = "ASHO_SYNCLIVE"
 local PROTOCOL_VERSION = 2
 -- Full exchanges retain protocol 2. Protocol 3 explicitly negotiates a
 -- bounded category mask; an older peer must never turn Custom into Full.
@@ -28,6 +30,9 @@ local SEND_INTERVAL = 0.30
 local TIMEOUT = 900
 local RECEIVE_STALL = 30
 local RECEIVE_TIMEOUT = 120
+local LIVE_INTERVAL = 10
+local LIVE_STALL = 30
+local LIVE_PAUSE_TIMEOUT = 120
 -- A peer may ask for a new exchange only this many seconds after its last.
 local REQUEST_COOLDOWN = 10
 -- An untrusted sender is reported in chat once per WARNING_MEMORY seconds.
@@ -44,10 +49,14 @@ local outgoing, incoming, lastRequest, warned = {}, {}, {}, {}
 local discardedIncoming = {}
 local awaiting, requests = {}, {}
 local peers, exchanges, blocked = {}, {}, {}
-local ready, controlReady, elapsed = false, true, 0
+local ready, controlReady, liveReady, elapsed = false, true, true, 0
 local lastMessage
 local nextTransferId = 0
 local nextControlId = 0
+local nextProgressOrder = 0
+-- An addon reload creates a new marker, so a resumed peer is not assumed to
+-- retain the old in-memory chunks merely because it responds again.
+local liveSession = string.format("%x%08x", time(), math.random(0, 0xffffff))
 local frame = CreateFrame("Frame")
 -- The updater (OnUpdate below) sends queued messages and expires old
 -- transfers. WoW runs OnUpdate only while a frame is shown, but delivers
@@ -142,14 +151,25 @@ local function Exchange(key, target)
         exchanges[key] = exchange
     elseif exchange.finishedAt then
         exchange.startedAt, exchange.finishedAt = GetTime(), nil
+        exchange.progressStarted = nil
     end
     exchange.target = target
     return exchange
 end
 
-local function QueueControl(target, message, probeToken)
+-- Keep the last position until a new attempt actually transfers a chunk.
+-- The two directions of one exchange share a position, not one per chunk.
+local function MarkProgressStarted(exchange)
+    if not exchange.progressStarted then
+        nextProgressOrder = nextProgressOrder + 1
+        exchange.progressOrder, exchange.progressStarted = nextProgressOrder, true
+    end
+end
+
+local function QueueControl(target, message, probeToken, prefix, liveOwner)
     if #outgoing >= 32 then error("Too many sync messages are already queued.") end
-    table.insert(outgoing, 1, { target = target, message = message, prefix = CONTROL_PREFIX, probeToken = probeToken })
+    table.insert(outgoing, 1, { target = target, message = message, prefix = prefix or CONTROL_PREFIX,
+        probeToken = probeToken, liveOwner = liveOwner })
     WakeUpdater()
 end
 
@@ -291,11 +311,17 @@ function Sync.GetStatus()
     end
     local job = outgoing[1]
     if job then
-        lines[#lines + 1] = job.parts and ("Sending to " .. Sync.DisplayPeer(job.target) .. ": " .. (job.index - 1) .. "/" .. job.total .. " chunks")
+        lines[#lines + 1] = job.live and job.live.pausedAt
+            and ("Paused sending to " .. Sync.DisplayPeer(job.target) .. ": peer not responding")
+            or job.parts and ("Sending to " .. Sync.DisplayPeer(job.target) .. ": " .. (job.index - 1) .. "/" .. job.total .. " chunks")
             or ("Queued message to " .. Sync.DisplayPeer(job.target))
     end
     for _, request in pairs(requests) do lines[#lines + 1] = "Waiting for " .. Sync.DisplayPeer(request.target) end
-    for _, transfer in pairs(awaiting) do lines[#lines + 1] = "Waiting for confirmation from " .. Sync.DisplayPeer(transfer.target) end
+    for _, transfer in pairs(awaiting) do
+        lines[#lines + 1] = transfer.live and transfer.live.pausedAt
+            and ("Peer not responding: " .. Sync.DisplayPeer(transfer.target))
+            or ("Waiting for confirmation from " .. Sync.DisplayPeer(transfer.target))
+    end
     if #lines == 0 then lines[1] = "Idle." end
     local shown = math.min(2, #lines)
     local status = table.concat(lines, "\n", 1, shown)
@@ -314,7 +340,7 @@ function Sync.GetTransfers()
             canFallback = exchange.canFallback, canRetry = exchange.canRetry,
             sent = exchange.sent, sendTotal = exchange.sendTotal,
             received = exchange.received, receiveTotal = exchange.receiveTotal,
-            selection = exchange.selection,
+            selection = exchange.selection, progressOrder = exchange.progressOrder,
             elapsedSeconds = math.max(0, (exchange.finishedAt or now) - exchange.startedAt),
             cancelSeconds = exchange.cancelAt and math.max(0, CANCEL_WAIT - (now - exchange.cancelAt)),
         }
@@ -329,7 +355,12 @@ function Sync.GetTransfers()
         if job.parts then
             if item then
                 item.sent, item.sendTotal = job.index - 1, job.total
-                if index == 1 then item.sendSeconds = (job.total - item.sent) * SEND_INTERVAL end
+                if job.live and job.live.pausedAt then
+                    item.sendWaitSeconds = math.max(0, LIVE_PAUSE_TIMEOUT - (now - job.live.pausedAt))
+                    item.sendWaitKind = "paused send timeout"
+                elseif index == 1 then
+                    item.sendSeconds = (job.total - item.sent) * SEND_INTERVAL
+                end
             end
         end
     end
@@ -363,8 +394,13 @@ function Sync.GetTransfers()
         local item = byKey[record.key]
         if item then
             item.active = true
-            item.sendWaitSeconds = math.max(0, TIMEOUT - (now - record.startedAt))
-            item.sendWaitKind = "confirmation timeout"
+            if record.live and record.live.pausedAt then
+                item.sendWaitSeconds = math.max(0, LIVE_PAUSE_TIMEOUT - (now - record.live.pausedAt))
+                item.sendWaitKind = "paused send timeout"
+            else
+                item.sendWaitSeconds = math.max(0, TIMEOUT - (now - record.startedAt))
+                item.sendWaitKind = "confirmation timeout"
+            end
         end
     end
     for key, peer in pairs(peers) do
@@ -392,7 +428,10 @@ function Sync.GetDiagnosticsSummary()
         ["Waiting for peer"] = "waiting_for_peer", ["Waiting for reply"] = "waiting_for_reply",
         ["Queued"] = "queued", ["Waiting for account"] = "waiting_for_account",
         ["Sending"] = "sending", ["Receiving"] = "receiving",
+        ["Peer not responding"] = "peer_not_responding",
+        ["Send stopped"] = "send_stopped",
         ["Stalled - no progress"] = "receive_stalled",
+        ["Transfer stopped by peer"] = "transfer_stopped_by_peer",
         ["Waiting for request"] = "waiting_for_request",
         ["Waiting for import confirmation"] = "waiting_for_import_confirmation",
         ["Import confirmed"] = "import_confirmed", ["Imported"] = "imported",
@@ -481,10 +520,12 @@ function Sync.Start(name, selection)
     blocked[key] = nil
     local exchange = Exchange(key, destination)
     exchange.startedAt, exchange.finishedAt = GetTime(), nil
+    exchange.progressStarted = nil
     exchange.selection, exchange.custom = selection, selection ~= nil
     exchange.peerProtocol, exchange.peerSchema = nil, nil
     exchange.send, exchange.receive = "Checking peer", "Waiting for peer"
     exchange.sent, exchange.sendTotal, exchange.received, exchange.receiveTotal = nil, nil, nil, nil
+    exchange.receiveId = nil
     exchange.error, exchange.cancel, exchange.cancelToken, exchange.cancelAt = nil, nil, nil, nil
     exchange.canFallback, exchange.canRetry = nil, nil
     if controlReady then
@@ -517,6 +558,7 @@ function Sync.StartWithoutReply(name)
     local _, destination = NormalizePeer(trusted)
     QueueExchange(key, destination)
     exchange.startedAt, exchange.finishedAt = GetTime(), nil
+    exchange.progressStarted = nil
     exchange.canFallback, exchange.canRetry, exchange.error = nil, nil, nil
     exchange.send, exchange.receive = "Queued", "Waiting for account"
     exchange.diagnostic = "Started without a reply; the other character may be offline or incompatible."
@@ -532,8 +574,106 @@ function Sync.StartAll(selection)
     for _, name in ipairs(names) do Sync.Start(name, selection) end
 end
 
+local function StopPausedSend(job, reason, waitingForConfirmation)
+    if waitingForConfirmation then
+        awaiting[job.id] = nil
+        for index = #outgoing, 1, -1 do
+            if outgoing[index].liveOwner == job then table.remove(outgoing, index) end
+        end
+    else
+        for index = #outgoing, 1, -1 do
+            if outgoing[index] == job then table.remove(outgoing, index); break end
+        end
+    end
+    local key = NormalizePeer(job.target)
+    local exchange = Exchange(key, job.target)
+    if requests[key] then
+        requests[key] = nil
+        exchange.receive = "Reply timed out"
+    end
+    exchange.send, exchange.canRetry = "Send stopped", true
+    exchange.error = reason .. " Retry sends a fresh snapshot; completed imports remain."
+    -- Ask an updated peer to discard only this snapshot, not its other work.
+    if #outgoing < 32 then
+        QueueControl(job.target, "X:" .. job.id, nil, LIVENESS_PREFIX)
+    else
+        exchange.error = exchange.error .. " Could not notify the peer: the sync message queue is full."
+        Say("Could not notify " .. Sync.DisplayPeer(job.target) .. " that sending stopped: sync queue is full.")
+    end
+    Say("Stopped sending to " .. Sync.DisplayPeer(job.target) .. ": " .. reason)
+end
+
+-- A paused snapshot cannot safely resume: the peer may have reloaded and
+-- lost its partial receive. Stop it whether the peer returns or stays silent.
+local function UpdateLiveness(now)
+    for index = #outgoing, 1, -1 do
+        local job = outgoing[index]
+        local live = job.live
+        if live and live.supported then
+            if live.pausedAt and now - live.pausedAt >= LIVE_PAUSE_TIMEOUT then
+                StopPausedSend(job, "The peer did not respond for 2 minutes after sending paused.")
+            elseif not live.pausedAt and now - live.lastReplyAt >= LIVE_STALL then
+                live.pausedAt = now
+                Exchange(NormalizePeer(job.target), job.target).send = "Peer not responding"
+                Say("Paused sending to " .. Sync.DisplayPeer(job.target) .. ": peer not responding.")
+            end
+        elseif live and live.supported == nil and live.firstProbeAt
+            and now - live.firstProbeAt >= LIVE_INTERVAL then
+            live.supported = false
+            Exchange(NormalizePeer(job.target), job.target).diagnostic =
+                "Peer response checks unavailable; sent chunks are not delivery confirmation."
+        end
+    end
+    for _, job in pairs(awaiting) do
+        local live = job.live
+        if live and live.supported then
+            if live.pausedAt and now - live.pausedAt >= LIVE_PAUSE_TIMEOUT then
+                StopPausedSend(job, "The peer did not respond for 2 minutes after confirmation waiting paused.", true)
+            elseif not live.pausedAt and now - live.lastReplyAt >= LIVE_STALL then
+                live.pausedAt = now
+                Exchange(job.key, job.target).send = "Peer not responding"
+                Say("Paused confirmation waiting for " .. Sync.DisplayPeer(job.target) .. ": peer not responding.")
+            end
+        elseif live and live.supported == nil and live.firstProbeAt
+            and now - live.firstProbeAt >= LIVE_INTERVAL then
+            live.supported = false
+            Exchange(job.key, job.target).diagnostic =
+                "Peer response checks unavailable; sent chunks are not delivery confirmation."
+        end
+        if awaiting[job.id] and live and live.supported ~= false and not live.queued
+            and (not live.lastProbeAt or now - live.lastProbeAt >= LIVE_INTERVAL) then
+            if #outgoing < 32 then
+                if not live.pending then
+                    live.sequence = live.sequence + 1
+                    live.pending = string.format("%x", live.sequence)
+                end
+                live.queued = true
+                QueueControl(job.target, "P:" .. job.id .. ":" .. live.pending, nil, LIVENESS_PREFIX, job)
+            else
+                Exchange(job.key, job.target).error = "Could not queue peer response check: sync queue is full."
+                Say("Could not queue a peer response check for " .. Sync.DisplayPeer(job.target) .. ": sync queue is full.")
+                live.lastProbeAt = now
+            end
+        end
+    end
+end
+
+local function LiveProbeDue(job, now)
+    local live = job.live
+    if not live or live.supported == false then return false end
+    return not live.lastProbeAt or now - live.lastProbeAt >= LIVE_INTERVAL
+end
+
 local function SendNext()
-    local job = outgoing[1]
+    local now = GetTime()
+    local job, jobIndex
+    -- Skip paused data jobs so unrelated peers and control replies still run.
+    for index, candidate in ipairs(outgoing) do
+        if not (candidate.live and candidate.live.pausedAt) or LiveProbeDue(candidate, now) then
+            job, jobIndex = candidate, index
+            break
+        end
+    end
     if not job then return end
     if not Data.GetTrustedPeers()[NormalizePeer(job.target)] then
         if job.probeToken then
@@ -542,7 +682,27 @@ local function SendNext()
             NoProbeReply(key, job.target, "Trust was removed before the version check was sent.")
         end
         Say("Cancelled queued transfer to " .. Sync.DisplayPeer(job.target) .. ": trust was removed.")
-        if not job.probeToken then table.remove(outgoing, 1) end
+        if not job.probeToken then table.remove(outgoing, jobIndex) end
+        return
+    end
+    if job.parts and not job.requestFirst and liveReady and not job.live then
+        job.live = { sequence = 0 }
+    end
+    if job.parts and LiveProbeDue(job, now) then
+        local live = job.live
+        if not live.pending then
+            live.sequence = live.sequence + 1
+            live.pending = string.format("%x", live.sequence)
+        end
+        local ok, result = pcall(SendAddonMessage, LIVENESS_PREFIX,
+            "P:" .. job.id .. ":" .. live.pending, "WHISPER", job.target)
+        if not ok or result == false then
+            local exchange = Exchange(NormalizePeer(job.target), job.target)
+            exchange.error = "Could not send peer response check: " .. tostring(result)
+            Say(exchange.error)
+        end
+        live.lastProbeAt = now
+        live.firstProbeAt = live.firstProbeAt or now
         return
     end
     local message
@@ -558,7 +718,11 @@ local function SendNext()
         local key = NormalizePeer(job.target)
         local exchange = exchanges[key]
         if exchange then exchange.error = "Could not send: " .. tostring(result) end
-        table.remove(outgoing, 1)
+        if job.liveOwner then
+            job.liveOwner.live.queued = nil
+            job.liveOwner.live.lastProbeAt = now
+        end
+        table.remove(outgoing, jobIndex)
         if job.probeToken then
             NoProbeReply(key, job.target, "The version check could not be sent.")
         end
@@ -568,11 +732,16 @@ local function SendNext()
     if job.request or job.requestFirst then
         local key = NormalizePeer(job.target)
         requests[key] = { target = job.target, startedAt = GetTime() }
-        if job.request then table.remove(outgoing, 1) else job.requestFirst = nil end
+        if job.request then table.remove(outgoing, jobIndex) else job.requestFirst = nil end
         -- The updater calls SendNext, so it is already running; waking it
         -- keeps the reply timeout working even if that ever changes.
         WakeUpdater()
     elseif job.message then
+        if job.liveOwner then
+            local live = job.liveOwner.live
+            live.queued, live.lastProbeAt = nil, now
+            live.firstProbeAt = live.firstProbeAt or now
+        end
         if job.probeToken then
             local key = NormalizePeer(job.target)
             local peer = peers[key]
@@ -581,15 +750,17 @@ local function SendNext()
                 Exchange(key, job.target).send = "Waiting for reply"
             end
         end
-        table.remove(outgoing, 1)
+        table.remove(outgoing, jobIndex)
     else
         local exchange = Exchange(NormalizePeer(job.target), job.target)
+        MarkProgressStarted(exchange)
         exchange.send = "Sending"
         job.index = job.index + 1
         exchange.sent, exchange.sendTotal = job.index - 1, job.total
         if job.index > job.total then
-            table.remove(outgoing, 1)
-            awaiting[job.id] = { key = NormalizePeer(job.target), target = job.target, startedAt = GetTime() }
+            table.remove(outgoing, jobIndex)
+            awaiting[job.id] = { key = NormalizePeer(job.target), target = job.target,
+                id = job.id, live = job.live, startedAt = GetTime() }
             exchange.send = "Waiting for import confirmation"
             WakeUpdater()
             Say("Finished sending to " .. Sync.DisplayPeer(job.target) .. "; waiting for confirmation.")
@@ -619,7 +790,7 @@ local function ReceiveData(senderKey, sender, message)
         if exchange and exchange.custom and not exchange.selection then
             error("Custom data arrived before a category request was agreed.")
         end
-        record = { key = senderKey, sender = sender, total = total, parts = {}, count = 0, bytes = 0,
+        record = { key = senderKey, id = id, sender = sender, total = total, parts = {}, count = 0, bytes = 0,
             startedAt = GetTime(), lastProgressAt = GetTime(), selection = exchange and exchange.selection }
         incoming[key] = record
         -- Wake the updater so this transfer times out if it never completes.
@@ -646,7 +817,9 @@ local function ReceiveData(senderKey, sender, message)
         record.lastProgressAt = GetTime()
         requests[senderKey] = nil
         local exchange = Exchange(senderKey, sender)
+        MarkProgressStarted(exchange)
         exchange.receive, exchange.received, exchange.receiveTotal = "Receiving", record.count, record.total
+        exchange.receiveId = id
     end
     if record.count == record.total then
         incoming[key] = nil
@@ -708,6 +881,8 @@ local function ReceiveControl(key, sender, message)
                 local exchange = Exchange(key, sender)
                 exchange.send, exchange.receive = "Waiting for request", "Waiting for account"
                 exchange.sent, exchange.sendTotal, exchange.received, exchange.receiveTotal = nil, nil, nil, nil
+                exchange.receiveId = nil
+                exchange.progressStarted = nil
                 exchange.error, exchange.cancel, exchange.cancelToken, exchange.cancelAt = nil, nil, nil, nil
                 exchange.canFallback, exchange.canRetry = nil, nil
                 exchange.selection, exchange.custom = nil, protocol == SELECTIVE_PROTOCOL
@@ -770,8 +945,70 @@ local function ReceiveControl(key, sender, message)
     end
 end
 
+local function ReceiveLiveness(key, sender, message)
+    local discardedId = string.match(message, "^X:(%x+)$")
+    if discardedId then
+        if #discardedId > 24 then error("Invalid sync transfer ID.") end
+        local recordKey = key .. ":" .. discardedId
+        local record = incoming[recordKey]
+        -- Ignore later chunks even if this notice arrived before the first one.
+        discardedIncoming[recordKey] = GetTime() + TIMEOUT
+        if record then
+            incoming[recordKey] = nil
+            local exchange = exchanges[key]
+            if exchange and exchange.receiveId == discardedId then
+                exchange.receive, exchange.canRetry = "Transfer stopped by peer", true
+                exchange.error = "Peer stopped this incomplete snapshot. Retry sends a fresh snapshot."
+                exchange.receiveId = nil
+            end
+        end
+        return
+    end
+    local id, sequence = string.match(message, "^P:(%x+):(%x+)$")
+    if id then
+        if #id > 24 or #sequence > 8 then error("Invalid sync peer response check.") end
+        QueueControl(sender, "R:" .. id .. ":" .. sequence .. ":" .. liveSession, nil, LIVENESS_PREFIX)
+        return
+    end
+    local session
+    id, sequence, session = string.match(message, "^R:(%x+):(%x+):(%x+)$")
+    if not id or #id > 24 or #sequence > 8 or #session > 24 then
+        error("Invalid sync peer response check.")
+    end
+    local job, waiting
+    for _, candidate in ipairs(outgoing) do
+        if candidate.parts and candidate.id == id and NormalizePeer(candidate.target) == key then
+            job = candidate
+            break
+        end
+    end
+    if not job then
+        job = awaiting[id]
+        if job and job.key == key then waiting = true else job = nil end
+    end
+    local live = job and job.live
+    if not live or live.pending ~= sequence then return end
+    if live.pausedAt then
+        StopPausedSend(job, "The peer responded after sending paused.", waiting)
+    elseif live.session and live.session ~= session then
+        StopPausedSend(job, "The peer reloaded or reconnected during sending.", waiting)
+    else
+        if live.supported == false then
+            Exchange(key, sender).diagnostic = "Peer response checks active; sent chunks are not delivery confirmation."
+        end
+        live.supported, live.lastReplyAt, live.pending, live.session = true, GetTime(), nil, session
+        if live.queued then
+            for index = #outgoing, 1, -1 do
+                if outgoing[index].liveOwner == job then table.remove(outgoing, index) end
+            end
+            live.queued = nil
+        end
+    end
+end
+
 local function Receive(prefix, message, distribution, sender)
-    if not ready or (prefix ~= PREFIX and prefix ~= CONTROL_PREFIX) or distribution ~= "WHISPER"
+    if not ready or (prefix ~= PREFIX and prefix ~= CONTROL_PREFIX and prefix ~= LIVENESS_PREFIX)
+        or distribution ~= "WHISPER"
         or type(message) ~= "string" or type(sender) ~= "string" then return end
     local key = NormalizePeer(sender)
     local trusted = Data.GetTrustedPeers()[key]
@@ -790,6 +1027,10 @@ local function Receive(prefix, message, distribution, sender)
                     .. ". Trust this character only if you recognize it.")
             end
         end
+        return
+    end
+    if prefix == LIVENESS_PREFIX then
+        if liveReady then ReceiveLiveness(key, sender, message) end
         return
     end
     if prefix == CONTROL_PREFIX then
@@ -863,6 +1104,9 @@ local function Receive(prefix, message, distribution, sender)
         local transfer = id and awaiting[id]
         if not transfer or transfer.key ~= key then error("Unrecognized sync confirmation from " .. Sync.DisplayPeer(sender) .. ".") end
         awaiting[id] = nil
+        for index = #outgoing, 1, -1 do
+            if outgoing[index].liveOwner == transfer then table.remove(outgoing, index) end
+        end
         if status == "A" then
             Exchange(key, sender).send = "Import confirmed"
             Say(Sync.DisplayPeer(sender) .. " confirmed the account import.")
@@ -886,6 +1130,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
             controlReady = false
             Say("Version checks and remote cancellation are unavailable: the sync control prefix could not be registered.")
         end
+        if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(LIVENESS_PREFIX) == false then
+            liveReady = false
+            Say("Peer response checks are unavailable: the sync liveness prefix could not be registered.")
+        end
         ready = true
         frame:UnregisterEvent("PLAYER_LOGIN")
         return
@@ -895,7 +1143,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     local prefix, message, distribution, sender = ...
     local ok, problem = pcall(Receive, prefix, message, distribution, sender)
     if not ok then
-        if type(sender) == "string" and (prefix == PREFIX or prefix == CONTROL_PREFIX)
+        if type(sender) == "string" and (prefix == PREFIX or prefix == CONTROL_PREFIX or prefix == LIVENESS_PREFIX)
             and distribution == "WHISPER" then
             local valid, key = pcall(NormalizePeer, sender)
             if valid and Data.GetTrustedPeers()[key] then Exchange(key, sender).error = tostring(problem) end
@@ -908,17 +1156,21 @@ frame:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + delta
     if elapsed < SEND_INTERVAL then return end
     elapsed = 0
-    if ready then SendNext() end
     local now = GetTime()
+    UpdateLiveness(now)
+    if ready then SendNext() end
     for key, record in pairs(incoming) do
         if now - record.lastProgressAt >= RECEIVE_TIMEOUT then
             incoming[key] = nil
             discardedIncoming[key] = now + TIMEOUT
             local exchange = Exchange(record.key, record.sender)
-            exchange.receive = "Transfer timed out"
-            exchange.canRetry = true
-            exchange.error = "No new chunks for 2 minutes; incomplete receive discarded. "
-                .. "Check both characters are online, then Retry once the exchange has stopped."
+            if exchange.receiveId == record.id then
+                exchange.receive = "Transfer timed out"
+                exchange.canRetry = true
+                exchange.error = "No new chunks for 2 minutes; incomplete receive discarded. "
+                    .. "Check both characters are online, then Retry once the exchange has stopped."
+                exchange.receiveId = nil
+            end
             Say("An incomplete account transfer timed out.")
         end
     end
@@ -926,7 +1178,7 @@ frame:SetScript("OnUpdate", function(_, delta)
         if now >= expiresAt then discardedIncoming[key] = nil end
     end
     for id, transfer in pairs(awaiting) do
-        if now - transfer.startedAt > TIMEOUT then
+        if now - transfer.startedAt > TIMEOUT and not (transfer.live and transfer.live.pausedAt) then
             awaiting[id] = nil
             local exchange = Exchange(transfer.key, transfer.target)
             exchange.send = "Confirmation timed out"

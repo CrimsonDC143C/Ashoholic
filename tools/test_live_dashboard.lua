@@ -296,7 +296,15 @@ local addon = {
         StartAll = Noop,
         Cancel = function(name) cancelledTarget = name end,
         StartWithoutReply = function(name) fallbackTarget = name end,
-        GetTransfers = function() return syncTransfers end,
+        GetTransfers = function()
+            local result = {}
+            for index, transfer in ipairs(syncTransfers) do
+                result[index] = {}
+                for key, value in pairs(transfer) do result[index][key] = value end
+                result[index].key = PeerKey(transfer.target)
+            end
+            return result
+        end,
         GetStatus = function() return "Idle" end, Codec = { Encode = function() return "00" end } },
     Minimap = { SetIcon = Noop, Refresh = Noop },
     CloseColorPicker = Noop,
@@ -693,10 +701,68 @@ if arg[1] == "--roster-gold" then
     print("Roster gold display checks passed.")
     return
 end
+if arg[1] == "--sync-order" then
+    syncTransfers[1] = { target = "Alpha", send = "No reply", receive = "No reply", canRetry = true }
+    syncTransfers[2] = { target = "Bravo", send = "Checking peer", receive = "Waiting for peer", active = true }
+    syncTransfers[3] = { target = "Zulu", send = "Queued", receive = "Receiving", active = true, progressOrder = 1 }
+    syncTransfers[4] = { target = "Charlie", send = "Sending", receive = "Stalled - no progress", active = true,
+        progressOrder = 2 }
+    syncTransfers[5] = { target = "Delta", send = "Queued", receive = "Waiting for account", active = true }
+    UI.ShowSettings("Sync")
+    local inner = env.AshoholicSyncTransfers
+    local open
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "Open monitor" then open = object end
+    end
+    assert(open)
+    open.scripts.OnClick(open)
+    local monitor = env.AshoholicSyncMonitor
+    local monitorScroll = env.AshoholicSyncMonitorScroll
+    local function CheckOrder(parent, expected)
+        local found = {}
+        for _, object in ipairs(objects) do
+            if object.parent == parent and object.target and object.sendBar and object:IsShown() then
+                found[#found + 1] = object
+            end
+        end
+        table.sort(found, function(left, right) return left.points[3] > right.points[3] end)
+        assert(#found == #expected)
+        for index, name in ipairs(expected) do
+            assert(found[index].target == name, "Wrong sync order at position " .. index)
+        end
+        return found
+    end
+    local expected = { "Charlie", "Zulu", "Delta", "Alpha", "Bravo" }
+    local compact = CheckOrder(inner.child, expected)
+    local expanded = CheckOrder(monitorScroll.child, expected)
+    expanded[1].cancel.scripts.OnClick()
+    assert(cancelledTarget == "Charlie", "Reordered actions must target the displayed peer")
+    syncTransfers[3].receive = "Stalled - no progress"
+    syncTransfers[4].send = "Waiting for import confirmation"
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    expected = { "Zulu", "Delta", "Charlie", "Alpha", "Bravo" }
+    CheckOrder(inner.child, expected)
+    CheckOrder(monitorScroll.child, expected)
+    syncTransfers[2].send = "Sending"
+    syncTransfers[2].progressOrder = 3
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    expected = { "Bravo", "Zulu", "Delta", "Charlie", "Alpha" }
+    compact = CheckOrder(inner.child, expected)
+    expanded = CheckOrder(monitorScroll.child, expected)
+    compact[1].cancel.scripts.OnClick()
+    assert(cancelledTarget == "Bravo", "Pooled rows must use their current peer after reordering")
+    syncTransfers[3].send, syncTransfers[3].progressOrder = "Sending", 4
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    expected = { "Zulu", "Bravo", "Delta", "Charlie", "Alpha" }
+    CheckOrder(inner.child, expected)
+    CheckOrder(monitorScroll.child, expected)
+    print("Active, queued and recent sync ordering in both views checks passed.")
+    return
+end
 if arg[1] == "--sync-scroll" then
     syncTransfers[1] = { target = "First", send = "No reply", receive = "No reply",
         canRetry = true, canFallback = true }
-    syncTransfers[2] = { target = "Second", send = "Sending", receive = "Receiving", active = true }
+    syncTransfers[2] = { target = "Second", send = "Waiting for reply", receive = "Waiting for account", active = true }
     UI.ShowSettings("Sync")
     local outer, inner = env.AshoholicSyncPage, env.AshoholicSyncTransfers
     local first, second, custom
@@ -715,7 +781,8 @@ if arg[1] == "--sync-scroll" then
     assert(first.detail:GetText():find("Elapsed 0:12", 1, true))
     assert(first.detail:GetText():find("queued (#3)", 1, true))
     assert(second.send:GetText():find("reply timeout in 0:09", 1, true))
-    assert(second.detail:GetText():find("Receive idle timeout in 2:00", 1, true))
+    assert(not second.detail:GetText():find("Receive idle timeout", 1, true),
+        "Receive timeout should be hidden while progress is normal")
     assert(custom.points[2] + custom:GetWidth() <= outer:GetWidth(), "Custom card must fit inside the page viewport")
     assert(inner:GetWidth() + UI.SCROLLBAR_WIDTH <= outer:GetWidth(), "Progress scrollbar needs a separate visible gutter")
     assert(not first.mouseEnabled and not first.retry.mouseEnabled, "Off-page progress rows must not capture input")
@@ -773,6 +840,14 @@ if arg[1] == "--sync-scroll" then
     assert(second.receive:GetText():find("Stalled - no progress", 1, true))
     assert(monitorSecond.receive:GetText():find("Stalled - no progress", 1, true))
     assert(monitorSecond.detail:GetText():find("No new chunks for 0:30.", 1, true))
+    assert(monitorSecond.detail:GetText():find("Receive idle timeout in 1:30", 1, true))
+    assert(second.detail:GetText():find("Receive idle timeout in 1:30", 1, true))
+    syncTransfers[2].send = "Peer not responding"
+    syncTransfers[2].sendWaitSeconds, syncTransfers[2].sendWaitKind = 120, "paused send timeout"
+    monitor.scripts.OnUpdate(monitor, 0.5)
+    assert(monitorSecond.send:GetText():find("Peer not responding", 1, true))
+    assert(monitorSecond.send:GetText():find("paused send timeout in 2:00", 1, true))
+    assert(second.send:GetText():find("Peer not responding", 1, true))
     syncTransfers[2].receive, syncTransfers[2].canRetry = "Transfer timed out", true
     syncTransfers[2].receiveStalledSeconds, syncTransfers[2].receiveWaitSeconds = nil, nil
     syncTransfers[2].receiveWaitKind = nil
@@ -825,12 +900,119 @@ if arg[1] == "--diagnostics" then
     print("Diagnostics report window and copy controls checks passed.")
     return
 end
+if arg[1] == "--sync-picker" then
+    local other = roster[2].characters[1]
+    local duplicate = UI.Clone(other)
+    duplicate.isPlayer = false
+    duplicate.name = "Ambiguous"
+    local otherDuplicate = UI.Clone(duplicate)
+    roster[1].characters[#roster[1].characters + 1] = duplicate
+    roster[2].characters[#roster[2].characters + 1] = otherDuplicate
+    local untrusted = UI.Clone(other)
+    untrusted.name = "Untrusted"
+    roster[2].characters[#roster[2].characters + 1] = untrusted
+    trustedPeers[PeerKey("Alt")] = "Alt"
+    trustedPeers[PeerKey("Ambiguous")] = "Ambiguous"
+    trustedPeers[PeerKey("Stranger")] = "Stranger"
+    trustedPeers[PeerKey("Fourth")] = "Fourth"
+    UI.ReadModel(true)
+    UI.ShowSettings("Sync")
+    local function Button(text, parent)
+        for _, object in ipairs(objects) do
+            if object.text and object.text:GetText() == text and object.scripts.OnClick
+                and object:IsVisible() and (not parent or object.parent == parent) then return object end
+        end
+        error("Missing button: " .. text)
+    end
+    local function Row(name)
+        for _, object in ipairs(objects) do
+            if object.peerTarget == name and object:IsVisible() then return object end
+        end
+    end
+    local function HasText(text)
+        for _, object in ipairs(objects) do
+            if object:IsVisible() and object:GetText() == text then return true end
+        end
+        return false
+    end
+    local start = Button("Start sync")
+    assert(start.disabled, "No recipient must be selected by default")
+    Button("Choose characters...").scripts.OnClick()
+    local picker = assert(env.AshoholicSyncPicker)
+    assert(Row("Alt").peerAccount == "Account two")
+    assert(Row("Ambiguous").peerAccount == "Unknown account")
+    assert(Row("Stranger").peerAccount == "Unknown account")
+    assert(not Row("Untrusted-Realm"), "Only trusted characters can be selected")
+    local accountHeader
+    for _, object in ipairs(objects) do
+        if object.groupKey == "two" and object.parent == env.AshoholicSyncPickerScroll.child
+            and object:IsVisible() then accountHeader = object end
+    end
+    assert(accountHeader)
+    accountHeader.scripts.OnClick(accountHeader)
+    assert(not Row("Alt"), "Account groups must be collapsible")
+    accountHeader.scripts.OnClick(accountHeader)
+    Row("Alt").scripts.OnClick(Row("Alt"))
+    Row("Stranger").scripts.OnClick(Row("Stranger"))
+    Button("Apply", picker).scripts.OnClick()
+    assert(not start.disabled and HasText("Alt, Stranger"))
+    start.scripts.OnClick(start)
+    assert(#syncTargets == 2 and syncTargets[1] == "Alt" and syncTargets[2] == "Stranger")
+    Button("Choose characters...").scripts.OnClick()
+    Button("Clear selection", picker).scripts.OnClick()
+    Button("Cancel", picker).scripts.OnClick()
+    assert(not start.disabled and HasText("Alt, Stranger"), "Cancel must preserve the applied selection")
+    Button("Choose characters...").scripts.OnClick()
+    Button("Select all", picker).scripts.OnClick()
+    Button("Apply", picker).scripts.OnClick()
+    assert(HasText("4 characters selected"))
+    Button("Show selected characters").scripts.OnClick()
+    assert(HasText("Alt, Ambiguous, Fourth, Stranger"))
+    trustedPeers[PeerKey("Stranger")] = nil
+    local before = #syncTargets
+    start.scripts.OnClick(start)
+    assert(#syncTargets == before, "A stale selection must not silently start a partial exchange")
+    UI.Settings.bodies.Sync.Refresh()
+    assert(HasText("Alt, Ambiguous, Fourth"), "Removing trust must remove the recipient")
+    before = #syncTargets
+    start.scripts.OnClick(start)
+    assert(#syncTargets == before + 3, "Only still-trusted selected characters may start")
+    local originalStart = addon.Sync.Start
+    addon.Sync.Start = function(name, selection)
+        if name == "Ambiguous" then error("Peer start failed") end
+        originalStart(name, selection)
+    end
+    before = #syncTargets
+    start.scripts.OnClick(start)
+    assert(#syncTargets == before + 2, "A failing peer must not prevent other starts")
+    local reported = false
+    for _, object in ipairs(objects) do
+        if object:IsVisible() and object:GetText():find("Peer start failed", 1, true) then reported = true end
+    end
+    assert(reported, "A failed peer start must be reported")
+    addon.Sync.Start = originalStart
+    Button("Choose characters...").scripts.OnClick()
+    for index = 1, 12 do
+        local name = "Zed" .. index
+        trustedPeers[PeerKey(name)] = name
+    end
+    UI.Settings.bodies.Sync.Refresh()
+    local scroll = env.AshoholicSyncPickerScroll
+    local clipped = assert(Row("Zed9"))
+    assert(not clipped.mouseEnabled, "Rows below the picker viewport must not receive clicks")
+    scroll:SetVerticalScroll(clipped.pickerTop)
+    scroll.scripts.OnVerticalScroll(scroll, clipped.pickerTop)
+    assert(clipped.mouseEnabled, "Scrolling a row into view must restore mouse interaction")
+    Button("Clear selection", picker).scripts.OnClick()
+    Button("Apply", picker).scripts.OnClick()
+    assert(start.disabled, "Clearing the applied selection must disable start")
+    print("Grouped sync picker, review, selection and trust checks passed.")
+    return
+end
 if arg[1] == "--sync-settings" then
-    local started = false
-    addon.Sync.StartAll = function() started = true end
     trustedPeers["friend-otherrealm"] = "Friend-OtherRealm"
     UI.ShowSettings("Sync")
-    local syncAll, manage, trustInstruction, reciprocalInstruction
+    local choose, manage, start, trustInstruction, reciprocalInstruction
     for _, object in ipairs(objects) do
         if object:IsVisible() then
             assert(object:GetText() ~= "OFFLINE MERGE", "The retired offline merge should not appear")
@@ -840,11 +1022,12 @@ if arg[1] == "--sync-settings" then
             if object:GetText() == "On the other account, open Settings > Sync, enter Hero and click Trust. Both must stay online." then
                 reciprocalInstruction = object
             end
-            if object.text and object.text:GetText() == "Sync all trusted" then syncAll = object end
+            if object.text and object.text:GetText() == "Choose characters..." then choose = object end
             if object.text and object.text:GetText() == "Manage sync characters..." then manage = object end
+            if object.text and object.text:GetText() == "Start sync" then start = object end
         end
     end
-    assert(syncAll and manage)
+    assert(choose and manage and start and start.disabled)
     assert(trustInstruction and reciprocalInstruction, "Sync instructions should show character names without realms")
     syncTransfers[1] = { target = "Friend-OtherRealm", send = "Sending", sent = 2, sendTotal = 4,
         receive = "Receiving", received = 1, receiveTotal = 3, active = true,
@@ -880,8 +1063,19 @@ if arg[1] == "--sync-settings" then
     env.AshoholicLiveDialog.options.onAccept()
     assert(fallbackTarget == "Friend-OtherRealm")
     UI.HideDialog()
-    syncAll.scripts.OnClick(syncAll)
-    assert(started, "In-game sync should remain available")
+    choose.scripts.OnClick(choose)
+    local picker = assert(env.AshoholicSyncPicker)
+    local row, apply
+    for _, object in ipairs(objects) do
+        if object.peerKey == "friend-otherrealm" and object:IsVisible() then row = object end
+        if object.parent == picker and object.text and object.text:GetText() == "Apply" then apply = object end
+    end
+    assert(row and apply)
+    row.scripts.OnClick(row)
+    apply.scripts.OnClick(apply)
+    assert(not start.disabled, "Selecting a trusted peer must enable start")
+    start.scripts.OnClick(start)
+    assert(syncTargets[#syncTargets] == "Friend-OtherRealm", "Start must use the chosen peer")
     manage.scripts.OnClick(manage)
     assert(env.AshoholicSyncReview and env.AshoholicSyncReview:IsShown())
     local reviewRow
@@ -920,6 +1114,46 @@ if arg[1] == "--sync-settings" then
     Button("Start sync").scripts.OnClick()
     assert(lastSelection == nil, "Full sync must retain the full export path")
     print("In-game sync settings checks passed.")
+    return
+end
+if arg[1] == "--soul-ash-card" then
+    local card
+    for _, object in ipairs(objects) do
+        if object.definition and object.definition.title == "SOUL ASH" then card = object end
+    end
+    assert(card, "Soul Ash card not found")
+    local account, other = roster[1], roster[2]
+    local first = account.characters[1]
+    local second, unknown = UI.Clone(first), UI.Clone(first)
+    second.name, second.isPlayer, second.runAsh = "Second", false, 7
+    unknown.name, unknown.isPlayer, unknown.runAsh = "Unknown", false, nil
+    first.runAsh = 24
+    account.characters = { first, second, unknown }
+    other.characters[1].runAsh = 900
+    other.currencies = { ashSpendable = 1000, ashBanked = 1000, updatedAt = 90000 }
+    local function Refresh()
+        UI.ReadModel(true)
+        UI.Refresh()
+    end
+    Refresh()
+    assert(card.value:GetText() == "131", "Card must add current account Run Ash and spendable Ash")
+    account.currencies = nil
+    Refresh()
+    assert(card.value:GetText() == "31", "Known Run Ash must show without a partial marker")
+    second.runAsh = nil
+    Refresh()
+    assert(card.value:GetText() == "24", "A single observed run must be shown")
+    first.runAsh = nil
+    Refresh()
+    assert(card.value:GetText() == "Unknown", "Missing observations must not become zero")
+    first.runAsh = 0
+    Refresh()
+    assert(card.value:GetText() == "0", "An observed zero must remain known")
+    first.runAsh = nil
+    account.currencies = { ashSpendable = 0, ashBanked = 0, updatedAt = 90000 }
+    Refresh()
+    assert(card.value:GetText() == "0", "A known spendable zero must remain known")
+    print("Soul Ash card known balances, account scope and unknown checks passed.")
     return
 end
 if arg[1] == "--account-cards" then
@@ -2294,7 +2528,7 @@ local function Card(title)
     end
     error("Card not found: " .. title)
 end
-assert(Card("SOUL ASH").value:GetText() == "100 *")
+assert(Card("SOUL ASH").value:GetText() == "100")
 assert(Card("TOTAL GOLD").value:GetText() == "17g *")
 UI.SetAccountVisible(UI.model.accounts[2], false)
 UI.Refresh()
@@ -2302,7 +2536,7 @@ assert(Card("SOUL ASH").value:GetText() == "100")
 assert(Card("TOTAL GOLD").value:GetText() == "15g")
 UI.SetAccountVisible(UI.model.accounts[1], false)
 UI.Refresh()
-assert(Card("SOUL ASH").value:GetText() == "Unknown")
+assert(Card("SOUL ASH").value:GetText() == "100")
 assert(Card("TOTAL GOLD").value:GetText() == "Unknown")
 UI.SetAccountVisible(UI.model.accounts[1], true)
 UI.SetAccountVisible(UI.model.accounts[2], true)
@@ -2321,6 +2555,7 @@ roster[1].characters = { first, second, unknownRun }
 listener()
 UI.Refresh()
 local ashCard = Card("SOUL ASH")
+assert(ashCard.value:GetText() == "3,698,518")
 ashCard.scripts.OnEnter(ashCard)
 local function TooltipHas(text)
     for _, line in ipairs(env.GameTooltip.lines) do

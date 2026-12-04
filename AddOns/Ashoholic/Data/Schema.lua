@@ -212,9 +212,10 @@
    new update arrives. A decrease after spending replaces the old balance.
    Older servers send only the Soul Ash pair: the other pairs then stay nil.
    Each pair is saved complete (both values) or not at all.
-   The live currency cards show the current account's spendable balances;
-   their tooltips show spendable and banked totals across accounts. These
-   are not added together.
+   The Soul Ash card shows the current account's known spendable balance plus
+   its characters' known Run Ash, without marking missing amounts. The other
+   currency cards show the current account's spendable balances. Tooltips show
+   spendable and banked totals across accounts; those are not added together.
      ashSpendable      number  Soul Ash you can spend on the tree right now
      ashBanked         number  Soul Ash banked (committed) on the account
      shardSpendable    number  Soul Shards you can spend
