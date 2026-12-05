@@ -28,8 +28,8 @@ local MUTED, TEAL, STYLE = UI.MUTED, UI.TEAL, UI.STYLE
 local PAGE_HEIGHT, CONTENT_WIDTH, SCROLL_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH, UI.SCROLL_WIDTH
 
 -- Layout from the approved preview.
-local VIEWPORT = PAGE_HEIGHT - 156
-local ROW_HEIGHT, ROW_STEP = 44, 50
+local VIEWPORT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 98
+local ROW_HEIGHT, ROW_GAP = 34, 4
 local TEAM_SIZE_LIMIT = 5
 
 -- Column titles and their share of the table width.
@@ -184,8 +184,15 @@ end
 local function OneLineLabel(parent, x, y, width, size, height)
     local label = UI.Label(parent, "", x, y, width, size)
     label:SetHeight(height)
+    label:SetJustifyV("MIDDLE")
     UI.NoWrap(label)
     return label
+end
+
+local function CenterCell(label, x, height, rowHeight)
+    label:SetHeight(height)
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", x, -math.floor((rowHeight - height) / 2))
 end
 
 local function NewRow(body)
@@ -206,11 +213,6 @@ local function FillRow(row, character, now)
     local crusader = trials and trials.crusader
     local cells = row.cells
     row.character = character
-    local iconHeight = UI.state.classIcons and UI.state.classIconSize or 0
-    local nameHeight = math.max(14, iconHeight)
-    cells[1]:SetHeight(nameHeight)
-    cells[1]:ClearAllPoints()
-    cells[1]:SetPoint("TOPLEFT", COLUMNS[1].x, -math.floor((ROW_HEIGHT - nameHeight) / 2))
     cells[1]:SetText(UI.ClassName(character))
     cells[2]:SetText(ChampionText(champion))
     cells[3]:SetText(RankText(champion, now))
@@ -340,12 +342,13 @@ local function BuildLeaderboard(page)
     UI.Tip(classButton, "Champion class", "Choose a class to view its standings.")
     UI.Tip(request, "Refresh leaderboard", "Request the selected board from ProjectEbonhold.")
     local info = UI.Label(panel, "", 0, 96, CONTENT_WIDTH, 11, MUTED)
-    local scroll, body = UI.Scroll(panel, "AshoholicTrialLeaderboardScroll", 0, 126, CONTENT_WIDTH, PAGE_HEIGHT - 177)
+    local scroll, body = UI.Scroll(panel, "AshoholicTrialLeaderboardScroll", 0, 126, CONTENT_WIDTH,
+        PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 126)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local empty = UI.Label(body, "", 16, 12, SCROLL_WIDTH - 32, 12, MUTED)
     local footer = UI.Label(panel, "Only the rows returned by the server are shown; standings can change.",
-        0, PAGE_HEIGHT - 42, CONTENT_WIDTH, 10, MUTED)
+        0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
     local classesById = {}
     if options then
         for _, class in ipairs(options.classes) do classesById[class.id] = class end
@@ -385,15 +388,16 @@ local function BuildLeaderboard(page)
 
     Refresh = function()
         local width, height = panel:GetWidth(), panel:GetHeight()
-        local viewport = height - 177
+        local viewport = height + UI.PAGE_CONTENT_BOTTOM - 126
         local scrollWidth = width - UI.SCROLLBAR_WIDTH
         scroll:SetSize(scrollWidth, viewport)
         body:SetWidth(scrollWidth)
         empty:SetWidth(scrollWidth - 32)
         info:SetWidth(width)
         footer:ClearAllPoints()
-        footer:SetPoint("TOPLEFT", 0, -(height - 42))
+        footer:SetPoint("TOPLEFT", 0, -(height + UI.PAGE_CONTENT_BOTTOM + 6))
         footer:SetWidth(width)
+        UI.FitFooter(footer, UI.SIDEBAR_BOTTOM - 6)
         EnsureSelected()
         local key = options and Selection()
         local saved = key and snapshots[key]
@@ -438,6 +442,11 @@ local function BuildLeaderboard(page)
         for _, character in ipairs(UI.model.characters) do
             if character.isPlayer then playerName = character.name; break end
         end
+        local _, nameFontHeight = UI.FontFor("body", 12)
+        local _, scoreFontHeight = UI.FontFor("body", 11)
+        local cellHeight = math.max(nameFontHeight + 3, scoreFontHeight + 3,
+            UI.state.classIcons and UI.state.classIconSize or 0)
+        local rowHeight = math.max(ROW_HEIGHT, cellHeight + 8)
         local y, previousRank = 0, nil
         for index = 1, count do
             local entry = snapshot.rows[index]
@@ -445,9 +454,9 @@ local function BuildLeaderboard(page)
             if not row then
                 row = UI.Surface(body, 0, 0, SCROLL_WIDTH, ROW_HEIGHT)
                 row.gap = UI.Label(body, "", 16, 0, SCROLL_WIDTH - 32, 10, MUTED)
-                row.rank = OneLineLabel(row, 16, 15, 80, 11, ROW_HEIGHT - 20)
-                row.name = OneLineLabel(row, 105, 10, 300, 12, 24)
-                row.score = OneLineLabel(row, 430, 15, 400, 11, ROW_HEIGHT - 20)
+                row.rank = OneLineLabel(row, 16, 0, 80, 11, scoreFontHeight)
+                row.name = OneLineLabel(row, 105, 0, 300, 12, cellHeight)
+                row.score = OneLineLabel(row, 430, 0, 400, 11, scoreFontHeight)
                 UI.TipProvider(row, RowTip)
                 rows[index] = row
             end
@@ -463,7 +472,10 @@ local function BuildLeaderboard(page)
             end
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", 0, -y)
-            row:SetWidth(scrollWidth)
+            row:SetSize(scrollWidth, rowHeight)
+            CenterCell(row.rank, 16, cellHeight, rowHeight)
+            CenterCell(row.name, 105, cellHeight, rowHeight)
+            CenterCell(row.score, 430, cellHeight, rowHeight)
             row.gap:SetWidth(scrollWidth - 32)
             row.score:SetWidth(scrollWidth - 446)
             local ownClass = selectedTrial ~= options.champion or snapshot.classFilter == options.playerClass
@@ -487,7 +499,7 @@ local function BuildLeaderboard(page)
             row.score:SetText(score)
             row:Show()
             UI.RefreshTip(row)
-            previousRank, y = entry.rank, y + ROW_STEP
+            previousRank, y = entry.rank, y + rowHeight + ROW_GAP
         end
         for index = count + 1, #rows do
             rows[index]:Hide()
@@ -521,17 +533,17 @@ local function BuildTrials(parent)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local empty = UI.Label(body, "", 16, 15, SCROLL_WIDTH - 32, 12, MUTED)
-    local footer = UI.Label(records, "", 16, PAGE_HEIGHT - 45, CONTENT_WIDTH - 32, 11, TEAL)
+    local footer = UI.Label(records, "", 16, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH - 32, 11, TEAL)
     local rows, headers = {}, {}
 
     local function RefreshRecords()
         local width, height = page:GetWidth(), page:GetHeight()
-        local scrollWidth, viewport = width - UI.SCROLLBAR_WIDTH, height - 156
+        local scrollWidth, viewport = width - UI.SCROLLBAR_WIDTH, height + UI.PAGE_CONTENT_BOTTOM - 98
         scroll:SetSize(scrollWidth, viewport)
         body:SetWidth(scrollWidth)
         empty:SetWidth(scrollWidth - 32)
         footer:ClearAllPoints()
-        footer:SetPoint("TOPLEFT", 16, -(height - 45))
+        footer:SetPoint("TOPLEFT", 16, -(height + UI.PAGE_CONTENT_BOTTOM + 6))
         footer:SetWidth(width - 32)
         local x = 16
         for index, column in ipairs(COLUMNS) do
@@ -544,6 +556,11 @@ local function BuildTrials(parent)
         end
         local now = time()
         local count, headerCount, characterCount, y = 0, 0, 0, 0
+        local _, nameFontHeight = UI.FontFor("body", 12)
+        local _, valueFontHeight = UI.FontFor("body", 11)
+        local cellHeight = math.max(nameFontHeight + 3, valueFontHeight + 3,
+            UI.state.classIcons and UI.state.classIconSize or 0)
+        local rowHeight = math.max(ROW_HEIGHT, cellHeight + 8)
         -- The newest record of each Trial on the visible accounts (footer).
         local newestChampion, newestCrusader
         for _, account in ipairs(UI.model.accounts) do
@@ -578,15 +595,14 @@ local function BuildTrials(parent)
                         end
                         row:ClearAllPoints()
                         row:SetPoint("TOPLEFT", 0, -y)
-                        row:SetWidth(scrollWidth)
+                        row:SetSize(scrollWidth, rowHeight)
                         for index, cell in ipairs(row.cells) do
-                            cell:ClearAllPoints()
-                            cell:SetPoint("TOPLEFT", COLUMNS[index].x, -15)
+                            CenterCell(cell, COLUMNS[index].x, cellHeight, rowHeight)
                             cell:SetWidth(COLUMNS[index].width - 12)
                         end
                         row:Show()
                         FillRow(row, character, now)
-                        y = y + ROW_STEP
+                        y = y + rowHeight + ROW_GAP
                     end
                     local trials = character.source.trials
                     local champion = trials and trials.champion
@@ -618,6 +634,7 @@ local function BuildTrials(parent)
             empty:Hide()
         end
         footer:SetText(SeasonFooter(newestChampion, newestCrusader))
+        UI.FitFooter(footer, UI.SIDEBAR_BOTTOM - 6)
 
         local contentHeight = y
         body:SetHeight(math.max(viewport, contentHeight))

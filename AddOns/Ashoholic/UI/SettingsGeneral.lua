@@ -5,6 +5,8 @@ local UI, Data, Sync = addon.UI, addon.Data, addon.Sync
 local Settings, state, Profiles = UI.Settings, UI.state, UI.Profiles
 local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
 
+local ClipScrollMouse = UI.ClipScrollMouse
+
 function UI.EditCharacterNote(account, character, onSaved)
     if not account or not character then return end
     local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
@@ -72,65 +74,96 @@ local function BuildNumbers(body)
 end
 
 local function BuildColumns(body)
-    UI.Label(body, "Choose columns beside the character name. Use < / > to reorder; drag header edges to resize.",
+    UI.Label(body, "Choose columns beside the character name. Use ^ / v to reorder; drag header edges to resize.",
         0, 0, 660, 11, GOLD)
-    local buttons = {}
-    local notice = UI.Label(body, "", 0, 315, 660, 11, GOLD)
-    local function Index(key)
-        for index, selected in ipairs(UI.columnOrder) do
-            if selected == key then return index end
+    local scroll, list = UI.Scroll(body, "AshoholicRosterColumnsScroll", 0, 32, 530, 300)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local buttons, positions = {}, {}
+    local rowHeight, rowCount = 32, #UI.COLUMNS
+    local Index = UI.RosterColumnIndex
+    local function RefreshHitRects()
+        local top = scroll:GetVerticalScroll()
+        for _, button in pairs(buttons) do
+            local y = positions[button.columnKey] or 0
+            ClipScrollMouse(button, y, 28, top, top + scroll:GetHeight())
+            ClipScrollMouse(button.moveUp, y, 28, top, top + scroll:GetHeight())
+            ClipScrollMouse(button.moveDown, y, 28, top, top + scroll:GetHeight())
         end
     end
+    scroll:HookScript("OnVerticalScroll", RefreshHitRects)
     local function RefreshColumns()
-        for index, column in ipairs(UI.COLUMNS) do
-            local selected = Index(column.key)
-            buttons[index].text:SetText((selected and "[x] " .. selected .. ". " or "[ ] ") .. column.title)
+        for position, column in ipairs(UI.OrderedRosterColumns()) do
+            local button, selected = buttons[column.key], Index(column.key)
+            local y = (position - 1) * rowHeight
+            positions[column.key] = y
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", 0, -y)
+            button.text:SetText((selected and selected .. ". " or "") .. column.title)
+            UI.SetCheckbox(button, selected ~= nil)
+            for index, arrow in ipairs({ button.moveUp, button.moveDown }) do
+                arrow:ClearAllPoints()
+                arrow:SetPoint("TOPLEFT", index == 1 and 428 or 466, -y)
+                UI.SetVisible(arrow, selected ~= nil)
+                local canMove = selected and (index == 1 and selected > 1
+                    or index == 2 and selected < #UI.columnOrder)
+                if canMove then arrow:Enable() else arrow:Disable() end
+            end
         end
+        RefreshHitRects()
         UI.Refresh()
     end
-    for index, column in ipairs(UI.COLUMNS) do
+    for _, column in ipairs(UI.COLUMNS) do
         local key = column.key
-        local x, y = ((index - 1) % 2) * 330, 32 + math.floor((index - 1) / 2) * 38
-        buttons[index] = UI.Button(body, "", x, y, 240, 28, function()
-            local selected = Index(key)
-            notice:SetText("")
-            if selected then
-                table.remove(UI.columnOrder, selected)
-                for priority = #state.rosterSort, 1, -1 do
-                    if state.rosterSort[priority].key == key then table.remove(state.rosterSort, priority) end
-                end
-            else
-                UI.columnOrder[#UI.columnOrder + 1] = key
-            end
+        local button = UI.Button(list, "", 0, 0, 420, 28, function()
+            UI.ToggleRosterColumn(key)
             RefreshColumns()
             Settings.Persist()
         end)
+        button.columnKey = key
+        buttons[key] = button
+        UI.AddCheckbox(button)
+        button:EnableMouseWheel(true)
+        button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
         for direction = -1, 1, 2 do
             local step = direction
-            UI.Button(body, step == -1 and "<" or ">", x + (step == -1 and 248 or 286), y, 34, 28, function()
+            local arrow = UI.Button(list, step == -1 and "^" or "v", 0, 0, 34, 28, function()
                 local selected = Index(key)
                 if selected and selected + step >= 1 and selected + step <= #UI.columnOrder then
                     UI.columnOrder[selected], UI.columnOrder[selected + step] =
                         UI.columnOrder[selected + step], UI.columnOrder[selected]
                     RefreshColumns()
                     Settings.Persist()
-                else
-                    notice:SetText("Select this column first; only selected columns can move.")
                 end
             end)
+            arrow:EnableMouseWheel(true)
+            arrow:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
+            if step == -1 then button.moveUp = arrow else button.moveDown = arrow end
         end
     end
-    Settings.Toggle(body, "Show parked-run detail panel", 0, 273, 420,
+    local detail = Settings.Toggle(body, "Show parked-run detail panel", 0, 0, 420,
         function() return state.detail end, function(value) state.detail = value; UI.Refresh() end)
-    UI.Label(body, "Hiding the detail panel gives the roster the full width.", 0, 342, 660, 10, MUTED)
+    local hint = UI.Label(body, "Hiding the detail panel gives the roster the full width.", 0, 0, 660, 10, MUTED)
+    body.Layout = function(_, height)
+        local viewport = math.max(28, height - 102)
+        scroll:SetHeight(viewport)
+        list:SetHeight(math.max(viewport, rowCount * rowHeight - 4))
+        UI.ClampScroll(scroll, rowCount * rowHeight - 4, viewport)
+        detail:ClearAllPoints()
+        detail:SetPoint("TOPLEFT", 0, -(height - 60))
+        hint:ClearAllPoints()
+        hint:SetPoint("TOPLEFT", 0, -(height - 24))
+        RefreshHitRects()
+    end
     body.Refresh = RefreshColumns
     body.SearchTarget = function(label)
         if label == "Column order and width" then return Settings.SearchArea(body, 0, 0, 660, 28) end
-        if label == "Show parked-run detail panel" then return Settings.SearchArea(body, 0, 273, 420, 28) end
-        for index, column in ipairs(UI.COLUMNS) do
+        if label == "Show parked-run detail panel" then
+            return Settings.SearchArea(body, 0, body:GetHeight() - 60, 420, 28)
+        end
+        for _, column in ipairs(UI.COLUMNS) do
             if label == column.title .. " column" then
-                return Settings.SearchArea(body, ((index - 1) % 2) * 330,
-                    32 + math.floor((index - 1) / 2) * 38, 320, 28)
+                return Settings.SearchArea(list, 0, positions[column.key], 500, 28, scroll)
             end
         end
     end
@@ -145,31 +178,41 @@ local function BuildTabs(body)
             function() return not state.hiddenTabs[key] end,
             function(value) state.hiddenTabs[key] = not value; UI.Refresh() end)
     end
-    UI.Label(body, "WHEN THE WINDOW OPENS", 0, 112, 400, 11, GOLD)
+    UI.Label(body, "WHEN THE WINDOW OPENS", 0, 100, 400, 11, GOLD)
     Settings.Choices(body, { { "last", "Last used tab" }, { "Roster", "Roster" },
         { "Raids", "Raids & Dungeons" }, { "Activities", "Activities" },
-        { "Progression", "Progression" }, { "Trials", "Trials" } }, 0, 134, 210, 3,
+        { "Progression", "Progression" }, { "Trials", "Trials" } }, 0, 122, 210, 3,
         function() return state.openTab end, function(value) state.openTab = value end)
-    UI.Label(body, "EXTRAS", 0, 218, 400, 11, GOLD)
+    UI.Label(body, "SIDEBAR POSITION", 0, 202, 320, 11, GOLD)
+    Settings.Choices(body, { { "left", "Left" }, { "right", "Right" } }, 0, 224, 155, 2,
+        function() return state.sidebarSide end,
+        function(value) state.sidebarSide = value; UI.Refresh() end)
+    UI.Label(body, "Shared across profiles.", 330, 232, 320, 10, MUTED)
+    UI.Label(body, "EXTRAS", 0, 268, 400, 11, GOLD)
     for index, entry in ipairs({ { "openLogin", "Open Ashoholic on login" },
         { "combatHide", "Hide automatically in combat" }, { "lockWindow", "Lock window position" },
         { "escClose", "Escape closes the window" } }) do
         local key = entry[1]
-        Settings.Toggle(body, entry[2], ((index - 1) % 2) * 330, 240 + math.floor((index - 1) / 2) * 34, 320,
+        Settings.Toggle(body, entry[2], ((index - 1) % 2) * 330, 290 + math.floor((index - 1) / 2) * 34, 320,
             function() return state.window[key] end,
             function(value) state.window[key] = value; UI.Refresh() end)
     end
-    Settings.Toggle(body, "Show Swap buttons", 0, 308, 320,
+    Settings.Toggle(body, "Show Swap buttons", 0, 358, 320,
         function() return state.showSwap end,
         function(value) state.showSwap = value; UI.Refresh() end)
-    UI.Label(body, "Combat hiding does not reopen the window automatically.", 0, 352, 660, 10, MUTED)
+    Settings.Toggle(body, "Indent character rows", 330, 358, 320,
+        function() return state.indentRoster end,
+        function(value) state.indentRoster = value; UI.Refresh() end)
+    UI.Label(body, "Combat hiding does not reopen the window automatically.", 0, 398, 660, 10, MUTED)
     local targets = {
-        ["Show tabs"] = { 0, 0, 650, 84 }, ["When the window opens"] = { 0, 112, 650, 84 },
-        ["Open Ashoholic on login"] = { 0, 240, 320, 28 },
-        ["Hide automatically in combat"] = { 330, 240, 320, 28 },
-        ["Lock window position"] = { 0, 274, 320, 28 },
-        ["Escape closes the window"] = { 330, 274, 320, 28 },
-        ["Show Swap buttons"] = { 0, 308, 320, 28 },
+        ["Show tabs"] = { 0, 0, 650, 84 }, ["When the window opens"] = { 0, 100, 650, 84 },
+        ["Sidebar position"] = { 0, 202, 320, 50 },
+        ["Open Ashoholic on login"] = { 0, 290, 320, 28 },
+        ["Hide automatically in combat"] = { 330, 290, 320, 28 },
+        ["Lock window position"] = { 0, 324, 320, 28 },
+        ["Escape closes the window"] = { 330, 324, 320, 28 },
+        ["Show Swap buttons"] = { 0, 358, 320, 28 },
+        ["Indent character rows"] = { 330, 358, 320, 28 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]
@@ -451,6 +494,7 @@ local function BuildAlerts(body)
         UI.Refresh()
         Settings.Say("Test reminder sent.")
     end)
+    UI.Label(body, "Raid reminders do not show a sidebar badge.", 0, 318, 650, 10, MUTED)
     body.SearchTarget = function(label)
         if label == "Show alerts as" then return Settings.SearchArea(body, 0, 202, 630, 50) end
         if label == "Send test alert" then return Settings.SearchArea(body, 0, 274, 210, 30) end
@@ -781,6 +825,7 @@ local function BuildSync(body)
             selected[categoryIndex] = not selected[categoryIndex]
             RefreshSummary()
         end)
+        UI.AddCheckbox(button)
         categoryButtons[index] = button
         local description = UI.Label(custom, category.description, x + 8, y + 28, 290, 9, MUTED)
         description:SetHeight(18)
@@ -885,19 +930,7 @@ local function BuildSync(body)
         return detail
     end
 
-    -- ScrollFrame clips the drawing, but in 3.3.5 its child frames can still
-    -- receive mouse input outside that clipped area. Restrict each hit rect
-    -- to the intersection of BOTH scroll viewports, including partial rows.
-    local function ClipTransferMouse(widget, top, height, visibleTop, visibleBottom)
-        local first, last = math.max(top, visibleTop), math.min(top + height, visibleBottom)
-        if last <= first then
-            widget:EnableMouse(false)
-            widget:SetHitRectInsets(0, 0, 0, 0)
-        else
-            widget:SetHitRectInsets(0, 0, first - top, top + height - last)
-            widget:EnableMouse(true)
-        end
-    end
+    -- Restrict mouse input to the intersection of both scroll viewports.
     local function RefreshTransferHitRects()
         local pageOffset, offset = pageScroll:GetVerticalScroll(), transferScroll:GetVerticalScroll()
         local visibleTop = math.max(offset, offset + pageOffset - transferTop)
@@ -905,9 +938,9 @@ local function BuildSync(body)
         for index, row in ipairs(transferRows) do
             if row:IsShown() then
                 local top = (index - 1) * 116
-                ClipTransferMouse(row, top, 112, visibleTop, visibleBottom)
+                ClipScrollMouse(row, top, 112, visibleTop, visibleBottom)
                 for _, button in ipairs({ row.cancel, row.retry, row.fallback }) do
-                    ClipTransferMouse(button, top + 5, 28, visibleTop, visibleBottom)
+                    ClipScrollMouse(button, top + 5, 28, visibleTop, visibleBottom)
                 end
             end
         end
@@ -997,9 +1030,9 @@ local function BuildSync(body)
         for index, row in ipairs(monitorRows) do
             if row:IsShown() then
                 local top = (index - 1) * 142
-                ClipTransferMouse(row, top, 132, visibleTop, visibleBottom)
+                ClipScrollMouse(row, top, 132, visibleTop, visibleBottom)
                 for _, button in ipairs({ row.cancel, row.retry, row.fallback }) do
-                    ClipTransferMouse(button, top + 5, 28, visibleTop, visibleBottom)
+                    ClipScrollMouse(button, top + 5, 28, visibleTop, visibleBottom)
                 end
             end
         end
@@ -1368,12 +1401,12 @@ local function BuildSync(body)
                 local top = scroll:GetVerticalScroll()
                 for _, row in ipairs(rows) do
                     if row:IsShown() then
-                        ClipTransferMouse(row, row.pickerTop, 30, top, top + 300)
+                        ClipScrollMouse(row, row.pickerTop, 30, top, top + 300)
                     end
                 end
                 for _, header in ipairs(headers) do
                     if header:IsShown() then
-                        ClipTransferMouse(header, header.pickerTop, 30, top, top + 300)
+                        ClipScrollMouse(header, header.pickerTop, 30, top, top + 300)
                     end
                 end
             end
@@ -1397,6 +1430,7 @@ local function BuildSync(body)
                     draftRecipients[self.peerKey] = not draftRecipients[self.peerKey] or nil
                     RefreshPicker()
                 end)
+                UI.AddCheckbox(row)
                 row:EnableMouseWheel(true)
                 row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
                 UI.TipProvider(row, function()
@@ -1437,8 +1471,8 @@ local function BuildSync(body)
                                     row.peerKey, row.pickerTop = entry.key, y
                                     row.peerTarget = entry.target:gsub("|", "||")
                                     row.peerAccount = group.name:gsub("|", "||")
-                                    row.text:SetText((draftRecipients[entry.key] and "[x] " or "[ ] ")
-                                        .. entry.target:gsub("|", "||"))
+                                    row.text:SetText(entry.target:gsub("|", "||"))
+                                    UI.SetCheckbox(row, draftRecipients[entry.key])
                                     Position(row, 0, y)
                                     row:Show()
                                     UI.RefreshTip(row)
@@ -1508,7 +1542,8 @@ local function BuildSync(body)
         summary:SetBackdropBorderColor(unpack(GOLD))
         local titles, includeNames, all = {}, full, true
         for index, category in ipairs(categories) do
-            categoryButtons[index].text:SetText((selected[index] and "[x] " or "[ ] ") .. category.title)
+            categoryButtons[index].text:SetText(category.title)
+            UI.SetCheckbox(categoryButtons[index], selected[index])
             if full or selected[index] then
                 titles[#titles + 1] = category.title
                 if category.key == "names" then includeNames = true end
@@ -1754,7 +1789,7 @@ local function BuildHelp(body)
         .. "Dungeon Tracked is a planning choice, not a kill or loot record.\n\n"
         .. "Trials show last-observed personal records. Use the Trials leaderboard Refresh button "
         .. "or open the companion's boards to update them.\n\n"
-        .. "Open the Call Board on each character to refresh activities and equipped item level.",
+        .. "Open the Call Board on each character to refresh activities. Equipped item level also updates from gear.",
         0, 0, 620, 11)
     text:ClearAllPoints()
     text:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -14)
@@ -1832,6 +1867,8 @@ Settings.sections["Tabs & Views"] = { build = BuildTabs, reset = function()
     state.hiddenTabs, state.window = {}, UI.Clone(UI.STATE_DEFAULTS.window)
     state.openTab = "last"
     state.showSwap = UI.STATE_DEFAULTS.showSwap
+    state.indentRoster = UI.STATE_DEFAULTS.indentRoster
+    state.sidebarSide, state.sidebarCollapsed = "left", false
 end }
 Settings.sections.Accounts = { build = BuildAccounts, reset = function()
     for _, account in ipairs(UI.ReadModel().accounts) do
@@ -1870,8 +1907,9 @@ Settings.sections["Numbers & Currency"].search = {
 Settings.sections["Tabs & Views"].search = {
     { "Show tabs", "raids dungeons activities progression trials" },
     { "When the window opens", "last used tab roster raids dungeons activities progression trials" },
+    { "Sidebar position", "navigation left right" },
     "Open Ashoholic on login", "Hide automatically in combat", "Lock window position",
-    "Escape closes the window", "Show Swap buttons",
+    "Escape closes the window", "Show Swap buttons", "Indent character rows",
 }
 Settings.sections.Accounts.search = {
     "Rename account alias", "Restore default account name", "Account color", "Start collapsed",

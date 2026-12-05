@@ -43,34 +43,39 @@ local BUTTON_BG, BUTTON_BORDER, STYLE = UI.BUTTON_BG, UI.BUTTON_BORDER, UI.STYLE
 local DEFAULT_TEXT = { 0.88, 0.88, 0.90, 1 }
 local DEFAULT_MUTED = { 0.58, 0.61, 0.67, 1 }
 local DEFAULT_TEAL = { 0.40, 0.86, 0.78, 1 }
+local DEFAULT_BADGE_TEXT = { 0.035, 0.025, 0.02, 1 }
+-- Older custom themes and theme strings used these fixed badge colors.
+local LEGACY_BADGE = { 0.545, 0.306, 0.208, 1 }
+local LEGACY_BADGE_TEXT = { 1, 0.89, 0.71, 1 }
 
 UI.THEMES = {
     { name = "Ember & Ash", description = "Warm ember gold on soot.",
       background = { 0.035, 0.042, 0.058 }, panel = { 0.075, 0.083, 0.105 },
-      border = { 0.19, 0.21, 0.26 }, accent = { 1, 0.79, 0.39 } },
+      border = { 0.19, 0.21, 0.26 }, accent = { 1, 0.79, 0.39 }, badge = { 0.80, 0.49, 0.20 } },
     { name = "Frostbound", description = "Northrend ice and steel.",
       background = { 0.025, 0.05, 0.085 }, panel = { 0.05, 0.09, 0.14 },
-      border = { 0.16, 0.27, 0.38 }, accent = { 0.45, 0.8, 1 } },
+      border = { 0.16, 0.27, 0.38 }, accent = { 0.45, 0.8, 1 }, badge = { 0.32, 0.67, 0.85 } },
     { name = "Void Walker", description = "Deep violet shadow.",
       background = { 0.05, 0.02, 0.08 }, panel = { 0.09, 0.05, 0.13 },
-      border = { 0.27, 0.17, 0.36 }, accent = { 0.8, 0.55, 1 } },
+      border = { 0.27, 0.17, 0.36 }, accent = { 0.8, 0.55, 1 }, badge = { 0.68, 0.43, 0.85 } },
     { name = "Fel Ember", description = "Sickly green flame.",
       background = { 0.03, 0.05, 0.025 }, panel = { 0.06, 0.09, 0.05 },
-      border = { 0.2, 0.32, 0.14 }, accent = { 0.55, 1, 0.3 } },
+      border = { 0.2, 0.32, 0.14 }, accent = { 0.55, 1, 0.3 }, badge = { 0.48, 0.72, 0.24 } },
     { name = "Blood Crimson", description = "Crimson Torment.",
       background = { 0.06, 0.015, 0.02 }, panel = { 0.11, 0.03, 0.04 },
-      border = { 0.36, 0.1, 0.12 }, accent = { 1, 0.35, 0.35 } },
+      border = { 0.36, 0.1, 0.12 }, accent = { 1, 0.35, 0.35 }, badge = { 0.86, 0.32, 0.35 } },
     { name = "Holy Light", description = "Bright, warm and soft.",
       background = { 0.08, 0.075, 0.06 }, panel = { 0.13, 0.12, 0.09 },
-      border = { 0.5, 0.44, 0.26 }, accent = { 1, 0.92, 0.55 } },
+      border = { 0.5, 0.44, 0.26 }, accent = { 1, 0.92, 0.55 }, badge = { 0.82, 0.70, 0.36 } },
     { name = "Old Parchment", description = "Aged leather and ink.",
       background = { 0.1, 0.078, 0.05 }, panel = { 0.15, 0.12, 0.08 },
       border = { 0.45, 0.34, 0.2 }, accent = { 0.94, 0.85, 0.63 },
-      text = { 0.95, 0.91, 0.82 }, muted = { 0.63, 0.56, 0.45 } },
+      text = { 0.95, 0.91, 0.82 }, muted = { 0.63, 0.56, 0.45 }, badge = { 0.76, 0.62, 0.40 } },
     { name = "Terminal", description = "Green phosphor. Flat.",
       background = { 0, 0, 0 }, panel = { 0.02, 0.05, 0.02 },
       border = { 0.12, 0.56, 0.25 }, accent = { 0.2, 1, 0.4 },
-      text = { 0.67, 1, 0.73 }, muted = { 0.12, 0.56, 0.25 }, teal = { 0.4, 1, 0.67 } },
+      text = { 0.67, 1, 0.73 }, muted = { 0.12, 0.56, 0.25 }, teal = { 0.4, 1, 0.67 },
+      badge = { 0.22, 0.74, 0.38 } },
 }
 
 UI.LOGOS = {
@@ -101,6 +106,7 @@ UI.SECTIONS = {
 UI.STYLE_KEYS = {
     "titleText", "headerText", "rowText", "accountText", "rowOdd", "rowEven", "rowAccount",
     "rowHover", "selectedBorder", "buttonText", "buttonHover", "tabBg", "tabActiveBg", "tabText", "tabActiveText",
+    "alertBadge", "alertBadgeText",
 }
 UI.THEME_COLORS = { BACKGROUND, PANEL, BORDER, BUTTON_BG, BUTTON_BORDER, GOLD, TEXT, MUTED, TEAL }
 for _, key in ipairs(UI.STYLE_KEYS) do
@@ -155,14 +161,22 @@ end
 -- Returns a clean copy of an appearance, or raises an error describing the
 -- first problem. Used for saved profiles, custom themes and imported strings,
 -- because all of them may come from older versions or other players.
-function UI.ValidAppearance(source)
+function UI.ValidAppearance(source, presetName)
     if type(source) ~= "table" or type(source.colors) ~= "table"
-        or type(source.options) ~= "table" or #source.colors ~= #THEME_COLORS then
+        or type(source.options) ~= "table"
+        or (#source.colors ~= #THEME_COLORS and #source.colors ~= #THEME_COLORS - 2) then
         error("Unsupported theme layout.")
     end
+    local legacy = #source.colors == #THEME_COLORS - 2
+    local preset = legacy and UI.FindPreset(presetName)
     local result = { colors = {}, options = {} }
     for index = 1, #THEME_COLORS do
         local color = source.colors[index]
+        if legacy and index == #THEME_COLORS - 1 then
+            color = preset and { preset.badge[1], preset.badge[2], preset.badge[3], 1 } or LEGACY_BADGE
+        elseif legacy and index == #THEME_COLORS then
+            color = preset and DEFAULT_BADGE_TEXT or LEGACY_BADGE_TEXT
+        end
         if type(color) ~= "table" then
             error("Missing theme color.")
         end
@@ -321,6 +335,9 @@ function UI.ApplyAppearance()
             end
         end
     end
+    for button in pairs(UI.checkboxes) do
+        UI.PaintCheckbox(button)
+    end
     for handle in pairs(UI.resizeGrips) do
         handle.PaintResizeGrip()
     end
@@ -380,7 +397,11 @@ function UI.ApplyPreset(preset)
     end
     for _, key in ipairs(UI.STYLE_KEYS) do
         local source = TEXT
-        if key == "titleText" or key == "selectedBorder" or key == "tabActiveText" then
+        if key == "alertBadge" then
+            source = preset.badge
+        elseif key == "alertBadgeText" then
+            source = DEFAULT_BADGE_TEXT
+        elseif key == "titleText" or key == "selectedBorder" or key == "tabActiveText" then
             source = GOLD
         elseif key == "headerText" or key == "tabText" then
             source = MUTED
@@ -469,10 +490,10 @@ end
 
 local CHOICES = {
     density = { compact = true, comfortable = true, spacious = true },
-    iconStyle = { icons = true, large = true, text = true },
     statusStyle = { words = true, icons = true },
     alertStyle = { chat = true, center = true, silent = true },
     openTab = { last = true, Roster = true, Raids = true, Activities = true, Progression = true, Trials = true },
+    sidebarSide = { left = true, right = true },
     tab = KNOWN_TABS,
     profileScope = { character = true, account = true },
     goldDenominations = { letters = true, icons = true },
@@ -480,7 +501,7 @@ local CHOICES = {
 local NUMBER_RANGES = {
     fontDelta = { -10, 20 }, scale = { 0.1, 3 }, opacity = { 0, 1 }, rowGap = { 0, 30 },
     borderSize = { 0, 10 }, rowHeight = { 20, 120 }, rosterOffset = { 0, 100000 },
-    classIconSize = { 10, 24 },
+    classIconSize = { 10, 24 }, currencyIconSize = { 10, 24 },
 }
 local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true }
 
@@ -497,7 +518,8 @@ local function CleanStateValue(key, value)
     elseif NUMBER_RANGES[key] then
         local range = NUMBER_RANGES[key]
         return IsNumberBetween(value, range[1], range[2])
-            and (key ~= "classIconSize" or value == math.floor(value)) and value or nil
+            and ((key ~= "classIconSize" and key ~= "currencyIconSize") or value == math.floor(value))
+            and value or nil
     elseif OPTIONAL_STRINGS[key] then
         return type(value) == "string" and value ~= "" and value or nil
     elseif key == "customTheme" then
@@ -698,14 +720,14 @@ UI.Profiles = Profiles
 
 -- Non-theme options that also belong to a profile.
 local PROFILE_OPTIONS = {
-    "hiddenTabs", "openTab", "detail", "showSwap", "columnWidths", "rosterSort",
+    "hiddenTabs", "openTab", "detail", "showSwap", "indentRoster", "columnWidths", "rosterSort",
     "window", "alerts", "alertStyle", "numberFormats", "goldDenominations", "rosterGoldDenominations",
-    "iconStyle", "classIcons", "classIconSize", "statusStyle", "logo",
+    "currencyIcons", "currencyIconSize", "classIcons", "classIconSize", "statusStyle", "logo",
 }
 
 -- Older profiles kept these preferences inside their appearance.
 local LEGACY_ICON_OPTIONS = {
-    iconStyle = true, classIcons = true, classIconSize = true, statusStyle = true, logo = true,
+    classIcons = true, classIconSize = true, statusStyle = true, logo = true,
 }
 
 function Profiles.Capture()
@@ -739,11 +761,18 @@ function Profiles.Use(name)
     if type(profile) ~= "table" then
         error("Unknown Ashoholic profile " .. tostring(name) .. ".")
     end
-    local appearance = UI.ValidAppearance(profile.appearance)
+    local appearance = UI.ValidAppearance(profile.appearance, not profile.customTheme and profile.theme or nil)
     UseAppearance(appearance)
     local options = type(profile.options) == "table" and profile.options or {}
+    -- Profiles from before version 22 may still carry the old choice inside
+    -- their appearance (or be supplied by an older local profile).
+    local oldStyle = options.iconStyle or profile.appearance.options.iconStyle
     for _, key in ipairs(PROFILE_OPTIONS) do
         local value = options[key]
+        if value == nil and (oldStyle == "icons" or oldStyle == "large" or oldStyle == "text") then
+            if key == "currencyIcons" then value = oldStyle ~= "text" end
+            if key == "currencyIconSize" then value = oldStyle == "large" and 22 or 16 end
+        end
         if value == nil and LEGACY_ICON_OPTIONS[key] then
             value = profile.appearance.options[key]
         end
@@ -813,7 +842,8 @@ function UI.LoadSettings()
         LoadState(saved.state)
         UI.SetColumnOrder(saved.columnOrder)
         if saved.appearance then
-            local ok, appearance = pcall(UI.ValidAppearance, saved.appearance)
+            local ok, appearance = pcall(UI.ValidAppearance, saved.appearance,
+                not state.customTheme and state.theme or nil)
             if ok then
                 UseAppearance(appearance)
             end

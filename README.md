@@ -79,14 +79,29 @@ Ashoholic was originally a fork of [Altoholic](https://www.wowace.com/projects/a
 
 Use `/ash` or `/ashoholic` to open the live window.
 
+- **Navigation:** use the sidebar to switch pages. Its bottom button toggles
+  icon-only mode; **Settings > Tabs & Views** moves it left or right. Both
+  choices are remembered locally across profiles. Hover an icon for its name
+  and, except on Raids & Dungeons, alert count. Currency cards resize with
+  the available page width. The account filter sits beside Settings.
 - **Roster:** saved character basics, run Ash/Shards, and account currency
   cards. The Soul Ash card adds the current account's known spendable Ash
   and its characters' last-observed Run Ash; unknown amounts are omitted
   without an asterisk. Other currency cards show spendable balances. The Soul
   Ash tooltip also totals each visible account's Run Ash separately; `*`
   marks a partial tooltip total.
-  Equipped item level comes from the latest Call Board reply,
-  so it remains Unknown until observed and may be stale after a gear change.
+  Equipped item level updates from the logged-in character's gear and also
+  uses newer Call Board observations; offline characters retain their last
+  observation. Hover a character name for observation ages and exact values.
+  **Settings > Tabs & Views** can indent character rows beneath account headers.
+  **Settings > Roster Columns** lists selected columns in display order; use
+  the up/down arrows to reorder them. Unselected columns follow alphabetically.
+  First-time users see Level, Item level, Run Ash, Run Shards, Gold, Notes,
+  Location, and Last seen by default.
+  You can also drag a Roster column header to the highlighted divider; the
+  Character column stays first. Left-click a header to sort, right-click it
+  to choose visible columns, or drag its edge to resize. Drop outside the
+  headers or press Escape to cancel a move.
   Click a character for its parked-run details: offering bonus,
   offerings remaining this run, Soul Anchor, active live Echo loadout, and
   selected/highest unlocked Torment. Hover a detail row for its source and age.
@@ -94,8 +109,11 @@ Use `/ash` or `/ashoholic` to open the live window.
   and letters or coin icons for gold. Optionally hide silver and copper in
   the Roster; balances under one gold then show zero gold. Hover a value for
   its exact amount; formatting does not change saved balances or sorting.
-- **Icons:** show or hide class icons and choose their size (10-24 pixels)
-  across character displays; the default is 14 pixels.
+- **Icons:** show or hide currency-card and class icons independently and
+  choose their sizes (10-24 pixels). Defaults are 24 pixels for currency
+  cards and 22 pixels for class icons across character displays. Currency
+  icons sit beside the title and value, so changing their size does not
+  move the text vertically.
 - **Progression:** account-wide Torment unlock ladders,
   alongside account Prestige count, committed Ash progress, and the next
   server-reported Essence reward. Access is shared by all characters on the
@@ -120,13 +138,16 @@ Use `/ash` or `/ashoholic` to open the live window.
   on each character to collect them. The overview separates free ready claims
   from completed claims that cost gold; it does not check affordability. Filter
   the overview and activity list by character, cadence, reported currency
-  reward or claim cost. Selecting a character retains its account's shared
-  objectives. Filters last for the current session. Cache progress and the
-  weekly reward rail are per character. Each board whose daily or weekly reset
-  has passed gets a warning, and its affected objectives remain unknown until
-  the board is opened again.
+  reward or claim cost. Select individual characters or whole accounts in the
+  grouped character menu; no selection shows all characters. Selected accounts
+  retain their newest shared objectives, even when observed by another
+  character. The character filter also limits cache progress, weekly reward
+  rails and board notices, and hides accounts without selected characters.
+  Filters last for the current session. Each account groups outdated board
+  warnings into one line; hover for the affected characters and resets.
+  Affected objectives remain unknown until the board is opened again.
 - **Trials:** saved Champion and Crusader bests, ranks and their independent
-  observation ages. The **Leaderboard** view requests each Trial and Champion
+  observation ages. The **Leaderboard** view shows the current season and requests each Trial and Champion
   class the first time you select it; **Refresh** requests a newer snapshot.
   It shows the rows returned by the server and their observation age. Hover a
   row for its exact score and rank. Leaderboard snapshots are session-only and
@@ -195,8 +216,8 @@ Use **Note** beside a character to write or clear a note of up to 256
 characters on the current account, or view notes from other accounts. Notes
 are shared with trusted sync partners. They
 remain saved if a character is removed and return for the same character
-identity. Hover a roster row to read its full note; enable the optional
-**Notes** column in **Settings > Roster Columns** for a short preview.
+identity. Hover a roster row to read its full note; the **Notes** column
+shows a short preview and can be hidden in **Settings > Roster Columns**.
 
 In **Customize Theme**, the font dropdowns preview each font by name. Scroll
 the list with the mouse wheel or its scrollbar; enable SharedMedia for its
@@ -204,12 +225,17 @@ additional fonts. Role fonts can also inherit the global font. Themes do not
 change icon, roster column, or number and currency preferences; profiles can
 save those preferences as part of a complete setup. Choosing a built-in theme
 restores its colors and the default font, opacity, scale and roster layout.
+Alert badge backgrounds and numbers have separate colors in **Customize Theme**;
+choose contrasting colors to keep the count readable.
+Selection rows use themed checkboxes; a dash means only part of a group is selected.
 The main dashboard and Settings are resizable. Drag any corner of the
 dashboard to adjust its size without changing text scale; right-click a
 corner to reset to the 1320 x 720 default, also its minimum. The diagonal
 corner grips follow the window border color and brighten on hover. Extra space
-expands its tab layouts and scroll areas. The dashboard keeps its window-scale
-preference and automatic screen fitting. Maximize fills the available screen,
+expands its tab layouts and scroll areas. Their bottom edges align with the
+sidebar, with footers and horizontal scrollbars below them. Footer text may
+shrink to fit when a theme uses large fonts. The dashboard keeps its
+window-scale preference and automatic screen fitting. Maximize fills the available screen,
 and Restore returns to the previous normal size and position. On small
 screens or at a large window scale, maximize may reduce the scale enough to
 fit the minimum layout. Resizing a Nexus-docked dashboard first detaches it.
@@ -244,9 +270,10 @@ for the current session; Class uses the current character's class color.
 
 **Tabs & Views** also controls login opening, combat hiding, position locking
 and Escape behavior. **Alerts** supports chat, center-screen or silent tab
-badges from saved cache/Prestige readiness, watched raid loot, server-reported
-lock expiry and snapshots at least seven days old. These are reminders from
-saved evidence, not live guarantees about offline characters.
+badges from saved cache/Prestige readiness and snapshots at least seven days
+old. Watched raid loot and server-reported lock expiry can still announce
+reminders, but do not show a sidebar badge. These are reminders from saved
+evidence, not live guarantees about offline characters.
 
 **Profiles & Sharing** creates, selects, copies and deletes local profiles,
 assigned to this character or this account. Changes save automatically.
@@ -257,7 +284,7 @@ other characters assigned to that same profile on this installation.
 Export/import `ASHT1:` theme strings to share appearance; account-data sync
 intentionally does not copy profiles or other UI preferences. Older theme
 strings can still be imported, but their icon choices are ignored. Update
-other installations before sharing account data with them.
+other installations before sharing account data or new theme strings with them.
 The larger theme export window keeps the complete string selected for Ctrl+C.
 Drag its title bar to move it; use the text area's scrollbar or mouse wheel
 to review the string.
@@ -315,7 +342,8 @@ a removed or recreated character must not inherit obsolete observations.
 For matching identities, excluded groups and their observation times stay
 unchanged. A newly discovered character without Character details has unknown
 level, gold, location and last seen until those details are shared. Equipped
-item level belongs to **Call Board**, not Character details, because it comes
+Call Board item level belongs to **Call Board**, while equipped-gear item
+level belongs to **Character details**, because the board value comes
 from that independently timestamped observation.
 
 The progress area shows send and receive chunks separately for each peer.

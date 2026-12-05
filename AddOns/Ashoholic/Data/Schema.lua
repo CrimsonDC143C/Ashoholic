@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 16,             -- which version of this blueprint the data uses
+     schemaVersion = 22,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -63,6 +63,7 @@
                  ["<realm name>"] = {
                      ["<character name>"] = {
                          basics     = { ... },   -- GROUP
+                         equipment  = { ... },   -- GROUP: equipped item level
                          run        = { ... },   -- GROUP
                          contracts  = { ... },   -- GROUP: offerings and Soul Anchor
                          echoBuild  = { ... },   -- GROUP: active live Echo loadout
@@ -156,6 +157,8 @@
    stale flags, countdowns, the highest unlocked Torment tier and
    "offerings remaining" are worked out when the UI needs them. Saving them
    would create copies that can disagree with the real values.
+   Exception: the equipped item-level average is an observation of the gear
+   currently worn, saved with its own time for offline characters and sync.
 
  Rule 8 - How accounts and characters are identified.
    ACCOUNT: WoW 3.3.5 has no account ID, so Data/ creates a random ID once
@@ -383,6 +386,14 @@
    retained instead of assuming every server-provided timer is identical.
    Dungeon names are a watchlist only; dungeon status remains Unknown.
 
+ equipment   (current equipped gear)
+   Source: WoW's equipped item links and the companion's item-upgrade library.
+   The collector calculates the paper-doll-style average only after every
+   equipped item's level is available; missing equipment slots count as empty.
+     itemLevel         number  positive integer equipped item-level average
+     updatedAt         time    when that equipment was observed
+   This is independent of the Call Board, and travels with character details.
+
  activities   (Hero's Call Board)
    Source: ProjectEbonhold.Callboard.OnChanged("board") and Callboard.board.
            Arrives after the companion receives the board, normally when the
@@ -441,8 +452,8 @@
    displayed once per account using the newest observation.
    A quest with a cost is not "ready to claim" for free: claiming takes that
    copper, so the companion does not count it as claimable.
-   The roster's item level uses this board's timestamp, not basics/last seen;
-   it can therefore be stale until the Call Board is opened again.
+   The roster uses the newer of the equipment and Call Board item-level
+   observations, keeping the timestamp of whichever source supplied it.
    After a reset, old quest progress is shown as needing a fresh observation.
 
  trials.champion   (Trial of the Champion, damage, ranked per class)
@@ -500,6 +511,9 @@
      ui.dashboard        table   state, columnOrder, appearance, customThemes,
                                nextThemeId, raidView, accountConfig by account ID
                                (colors, collapsed state, original alias)
+                               Appearance colors include sidebar alert badge
+                               background and number; older appearances gain
+                               compatible defaults when loaded.
      ui.dashboard.raidView.sort number 1-3; groupByExpansion boolean
      ui.dashboard.state.window
                          table   window options, all booleans:
@@ -511,6 +525,21 @@
      ui.dashboard.state.showSwap
                          boolean show Swap buttons in the roster and detail
                                panel; missing in older data means true
+     ui.dashboard.state.indentRoster
+                         boolean indent character rows; missing means false.
+                               Also saved in profile options, never in sync.
+     ui.dashboard.state.currencyIcons
+                         boolean show currency-card icons; missing means true.
+     ui.dashboard.state.currencyIconSize
+                         number  icon size from 10 to 24; missing means 16.
+                               Both are also saved in profile options. Version
+                               22 converts the old iconStyle preference.
+     ui.dashboard.state.sidebarSide
+                         string  "left" or "right"; missing means "left"
+     ui.dashboard.state.sidebarCollapsed
+                         boolean icon-only sidebar; missing means false.
+                               Both are local, shared across profiles, and
+                               never included in themes or character sync.
      ui.profiles         table   saved appearance/view presets by name,
                                account default and character GUID assignments;
                                a preset's options.window has the same shape
@@ -566,7 +595,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 17
+Schema.VERSION = 22
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -575,15 +604,15 @@ Schema.ROSTER_WINDOW_HEIGHT = 720
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
 Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband" }
-Schema.CHARACTER_GROUPS = { "basics", "run", "contracts", "echoBuild", "torment", "raids", "activities" }
+Schema.CHARACTER_GROUPS = { "basics", "equipment", "run", "contracts", "echoBuild", "torment", "raids", "activities" }
 -- These two groups live one level deeper, inside character.trials.
 Schema.TRIAL_GROUPS = { "champion", "crusader" }
 
 -- This order is also the bounded Custom request mask on the wire. Append
 -- categories only with a new selective-sync protocol; never reorder them.
 Schema.SYNC_CATEGORIES = {
-    { key = "basics", title = "Character details", description = "Level, gold, location and last seen",
-      characterGroups = { "basics" } },
+    { key = "basics", title = "Character details", description = "Level, equipped item level, gold, location and last seen",
+      characterGroups = { "basics", "equipment" } },
     { key = "currencies", title = "Account currencies", description = "Balances and Warband bank gold",
       accountGroups = { "currencies", "warband" } },
     { key = "progression", title = "Progression", description = "Prestige and account Torment unlocks",
@@ -832,6 +861,38 @@ local function MigrateThemeIcons(database)
     end
 end
 
+-- Convert the old three-way currency-card choice without changing how it looks.
+local function MigrateCurrencyIcons(database)
+    local settings = database.settings
+    local ui = type(settings) == "table" and settings.ui
+    if type(ui) ~= "table" then return end
+    local function Convert(options, legacy)
+        if type(options) ~= "table" then return end
+        local style = options.iconStyle
+        if style == nil then style = legacy end
+        if style == "icons" or style == "large" or style == "text" then
+            if options.currencyIcons == nil then options.currencyIcons = style ~= "text" end
+            if options.currencyIconSize == nil then options.currencyIconSize = style == "large" and 22 or 16 end
+        end
+        options.iconStyle = nil
+    end
+    local dashboard = ui.dashboard
+    if type(dashboard) == "table" then Convert(dashboard.state) end
+    local profiles = ui.profiles
+    if type(profiles) == "table" and type(profiles.saved) == "table" then
+        for _, profile in pairs(profiles.saved) do
+            if type(profile) == "table" then
+                local appearance = type(profile.appearance) == "table" and profile.appearance.options
+                local legacy = type(appearance) == "table" and appearance.iconStyle
+                if type(profile.options) ~= "table" and (legacy == "icons" or legacy == "large" or legacy == "text") then
+                    profile.options = {}
+                end
+                Convert(profile.options, legacy)
+            end
+        end
+    end
+end
+
 function Schema.Migrate(database)
     local version = database.schemaVersion
     if type(version) ~= "number" then
@@ -912,6 +973,24 @@ function Schema.Migrate(database)
             -- Dashboard geometry is optional. Its old position remains the
             -- fallback until the normal window is moved or resized.
             version = 17
+        elseif version == 17 then
+            -- Sidebar preferences are optional; missing values use the
+            -- expanded, left-hand sidebar without changing saved profiles.
+            version = 18
+        elseif version == 18 then
+            -- Equipment observations are optional; old Call Board item levels
+            -- remain available without inventing a new observation time.
+            version = 19
+        elseif version == 19 then
+            -- The optional roster indentation preference defaults to off.
+            version = 20
+        elseif version == 20 then
+            -- Older appearances gain badge colors when the UI validates them.
+            -- Imported account snapshots do not contain local appearances.
+            version = 21
+        elseif version == 21 then
+            MigrateCurrencyIcons(database)
+            version = 22
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

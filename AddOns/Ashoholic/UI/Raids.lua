@@ -30,10 +30,10 @@ local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
 
 -- Layout from the approved preview.
 local MATRIX_FIRST = 210                    -- x of the first character column
-local MATRIX_HEIGHT = PAGE_HEIGHT - 194     -- matrix viewport height
+local MATRIX_HEIGHT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 135
 local PICKER_WIDTH = 332
 local PICKER_X = CONTENT_WIDTH - PICKER_WIDTH
-local PICKER_HEIGHT = PAGE_HEIGHT - 232     -- selection viewport height
+local PICKER_HEIGHT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 190
 local PICKER_ROW_WIDTH = PICKER_WIDTH - UI.SCROLLBAR_WIDTH
 local MATRIX_WITH_PICKER = PICKER_X - 24 - UI.SCROLLBAR_WIDTH
 
@@ -157,6 +157,7 @@ local function BuildRaids(parent)
         view.compact = not view.compact
         page.Refresh()
     end)
+    UI.AddCheckbox(compactToggle)
     UI.Tip(compactToggle, "Character columns", "Switch between compact and wider character columns.")
 
     UI.Label(page, "WATCHED ENCOUNTERS", 0, 61, 360, 10, GOLD)
@@ -207,27 +208,29 @@ local function BuildRaids(parent)
     end)
     UI.Tip(groupingButton, "Group by expansion",
         "Show collapsible expansion headings within raids and dungeons. Sorting still applies within each group.")
-    local position = UI.Label(page, "", MATRIX_WITH_PICKER - 140, 61, 140, 9, MUTED)
     local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 135,
         MATRIX_WITH_PICKER + UI.SCROLLBAR_WIDTH, MATRIX_HEIGHT)
     local header = UI.Surface(page, 0, 84, MATRIX_WITH_PICKER, 47)
+    -- The character range shares the encounter header rather than the
+    -- controls row, which can be narrow beside the expanded sidebar.
+    local position = UI.Label(header, "", 7, 6, 190, 9, MUTED)
     UI.Label(header, "ENCOUNTER", 7, 26, 198, 10, MUTED)
-    local hint = UI.Label(page, "", 0, PAGE_HEIGHT - 50, 205, 9, MUTED)
+    local hint = UI.Label(page, "", 0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 5, 205, 9, MUTED)
     local empty = UI.Label(matrix, "", 8, 12, 670, 12, MUTED)
     local note = UI.Label(page, "Raids: saved weekly loot status; catalogue Normal ilvl shown "
         .. "when available. Dungeons: tracking only; no weekly loot lockout is assumed.",
-        0, PAGE_HEIGHT - 26, CONTENT_WIDTH, 10, MUTED)
+        0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 20, CONTENT_WIDTH, 10, MUTED)
 
     ---------------------------------------------------------------------------
     -- Scrolling through characters (Shift + wheel or the slider)
     ---------------------------------------------------------------------------
 
     local hbar = CreateFrame("Slider", nil, page)
-    hbar:SetPoint("TOPLEFT", MATRIX_FIRST, -(PAGE_HEIGHT - 52))
+    hbar:SetPoint("TOPLEFT", MATRIX_FIRST, -(PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 4))
     hbar:SetSize(MATRIX_WITH_PICKER - MATRIX_FIRST - 6, 12)
     hbar:SetOrientation("HORIZONTAL")
     hbar:SetBackdrop(UI.Backdrop(1))
-    hbar:SetBackdropColor(0.10, 0.11, 0.14, 1)
+    hbar:SetBackdropColor(unpack(UI.BUTTON_BG))
     hbar:SetBackdropBorderColor(unpack(BORDER))
     hbar:SetThumbTexture(UI.WHITE)
     hbar:GetThumbTexture():SetSize(70, 10)
@@ -744,6 +747,7 @@ local function BuildRaids(parent)
             row = CreateFrame("Frame", nil, picker)
             row.expand = UI.Button(row, "+", 0, 0, 26, 25, ExpandClick)
             row.select = UI.Button(row, "", 30, 0, 276, 25, SelectClick)
+            UI.AddCheckbox(row.select)
             UI.TipProvider(row.select, PickerTip)
             pickerRows[index] = row
         end
@@ -767,7 +771,8 @@ local function BuildRaids(parent)
             row.expand:Hide()
             row.select:SetPoint("TOPLEFT", 0, 0)
             row.select:SetSize(width, 23)
-            row.select.text:SetText((watched[boss.key] and "[x] " or "[ ] ") .. boss.name)
+            row.select.text:SetText(boss.name)
+            UI.SetCheckbox(row.select, watched[boss.key])
             pickerY = pickerY + 25
         else
             -- A group: + or - folds it, the name selects all of its bosses.
@@ -784,11 +789,11 @@ local function BuildRaids(parent)
             row.expand.text:SetText(expanded[node.key] and "-" or "+")
             row.select:SetPoint("TOPLEFT", 30, 0)
             row.select:SetSize(width - 30, 25)
-            row.select.text:SetText((count == 0 and "[ ] " or (count == total and "[x] " or "[-] "))
-                .. node.name)
+            row.select.text:SetText(node.name)
+            UI.SetCheckbox(row.select, total > 0 and count == total, count > 0 and count < total)
             pickerY = pickerY + 28
         end
-        row.select.text:SetWidth(row.select:GetWidth() - 18)
+        row.select.text:SetWidth(math.max(1, row.select:GetWidth() - 39))
         row:Show()
         UI.RefreshTip(row.select)
     end
@@ -918,7 +923,8 @@ local function BuildRaids(parent)
 
         focusButton.text:SetText(state.raidsFocus and "Exit Focus" or "Focus encounters")
         pickerToggle.text:SetText(view.showPicker and "Hide selection" or "Show selection")
-        compactToggle.text:SetText(view.compact and "[x] Compact columns" or "[ ] Compact columns")
+        compactToggle.text:SetText("Compact columns")
+        UI.SetCheckbox(compactToggle, view.compact)
         sortButton.text:SetText("Sort: " .. SORT_LABELS[view.sort])
         groupingButton.text:SetText(view.groupByExpansion and "Group: Expansion" or "Group: Off")
         watchAll.text:SetText(query == "" and "Watch all" or "Watch results")
@@ -932,11 +938,12 @@ local function BuildRaids(parent)
         header:SetHeight(47 + iconExtra)
         pickerScroll:SetHeight(pickerHeight)
         hbar:ClearAllPoints()
-        hbar:SetPoint("TOPLEFT", MATRIX_FIRST, -(PAGE_HEIGHT - 52 + gain))
+        hbar:SetPoint("TOPLEFT", MATRIX_FIRST, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 4))
         hint:ClearAllPoints()
-        hint:SetPoint("TOPLEFT", 0, -(PAGE_HEIGHT - 50 + gain))
+        hint:SetPoint("TOPLEFT", 0, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 5))
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, -(PAGE_HEIGHT - 26 + gain))
+        note:SetPoint("TOPLEFT", 0, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 20))
+        UI.FitFooter(note, UI.SIDEBAR_BOTTOM - 20)
         for _, widget in ipairs(pickerWidgets) do
             UI.SetVisible(widget, showPicker)
         end
@@ -950,8 +957,6 @@ local function BuildRaids(parent)
         matrixScroll:SetWidth(matrixWidth)
         matrix:SetWidth(matrixWidth)
         header:SetWidth(matrixWidth)
-        position:ClearAllPoints()
-        position:SetPoint("TOPLEFT", matrixWidth - 140, -61)
         hbar:SetWidth(matrixWidth - MATRIX_FIRST - 6)
 
         -- Characters of the visible accounts, then the ones in the columns.
@@ -1017,8 +1022,7 @@ local function BuildRaids(parent)
         hbar:SetMinMaxValues(0, maxOffset)
         hbar:SetValue(offset)
         refreshing = false
-        hbar:SetBackdropBorderColor(unpack(BORDER))
-        hbar:GetThumbTexture():SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.75)
+        UI.PaintScrollBar(hbar)
         UI.SetVisible(hbar, maxOffset > 0)
         if #visible == 0 then
             position:SetText("No visible characters")
@@ -1026,6 +1030,7 @@ local function BuildRaids(parent)
             position:SetText(string.format("%d-%d of %d", offset + 1, math.min(#visible, offset + columnCount), #visible))
         end
         hint:SetText(maxOffset > 0 and "Shift + wheel: characters" or "All selected characters fit")
+        UI.FitFooter(hint, 12)
 
         -- Matrix: category > instance > watched bosses.
         matrixY, matrixCount = 0, 0

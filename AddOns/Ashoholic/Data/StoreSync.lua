@@ -102,6 +102,11 @@ local function CopySyncCharacterGroup(group, snapshot)
             error("Ashoholic received invalid shared character basics.")
         end
         return CopyFields(snapshot, BASIC_FIELDS)
+    elseif group == "equipment" then
+        if not IsNonNegativeInteger(snapshot.itemLevel) or snapshot.itemLevel == 0 then
+            error("Ashoholic received an invalid shared item level.")
+        end
+        return { itemLevel = snapshot.itemLevel, updatedAt = snapshot.updatedAt }
     elseif group == "run" then
         if not IsNonNegativeInteger(snapshot.soulAsh) or not IsNonNegativeInteger(snapshot.soulShards) then
             error("Ashoholic received invalid shared run data.")
@@ -355,7 +360,9 @@ function Data.ImportAccount(packet)
         or packet.schemaVersion == 9 or packet.schemaVersion == 10
         or packet.schemaVersion == 11 or packet.schemaVersion == 12
         or packet.schemaVersion == 13 or packet.schemaVersion == 14
-        or packet.schemaVersion == 15 or packet.schemaVersion == 16 then
+        or packet.schemaVersion == 15 or packet.schemaVersion == 16
+        or packet.schemaVersion == 17 or packet.schemaVersion == 18
+        or packet.schemaVersion == 19 or packet.schemaVersion == 20 or packet.schemaVersion == 21 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = Store.CopyTree(packet.account) },

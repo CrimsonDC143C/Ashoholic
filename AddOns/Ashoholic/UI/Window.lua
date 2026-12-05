@@ -6,9 +6,19 @@ local UI, Data = addon.UI, addon.Data
 local state = UI.state
 local GOLD, MUTED, TEAL, STYLE = UI.GOLD, UI.MUTED, UI.TEAL, UI.STYLE
 local WIDTH = UI.WINDOW_WIDTH
-local frame, accountMenu, accountButton, maximizeButton, title
+local frame, accountMenu, accountButton, maximizeButton, title, sidebar, collapseButton
 local windowBuilt, FitWindow, StopSizing, LayoutWindow
 local pages, tabs, cards, checks = {}, {}, {}, {}
+
+local SIDEBAR_EXPANDED, SIDEBAR_COLLAPSED = 188, 62
+local BADGE_STRIPS = 18
+local TAB_ICONS = {
+    Roster = "INV_Misc_GroupLooking",
+    Raids = "INV_Sword_48",
+    Activities = "INV_Misc_Note_01",
+    Progression = "Spell_Holy_SealOfMight",
+    Trials = "Achievement_Reputation_ArgentChampion",
+}
 
 local DEFINITIONS = {
     { title = "SOUL ASH", field = "ash", icon = "inv_soulash" },
@@ -17,6 +27,57 @@ local DEFINITIONS = {
     { title = "ARTISAN SOUL", field = "artisan", icon = "ability_argus_soulbombdebufflarge" },
     { title = "TOTAL GOLD", icon = "INV_Misc_Coin_02" },
 }
+
+-- A small rounded badge made from white texture strips: no extra artwork or
+-- companion addon is needed, and wider counts keep rounded ends.
+local function CreateBadge(tab)
+    local badge = CreateFrame("Frame", nil, tab)
+    badge:SetFrameLevel(tab:GetFrameLevel() + 1)
+    badge.strips = {}
+    for index = 1, BADGE_STRIPS do
+        local strip = badge:CreateTexture(nil, "BACKGROUND")
+        strip:SetTexture(UI.WHITE)
+        strip:SetVertexColor(unpack(STYLE.alertBadge))
+        badge.strips[index] = strip
+    end
+    badge.text = UI.Label(badge, "", 0, 0, 18, 10, STYLE.alertBadgeText)
+    badge.text:ClearAllPoints()
+    badge.text:SetAllPoints(badge)
+    badge.text:SetJustifyH("CENTER")
+    badge.text:SetJustifyV("MIDDLE")
+    UI.NoWrap(badge.text)
+    badge:Hide()
+    return badge
+end
+
+local function LayoutBadge(badge, count, collapsed)
+    badge.text:SetText(count > 0 and tostring(count) or "")
+    if count <= 0 then
+        badge:Hide()
+        return 0
+    end
+    local _, fontHeight = UI.FontFor("body", 10)
+    local height = math.max(18, fontHeight + 4)
+    local width = math.max(height, badge.text:GetStringWidth() + 8)
+    badge:SetSize(width, height)
+    badge:ClearAllPoints()
+    if collapsed then
+        badge:SetPoint("TOPRIGHT", -8, -1)
+    else
+        badge:SetPoint("RIGHT", -7, 0)
+    end
+    local radius = height / 2
+    for index, strip in ipairs(badge.strips) do
+        strip:SetVertexColor(unpack(STYLE.alertBadge))
+        local y = (index - 0.5) * height / BADGE_STRIPS - radius
+        local stripWidth = width - height + 2 * math.sqrt(radius * radius - y * y)
+        strip:ClearAllPoints()
+        strip:SetPoint("TOPLEFT", (width - stripWidth) / 2, -(index - 1) * height / BADGE_STRIPS)
+        strip:SetSize(stripWidth, height / BADGE_STRIPS)
+    end
+    badge:Show()
+    return width
+end
 
 function UI.BaseScale()
     return math.max(0.1, math.min(1, (UIParent:GetWidth() - 32) / WIDTH,
@@ -196,9 +257,7 @@ local function RefreshCards()
         else
             card.value:SetText(FormatTotal(amount, known, missing, format))
         end
-        local size = state.iconStyle == "large" and 22 or 16
-        card.title:SetText(state.iconStyle == "text" and definition.title
-            or string.format("|TInterface\\Icons\\%s:%d|t %s", definition.icon, size, definition.title))
+        card.title:SetText(definition.title)
         UI.RefreshTip(card)
     end
 end
@@ -220,12 +279,8 @@ end
 local function EnsureChecks()
     for index = 0, #UI.model.accounts do
         if not checks[index] then
-            local check = CreateFrame("CheckButton", nil, accountMenu, "UICheckButtonTemplate")
-            check:SetPoint("TOPLEFT", 10, -(35 + index * 31))
-            check:SetSize(26, 26)
-            check.label = UI.Label(check, "", 30, 7, 234, 11)
-            check:SetScript("OnClick", function(self)
-                local visible = self:GetChecked() and true or false
+            local check = UI.Button(accountMenu, "", 10, 35 + index * 31, 276, 26, function(self)
+                local visible = not self.checkboxState
                 if self.all then
                     for _, account in ipairs(UI.model.accounts) do UI.SetAccountVisible(account, visible) end
                 elseif self.account then
@@ -233,6 +288,7 @@ local function EnsureChecks()
                 end
                 UI.Refresh()
             end)
+            UI.AddCheckbox(check)
             check.all = index == 0
             checks[index] = check
         end
@@ -248,13 +304,13 @@ local function RefreshFilter()
         for _, account in ipairs(accounts) do if account.visible then label = account.name end end
     end
     accountButton.text:SetText(label .. "  v")
-    checks[0]:SetChecked(#accounts > 0 and count == #accounts)
-    checks[0].label:SetText("All Accounts")
+    UI.SetCheckbox(checks[0], #accounts > 0 and count == #accounts, count > 0 and count < #accounts)
+    checks[0].text:SetText("All Accounts")
     for index, account in ipairs(accounts) do
         local check = checks[index]
         check.account = account
-        check:SetChecked(account.visible)
-        check.label:SetText(account.name .. (account.isCurrent and " (current)" or ""))
+        UI.SetCheckbox(check, account.visible)
+        check.text:SetText(account.name .. (account.isCurrent and " (current)" or ""))
         check:Show()
     end
     for index = #accounts + 1, #checks do checks[index].account = nil; checks[index]:Hide() end
@@ -270,40 +326,82 @@ function UI.Refresh()
     RefreshFilter()
     RefreshCards()
     if state.hiddenTabs[state.tab] then state.tab = "Roster" end
+    local sidebarWidth = state.sidebarCollapsed and SIDEBAR_COLLAPSED or SIDEBAR_EXPANDED
+    local right = state.sidebarSide == "right"
+    local contentX = right and 24 or sidebarWidth + 24
+    local contentWidth = frame:GetWidth() - sidebarWidth - 48
+    sidebar:ClearAllPoints()
+    sidebar:SetPoint(right and "TOPRIGHT" or "TOPLEFT", right and -12 or 12, -UI.TAB_TOP)
+    sidebar:SetSize(sidebarWidth, frame:GetHeight() - UI.TAB_TOP - UI.SIDEBAR_BOTTOM)
+    -- Reserve a separate icon slot beside the two text lines. Icon size
+    -- changes cannot push the value down; larger fonts can grow the card.
+    local _, titleHeight = UI.FontFor("hint", 9)
+    local _, valueHeight = UI.FontFor("body", 16)
+    local iconHeight = state.currencyIcons and state.currencyIconSize or 0
+    titleHeight, valueHeight = titleHeight + 2, valueHeight + 2
+    local cardHeight = math.max(42, 3 + titleHeight + 2 + valueHeight + 3, iconHeight + 6)
+    local textTop = (cardHeight - titleHeight - 2 - valueHeight) / 2
+    local textX = state.currencyIcons and 40 or 10
+    local pageTop = math.max(UI.PAGE_TOP, UI.TAB_TOP + cardHeight + 10)
+    local cardWidth = (contentWidth - (#DEFINITIONS - 1) * 12) / #DEFINITIONS
+    for index, card in ipairs(cards) do
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", contentX + (index - 1) * (cardWidth + 12), -UI.TAB_TOP)
+        card:SetSize(cardWidth, cardHeight)
+        card.icon:SetSize(state.currencyIconSize, state.currencyIconSize)
+        UI.SetVisible(card.icon, state.currencyIcons)
+        card.title:ClearAllPoints()
+        card.title:SetPoint("TOPLEFT", textX, -textTop)
+        card.title:SetSize(math.max(1, cardWidth - textX - 10), titleHeight)
+        card.value:ClearAllPoints()
+        card.value:SetPoint("TOPLEFT", textX, -(textTop + titleHeight + 2))
+        card.value:SetSize(math.max(1, cardWidth - textX - 10), valueHeight)
+    end
     local focused = (state.tab == "Roster" and state.rosterFocus)
         or (state.tab == "Raids" and state.raidsFocus)
     for _, card in ipairs(cards) do UI.SetVisible(card, not focused) end
-    local tabX = 24
+    local tabY = 8
     for _, name in ipairs(UI.TAB_NAMES) do
         local tab = tabs[name]
         local shown, active = not state.hiddenTabs[name], state.tab == name
-        local badge = UI.badges[name] or 0
-        local title = tab.title
-        if name ~= "Raids" and badge > 0 then
-            title = title .. " (" .. badge .. ")"
-        end
-        tab.text:SetText(title)
+        -- Raid reminders may still be announced, but their per-boss counts
+        -- are too noisy to display on the navigation button.
+        local badge = name ~= "Raids" and (UI.badges[name] or 0) or 0
+        local badgeWidth = LayoutBadge(tab.badgeFrame, badge, state.sidebarCollapsed)
+        tab.text:SetText(tab.title)
+        UI.SetVisible(tab.text, not state.sidebarCollapsed)
         UI.SetVisible(tab, shown)
         if shown then
             tab:ClearAllPoints()
-            tab:SetPoint("TOPLEFT", tabX, -UI.TAB_TOP)
-            tabX = tabX + 158
+            tab:SetPoint("TOPLEFT", 7, -tabY)
+            tab:SetWidth(sidebarWidth - 14)
+            tab.text:SetWidth(math.max(1, sidebarWidth - (badge > 0 and badgeWidth + 57 or 55)))
+            tabY = tabY + 42
         end
         tab:SetBackdropColor(unpack(active and STYLE.tabActiveBg or STYLE.tabBg))
         tab:SetBackdropBorderColor(unpack(active and GOLD or UI.BUTTON_BORDER))
         UI.Paint(tab.text, active and STYLE.tabActiveText or STYLE.tabText)
+        tab.tipAnchor = right and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
+        UI.RefreshTip(tab)
         if active and not pages[name] then
             local builder = UI.pageBuilders[name]
             if not builder then error("Ashoholic is missing the " .. name .. " page builder.") end
             pages[name] = builder(frame)
         end
     end
+    collapseButton:SetWidth(sidebarWidth - 14)
+    local arrow = (state.sidebarCollapsed ~= right) and ">" or "<"
+    collapseButton.text:SetText(state.sidebarCollapsed and arrow or (arrow .. "  Collapse"))
+    collapseButton.tipAnchor = right and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
+    collapseButton.tipTitle = state.sidebarCollapsed and "Expand sidebar" or "Collapse sidebar"
+    UI.RefreshTip(collapseButton)
     for name, page in pairs(pages) do
         local active = state.tab == name
         page:ClearAllPoints()
-        page:SetPoint("TOPLEFT", 24, -(focused and UI.FOCUS_PAGE_TOP or UI.PAGE_TOP))
-        page:SetSize(frame:GetWidth() - 48,
-            frame:GetHeight() - (UI.WINDOW_HEIGHT - UI.PAGE_HEIGHT) + (focused and UI.FOCUS_HEIGHT_GAIN or 0))
+        page:SetPoint("TOPLEFT", contentX, -(focused and UI.FOCUS_PAGE_TOP or pageTop))
+        page:SetSize(contentWidth,
+            frame:GetHeight() - (UI.WINDOW_HEIGHT - UI.PAGE_HEIGHT)
+                + (focused and UI.FOCUS_HEIGHT_GAIN or (UI.PAGE_TOP - pageTop)))
         page.subtitle:SetWidth(page:GetWidth())
         UI.SetVisible(page, active)
         if active then page.Refresh() end
@@ -352,15 +450,7 @@ end
 LayoutWindow = function()
     if not windowBuilt then return end
     local width = frame:GetWidth()
-    title:SetWidth(width - 320)
-    local cardWidth = (width - 48 - (#DEFINITIONS - 1) * 18) / #DEFINITIONS
-    for index, card in ipairs(cards) do
-        card:ClearAllPoints()
-        card:SetPoint("TOPLEFT", 24 + (index - 1) * (cardWidth + 18), -(UI.TAB_TOP + 48))
-        card:SetWidth(cardWidth)
-        card.title:SetWidth(cardWidth - 24)
-        card.value:SetWidth(cardWidth - 24)
-    end
+    title:SetWidth(width - 460)
     for _, handle in ipairs(frame.resizeHandles) do
         handle:EnableMouse(not maximizeButton.IsMaximized())
         handle:SetAlpha(maximizeButton.IsMaximized() and 0.3 or 1)
@@ -386,7 +476,7 @@ local function BuildWindow()
     frame:SetBackdrop(UI.Backdrop(1))
     title = CreateFrame("Frame", nil, frame)
     title:SetPoint("TOPLEFT")
-    title:SetSize(WIDTH - 320, 58)
+    title:SetSize(WIDTH - 460, 58)
     title:EnableMouse(true)
     title:RegisterForDrag("LeftButton")
     title:SetScript("OnDragStart", function()
@@ -427,43 +517,69 @@ local function BuildWindow()
     close:ClearAllPoints()
     close:SetPoint("TOPRIGHT", -16, -14)
     UI.Tip(close, "Close window")
-    accountButton = UI.Button(frame, "", WIDTH - 256, UI.TAB_TOP, 232, 30, function()
+    accountButton = UI.Button(frame, "", WIDTH - 450, 14, 232, 28, function()
         UI.SetVisible(accountMenu, not accountMenu:IsShown())
     end)
     accountButton:ClearAllPoints()
-    accountButton:SetPoint("TOPRIGHT", -24, -UI.TAB_TOP)
+    accountButton:SetPoint("TOPRIGHT", -218, -14)
     UI.Tip(accountButton, "Accounts to display", "Choose which accounts appear in the roster, tabs and tooltip breakdowns.")
-    accountMenu = UI.Surface(frame, WIDTH - 320, UI.TAB_TOP + 34, 296, 98)
+    accountMenu = UI.Surface(frame, WIDTH - 514, 46, 296, 98)
     accountMenu:ClearAllPoints()
-    accountMenu:SetPoint("TOPRIGHT", -24, -(UI.TAB_TOP + 34))
+    accountMenu:SetPoint("TOPRIGHT", accountButton, "BOTTOMRIGHT", 0, -4)
     accountMenu:SetFrameStrata("FULLSCREEN_DIALOG")
     accountMenu:EnableMouse(true)
     UI.Label(accountMenu, "SHOW ACCOUNTS", 12, 12, 270, 11, GOLD)
     accountMenu.done = UI.Button(accountMenu, "Done", 178, 45, 106, 28, function() accountMenu:Hide() end)
     accountMenu:Hide()
+    sidebar = UI.Surface(frame, 12, UI.TAB_TOP, SIDEBAR_EXPANDED,
+        UI.WINDOW_HEIGHT - UI.TAB_TOP - UI.SIDEBAR_BOTTOM)
     for index, name in ipairs(UI.TAB_NAMES) do
         local tabName = name
         local titleText = name == "Raids" and "Raids & Dungeons" or name
-        local tab = UI.Button(frame, titleText, 24 + (index - 1) * 158, UI.TAB_TOP, 148, 30, function()
+        local tab = UI.Button(sidebar, titleText, 7, 8 + (index - 1) * 42, SIDEBAR_EXPANDED - 14, 38, function()
             state.tab = tabName
             UI.Refresh()
         end)
         tab.title = titleText
+        tab.text:ClearAllPoints()
+        tab.text:SetPoint("LEFT", 34, 0)
+        tab.icon = tab:CreateTexture(nil, "ARTWORK")
+        tab.icon:SetPoint("LEFT", 8, 0)
+        tab.icon:SetSize(20, 20)
+        tab.icon:SetTexture("Interface\\Icons\\" .. TAB_ICONS[name])
+        tab.badgeFrame = CreateBadge(tab)
+        tab.badge = tab.badgeFrame.text
+        UI.TipProvider(tab, function()
+            UI.TipTitle(titleText)
+            local count = tabName ~= "Raids" and (UI.badges[tabName] or 0) or 0
+            if count > 0 then UI.TipLine("Alerts", tostring(count)) end
+        end)
         tabs[name] = tab
     end
+    collapseButton = UI.Button(sidebar, "<  Collapse", 7, 0, SIDEBAR_EXPANDED - 14, 32, function()
+        state.sidebarCollapsed = not state.sidebarCollapsed
+        UI.Refresh()
+        UI.SaveSettings()
+    end)
+    collapseButton:ClearAllPoints()
+    collapseButton:SetPoint("BOTTOMLEFT", 7, 8)
+    UI.Tip(collapseButton, "Collapse sidebar")
     for index, definition in ipairs(DEFINITIONS) do
         local width = (UI.CONTENT_WIDTH - (#DEFINITIONS - 1) * 18) / #DEFINITIONS
-        local card = UI.Surface(frame, 24 + (index - 1) * (width + 18), UI.TAB_TOP + 48, width, 50)
+        local card = UI.Surface(frame, 24 + (index - 1) * (width + 18), UI.TAB_TOP, width, 42)
         card.definition = definition
-        card.title = UI.Label(card, "", 12, 5, width - 24, 9, MUTED)
-        card.value = UI.Label(card, "", 12, 23, width - 24, 16, index == 5 and GOLD or TEAL)
+        card.icon = card:CreateTexture(nil, "ARTWORK")
+        card.icon:SetPoint("LEFT", 10, 0)
+        card.icon:SetTexture("Interface\\Icons\\" .. definition.icon)
+        card.title = UI.Label(card, "", 10, 3, width - 20, 9, MUTED)
+        card.value = UI.Label(card, "", 10, 20, width - 20, 16, index == 5 and GOLD or TEAL)
+        card.title:SetJustifyV("MIDDLE")
+        card.value:SetJustifyV("MIDDLE")
+        UI.NoWrap(card.title)
+        UI.NoWrap(card.value)
         UI.TipProvider(card, CardTip)
         cards[index] = card
     end
-    local footer = UI.Label(frame, "Saved observations / Hover for freshness.",
-        24, 690, 800, 11, MUTED)
-    footer:ClearAllPoints()
-    footer:SetPoint("BOTTOMLEFT", 24, 19)
     frame.resizeHandles = {}
     for _, corner in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
         local handle = CreateFrame("Button", nil, frame)

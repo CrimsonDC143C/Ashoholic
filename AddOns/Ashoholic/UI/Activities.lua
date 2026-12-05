@@ -39,7 +39,7 @@ local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
 local SCROLL_WIDTH, HALF_PANEL_WIDTH, PANEL_GAP = UI.SCROLL_WIDTH, UI.HALF_PANEL_WIDTH, UI.PANEL_GAP
 
 -- Layout from the approved preview.
-local VIEWPORT = PAGE_HEIGHT - 109  -- leave room for the activity filters
+local VIEWPORT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 91
 local GRID_GAP = 15                 -- space between two rows of panels
 local LINE_STEP = 34                -- one cache line: texts, then the bar below them
 local ROW_STEP = 56                 -- one activity: title and status, then the note
@@ -76,7 +76,8 @@ local REWARDS = {
 }
 
 -- Filters are local to this page for the current session, not synced data.
-local filters = { character = nil, cadence = "all", reward = "all", cost = "all" }
+-- An empty character selection means all characters, not an empty page.
+local filters = { characters = {}, cadence = "all", reward = "all", cost = "all" }
 local CADENCE_FILTERS = {
     { "all", "All cadences" }, { "daily", "Daily" }, { "weekly", "Weekly" }, { "once", "One-time" },
 }
@@ -154,9 +155,9 @@ local function RailText(board, now)
     end
     local last = board.rail[#board.rail].count
     if claims >= last then
-        return UI.GREEN .. "Weekly rail complete (" .. claims .. ")|r"
+        return UI.GREEN .. "Weekly rail complete (" .. UI.FormatNumber(claims) .. ")|r"
     end
-    return "Weekly rail " .. claims .. " / " .. last
+    return "Weekly rail " .. UI.FormatNumber(claims) .. " / " .. UI.FormatNumber(last)
 end
 
 -- "Elixir of Ashes, Elixir of Shards" for one rail step. The item names were
@@ -239,13 +240,7 @@ end
 
 -- Choose the newest shared observation before filtering: an older copy must
 -- never revive a claim already completed on another character.
-local function MatchesFilters(entry, selected)
-    if filters.character then
-        if not selected or (entry.shared and entry.character.account.id ~= selected.account.id)
-            or (not entry.shared and entry.character.key ~= selected.key) then
-            return false
-        end
-    end
+local function MatchesFilters(entry)
     local quest = entry.quest
     if filters.cadence ~= "all" and quest.cadence ~= filters.cadence then return false end
     if filters.reward ~= "all" and (not quest.rewards or not quest.rewards[filters.reward]
@@ -260,7 +255,7 @@ end
 --   info.missing   characters without one
 --   info.newest    the most recently saved board (used for reset times)
 --   info.entries   the listed activities, sorted
-local function ReadAccount(account, info, now, selected)
+local function ReadAccount(account, info, now, selecting)
     wipe(info.observed)
     wipe(info.missing)
     wipe(info.entries)
@@ -270,10 +265,17 @@ local function ReadAccount(account, info, now, selected)
 
     for _, character in ipairs(account.characters) do
         local board = character.source.activities
-        if not board then
-            info.missing[#info.missing + 1] = character
-        else
-            info.observed[#info.observed + 1] = character
+        local selected = not selecting or filters.characters[character.key]
+        if selected then
+            if not board then
+                info.missing[#info.missing + 1] = character
+            else
+                info.observed[#info.observed + 1] = character
+            end
+        end
+        if board then
+            -- Reset times are server-wide, so an unselected board can still
+            -- supply them when the selected characters have no saved board.
             if not info.newest or board.updatedAt > info.newest.updatedAt then
                 info.newest = board
             end
@@ -288,7 +290,7 @@ local function ReadAccount(account, info, now, selected)
                         info.sharedBoard[questId] = board
                         info.sharedOwner[questId] = character
                     end
-                elseif IsListed(quest) then
+                elseif selected and IsListed(quest) then
                     AddEntry(info, character, board, questId, false, now)
                 end
             end
@@ -302,7 +304,7 @@ local function ReadAccount(account, info, now, selected)
     end
     -- Filter only after shared copies have been reconciled across the account.
     for index = #info.entries, 1, -1 do
-        if not MatchesFilters(info.entries[index], selected) then
+        if not MatchesFilters(info.entries[index]) then
             table.remove(info.entries, index)
         end
     end
@@ -322,7 +324,8 @@ local function LineTip(line)
     end
     local now = time()
     UI.TipTitle(character.name .. " / Hero's Call Cache")
-    UI.TipLine("Contracts toward the next cache", board.cacheProgress .. " / " .. board.cacheRequired)
+    UI.TipLine("Contracts toward the next cache",
+        UI.FormatNumber(board.cacheProgress) .. " / " .. UI.FormatNumber(board.cacheRequired))
     UI.TipLine("Caches opened", UI.FormatNumber(board.cachesOpened))
     UI.TipLine("Equipped item level", board.equippedItemLevel and tostring(board.equippedItemLevel) or "Unknown")
     UI.TipLine("Every claimed contract fills this character's bar; a full bar hands out a Hero's Call Cache. "
@@ -332,7 +335,7 @@ local function LineTip(line)
         local claims = WeeklyClaims(board, now)
         GameTooltip:AddLine(" ")
         UI.TipTitle("Weekly reward rail")
-        UI.TipLine("Contracts claimed this week", claims and tostring(claims) or "Unknown")
+        UI.TipLine("Contracts claimed this week", UI.FormatNumber(claims))
         for _, step in ipairs(board.rail) do
             UI.TipLine(step.count .. " claims", StepItems(step), claims and claims >= step.count and REACHED or nil)
         end
@@ -393,11 +396,24 @@ local function MissingTip(frame)
     if not missing or #missing == 0 then
         return
     end
+
     UI.TipTitle("No saved Call Board")
     for _, character in ipairs(missing) do
         UI.TipLine(UI.ClassName(character))
     end
     UI.TipLine("A board is saved when the Call Board is opened on that character.", nil, MUTED)
+end
+
+-- One compact warning keeps the reset details available without a line per character.
+local function WarningTip(frame)
+    UI.TipTitle("Outdated Call Boards")
+    for _, character in ipairs(frame.characters) do
+        local board = character.source.activities
+        local daily, weekly = board.dailyResetAt <= time(), board.weeklyResetAt <= time()
+        local resets = daily and (weekly and "Daily and weekly" or "Daily") or "Weekly"
+        UI.TipLine(UI.ClassName(character), resets .. " reset passed")
+    end
+    UI.TipLine("Open the Call Board on each character to refresh it.", nil, MUTED)
 end
 
 -------------------------------------------------------------------------------
@@ -438,6 +454,11 @@ local function NewPanel(body)
     panel.missing:SetHeight(16)
     panel.missing.text = OneLineLabel(panel.missing, 0, 0, inner, 11, MUTED, 14)
     UI.TipProvider(panel.missing, MissingTip)
+    panel.warning = CreateFrame("Frame", nil, panel)
+    panel.warning:SetHeight(16)
+    panel.warning.text = OneLineLabel(panel.warning, 0, 0, inner, 11, nil, 14)
+    panel.warning.characters = {}
+    UI.TipProvider(panel.warning, WarningTip)
 
     panel.heading = UI.Label(panel, "UNCLAIMED & IN PROGRESS", 16, 0, inner, 10, GOLD)
     panel.daily = OneLineLabel(panel, 16, 0, inner, 11, GOLD, 14)
@@ -445,32 +466,13 @@ local function NewPanel(body)
     panel.emptyDaily = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
     panel.emptyWeekly = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
 
-    panel.lines, panel.rows, panel.warnings = {}, {}, {}
+    panel.lines, panel.rows = {}, {}
     panel.info = {
         observed = {}, missing = {}, entries = {},
         sharedBoard = {}, sharedOwner = {},
         daily = {}, weekly = {}, ready = {}, paid = {},
     }
     return panel
-end
-
--- Reset warnings belong to the character's board, not the filtered quest
--- list. Keep them visible even when no activity matches the filters.
-local function PlaceWarning(panel, index, character, y, width, now)
-    local board = character.source.activities
-    local daily = board.dailyResetAt <= now
-    local weekly = board.weeklyResetAt <= now
-    if not daily and not weekly then return false end
-    local label = panel.warnings[index]
-    if not label then
-        label = OneLineLabel(panel, 16, y, width, 11, nil, 14)
-        panel.warnings[index] = label
-    end
-    local resets = daily and (weekly and "daily and weekly" or "daily") or "weekly"
-    Place(label, 16, y, width, UI.AMBER .. character.name .. " / " .. resets
-        .. " reset passed; open this character's Call Board|r")
-    label:Show()
-    return true
 end
 
 -- One character's cache line: name, cache progress, rail progress, bar.
@@ -489,22 +491,27 @@ local function PlaceLine(panel, index, character, y, width, now)
     end
     local board = character.source.activities
     local extra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
+    local wrapRail = width < 196 + VALUE_WIDTH + RAIL_WIDTH
+    local railY = wrapRail and 18 + extra or 1
+    local barY = (wrapRail and 38 or 20) + extra
     line.character = character
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", 16, -y)
     line:SetWidth(width)
-    line:SetHeight(26 + extra)
+    line:SetHeight((wrapRail and 44 or 26) + extra)
     line.name:SetHeight(14 + extra)
     line.name:SetText(UI.ClassName(character))
-    line.value:SetText(board.cacheProgress .. " / " .. board.cacheRequired .. " contracts")
-    Place(line.rail, width - RAIL_WIDTH, 1, RAIL_WIDTH, RailText(board, now))
+    line.value:SetText(UI.FormatNumber(board.cacheProgress) .. " / "
+        .. UI.FormatNumber(board.cacheRequired) .. " contracts")
+    Place(line.rail, width - RAIL_WIDTH, railY, RAIL_WIDTH, RailText(board, now))
     line.track:ClearAllPoints()
-    line.track:SetPoint("TOPLEFT", 0, -(20 + extra))
+    line.track:SetPoint("TOPLEFT", 0, -barY)
     line.track:SetWidth(width)
     line.track.fullWidth = width
     UI.SetProgress(line.track, board.cacheProgress, board.cacheRequired)
     line:Show()
     UI.RefreshTip(line)
+    return wrapRail and 18 or 0
 end
 
 -- One activity row: "Name / Title" with the status on the right, and a note.
@@ -575,14 +582,27 @@ local function FillPanel(panel, account, width, single, now)
     end
     -- Warnings precede the overview, so an empty overview cannot be mistaken
     -- for a fresh board with nothing to claim.
-    local y, warnings = 51, 0
+    local y, warning = 51, panel.warning
+    wipe(warning.characters)
     for _, character in ipairs(info.observed) do
-        if PlaceWarning(panel, warnings + 1, character, y, inner, now) then
-            warnings = warnings + 1
-            y = y + 19
+        local board = character.source.activities
+        if board.dailyResetAt <= now or board.weeklyResetAt <= now then
+            warning.characters[#warning.characters + 1] = character
         end
     end
-    for index = warnings + 1, #panel.warnings do panel.warnings[index]:Hide() end
+    if #warning.characters > 0 then
+        warning:ClearAllPoints()
+        warning:SetPoint("TOPLEFT", 16, -y)
+        warning:SetWidth(inner)
+        local noun = #warning.characters == 1 and " character has" or " characters have"
+        Place(warning.text, 0, 0, inner, UI.AMBER .. #warning.characters .. noun
+            .. " an outdated Call Board; hover for details|r")
+        warning:Show()
+        y = y + 19
+    else
+        warning:Hide()
+    end
+    UI.RefreshTip(warning)
     Place(panel.ready, 16, y, inner)
     y = PlaceColumn(panel, ready, 0, 16, y + 23, inner, panel.emptyReady, "No matching free claims observed.")
     y = y + 18
@@ -594,9 +614,9 @@ local function FillPanel(panel, account, width, single, now)
     Place(panel.cache, 16, y, inner)
     y = y + 22
     for index, character in ipairs(info.observed) do
-        PlaceLine(panel, index, character, y, inner, now)
+        local wrappedHeight = PlaceLine(panel, index, character, y, inner, now)
         local extra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
-        y = y + LINE_STEP + extra
+        y = y + LINE_STEP + extra + wrappedHeight
     end
     for index = #info.observed + 1, #panel.lines do
         panel.lines[index]:Hide()
@@ -611,7 +631,7 @@ local function FillPanel(panel, account, width, single, now)
         missing:SetPoint("TOPLEFT", 16, -y)
         missing:SetWidth(inner)
         if #info.observed == 0 then
-            Place(missing.text, 0, 0, inner, "No saved Call Board yet. Open the Call Board on a character of this account.")
+            Place(missing.text, 0, 0, inner, "No saved Call Board for these characters. Open it on one of them.")
         elseif #info.missing == 1 then
             Place(missing.text, 0, 0, inner, "1 character has no saved Call Board. Hover for the name.")
         else
@@ -627,7 +647,7 @@ local function FillPanel(panel, account, width, single, now)
     -- 3. The activity list: one list, or Daily and Weekly columns when this
     -- is the only visible account.
     local headingY = y + 12
-    local emptyText = #info.observed == 0 and "No saved activities."
+    local emptyText = #info.observed == 0 and #info.entries == 0 and "No saved activities."
         or "No matching unclaimed or in-progress activities."
     local board = info.newest
     local overviewRows = #ready + #paid
@@ -681,12 +701,11 @@ local function BuildActivities(parent)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local empty = UI.Label(body, "No visible accounts. Use the account filter above to show one.",
         0, 0, SCROLL_WIDTH, 12, MUTED)
-    local footer = UI.Label(page, "", 0, PAGE_HEIGHT - 9, CONTENT_WIDTH, 10, MUTED)
+    local footer = UI.Label(page, "", 0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
     local panels = {}
 
-    -- Character choices use stable roster keys, not names: names can repeat
-    -- across realms and accounts. Shared quests stay visible for the selected
-    -- character's account, even if a different character observed them last.
+    -- Keys remain distinct even when character names repeat. An empty set
+    -- means "All", so the individual boxes are clear in that mode.
     local characterMenu = UI.Surface(page, 0, 87, 310, 252)
     characterMenu:SetFrameLevel(page:GetFrameLevel() + 20)
     characterMenu:EnableMouse(true)
@@ -695,116 +714,201 @@ local function BuildActivities(parent)
     menuScroll:SetFrameLevel(characterMenu:GetFrameLevel() + 1)
     menuScroll:EnableMouseWheel(true)
     menuScroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local characterRows = {}
-    local characterButton = UI.Button(page, "", 0, 57, 270, 28, function()
-        if characterMenu:IsShown() then
-            characterMenu:Hide()
-            return
-        end
-        local choices = { { label = "All characters" } }
+    local characterRows, collapsedAccounts, optionMenus = {}, {}, {}
+    local function HideMenus()
+        characterMenu:Hide()
+        for _, menu in ipairs(optionMenus) do menu:Hide() end
+    end
+    local function RenderCharacterMenu()
+        local selecting = next(filters.characters) ~= nil
+        local choices = { { kind = "all", label = "All characters", checked = not selecting } }
         for _, account in ipairs(UI.model.accounts) do
             if account.visible then
+                local selected = 0
                 for _, character in ipairs(account.characters) do
-                    choices[#choices + 1] = {
-                        key = character.key,
-                        label = character.name .. " / " .. account.name,
-                    }
+                    if filters.characters[character.key] then selected = selected + 1 end
+                end
+                choices[#choices + 1] = {
+                    kind = "account", account = account, label = account.name,
+                    checked = #account.characters > 0 and selected == #account.characters,
+                    partial = selected > 0 and selected < #account.characters,
+                }
+                if not collapsedAccounts[account.id] then
+                    for _, character in ipairs(account.characters) do
+                        choices[#choices + 1] = {
+                            kind = "character", key = character.key, label = character.name, character = character,
+                            checked = filters.characters[character.key],
+                        }
+                    end
                 end
             end
         end
         for index, choice in ipairs(choices) do
             local row = characterRows[index]
             if not row then
-                row = UI.Button(menuBody, "", 0, (index - 1) * 30, 276, 28, function(self)
-                    filters.character = self.characterKey
-                    characterMenu:Hide()
+                row = UI.Button(menuBody, "", 34, (index - 1) * 30, 242, 28, function(self)
+                    local choice = self.choice
+                    if choice.kind == "all" then
+                        wipe(filters.characters)
+                    elseif choice.kind == "character" then
+                        filters.characters[choice.key] = not filters.characters[choice.key] or nil
+                    else
+                        for _, character in ipairs(choice.account.characters) do
+                            filters.characters[character.key] = not choice.checked or nil
+                        end
+                    end
                     page.Refresh()
                 end)
+                UI.AddCheckbox(row)
                 row:SetFrameLevel(menuScroll:GetFrameLevel() + 1)
                 row:EnableMouseWheel(true)
                 row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(menuScroll, delta) end)
-                UI.TipProvider(row, function(self) UI.TipTitle(self.choiceLabel) end)
+                UI.TipProvider(row, function(self)
+                    UI.TipTitle(self.choice.label)
+                    if self.choice.character then UI.TipLine("Realm", self.choice.character.realm) end
+                end)
+                row.arrow = UI.Button(menuBody, "", 0, (index - 1) * 30, 32, 28, function(self)
+                    local accountId = self.row.choice.account.id
+                    collapsedAccounts[accountId] = not collapsedAccounts[accountId] or nil
+                    RenderCharacterMenu()
+                end)
+                row.arrow.row = row
+                row.arrow:SetFrameLevel(menuScroll:GetFrameLevel() + 1)
+                row.arrow:EnableMouseWheel(true)
+                row.arrow:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(menuScroll, delta) end)
                 characterRows[index] = row
             end
-            row.characterKey = choice.key
-            row.choiceLabel = choice.label
+            row.choice = choice
+            local x = choice.kind == "character" and 50 or 34
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", x, -((index - 1) * 30))
+            row:SetWidth(276 - x)
+            row.text:SetWidth(math.max(1, row:GetWidth() - 39))
             row.text:SetText(choice.label)
+            UI.SetCheckbox(row, choice.checked, choice.partial)
+            row.arrow.text:SetText(collapsedAccounts[choice.account and choice.account.id] and ">" or "v")
+            UI.SetVisible(row.arrow, choice.kind == "account")
             row:Show()
+            UI.RefreshTip(row)
         end
-        for index = #choices + 1, #characterRows do characterRows[index]:Hide() end
+        for index = #choices + 1, #characterRows do
+            characterRows[index]:Hide()
+            characterRows[index].arrow:Hide()
+        end
         local height = #choices * 30
         menuBody:SetHeight(math.max(244, height))
         UI.ClampScroll(menuScroll, height, 244)
-        characterMenu:Show()
+    end
+    local characterButton = UI.Button(page, "", 0, 57, 270, 28, function()
+        local open = characterMenu:IsShown()
+        HideMenus()
+        if not open then
+            RenderCharacterMenu()
+            characterMenu:Show()
+        end
     end)
     UI.TipProvider(characterButton, function()
         UI.TipTitle("Character filter")
-        local selected = filters.character and UI.model.byKey[filters.character]
-        if selected then
-            UI.TipLine("Selected", selected.name .. " / " .. selected.account.name)
-            if not selected.account.visible then UI.TipLine("This account is hidden by the account filter.", nil, MUTED) end
-        elseif filters.character then
-            UI.TipLine("The selected character is no longer available.", nil, MUTED)
+        for key in pairs(filters.characters) do
+            local character = UI.model.byKey[key]
+            if character then
+                UI.TipLine(character.name, character.account.name .. (character.account.visible and "" or " (hidden)"))
+            end
         end
-        UI.TipLine("Account-wide activities remain visible for the selected character's account.", nil, MUTED)
+        UI.TipLine("No selection shows all characters. Shared activities remain visible for selected accounts.", nil, MUTED)
     end)
 
-    -- Small cycling buttons avoid another menu for the fixed, short lists.
-    local function CycleButton(key, options, x, width, title, explanation)
+    -- The other filters are single-choice menus; show all choices at once.
+    local function FilterButton(key, options, x, width, title, explanation)
+        local menu = UI.Surface(page, x, 87, width, #options * 30 + 8)
+        menu:SetFrameLevel(page:GetFrameLevel() + 20)
+        menu:EnableMouse(true)
+        menu:Hide()
+        optionMenus[#optionMenus + 1] = menu
+        for index, option in ipairs(options) do
+            local row = UI.Button(menu, option[2], 4, 4 + (index - 1) * 30, width - 8, 28, function(self)
+                filters[key] = self.value
+                HideMenus()
+                page.Refresh()
+            end)
+            row.value = option[1]
+            row:SetFrameLevel(menu:GetFrameLevel() + 1)
+        end
         local button = UI.Button(page, "", x, 57, width, 28, function()
-            local current = 1
-            for index, option in ipairs(options) do
-                if option[1] == filters[key] then current = index; break end
-            end
-            filters[key] = options[current % #options + 1][1]
-            characterMenu:Hide()
-            page.Refresh()
+            local open = menu:IsShown()
+            HideMenus()
+            if not open then menu:Show() end
         end)
         button.Update = function()
             for _, option in ipairs(options) do
                 if option[1] == filters[key] then
-                    button.text:SetText(title .. ": " .. option[2])
+                    button.text:SetText(title .. ": " .. option[2] .. "  v")
                     return
                 end
             end
         end
-        UI.Tip(button, title .. " filter", explanation .. " Click to cycle through choices.")
+        UI.Tip(button, title .. " filter", explanation .. " Click to choose.")
         return button
     end
-    local cadenceButton = CycleButton("cadence", CADENCE_FILTERS, 278, 190, "Cadence",
+    local cadenceButton = FilterButton("cadence", CADENCE_FILTERS, 278, 190, "Cadence",
         "Filter daily, weekly or one-time activities.")
-    local rewardButton = CycleButton("reward", REWARD_FILTERS, 476, 210, "Reward",
+    local rewardButton = FilterButton("reward", REWARD_FILTERS, 476, 210, "Reward",
         "Filter by reported currency rewards; unknown rewards do not match a currency.")
-    local costButton = CycleButton("cost", COST_FILTERS, 694, 180, "Cost",
+    local costButton = FilterButton("cost", COST_FILTERS, 694, 180, "Cost",
         "Filter by the claim cost reported on the saved board.")
     UI.Button(page, "Clear filters", 882, 57, 130, 28, function()
-        filters.character, filters.cadence, filters.reward, filters.cost = nil, "all", "all", "all"
-        characterMenu:Hide()
+        wipe(filters.characters)
+        filters.cadence, filters.reward, filters.cost = "all", "all", "all"
+        HideMenus()
         page.Refresh()
     end)
-    page:HookScript("OnHide", function() characterMenu:Hide() end)
+    page:HookScript("OnHide", HideMenus)
 
     page.Refresh = function()
         local contentWidth = page:GetWidth()
         local scrollWidth = contentWidth - UI.SCROLLBAR_WIDTH
         local halfPanelWidth = (scrollWidth - PANEL_GAP) / 2
-        local viewport = page:GetHeight() - 109
+        local viewport = page:GetHeight() + UI.PAGE_CONTENT_BOTTOM - 91
         scroll:SetSize(scrollWidth, viewport)
         body:SetWidth(scrollWidth)
         empty:SetWidth(scrollWidth)
         footer:ClearAllPoints()
-        footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() - 9))
+        footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 6))
         footer:SetWidth(contentWidth)
         local now = time()
         entriesUsed = 0
-        local selected = filters.character and UI.model.byKey[filters.character]
-        characterButton.text:SetText(not filters.character and "Character: All  v"
-            or selected and ("Character: " .. selected.name .. "  v")
-            or "Character: unavailable  v")
+        -- A removed character cannot leave the page permanently filtered out.
+        local selectedCount, selectedCharacter = 0, nil
+        for key in pairs(filters.characters) do
+            local character = UI.model.byKey[key]
+            if character then
+                selectedCount = selectedCount + 1
+                selectedCharacter = character
+            else
+                filters.characters[key] = nil
+            end
+        end
+        local selecting = selectedCount > 0
+        characterButton.text:SetText(not selecting and "Character: All  v"
+            or selectedCount == 1 and ("Character: " .. selectedCharacter.name .. "  v")
+            or ("Character: " .. selectedCount .. " selected  v"))
+        if characterMenu:IsShown() then RenderCharacterMenu() end
         cadenceButton.Update()
         rewardButton.Update()
         costButton.Update()
-        local single = UI.VisibleAccountCount() == 1
+        local function Included(account)
+            if not account.visible then return false end
+            if not selecting then return true end
+            for _, character in ipairs(account.characters) do
+                if filters.characters[character.key] then return true end
+            end
+            return false
+        end
+        local accountCount = 0
+        for _, account in ipairs(UI.model.accounts) do
+            if Included(account) then accountCount = accountCount + 1 end
+        end
+        local single = accountCount == 1
         local width = single and scrollWidth or halfPanelWidth
         -- The newest board of all visible accounts gives the footer's reset
         -- times. Resets are server-wide, so any board's times apply to all.
@@ -814,14 +918,14 @@ local function BuildActivities(parent)
         -- the height of the taller one, so the rows line up.
         local count, rowY, rowHeight, leftPanel = 0, 0, 0, nil
         for _, account in ipairs(UI.model.accounts) do
-            if account.visible then
+            if Included(account) then
                 count = count + 1
                 local panel = panels[count]
                 if not panel then
                     panel = NewPanel(body)
                     panels[count] = panel
                 end
-                ReadAccount(account, panel.info, now, selected)
+                ReadAccount(account, panel.info, now, selecting)
                 local board = panel.info.newest
                 if board and (not newest or board.updatedAt > newest.updatedAt) then
                     newest = board
@@ -848,6 +952,8 @@ local function BuildActivities(parent)
         for index = count + 1, #panels do
             panels[index]:Hide()
         end
+        empty:SetText(selecting and "No selected characters in visible accounts. Change the character or account filter."
+            or "No visible accounts. Use the account filter above to show one.")
         UI.SetVisible(empty, count == 0)
 
         if newest then
@@ -857,6 +963,7 @@ local function BuildActivities(parent)
             footer:SetText("Reset times appear once a Call Board has been opened. "
                 .. "Shared activities count once per account.")
         end
+        UI.FitFooter(footer, UI.SIDEBAR_BOTTOM - 6)
 
         local contentHeight = count > 0 and rowY + rowHeight or 0
         body:SetHeight(math.max(viewport, contentHeight))

@@ -49,11 +49,14 @@ UI.SCROLLBAR_WIDTH = 26
 UI.SCROLL_WIDTH = UI.CONTENT_WIDTH - UI.SCROLLBAR_WIDTH
 UI.PANEL_GAP = 20
 UI.HALF_PANEL_WIDTH = (UI.SCROLL_WIDTH - UI.PANEL_GAP) / 2
-UI.PAGE_TOP = 164
-UI.PAGE_HEIGHT = 508
-UI.FOCUS_PAGE_TOP = 110
+UI.PAGE_TOP = 112
+UI.PAGE_HEIGHT = 560
+UI.FOCUS_PAGE_TOP = 60
 UI.FOCUS_HEIGHT_GAIN = UI.PAGE_TOP - UI.FOCUS_PAGE_TOP
 UI.TAB_TOP = 60
+UI.SIDEBAR_BOTTOM = 40
+-- The page's content viewport ends at the same height as the sidebar.
+UI.PAGE_CONTENT_BOTTOM = UI.WINDOW_HEIGHT - UI.PAGE_TOP - UI.PAGE_HEIGHT - UI.SIDEBAR_BOTTOM
 
 -- A saved character snapshot this old is shown as stale (log in to refresh).
 UI.STALE_SECONDS = 7 * 86400
@@ -90,6 +93,8 @@ UI.STYLE = {
     tabActiveBg = { 0.075, 0.083, 0.105, 1 },
     tabText = { 0.58, 0.61, 0.67, 1 },
     tabActiveText = { 1, 0.79, 0.39, 1 },
+    alertBadge = { 0.80, 0.49, 0.20, 1 },
+    alertBadgeText = { 0.035, 0.025, 0.02, 1 },
 }
 
 -- Fixed status colors used inside text with WoW color escapes (|cff...|r).
@@ -145,16 +150,20 @@ UI.STATE_DEFAULTS = {
     tab = "Roster",
     detail = true,
     showSwap = true,
+    indentRoster = false,
     rosterFocus = false,
     raidsFocus = false,
     font = UI.FONT,
     fontDelta = 0,
     density = "comfortable",
-    iconStyle = "icons",
+    currencyIcons = true,
+    currencyIconSize = 24,
     classIcons = true,
-    classIconSize = 14,
+    classIconSize = 22,
     statusStyle = "words",
     hiddenTabs = {},
+    sidebarSide = "left",
+    sidebarCollapsed = false,
     logo = "Interface\\Icons\\inv_soulash",
     scale = 1,
     opacity = 1,
@@ -198,7 +207,7 @@ UI.COLUMN_TITLES = {}
 for _, column in ipairs(UI.COLUMNS) do
     UI.COLUMN_TITLES[column.key] = column.title
 end
-UI.DEFAULT_COLUMN_ORDER = { "level", "ilvl", "runAsh", "runShards", "gold", "location", "seen" }
+UI.DEFAULT_COLUMN_ORDER = { "level", "ilvl", "runAsh", "runShards", "gold", "note", "location", "seen" }
 
 -- Like UI.state, this array is changed in place (wipe + refill), never replaced.
 UI.columnOrder = {}
@@ -223,6 +232,38 @@ function UI.SetColumnOrder(order)
     UI.Copy(UI.columnOrder, valid and order or UI.DEFAULT_COLUMN_ORDER)
 end
 
+function UI.RosterColumnIndex(key)
+    for index, selected in ipairs(UI.columnOrder) do
+        if selected == key then return index end
+    end
+end
+
+-- Both column selectors use the same ordering and sorting rules.
+function UI.ToggleRosterColumn(key)
+    local selected = UI.RosterColumnIndex(key)
+    if selected then
+        table.remove(UI.columnOrder, selected)
+        for priority = #UI.state.rosterSort, 1, -1 do
+            if UI.state.rosterSort[priority].key == key then table.remove(UI.state.rosterSort, priority) end
+        end
+    else
+        UI.columnOrder[#UI.columnOrder + 1] = key
+    end
+end
+
+function UI.OrderedRosterColumns()
+    local ordered, unused = {}, {}
+    for _, key in ipairs(UI.columnOrder) do
+        ordered[#ordered + 1] = { key = key, title = UI.COLUMN_TITLES[key] }
+    end
+    for _, column in ipairs(UI.COLUMNS) do
+        if not UI.RosterColumnIndex(column.key) then unused[#unused + 1] = column end
+    end
+    table.sort(unused, function(a, b) return string.lower(a.title) < string.lower(b.title) end)
+    for _, column in ipairs(unused) do ordered[#ordered + 1] = column end
+    return ordered
+end
+
 -------------------------------------------------------------------------------
 -- Widget registries
 --
@@ -234,6 +275,7 @@ end
 UI.labels = {}        -- [fontString] = { color = table, size = number, role = string }
 UI.surfaces = {}      -- [frame] = background color table
 UI.buttons = {}       -- [button] = true
+UI.checkboxes = {}    -- [button] = true
 UI.resizeGrips = {}   -- [corner handle] = true
 UI.scrollBars = {}    -- [vertical slider] = true
 UI.progressFills = {} -- [texture] = true
@@ -294,6 +336,22 @@ function UI.ApplyFont(fontString, role, size)
         fontString:SetFont(font, height)
     end
     return height
+end
+
+-- Footers below an aligned viewport have limited space. Keep the whole line
+-- visible even when a theme requests a larger font than that space allows.
+function UI.FitFooter(fontString, maxHeight)
+    local entry = UI.labels[fontString]
+    UI.NoWrap(fontString)
+    local height = UI.ApplyFont(fontString, entry.role, entry.size)
+    local width = fontString:GetStringWidth()
+    local fitted = math.min(height, maxHeight)
+    if width > fontString:GetWidth() and width > 0 then
+        fitted = math.min(fitted, math.floor(height * fontString:GetWidth() / width))
+    end
+    fitted = math.max(8, fitted)
+    if fitted < height then UI.ApplyFont(fontString, entry.role, entry.size - (height - fitted)) end
+    fontString:SetHeight(maxHeight)
 end
 
 -------------------------------------------------------------------------------
@@ -367,6 +425,66 @@ function UI.Button(parent, text, x, y, width, height, onClick)
     end
     UI.buttons[button] = true
     return button
+end
+
+-- A button remains the click target; the square only displays its state.
+-- Draw the check from small squares so it works without new artwork or fonts.
+function UI.AddCheckbox(button)
+    local box = CreateFrame("Frame", nil, button)
+    box:SetPoint("LEFT", 9, 0)
+    box:SetSize(15, 15)
+    box:SetBackdrop(UI.Backdrop(1))
+    box.check = {}
+    for _, point in ipairs({ { 3, 7 }, { 4, 8 }, { 5, 9 }, { 6, 9 },
+        { 7, 8 }, { 8, 7 }, { 9, 6 }, { 10, 5 } }) do
+        local pixel = box:CreateTexture(nil, "OVERLAY")
+        pixel:SetTexture(WHITE)
+        pixel:SetSize(2, 2)
+        pixel:SetPoint("TOPLEFT", point[1], -point[2])
+        box.check[#box.check + 1] = pixel
+    end
+    box.partial = box:CreateTexture(nil, "OVERLAY")
+    box.partial:SetTexture(WHITE)
+    box.partial:SetSize(7, 2)
+    box.partial:SetPoint("CENTER")
+    button.checkbox = box
+    button.text:ClearAllPoints()
+    button.text:SetPoint("LEFT", button, "LEFT", 30, 0)
+    button.text:SetJustifyV("MIDDLE")
+    local function ResizeLabel()
+        button.text:SetWidth(math.max(1, button:GetWidth() - 39))
+    end
+    button:HookScript("OnSizeChanged", ResizeLabel)
+    ResizeLabel()
+    UI.checkboxes[button] = true
+    UI.SetCheckbox(button, false)
+end
+
+function UI.PaintCheckbox(button)
+    local box = button.checkbox
+    local selected = button.checkboxState or button.checkboxPartial
+    local color = selected and GOLD or BUTTON_BG
+    box:SetBackdrop(UI.Backdrop(1))
+    box:SetBackdropColor(unpack(color))
+    box:SetBackdropBorderColor(unpack(selected and GOLD or MUTED))
+    -- Choose a dark or light mark so both bright and dark theme accents work.
+    local function Linear(value)
+        return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+    end
+    local light = 0.2126 * Linear(GOLD[1]) + 0.7152 * Linear(GOLD[2]) + 0.0722 * Linear(GOLD[3])
+    local mark = light > 0.179 and 0 or 1
+    for _, pixel in ipairs(box.check) do
+        pixel:SetVertexColor(mark, mark, mark, 1)
+        UI.SetVisible(pixel, button.checkboxState and not button.checkboxPartial)
+    end
+    box.partial:SetVertexColor(mark, mark, mark, 1)
+    UI.SetVisible(box.partial, button.checkboxPartial)
+end
+
+function UI.SetCheckbox(button, checked, partial)
+    button.checkboxState = checked and true or false
+    button.checkboxPartial = partial and true or false
+    UI.PaintCheckbox(button)
 end
 
 -- WoW 3.3.5 does not need a rotated texture: small overlapping squares
@@ -551,6 +669,18 @@ function UI.ScrollBy(scroll, delta)
     end
 end
 
+-- Scroll frames clip drawing in 3.3.5, but not child mouse input.
+function UI.ClipScrollMouse(widget, top, height, visibleTop, visibleBottom)
+    local first, last = math.max(top, visibleTop), math.min(top + height, visibleBottom)
+    if last <= first then
+        widget:EnableMouse(false)
+        widget:SetHitRectInsets(0, 0, 0, 0)
+    else
+        widget:SetHitRectInsets(0, 0, first - top, top + height - last)
+        widget:EnableMouse(true)
+    end
+end
+
 -- Keep the current scroll position valid after the content height changed.
 function UI.ClampScroll(scroll, contentHeight, viewportHeight)
     local maximum = math.max(0, contentHeight - viewportHeight)
@@ -712,6 +842,8 @@ function UI.FormatNumber(value)
     if type(value) ~= "number" then
         return "Unknown"
     end
+    -- Negative zero compares equal to zero but can retain its sign in format.
+    if value == 0 then return "0" end
     local text = string.format("%.0f", math.floor(value))
     local sign = ""
     if string.sub(text, 1, 1) == "-" then

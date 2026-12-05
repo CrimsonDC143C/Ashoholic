@@ -140,6 +140,9 @@ function Data.GetRoster()
                         if run ~= nil then
                             RequireTable(run, "run data for " .. tostring(characterName))
                         end
+                        local equipment, board = character.equipment, character.activities
+                        local gearIsNewer = equipment and (not board or not board.equippedItemLevel
+                            or equipment.updatedAt >= board.updatedAt)
                         table.insert(accountEntry.characters, {
                             name = characterName,
                             realm = realmName,
@@ -154,8 +157,11 @@ function Data.GetRoster()
                             gold = basics.gold,
                             location = basics.location,
                             lastSeen = not basics.identityOnly and basics.updatedAt or nil,
-                            itemLevel = character.activities and character.activities.equippedItemLevel,
-                            itemLevelUpdatedAt = character.activities and character.activities.updatedAt,
+                            itemLevel = gearIsNewer and equipment.itemLevel or board and board.equippedItemLevel,
+                            itemLevelUpdatedAt = gearIsNewer and equipment.updatedAt
+                                or board and board.equippedItemLevel and board.updatedAt,
+                            itemLevelSource = gearIsNewer and "Equipped gear"
+                                or board and board.equippedItemLevel and "Call Board",
                             runAsh = run and run.soulAsh,
                             runShards = run and run.soulShards,
                             runUpdatedAt = run and run.updatedAt,

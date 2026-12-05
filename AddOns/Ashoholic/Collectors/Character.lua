@@ -7,9 +7,8 @@
  basics. It reads the live values from WoW and hands a small snapshot to
  addon.Data. It never writes AshoholicDB directly.
 
- This collector stores only basics: character GUID, class, level, gold, zone,
- and the time the character was last seen. Collectors/Run.lua handles the
- separate Ebonhold run-currency snapshot.
+ This collector stores basics and a separately timestamped equipped item
+ level. Collectors/Run.lua handles the Ebonhold run-currency snapshot.
 ]]
 
 local addonName = ...
@@ -92,4 +91,55 @@ frame:SetScript("OnEvent", function(_, event, loadedAddonName)
     end
 
     CharacterCollector.Collect()
+end)
+
+-- Wait for stable equipped-item information before saving the average.
+-- The companion integration is loaded after this file, but before login.
+local equipmentFrame = CreateFrame("Frame")
+local elapsed, attempts, previousLevel, previousLinks, lastProblem = 0, 0, nil, nil, nil
+local equipmentReady = false
+
+local function RetryEquipment(_, delta)
+    elapsed = elapsed + delta
+    if elapsed < 1 then return end
+    elapsed = 0
+    attempts = attempts + 1
+    local integration = addon.Integrations and addon.Integrations.ProjectEbonhold
+    if not integration or type(integration.ReadEquippedItemLevel) ~= "function" then
+        error("Ashoholic cannot collect equipment before the ProjectEbonhold integration loads.")
+    end
+    local level, result = integration.ReadEquippedItemLevel()
+    if level and level == previousLevel and result == previousLinks then
+        local realm, name, guid = CharacterCollector.Collect()
+        if realm then
+            Data.SaveCharacterEquipment(realm, name, guid, { itemLevel = level, updatedAt = time() })
+            equipmentFrame:SetScript("OnUpdate", nil)
+            return
+        end
+        lastProblem = "the character identity is still loading"
+    elseif level then
+        previousLevel, previousLinks = level, result
+        lastProblem = "equipped items are still changing"
+    else
+        previousLevel, previousLinks, lastProblem = nil, nil, result
+    end
+    if attempts >= 30 then
+        equipmentFrame:SetScript("OnUpdate", nil)
+        print("Ashoholic: Could not refresh equipped item level: " .. lastProblem .. ".")
+    end
+end
+
+local function ScheduleEquipment()
+    if not equipmentReady then return end
+    elapsed, attempts, previousLevel, previousLinks, lastProblem = 0, 0, nil, nil, nil
+    equipmentFrame:SetScript("OnUpdate", RetryEquipment)
+end
+
+equipmentFrame:RegisterEvent("PLAYER_LOGIN")
+equipmentFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+equipmentFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+equipmentFrame:RegisterEvent("PLAYER_LEVEL_UP")
+equipmentFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then equipmentReady = true end
+    ScheduleEquipment()
 end)

@@ -533,6 +533,17 @@ local function RequireCharacter(realmName, characterName, guid, description)
     return character
 end
 
+function Data.SaveCharacterEquipment(realmName, characterName, guid, snapshot)
+    local character = RequireCharacter(realmName, characterName, guid, "equipment")
+    RequireObservation(snapshot, "equipment")
+    if not IsNonNegativeInteger(snapshot.itemLevel) or snapshot.itemLevel == 0 then
+        error("Ashoholic equipment needs a positive item level.")
+    end
+    if HasNewerObservation(character.equipment, snapshot, "equipment") then return end
+    character.equipment = { itemLevel = snapshot.itemLevel, updatedAt = snapshot.updatedAt }
+    NotifyRosterChanged()
+end
+
 -- Local observations replace the run's balances even when they decrease or
 -- reach zero. Do not add them to the banked account currencies or to older runs.
 function Data.SaveCharacterRun(realmName, characterName, guid, snapshot)

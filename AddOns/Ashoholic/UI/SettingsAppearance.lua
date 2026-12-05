@@ -279,6 +279,7 @@ local COLOR_SLOTS = {
     { "Character row hover", STYLE.rowHover }, { "Selected row border", STYLE.selectedBorder },
     { "Tab background", STYLE.tabBg }, { "Active tab background", STYLE.tabActiveBg },
     { "Tab text", STYLE.tabText }, { "Active tab text", STYLE.tabActiveText },
+    { "Alert badge background", STYLE.alertBadge }, { "Alert badge number", STYLE.alertBadgeText },
 }
 
 -- Fonts that exist in every 3.3.5 client.
@@ -492,7 +493,7 @@ local function DensityHeight()
     return 44
 end
 
--- The 24 color rows. Returns the height they use.
+-- Returns the height used by the color rows.
 local function BuildColors(editor)
     local colorBody = CreateFrame("Frame", nil, editor)
     colorBody:SetPoint("TOPLEFT", 0, 0)
@@ -623,7 +624,7 @@ local function BuildLayout(editor, top)
             UI.BACKGROUND[4] = value
             UI.PaintWindow()
         end, Percent)
-    UI.Label(layoutBody, "Compact hides character hints. Scale and background opacity affect only the main window.",
+    UI.Label(layoutBody, "Scale and background opacity affect only the main window.",
         0, 202, 630, 10, MUTED)
     Settings.SliderRow(layoutBody, "ROSTER ROW HEIGHT (content minimum applies)", 0, 244, 30, 70, 1,
         function()
@@ -786,26 +787,24 @@ end
 
 local function BuildIcons(body)
     UI.Label(body, "CURRENCY ICONS", 0, 0, 300, 11, GOLD)
-    Settings.Choices(body, { { "icons", "Ebonhold icons" }, { "large", "Large icons" }, { "text", "Text only" } },
-        0, 22, 210, 3,
-        function()
-            return state.iconStyle
-        end,
-        function(value)
-            state.iconStyle = value
-            UI.Refresh()
-        end)
-    UI.Label(body, "CLASS ICONS", 0, 72, 300, 11, GOLD)
-    Settings.Toggle(body, "Show class icons beside names", 0, 94, 320,
+    Settings.Toggle(body, "Show currency icons", 0, 22, 320,
+        function() return state.currencyIcons end,
+        function(value) state.currencyIcons = value; UI.Refresh() end)
+    Settings.SliderRow(body, "CURRENCY ICON SIZE", 0, 56, 10, 24, 1,
+        function() return state.currencyIconSize end,
+        function(value) state.currencyIconSize = value; UI.NextFrame(UI.Refresh) end,
+        function(value) return value .. " px" end)
+    UI.Label(body, "CLASS ICONS", 0, 105, 300, 11, GOLD)
+    Settings.Toggle(body, "Show class icons beside names", 0, 127, 320,
         function() return state.classIcons end,
         function(value) state.classIcons = value; UI.Refresh() end)
-    Settings.SliderRow(body, "CLASS ICON SIZE", 0, 128, 10, 24, 1,
+    Settings.SliderRow(body, "CLASS ICON SIZE", 0, 161, 10, 24, 1,
         function() return state.classIconSize end,
         function(value) state.classIconSize = value; UI.NextFrame(UI.Refresh) end,
         function(value) return value .. " px" end)
-    UI.Label(body, "RAID LOOT STATUS", 0, 186, 300, 11, GOLD)
+    UI.Label(body, "RAID LOOT STATUS", 0, 213, 300, 11, GOLD)
     Settings.Choices(body, { { "words", "Words (Available / Looted)" }, { "icons", "Ready-check symbols" } },
-        0, 208, 320, 2,
+        0, 235, 320, 2,
         function()
             return state.statusStyle
         end,
@@ -813,10 +812,10 @@ local function BuildIcons(body)
             state.statusStyle = value
             UI.Refresh()
         end)
-    UI.Label(body, "ASHOHOLIC LOGO & MINIMAP ICON", 0, 256, 400, 11, GOLD)
+    UI.Label(body, "ASHOHOLIC LOGO & MINIMAP ICON", 0, 273, 400, 11, GOLD)
     local logoButtons = {}
     for index, path in ipairs(UI.LOGOS) do
-        local button = UI.Button(body, "", (index - 1) * 54, 280, 46, 46, function()
+        local button = UI.Button(body, "", (index - 1) * 54, 297, 46, 46, function()
             SetLogo(path, "Logo and minimap icon updated.")
         end)
         local texture = button:CreateTexture(nil, "ARTWORK")
@@ -834,13 +833,14 @@ local function BuildIcons(body)
         end
     end
     Settings.AddGroup(logoButtons)
-    UI.Button(body, "Use custom icon path...", 0, 340, 240, 30, AskCustomLogo)
-    Settings.Toggle(body, "Show minimap icon", 0, 384, 320, MinimapShown, SetMinimapShown)
+    UI.Button(body, "Use custom icon path...", 0, 351, 240, 30, AskCustomLogo)
+    Settings.Toggle(body, "Show minimap icon", 0, 389, 320, MinimapShown, SetMinimapShown)
     local targets = {
-        ["Currency icons"] = { 0, 0, 630, 50 }, ["Show class icons beside names"] = { 0, 94, 320, 28 },
-        ["Class icon size"] = { 0, 128, 540, 42 }, ["Raid loot status"] = { 0, 186, 640, 50 },
-        ["Ashoholic logo & minimap icon"] = { 0, 256, 400, 70 },
-        ["Use custom icon path"] = { 0, 340, 240, 30 }, ["Show minimap icon"] = { 0, 384, 320, 28 },
+        ["Currency icons"] = { 0, 0, 540, 98 }, ["Show currency icons"] = { 0, 22, 320, 28 },
+        ["Currency icon size"] = { 0, 56, 540, 42 }, ["Show class icons beside names"] = { 0, 127, 320, 28 },
+        ["Class icon size"] = { 0, 161, 540, 42 }, ["Raid loot status"] = { 0, 213, 640, 50 },
+        ["Ashoholic logo & minimap icon"] = { 0, 273, 400, 70 },
+        ["Use custom icon path"] = { 0, 351, 240, 30 }, ["Show minimap icon"] = { 0, 389, 320, 28 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]
@@ -848,7 +848,7 @@ local function BuildIcons(body)
     end
 end
 
-local ICON_KEYS = { "iconStyle", "statusStyle", "classIcons", "classIconSize", "logo" }
+local ICON_KEYS = { "currencyIcons", "currencyIconSize", "statusStyle", "classIcons", "classIconSize", "logo" }
 
 local function ResetIcons()
     for _, key in ipairs(ICON_KEYS) do
@@ -887,6 +887,7 @@ for _, role in ipairs(FONT_ROLES) do
 end
 Settings.sections["Customize Theme"].search = appearanceSearch
 Settings.sections.Icons.search = {
-    "Currency icons", "Show class icons beside names", "Class icon size", "Raid loot status",
+    "Currency icons", "Show currency icons", "Currency icon size",
+    "Show class icons beside names", "Class icon size", "Raid loot status",
     "Ashoholic logo & minimap icon", "Use custom icon path", "Show minimap icon",
 }

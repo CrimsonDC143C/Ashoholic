@@ -94,6 +94,8 @@ function methods:SetTexCoord(...) self.texCoord = { ... } end
 function methods:SetBackdropColor(...) self.backdropColor = { ... } end
 function methods:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
 function methods:SetVertexColor(...) self.vertexColor = { ... } end
+function methods:SetTextColor(...) self.textColor = { ... } end
+function methods:SetJustifyV(value) self.justifyV = value end
 function methods:SetText(text) self.textValue = text end
 function methods:GetText() return self.textValue or "" end
 function methods:GetStringWidth() return #tostring(self.textValue or "") * self.font[2] * 0.6 end
@@ -133,7 +135,7 @@ function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 for _, name in ipairs({
-    "SetBackdrop", "SetTextColor", "SetJustifyH", "SetJustifyV",
+    "SetBackdrop", "SetJustifyH",
     "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetFrameLevel", "SetClampedToScreen",
     "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
     "SetOrientation", "SetValueStep", "StartMoving", "SetToplevel",
@@ -158,8 +160,9 @@ end
 function env.wipe(value) for key in pairs(value) do value[key] = nil end end
 function env.time() return 100000 end
 function env.GetTime() return 100 end
-local cursorX = 0
-function env.GetCursorPosition() return cursorX, 0 end
+local cursorX, cursorY, mouseDown = 0, 0, false
+function env.GetCursorPosition() return cursorX, cursorY end
+function env.IsMouseButtonDown(button) return button == "LeftButton" and mouseDown end
 function env.IsShiftKeyDown() return false end
 function env.geterrorhandler() return function(problem) error(problem) end end
 env.tinsert, env.UISpecialFrames = table.insert, {}
@@ -344,6 +347,178 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--negative-zero" then
+    local negativeZero = -1 / math.huge
+    assert(negativeZero == 0 and 1 / negativeZero == -math.huge)
+    local character = roster[1].characters[1]
+    character.runAsh, character.runShards = negativeZero, negativeZero
+    for _, format in ipairs({ "full", "compact" }) do
+        UI.state.numberFormats.ash, UI.state.numberFormats.shard = format, format
+        UI.ReadModel(true)
+        local values = UI.model.accounts[1].characters[1].values
+        assert(values.runAsh == "0" and values.runShards == "0")
+    end
+    assert(UI.FormatNumber(-1234) == "-1,234")
+    assert(UI.FormatNumber(nil) == "Unknown")
+    character.activities.cacheProgress = negativeZero
+    character.activities.weeklyClaims = negativeZero
+    UI.state.tab = "Activities"
+    UI.Refresh()
+    local cacheLine
+    for _, object in ipairs(objects) do
+        if object.rail and object.track and object.character and object.character.isPlayer then cacheLine = object end
+    end
+    assert(cacheLine and cacheLine.value:GetText() == "0 / 2 contracts")
+    assert(cacheLine.rail:GetText() == "Weekly rail 0 / 2")
+    cacheLine.scripts.OnEnter(cacheLine)
+    local tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(tooltip:find("Contracts toward the next cache: 0 / 2", 1, true))
+    assert(tooltip:find("Contracts claimed this week: 0", 1, true))
+    print("Negative zero formatting checks passed.")
+    return
+end
+if arg[1] == "--sidebar" then
+    local tabs, collapse, card, accountButton = {}, nil, nil, nil
+    for _, object in ipairs(objects) do
+        if object.title and object.icon and object.badge then tabs[object.title] = object end
+        if object.tipTitle == "Collapse sidebar" then collapse = object end
+        if object.tipTitle == "Accounts to display" then accountButton = object end
+        if object.definition and object.definition.field == "ash" then card = object end
+    end
+    assert(collapse and card and accountButton and tabs.Roster and tabs["Raids & Dungeons"])
+    local heroRow
+    for _, object in ipairs(objects) do
+        if object.nameHit and object.character and object.character.name == "Hero" then heroRow = object end
+        assert(not (object.kind == "FontString"
+            and object:GetText() == "Saved observations / Hover for freshness."), "The footer hint should be removed")
+    end
+    assert(heroRow and not heroRow.scripts.OnEnter and heroRow.nameHit.scripts.OnEnter,
+        "The roster observation tooltip must be limited to the character name")
+    heroRow.character.source.itemLevelSource = "Equipped gear"
+    heroRow.character.source.itemLevelUpdatedAt = 90000
+    heroRow.nameHit.scripts.OnEnter(heroRow.nameHit)
+    assert(env.GameTooltip.lines[1] == "Hero / observation ages")
+    local itemLevelFreshness
+    for _, line in ipairs(env.GameTooltip.lines) do
+        if line == "Equipped item level: " .. UI.FormatLastSeen(90000) then itemLevelFreshness = true end
+        assert(not line:find("Item level source", 1, true), "Roster tooltips should not show the item level source")
+    end
+    assert(itemLevelFreshness, "Roster tooltips should show item level freshness")
+    heroRow.nameHit.scripts.OnLeave(heroRow.nameHit)
+    heroRow.nameHit.scripts.OnClick(heroRow.nameHit)
+    assert(UI.SelectedCharacter().name == "Hero", "Clicking the name must still select the character")
+    assert(accountButton.points[1] == "TOPRIGHT" and accountButton.points[2] == -218
+        and accountButton.points[3] == -14)
+    accountButton.scripts.OnClick(accountButton)
+    local accountMenu
+    for _, object in ipairs(objects) do
+        if object.points and object.points[2] == accountButton then accountMenu = object end
+    end
+    assert(accountMenu and accountMenu:IsShown() and accountMenu.points[3] == "BOTTOMRIGHT")
+    accountButton.scripts.OnClick(accountButton)
+    local frame = UI.frame
+    local sidebar = collapse.parent
+    local page = env.AshoholicLiveRosterScroll.parent
+    local originalWidth, originalHeight = frame:GetWidth(), frame:GetHeight()
+    assert(UI.state.sidebarSide == "left" and not UI.state.sidebarCollapsed)
+    assert(sidebar:GetWidth() == 188 and page:GetWidth() == 1084)
+    assert(page.points[2] == 212 and card:GetHeight() == 42)
+    local expandedCardWidth = card:GetWidth()
+
+    collapse.scripts.OnClick(collapse)
+    assert(UI.state.sidebarCollapsed and sidebar:GetWidth() == 62)
+    assert(page:GetWidth() == 1210 and page.points[2] == 86)
+    assert(frame:GetWidth() == originalWidth and frame:GetHeight() == originalHeight)
+    assert(card:GetWidth() > expandedCardWidth and not tabs.Roster.text:IsShown())
+    assert(dashboard.state.sidebarCollapsed)
+
+    UI.UpdateAlerts = function() UI.badges.Raids, UI.badges.Activities = 7, 3 end
+    UI.Refresh()
+    assert(tabs["Raids & Dungeons"].badge:GetText() == "" and tabs.Activities.badge:GetText() == "3")
+    local activityBadge = tabs.Activities.badgeFrame
+    assert(activityBadge:IsShown() and activityBadge.points[1] == "TOPRIGHT"
+        and not tabs["Raids & Dungeons"].badgeFrame:IsShown(),
+        "Collapsed alerts must show a badge on the icon, except for raids")
+    tabs.Activities.scripts.OnEnter(tabs.Activities)
+    assert(env.GameTooltip.lines[2] == "Alerts: 3")
+    tabs.Activities.scripts.OnLeave(tabs.Activities)
+    local smallWidth = activityBadge:GetWidth()
+    UI.UpdateAlerts = function() UI.badges.Raids, UI.badges.Activities = 7, 123 end
+    UI.Refresh()
+    assert(activityBadge.text:GetText() == "123" and activityBadge:GetWidth() > smallWidth,
+        "A larger alert count must fit inside the rounded badge")
+    UI.UpdateAlerts = function() UI.badges.Raids, UI.badges.Activities = 7, 0 end
+    UI.Refresh()
+    assert(not activityBadge:IsShown(), "A zero alert count must hide the badge")
+    UI.UpdateAlerts = function() UI.badges.Raids, UI.badges.Activities = 7, 3 end
+    UI.Refresh()
+    tabs["Raids & Dungeons"].scripts.OnEnter(tabs["Raids & Dungeons"])
+    assert(env.GameTooltip.lines[1] == "Raids & Dungeons" and not env.GameTooltip.lines[2])
+    tabs["Raids & Dungeons"].scripts.OnLeave(tabs["Raids & Dungeons"])
+
+    UI.ShowSettings("Tabs & Views")
+    local right
+    for _, object in ipairs(objects) do
+        if object.parent == UI.Settings.bodies["Tabs & Views"] and object.value == "right" then right = object end
+    end
+    assert(right)
+    right.scripts.OnClick(right)
+    assert(UI.state.sidebarSide == "right" and sidebar.points[1] == "TOPRIGHT")
+    assert(page.points[2] == 24 and frame:GetWidth() == originalWidth)
+    assert(accountButton.points[2] == -218 and accountMenu.points[2] == accountButton)
+    assert(dashboard.state.sidebarSide == "right")
+    UI.Profiles.Use("Default")
+    assert(UI.state.sidebarSide == "right" and UI.state.sidebarCollapsed)
+
+    dashboard = UI.Clone(dashboard)
+    UI.state.sidebarSide, UI.state.sidebarCollapsed = "left", false
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.sidebarSide == "right" and UI.state.sidebarCollapsed)
+    collapse.scripts.OnClick(collapse)
+    assert(not UI.state.sidebarCollapsed and sidebar:GetWidth() == 188)
+    assert(page:GetWidth() == 1084 and page.points[2] == 24)
+    assert(activityBadge:IsShown() and activityBadge.points[1] == "RIGHT",
+        "Expanded alerts must sit at the right of the tab label")
+
+    local cardValueTop = card.value.points[3]
+    UI.state.currencyIconSize = 22
+    UI.Refresh()
+    assert(card:GetHeight() == 42 and card.value.points[3] == cardValueTop)
+    assert(page.points[3] == -112, "Changing icon size must not move the page")
+    UI.state.currencyIconSize = 16
+    UI.Refresh()
+    assert(card:GetHeight() == 42 and page.points[3] == -112)
+
+    UI.state.tab = "Activities"
+    UI.Refresh()
+    local cacheLine
+    for _, object in ipairs(objects) do
+        if object.rail and object.track and object.character then cacheLine = object; break end
+    end
+    assert(cacheLine and cacheLine.rail.points[3] == -18,
+        "Narrow account panels must put the rail on a separate line")
+    assert(cacheLine.track.points[3] == -38)
+    frame:SetSize(1520, 720)
+    assert(cacheLine.rail.points[3] == -1 and cacheLine.track.points[3] == -20,
+        "Wider panels must restore the single-line cache layout")
+    frame:SetSize(originalWidth, originalHeight)
+
+    UI.state.hiddenTabs.Activities = true
+    UI.Refresh()
+    assert(not tabs.Activities:IsShown())
+    UI.state.tab = "Raids"
+    UI.Refresh()
+    assert(env.AshoholicLiveRaidMatrix:GetWidth() > 0)
+    UI.state.raidsFocus = true
+    UI.Refresh()
+    assert(not card:IsShown())
+    UI.state.raidsFocus = false
+    UI.Refresh()
+    assert(card:IsShown())
+    print("Sidebar layout, badges, preferences and focus checks passed.")
+    return
+end
 if arg[1] == "--scrollbars" then
     local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
     local function Check(scroll)
@@ -417,6 +592,86 @@ if arg[1] == "--resize-grips" then
     print("Resize grips follow theme colors and preserve hover/disabled behavior.")
     return
 end
+if arg[1] == "--dashboard-alignment" then
+    local frame = UI.frame
+    local sidebar
+    for _, object in ipairs(objects) do
+        if object.tipTitle == "Collapse sidebar" then sidebar = object.parent; break end
+    end
+    assert(sidebar, "The dashboard sidebar must exist")
+    local function Bottom(widget) return widget:GetTop() - widget:GetHeight() end
+    local function Check(tab, name)
+        UI.state.tab = tab
+        UI.Refresh()
+        local scroll = assert(env[name])
+        assert(math.abs(Bottom(scroll) - Bottom(sidebar)) < 0.001,
+            tab .. " content must align with the sidebar bottom")
+        return scroll
+    end
+    local function CheckFooter(scroll, prefix)
+        local footer
+        for label in pairs(UI.labels) do
+            if label.parent == scroll.parent and label:GetText():find(prefix, 1, true) == 1 then
+                footer = label
+                break
+            end
+        end
+        assert(footer and footer:GetTop() < Bottom(sidebar)
+            and footer:GetTop() - footer:GetStringHeight() >= Bottom(frame)
+            and footer:GetStringWidth() <= footer:GetWidth(),
+            prefix .. " footer must remain visible below the aligned content")
+    end
+    local function CheckAll()
+        local rosterScroll = Check("Roster", "AshoholicLiveRosterScroll")
+        local rosterBar = rosterScroll.parent.horizontalBar
+        assert(rosterBar:GetTop() <= Bottom(sidebar)
+            and Bottom(rosterBar) >= Bottom(frame), "The roster horizontal bar must remain below the viewport")
+        local raid = Check("Raids", "AshoholicLiveRaidMatrix")
+        CheckFooter(raid, "Raids: saved weekly loot status")
+        assert(math.abs(Bottom(env.AshoholicLiveRaidPicker) - Bottom(sidebar)) < 0.001,
+            "The raid selection viewport must align too")
+        local activities = Check("Activities", "AshoholicActivityScroll")
+        local activityFooter
+        for label in pairs(UI.labels) do
+            if label.parent == activities.parent and (label:GetText():find("Daily reset", 1, true) == 1
+                or label:GetText():find("Reset times appear", 1, true) == 1) then activityFooter = label end
+        end
+        assert(activityFooter and activityFooter:GetTop() < Bottom(sidebar)
+            and activityFooter:GetTop() - activityFooter:GetStringHeight() >= Bottom(frame)
+            and activityFooter:GetStringWidth() <= activityFooter:GetWidth(),
+            "The activity footer must remain visible below the aligned content")
+        local progression = Check("Progression", "AshoholicProgressionScroll")
+        CheckFooter(progression, "Informational only.")
+        local ladder
+        for surface in pairs(UI.surfaces) do
+            if surface.parent == progression.parent and surface.points[2] == 0
+                and surface.points[3] == -57 then ladder = surface end
+        end
+        assert(ladder and math.abs(Bottom(ladder) - Bottom(sidebar)) < 0.001,
+            "The Torment ladder must align with the Prestige viewport")
+        local trials = Check("Trials", "AshoholicTrialScroll")
+        CheckFooter(trials, "Season:")
+    end
+    CheckAll()
+    frame:SetSize(1520, 920)
+    CheckAll()
+    UI.state.sidebarSide, UI.state.sidebarCollapsed = "right", true
+    UI.state.classIcons, UI.state.classIconSize = true, 24
+    UI.state.fontDelta = 6
+    UI.ApplyAppearance()
+    CheckAll()
+    frame:SetSize(1320, 720)
+    UI.state.fontDelta = 20
+    UI.state.fontRoles = { hint = { delta = 20 }, body = { delta = 20 } }
+    UI.ApplyAppearance()
+    CheckAll()
+    UI.state.rosterFocus = true
+    Check("Roster", "AshoholicLiveRosterScroll")
+    UI.state.rosterFocus, UI.state.raidsFocus = false, true
+    Check("Raids", "AshoholicLiveRaidMatrix")
+    print("Dashboard content and sidebar bottom alignment checks passed.")
+    return
+end
 if arg[1] == "--raid-indent" then
     raidBoss.name = string.rep("Long boss name ", 15)
     UI.state.tab = "Raids"
@@ -454,14 +709,14 @@ if arg[1] == "--dashboard-resize" then
     corner.scripts.OnMouseUp(corner, "LeftButton")
     assert(rosterGeometry.width == 1520 and rosterGeometry.height == 920)
     assert(frame:GetScale() == scale)
-    assert(env.AshoholicLiveRosterScroll:GetHeight() == 578)
-    assert(env.AshoholicLiveRosterScroll:GetWidth() == 1090)
+    assert(env.AshoholicLiveRosterScroll:GetHeight() == 684)
+    assert(env.AshoholicLiveRosterScroll:GetWidth() == 902)
 
     local viewports = {
-        { "Activities", "AshoholicActivityScroll", 599, 1446 },
-        { "Progression", "AshoholicProgressionScroll", 633, 713 },
-        { "Raids", "AshoholicLiveRaidMatrix", 514, 1090 },
-        { "Trials", "AshoholicTrialScroll", 552, 1446 },
+        { "Activities", "AshoholicActivityScroll", 677, 1258 },
+        { "Progression", "AshoholicProgressionScroll", 711, 619 },
+        { "Raids", "AshoholicLiveRaidMatrix", 633, 902 },
+        { "Trials", "AshoholicTrialScroll", 670, 1258 },
     }
     for _, item in ipairs(viewports) do
         UI.state.tab = item[1]
@@ -472,7 +727,7 @@ if arg[1] == "--dashboard-resize" then
     UI.state.tab = "Raids"
     UI.state.raidsFocus = true
     UI.Refresh()
-    assert(env.AshoholicLiveRaidMatrix:GetHeight() == 568, "Focus must retain its extra height")
+    assert(env.AshoholicLiveRaidMatrix:GetHeight() == 685, "Focus must retain its extra height")
     UI.state.raidsFocus = false
 
     local maximize = frame.maximizeButton
@@ -653,7 +908,7 @@ if arg[1] == "--roster-gold" then
     local toggle
     for _, object in ipairs(objects) do
         if object.parent == body and object.text
-            and object.text:GetText() == "[x] Show silver and copper in Roster" then
+            and object.text:GetText() == "Show silver and copper in Roster" and object.checkboxState then
             toggle = object
             break
         end
@@ -673,13 +928,13 @@ if arg[1] == "--roster-gold" then
         end
     end
     assert(heroRow)
-    heroRow.scripts.OnEnter(heroRow)
+    heroRow.nameHit.scripts.OnEnter(heroRow.nameHit)
     local exactGold
     for _, line in ipairs(env.GameTooltip.lines) do
         if line == "Gold: 12,345g 67s 89c" then exactGold = true end
     end
     assert(exactGold)
-    heroRow.scripts.OnLeave(heroRow)
+    heroRow.nameHit.scripts.OnLeave(heroRow.nameHit)
     assert(UI.FormatCopper(9999, false, true) == "0g")
     assert(UI.FormatCopper(nil, false, true) == "Unknown")
     assert(UI.FormatCopper(123456789) == "12,345g 67s 89c")
@@ -1099,7 +1354,9 @@ if arg[1] == "--sync-settings" then
     Button("( ) Custom").scripts.OnClick()
     Button("Clear selection").scripts.OnClick()
     assert(Button("Start sync").disabled, "An empty Custom selection must not start")
-    Button("[ ] Character notes").scripts.OnClick()
+    local notesButton = Button("Character notes")
+    assert(not notesButton.checkboxState)
+    notesButton.scripts.OnClick()
     Button("Start sync").scripts.OnClick()
     assert(lastSelection == "000000010", "The page must pass its exact category selection")
     local hasNames, excludedNames = false, false
@@ -1218,7 +1475,6 @@ if arg[1] == "--character-notes" then
     UI.ReadModel(true)
     UI.Refresh()
     assert(UI.model.accounts[1].characters[1].values.note == string.rep(letter, 32) .. "...")
-    for _, key in ipairs(UI.columnOrder) do assert(key ~= "note", "Notes should be off by default") end
     UI.SetColumnOrder({ "note" })
     UI.Refresh()
     local heroRow
@@ -1230,9 +1486,9 @@ if arg[1] == "--character-notes" then
     end
     assert(heroRow)
     assert(heroRow.cells[2]:GetText() == string.rep(letter, 32) .. "...")
-    heroRow.scripts.OnEnter(heroRow)
+    heroRow.nameHit.scripts.OnEnter(heroRow.nameHit)
     assert(table.concat(env.GameTooltip.lines, "\n"):find("Note: " .. string.rep(letter, 40) .. "||end", 1, true))
-    heroRow.scripts.OnLeave(heroRow)
+    heroRow.nameHit.scripts.OnLeave(heroRow.nameHit)
 
     UI.ShowSettings("Accounts")
     local function AccountRow(id)
@@ -1376,9 +1632,150 @@ if arg[1] == "--remove-character" then
     print("Account character removal checks passed.")
     return
 end
+if arg[1] == "--checkboxes" then
+    local function FindButton(text)
+        for _, object in ipairs(objects) do
+            if object.text and object.text:GetText() == text and object.checkbox and object:IsVisible() then
+                return object
+            end
+        end
+        error("Checkbox not found: " .. text)
+    end
+    UI.ShowSettings("Tabs & Views")
+    local toggle = FindButton("Indent character rows")
+    assert(not toggle.checkboxState and not toggle.checkboxPartial and not toggle.checkbox.check[1]:IsShown())
+    toggle.scripts.OnClick(toggle)
+    assert(toggle.checkboxState and toggle.checkbox.check[1]:IsShown() and UI.state.indentRoster)
+    UI.Copy(UI.GOLD, { 0.01, 0.01, 0.01, 1 })
+    UI.ApplyAppearance()
+    assert(toggle.checkbox.check[1].vertexColor[1] == 1, "Dark accents need a light checkmark")
+    UI.Copy(UI.GOLD, { 1, 0.8, 0.4, 1 })
+    UI.ApplyAppearance()
+    assert(toggle.checkbox.check[1].vertexColor[1] == 0, "Light accents need a dark checkmark")
+
+    UI.ShowSettings("Roster Columns")
+    local level = FindButton("1. Level")
+    assert(level.checkboxState)
+    level.scripts.OnClick(level)
+    assert(not FindButton("Level").checkboxState, "Column selection must still toggle")
+
+    UI.HideSettings()
+    local accountButton
+    for _, object in ipairs(objects) do
+        if object.tipTitle == "Accounts to display" then accountButton = object end
+    end
+    accountButton.scripts.OnClick(accountButton)
+    local all = FindButton("All Accounts")
+    assert(all.checkboxState)
+    local other = FindButton("Account two")
+    other.scripts.OnClick(other)
+    assert(not other.checkboxState and all.checkboxPartial and all.checkbox.partial:IsShown()
+        and not all.checkbox.check[1]:IsShown(), "A partial account selection must display a dash")
+    all.scripts.OnClick(all)
+    assert(all.checkboxState and not all.checkboxPartial and other.checkboxState)
+    UI.HideAccountMenu()
+    UI.state.tab = "Raids"
+    UI.Refresh()
+    local raidGroup
+    for _, object in ipairs(objects) do
+        if object.node == catalog[1] and object.select and object:IsVisible() then raidGroup = object.select end
+    end
+    assert(raidGroup and raidGroup.checkboxPartial and raidGroup.checkbox.partial:IsShown())
+    raidGroup.scripts.OnClick(raidGroup)
+    assert(raidGroup.checkboxState and watchlist[raidBoss.key] and watchlist[otherRaidBoss.key],
+        "A partial raid group must still select all of its bosses")
+    raidGroup.scripts.OnClick(raidGroup)
+    assert(not raidGroup.checkboxState and not raidGroup.checkboxPartial
+        and not watchlist[raidBoss.key] and not watchlist[otherRaidBoss.key])
+    print("Themed checkbox state, repaint, and selection checks passed.")
+    return
+end
+if arg[1] == "--badge-theme" then
+    local function Luminance(color)
+        local linear = {}
+        for index = 1, 3 do
+            local value = color[index]
+            linear[index] = value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+        end
+        return 0.2126 * linear[1] + 0.7152 * linear[2] + 0.0722 * linear[3]
+    end
+    local function Contrast(first, second)
+        local a, b = Luminance(first), Luminance(second)
+        return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+    end
+    local tab
+    for _, object in ipairs(objects) do
+        if object.title == "Activities" and object.badgeFrame then tab = object end
+    end
+    assert(tab)
+    UI.UpdateAlerts = function() UI.badges.Activities = 3 end
+    for _, preset in ipairs(UI.THEMES) do
+        UI.ApplyPreset(preset)
+        assert(Contrast(UI.STYLE.alertBadge, UI.STYLE.alertBadgeText) >= 4.5,
+            preset.name .. " badge number must contrast with its background")
+        assert(Contrast(UI.STYLE.alertBadge, UI.STYLE.tabBg) >= 3
+            and Contrast(UI.STYLE.alertBadge, UI.STYLE.tabActiveBg) >= 3,
+            preset.name .. " badge must contrast with both tab backgrounds")
+        assert(UI.SameTheme(tab.badgeFrame.strips[1].vertexColor, UI.STYLE.alertBadge))
+        assert(UI.SameTheme(tab.badge.textColor, UI.STYLE.alertBadgeText))
+    end
+    UI.state.sidebarCollapsed = true
+    UI.Refresh()
+    assert(tab.badgeFrame:IsShown() and UI.SameTheme(tab.badgeFrame.strips[1].vertexColor, UI.STYLE.alertBadge))
+
+    local legacy = UI.CaptureTheme()
+    table.remove(legacy.colors)
+    table.remove(legacy.colors)
+    local imported = UI.ValidAppearance(legacy)
+    assert(UI.SameTheme(imported.colors[#imported.colors - 1], { 0.545, 0.306, 0.208, 1 }))
+    assert(UI.SameTheme(imported.colors[#imported.colors], { 1, 0.89, 0.71, 1 }))
+    local oldProfile = UI.Profiles.Capture()
+    oldProfile.appearance, oldProfile.theme, oldProfile.customTheme = legacy, "Blood Crimson", nil
+    UI.Profiles.store.saved.Legacy = oldProfile
+    UI.Profiles.Use("Legacy")
+    assert(UI.SameTheme(UI.STYLE.alertBadge, { 0.86, 0.32, 0.35, 1 }),
+        "An existing built-in profile should use its preset's badge color")
+    local malformed = UI.Clone(legacy)
+    table.remove(malformed.colors)
+    assert(not pcall(UI.ValidAppearance, malformed), "Incomplete old theme strings must still be rejected")
+
+    UI.ShowSettings("Customize Theme")
+    local nextColor
+    function addon:OpenColorPicker(_, onPick)
+        onPick(unpack(nextColor))
+    end
+    local function ChangeColor(label)
+        local row
+        for _, object in ipairs(objects) do
+            if object.kind == "FontString" and object:GetText() == label then row = object.parent end
+        end
+        assert(row, "Missing color control: " .. label)
+        for _, object in ipairs(objects) do
+            if object.parent == row and object.text and object.text:GetText() == "Change" then
+                object.scripts.OnClick(object)
+                return
+            end
+        end
+        error("Missing Change button: " .. label)
+    end
+    nextColor = { 0.20, 0.40, 0.60, 1 }
+    ChangeColor("Alert badge background")
+    nextColor = { 0.90, 0.80, 0.70, 1 }
+    ChangeColor("Alert badge number")
+    UI.ApplyAppearance()
+    assert(UI.SameTheme(tab.badgeFrame.strips[1].vertexColor, { 0.20, 0.40, 0.60, 1 }))
+    assert(UI.SameTheme(tab.badge.textColor, { 0.90, 0.80, 0.70, 1 }))
+    UI.SaveSettings()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.SameTheme(UI.STYLE.alertBadge, { 0.20, 0.40, 0.60, 1 }))
+    assert(UI.SameTheme(UI.STYLE.alertBadgeText, { 0.90, 0.80, 0.70, 1 }))
+    print("Alert badge theme and compatibility checks passed.")
+    return
+end
 if arg[1] == "--builtin-themes" then
     UI.ShowSettings("Themes")
-    UI.state.iconStyle = "text"
+    UI.state.currencyIcons = false
     UI.state.classIcons = false
     UI.state.numberFormats.ash = "compact"
     UI.SetColumnOrder({ "gold", "location" })
@@ -1411,7 +1808,7 @@ if arg[1] == "--builtin-themes" then
         assert(UI.SameTheme(UI.CaptureTheme(), expected), preset.name .. " must restore all theme defaults")
         assert(not UI.ThemeChanged())
         assert(math.abs(UI.frame:GetScale() - UI.BaseScale()) < 0.0001)
-        assert(UI.state.iconStyle == "text" and UI.state.classIcons == false)
+        assert(not UI.state.currencyIcons and UI.state.classIcons == false)
         assert(UI.state.numberFormats.ash == "compact")
         assert(UI.columnOrder[1] == "gold" and UI.columnOrder[2] == "location")
     end
@@ -1420,15 +1817,246 @@ if arg[1] == "--builtin-themes" then
     print("Built-in theme reset checks passed.")
     return
 end
+if arg[1] == "--roster-column-menu" then
+    UI.SetColumnOrder({ "gold", "level", "ilvl" })
+    UI.state.rosterSort = { { key = "gold", ascending = true }, { key = "level", ascending = false } }
+    UI.Refresh()
+    UI.ShowSettings("Roster Columns")
+    local page = env.AshoholicLiveRosterScroll.parent
+    local menu, dismiss, scroll, buttons = page.columnMenu, page.columnMenuDismiss,
+        page.columnMenuScroll, page.columnMenuButtons
+    cursorX, cursorY = env.UIParent:GetWidth() - 3, 5
+    page.headerButtons[1].scripts.OnClick(page.headerButtons[1], "RightButton")
+    assert(dismiss:IsShown() and dismiss.keyboardEnabled and buttons.character.disabled
+        and buttons.character.checkboxState, "Right-clicking Character must open the menu with Character fixed")
+    assert(menu.points[4] + menu:GetWidth() <= env.UIParent:GetWidth()
+        and menu.points[5] >= menu:GetHeight(), "The menu must fit within the screen")
+    assert(buttons.gold.checkboxState and not buttons.anchor.checkboxState)
+    assert(buttons.gold.points[3] > buttons.level.points[3]
+        and buttons.ilvl.points[3] > buttons.build.points[3]
+        and buttons.build.points[3] > buttons.anchor.points[3],
+        "Selected columns must precede alphabetically ordered unselected columns")
+    buttons.character.scripts.OnClick(buttons.character)
+    assert(#UI.columnOrder == 3, "The Character column must not be toggleable")
+    buttons.gold.scripts.OnClick(buttons.gold)
+    assert(dismiss:IsShown() and not buttons.gold.checkboxState
+        and UI.columnOrder[1] == "level" and #UI.state.rosterSort == 1
+        and UI.state.rosterSort[1].key == "level",
+        "Hiding a sorted column must clear its sort and keep the menu open")
+    assert(dashboard.columnOrder[1] == "level" and profiles.saved.Default.columnOrder[1] == "level",
+        "Menu selections must save to the active profile")
+    assert(UI.Settings.bodies["Roster Columns"].SearchTarget("Gold column").y > 32,
+        "Settings must reflect the menu selection")
+    buttons.gold.scripts.OnClick(buttons.gold)
+    assert(buttons.gold.checkboxState and UI.columnOrder[3] == "gold",
+        "Re-enabled columns must be appended")
+    local settingsList = env.AshoholicRosterColumnsScroll.child
+    local settingsIlvl
+    for _, object in ipairs(objects) do
+        if object.parent == settingsList and object.columnKey == "ilvl" then settingsIlvl = object end
+    end
+    settingsIlvl.scripts.OnClick(settingsIlvl)
+    assert(not buttons.ilvl.checkboxState, "Settings changes must also refresh the open menu")
+    settingsIlvl.scripts.OnClick(settingsIlvl)
+    assert(buttons.ilvl.checkboxState and UI.columnOrder[3] == "ilvl",
+        "Re-enabling through Settings must refresh the menu and append the column")
+    scroll:SetVerticalScroll(31)
+    scroll.scripts.OnVerticalScroll(scroll, 31)
+    assert(not buttons.character.mouseEnabled and buttons.level.hitInsets[3] == 1,
+        "Menu rows must not receive mouse input outside the scroll viewport")
+    dismiss.scripts.OnKeyDown(dismiss, "ESCAPE")
+    assert(not dismiss:IsShown() and not dismiss.keyboardEnabled, "Escape must dismiss the menu")
+    page.headerButtons[2].scripts.OnClick(page.headerButtons[2], "RightButton")
+    assert(dismiss:IsShown() and scroll:GetVerticalScroll() == 0)
+    dismiss.scripts.OnClick(dismiss)
+    assert(not dismiss:IsShown(), "Outside clicks must dismiss the menu")
+    page.headerButtons[1].scripts.OnClick(page.headerButtons[1], "RightButton")
+    page:Hide()
+    assert(not dismiss:IsShown() and not dismiss.keyboardEnabled, "Hiding the roster must dismiss the menu")
+    page:Show()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.columnOrder[3] == "ilvl", "The chosen columns must survive settings reload")
+    print("Roster column menu checks passed.")
+    return
+end
+if arg[1] == "--roster-column-drag" then
+    UI.state.classIcons = false
+    UI.SetColumnOrder({ "gold", "level", "ilvl", "location" })
+    UI.state.columnWidths = { gold = 105, level = 105, ilvl = 105, location = 105 }
+    UI.Refresh()
+    UI.ShowSettings("Roster Columns")
+    local page = env.AshoholicLiveRosterScroll.parent
+    local scroll, watch, marker = page.headerScroll, page.dragWatch, page.dragMarker
+    local function Y() return scroll:GetTop() - 10 end
+    local function Press(index)
+        local header = page.headerButtons[index]
+        cursorX, cursorY = header.points[2] + 20 - UI.state.rosterOffset, Y()
+        mouseDown = true
+        header.scripts.OnMouseDown(header, "LeftButton")
+        return header
+    end
+    local function Move(x, y, elapsed)
+        cursorX, cursorY = x, y or Y()
+        watch.scripts.OnUpdate(watch, elapsed or 0)
+    end
+    local function Release(header)
+        mouseDown = false
+        header.scripts.OnMouseUp(header, "LeftButton")
+        header.scripts.OnClick(header)
+    end
+    assert(not page.headerButtons[1].scripts.OnMouseDown, "The character column must stay fixed")
+    local header = Press(2)
+    cursorX = cursorX + 2
+    Release(header)
+    assert(UI.state.rosterSort[1].key == "gold" and UI.state.rosterSort[1].ascending,
+        "A click with small movement must still sort")
+    local sort = UI.Clone(UI.state.rosterSort)
+    header = Press(2)
+    local boundary = page.grips[4].points[2] + 4
+    Move(boundary, Y())
+    assert(marker:IsShown() and math.abs(marker.points[2] + 1.5 - boundary) < 0.001,
+        "The insertion marker must align with the resize divider")
+    assert(page.dragGhost:IsShown() and page.headers[2].alpha == 0.4)
+    Release(header)
+    assert(UI.columnOrder[1] == "level" and UI.columnOrder[2] == "ilvl" and UI.columnOrder[3] == "gold")
+    assert(UI.SameTheme(UI.state.rosterSort, sort) and UI.state.columnWidths.gold == 105)
+    assert(not marker:IsShown() and not page.dragGhost:IsShown() and not watch.keyboardEnabled)
+    assert(dashboard.columnOrder[3] == "gold" and profiles.saved.Default.columnOrder[3] == "gold")
+    local columnsBody = UI.Settings.bodies["Roster Columns"]
+    assert(columnsBody.SearchTarget("Gold column").y == 64, "Settings must reflect the new order")
+
+    header = Press(4)
+    Move(page.grips[1].points[2] + 4, Y())
+    Release(header)
+    assert(UI.columnOrder[1] == "gold", "A column must be movable to the first optional position")
+    header = Press(2)
+    Move(page.grips[4].points[2] + 4, Y() - scroll:GetHeight())
+    assert(not marker:IsShown(), "A drop outside the headers must not show a target")
+    Release(header)
+    assert(UI.columnOrder[1] == "gold", "Dropping outside the headers must cancel")
+    header = Press(2)
+    Move(page.grips[4].points[2] + 4, Y())
+    watch.scripts.OnKeyDown(watch, "ESCAPE")
+    mouseDown = false
+    header.scripts.OnMouseUp(header, "LeftButton")
+    header.scripts.OnClick(header)
+    assert(UI.columnOrder[1] == "gold" and UI.SameTheme(UI.state.rosterSort, sort)
+        and not watch.keyboardEnabled, "Escape must cancel without sorting")
+
+    scroll.scale, env.UIParent.scale = 0.8, 1.25
+    header = page.headerButtons[2]
+    cursorX, cursorY = (header.points[2] + 20) * scroll.scale, Y() * scroll.scale
+    mouseDown = true
+    header.scripts.OnMouseDown(header, "LeftButton")
+    local scaledBoundary = page.grips[4].points[2] + 4
+    cursorX = scaledBoundary * scroll.scale
+    watch.scripts.OnUpdate(watch, 0)
+    assert(marker:IsShown() and math.abs(marker.points[2] + 1.5 - scaledBoundary) < 0.001
+        and math.abs(page.dragGhost.points[4] - (cursorX / env.UIParent.scale + 12)) < 0.001,
+        "Drop targeting and the ghost must use their respective effective scales")
+    watch.scripts.OnKeyDown(watch, "ESCAPE")
+    mouseDown = false
+    header.scripts.OnClick(header)
+    scroll.scale, env.UIParent.scale = 1, 1
+
+    header = Press(2)
+    Move(page.grips[2].points[2] + 4, Y())
+    Release(header)
+    assert(UI.columnOrder[1] == "gold" and UI.SameTheme(UI.state.rosterSort, sort),
+        "Dropping in the original position must not reorder or sort")
+    header = Press(2)
+    Move(page.grips[4].points[2] + 4, Y())
+    page:Hide()
+    assert(not watch.scripts.OnUpdate and not marker:IsShown() and not page.dragGhost:IsShown()
+        and not watch.keyboardEnabled and page.headers[2].alpha == 1,
+        "Hiding the page must cancel and clean up a drag")
+    mouseDown = false
+    page:Show()
+    UI.Refresh()
+
+    UI.state.columnWidths = { gold = 350, level = 350, ilvl = 350, location = 350 }
+    UI.Refresh()
+    header = Press(2)
+    Move(scroll:GetWidth() - 4, Y(), 1)
+    assert(UI.state.rosterOffset > 0 and marker:IsShown(),
+        "Dragging near the edge must scroll the header and roster together")
+    assert(scroll.horizontal == UI.state.rosterOffset
+        and env.AshoholicLiveRosterScroll.horizontal == UI.state.rosterOffset)
+    assert(not page.headerButtons[1].mouseEnabled and not page.grips[1].mouseEnabled
+        and page.headerButtons[2].hitInsets[1] > 0,
+        "Offscreen headers and grips must not accept mouse input")
+    assert(math.abs(marker.points[2] + 1.5 - (page.grips[3].points[2] + 4)) < 0.001,
+        "The marker must remain aligned with a divider while scrolled")
+    mouseDown = false
+    watch.scripts.OnUpdate(watch, 0)
+    assert(not watch.scripts.OnUpdate and not marker:IsShown(), "A release outside the source must finish the drag")
+    local grip = page.grips[2]
+    cursorX, mouseDown = 300, true
+    grip.scripts.OnMouseDown(grip, "LeftButton")
+    cursorX = cursorX + 30
+    grip.scripts.OnUpdate(grip)
+    assert(UI.state.columnWidths[grip.key] == 380, "Dragging the grip must still resize the column")
+    mouseDown = false
+    grip.scripts.OnUpdate(grip)
+    assert(not grip.scripts.OnUpdate, "Resizing must stop even if the grip misses mouse-up")
+    grip.scripts.OnMouseDown(grip, "RightButton")
+    assert(UI.state.columnWidths[grip.key] == nil, "Right-clicking the grip must reset its width")
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.columnOrder[1] ~= nil and UI.columnOrder[1] == dashboard.columnOrder[1])
+    print("Roster header drag, sorting, cancellation and scrolling checks passed.")
+    return
+end
+if arg[1] == "--roster-columns" then
+    UI.SetColumnOrder({ "gold", "level", "note" })
+    UI.state.rosterSort = { { key = "gold", ascending = true } }
+    UI.ShowSettings("Roster Columns")
+    local body, scroll = UI.Settings.bodies["Roster Columns"], env.AshoholicRosterColumnsScroll
+    local rows = {}
+    for _, object in ipairs(objects) do
+        if object.parent == scroll.child and object.columnKey then rows[object.columnKey] = object end
+    end
+    local function Position(key)
+        return -rows[key].points[3]
+    end
+    assert(Position("gold") == 0 and Position("level") == 32 and Position("note") == 64)
+    assert(Position("build") == 96 and Position("ilvl") == 128
+        and Position("seen") == 160, "Unchecked columns must follow alphabetically")
+    assert(rows.gold.text:GetText() == "1. Gold" and rows.level.text:GetText() == "2. Level")
+    assert(rows.gold.moveUp.disabled and rows.note.moveDown.disabled)
+    assert(not rows.build.moveUp:IsShown() and not rows.build.moveDown:IsShown())
+    rows.level.moveUp.scripts.OnClick()
+    assert(UI.columnOrder[1] == "level" and UI.columnOrder[2] == "gold"
+        and Position("level") == 0 and Position("gold") == 32)
+    rows.gold.scripts.OnClick()
+    assert(#UI.state.rosterSort == 0 and Position("gold") > Position("build"),
+        "Removing a column must clear its sort and move it into the alphabetical section")
+    rows.build.scripts.OnClick()
+    assert(UI.columnOrder[3] == "build" and Position("build") == 64,
+        "Re-enabled columns must be appended to the selected section")
+    local target = body.SearchTarget("Offering bonus column")
+    assert(target.scroll == scroll and target.parent == scroll.child and target.y == Position("bonus"))
+    assert(scroll.child:GetHeight() > scroll:GetHeight(), "The minimum Settings size must allow scrolling")
+    scroll:SetVerticalScroll(33)
+    scroll.scripts.OnVerticalScroll(scroll, 33)
+    assert(not rows.level.mouseEnabled and rows.note.mouseEnabled
+        and rows.note.hitInsets[3] == 1, "Mouse input must be clipped to the scroll viewport")
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.columnOrder[1] == "level" and UI.columnOrder[3] == "build", "Column order must persist")
+    print("Roster column order, scrolling, search and persistence checks passed.")
+    return
+end
 if arg[1] == "--roster-defaults" then
+    local expected = { "level", "ilvl", "runAsh", "runShards", "gold", "note", "location", "seen" }
     local function HasLocation()
         for _, key in ipairs(UI.columnOrder) do
             if key == "location" then return true end
         end
         return false
     end
-    assert(HasLocation(), "Location should be enabled for a new profile")
-    assert(UI.columnOrder[6] == "location" and UI.columnOrder[7] == "seen")
+    assert(UI.SameTheme(UI.columnOrder, expected), "First-time users must get the default column selection and order")
     UI.SetColumnOrder({ "gold" })
     UI.SaveSettings()
     UI.loaded = false
@@ -1448,8 +2076,7 @@ if arg[1] == "--roster-defaults" then
     local dialog = assert(env.AshoholicLiveDialog)
     assert(dialog:IsShown())
     dialog.primary.scripts.OnClick(dialog.primary)
-    assert(HasLocation(), "Resetting roster columns should enable Location")
-    assert(UI.columnOrder[6] == "location" and UI.columnOrder[7] == "seen")
+    assert(UI.SameTheme(UI.columnOrder, expected), "Resetting roster columns should restore the default order")
     UI.loaded = false
     UI.LoadSettings()
     assert(HasLocation(), "The reset column selection should be saved")
@@ -1459,29 +2086,75 @@ end
 if arg[1] == "--roster-hints" then
     local function FindRow(name)
         for _, object in ipairs(objects) do
-            if object.character and object.character.name == name and object.hint then return object end
+            if object.character and object.character.name == name and object.cells then return object end
         end
         error("Roster row not found: " .. name)
     end
     local player, alt = FindRow("Hero"), FindRow("Alt")
-    for _, density in ipairs({ "comfortable", "spacious" }) do
+    local function AssertCentered(row)
+        for _, cell in ipairs(row.cells) do
+            if cell:IsShown() then
+                assert(math.abs(-cell.points[3] + cell:GetHeight() / 2 - row:GetHeight() / 2) < 0.001,
+                    "Roster values must be vertically centered")
+            end
+        end
+        assert(not row.hint, "Character rows must not show secondary hints")
+    end
+    for _, density in ipairs({ "compact", "comfortable", "spacious" }) do
         UI.state.density = density
         UI.Refresh()
-        assert(player.hint:IsShown() and player.hint:GetText() == "Currently playing")
-        assert(not alt.hint:IsShown(), "Fresh saved characters should not show a generic hint")
+        AssertCentered(player)
+        AssertCentered(alt)
     end
+    UI.state.rowHeight, UI.state.classIconSize, UI.state.classIcons, UI.state.fontDelta = 84, 24, true, 6
+    UI.Refresh()
+    AssertCentered(player)
+    UI.state.rosterFocus = true
+    UI.Refresh()
+    AssertCentered(player)
+    UI.state.rosterFocus = false
     env.time = function() return 1000000 end
     UI.MarkModelDirty()
     UI.Refresh()
-    assert(alt.hint:IsShown() and alt.hint:GetText() == "Snapshot over 7 days old; log in to refresh.")
+    AssertCentered(alt)
     env.time = function() return 100000 end
     UI.MarkModelDirty()
+    UI.SetColumnOrder({ "gold", "note" })
+    UI.state.columnWidths.character = 150
     UI.Refresh()
-    assert(not alt.hint:IsShown(), "A reused row must hide an obsolete stale warning")
-    UI.state.density = "compact"
+    local page = player:GetParent():GetParent():GetParent()
+    local nameWidth = player.cells[1]:GetWidth()
+    local originalWidth = player:GetWidth()
+    UI.ShowSettings("Tabs & Views")
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.text and object.text:GetText() == "Indent character rows" then toggle = object end
+    end
+    assert(toggle and not UI.state.indentRoster)
+    toggle.scripts.OnClick(toggle)
+    assert(UI.state.indentRoster and player.points[2] == 12 and player:GetWidth() == originalWidth - 12)
+    assert(player.points[2] + player.cells[2].points[2] == page.headers[2].points[2],
+        "Indenting the row must keep its other columns aligned with their headers")
+    assert(player.points[2] + player.noteHit.points[2] == page.headers[3].points[2],
+        "Indenting the row must keep the note click target aligned")
+    assert(player.nameHit.points[2] == player.cells[1].points[2],
+        "The name click target must follow the indented name")
+    assert(player.cells[1]:GetWidth() >= nameWidth,
+        "Indenting must preserve space for a name in a minimum-width column")
+    assert(UI.Profiles.Capture().options.indentRoster)
+    UI.Profiles.store.saved.Indented = UI.Profiles.Capture()
+    UI.loaded = false
+    UI.LoadSettings()
     UI.Refresh()
-    assert(not player.hint:IsShown())
-    print("Roster hint checks passed.")
+    assert(UI.state.indentRoster and player.points[2] == 12, "Indentation must survive a settings reload")
+    toggle.scripts.OnClick(toggle)
+    assert(not UI.state.indentRoster and player.points[2] == 0 and player:GetWidth() == originalWidth)
+    UI.Profiles.store.saved.Indented = UI.Profiles.Capture()
+    UI.Profiles.store.saved.Indented.options.indentRoster = true
+    UI.Profiles.Use("Indented")
+    UI.Refresh()
+    assert(UI.state.indentRoster and player.points[2] == 12, "Profiles must restore indentation")
+    print("Roster alignment and indentation checks passed.")
     return
 end
 if arg[1] == "--swap-visibility" then
@@ -1508,7 +2181,7 @@ if arg[1] == "--swap-visibility" then
     UI.ShowSettings("Tabs & Views")
     local toggle
     for _, object in ipairs(objects) do
-        if object.text and object.text:GetText() == "[x] Show Swap buttons" then toggle = object; break end
+        if object.text and object.text:GetText() == "Show Swap buttons" and object.checkboxState then toggle = object; break end
     end
     assert(toggle)
     toggle.scripts.OnClick(toggle)
@@ -1616,6 +2289,29 @@ if arg[1] == "--trial-leaderboard" then
         if object.parent == body and object.entry and object.entry.name == "Hero" and object:IsShown() then own = object end
     end
     assert(own and own.mine and own.name:GetText():find("(you)", 1, true))
+    assert(own:GetHeight() == 34, "Leaderboard rows should use the compact height")
+    assert(own.name.justifyV == "MIDDLE" and own.rank.justifyV == "MIDDLE"
+        and own.score.justifyV == "MIDDLE" and own.name.points[3] == own.rank.points[3]
+        and own.name:GetHeight() == own.rank:GetHeight(),
+        "Leaderboard names, ranks and scores must share a vertically centered cell")
+    local sidebar
+    for _, object in ipairs(objects) do
+        if object.tipTitle == "Collapse sidebar" then sidebar = object.parent; break end
+    end
+    assert(sidebar and math.abs((env.AshoholicTrialLeaderboardScroll:GetTop()
+        - env.AshoholicTrialLeaderboardScroll:GetHeight()) - (sidebar:GetTop() - sidebar:GetHeight())) < 0.001,
+        "The leaderboard viewport must align with the sidebar")
+    UI.frame:SetSize(1520, 920)
+    UI.Refresh()
+    assert(math.abs((env.AshoholicTrialLeaderboardScroll:GetTop()
+        - env.AshoholicTrialLeaderboardScroll:GetHeight()) - (sidebar:GetTop() - sidebar:GetHeight())) < 0.001,
+        "The leaderboard must remain aligned after resizing")
+    UI.state.classIconSize = 24
+    UI.Refresh()
+    assert(own:GetHeight() >= 34 and own.name:GetHeight() == 24,
+        "Compact rows must still fit large class icons")
+    UI.state.classIconSize = 14
+    UI.Refresh()
     assert(own.gap:IsShown() and own.gap:GetText() == "68 more")
     own.scripts.OnEnter(own)
     local tooltip = table.concat(env.GameTooltip.lines, "\n")
@@ -1648,22 +2344,161 @@ if arg[1] == "--trial-leaderboard" then
     assert(team:IsShown())
     Click("Personal records")
     assert(env.AshoholicTrialScroll:IsVisible())
+    local personal
+    for _, object in ipairs(objects) do
+        if object.parent == env.AshoholicTrialScroll.child and object.character and object.cells
+            and object:IsShown() then personal = object; break end
+    end
+    assert(personal and personal:GetHeight() == 34, "Personal-record rows should match the compact leaderboard")
+    for _, cell in ipairs(personal.cells) do
+        assert(cell.justifyV == "MIDDLE" and cell.points[3] == personal.cells[1].points[3]
+            and cell:GetHeight() == personal.cells[1]:GetHeight(),
+            "Personal-record cells must share a vertically centered line")
+    end
+    UI.state.classIconSize, UI.state.fontDelta = 24, 18
+    UI.ApplyAppearance()
+    assert(personal:GetHeight() >= 41 and personal.cells[1]:GetHeight() >= 33,
+        "Personal-record rows must grow to fit larger fonts and class icons")
+    assert(personal.cells[1].font[2] == 30 and personal.cells[1].justifyV == "MIDDLE",
+        "Personal-record alignment must survive a font repaint")
     print("Trial leaderboard dashboard checks passed.")
+    return
+end
+if arg[1] == "--currency-icons" then
+    UI.ShowSettings("Icons")
+    local body, toggle, slider, minimapToggle = UI.Settings.bodies["Icons"]
+    local cards = {}
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.text and object.text:GetText() == "Show currency icons" then
+            toggle = object
+        elseif object.parent == body and object.text and object.text:GetText() == "Show minimap icon" then
+            minimapToggle = object
+        elseif object.parent == body and object.kind == "Slider" and object.points[3] == -80 then
+            slider = object
+        elseif object.definition and object.title and object.value then
+            cards[#cards + 1] = object
+        end
+    end
+    assert(toggle and slider and #cards == 5 and toggle.checkboxState and slider:GetValue() == 24)
+    assert(minimapToggle and -minimapToggle.points[3] + minimapToggle:GetHeight() <= body:GetHeight(),
+        "All icon controls must fit the minimum Settings window")
+    local scheduled = UI.NextFrame
+    UI.NextFrame = function(work) work() end
+    local valueTop, titleTop, height = cards[1].value.points[3], cards[1].title.points[3], cards[1]:GetHeight()
+    for size = 10, 24 do
+        slider:SetValue(size)
+        assert(UI.state.currencyIconSize == size)
+        for _, card in ipairs(cards) do
+            assert(card.icon:IsShown() and card.icon:GetWidth() == size and card.icon:GetHeight() == size
+                and card.icon.texture == "Interface\\Icons\\" .. card.definition.icon)
+            assert(card.title:GetText() == card.definition.title and card.title.points[2] == 40
+                and card.value.points[2] == 40 and card.title.points[3] == titleTop
+                and card.value.points[3] == valueTop and card:GetHeight() == height,
+                "Changing icon size must not move either text line or change card height")
+            assert(-card.title.points[3] + card.title:GetHeight() <= -card.value.points[3],
+                "The title and value must not overlap")
+        end
+    end
+    local windowWidth, windowHeight = UI.frame:GetWidth(), UI.frame:GetHeight()
+    local cardWidth, textWidth = cards[1]:GetWidth(), cards[1].value:GetWidth()
+    UI.frame:SetSize(windowWidth + 200, windowHeight)
+    for _, card in ipairs(cards) do
+        assert(math.abs(card:GetWidth() - cardWidth - 40) < 0.001
+            and math.abs(card.value:GetWidth() - textWidth - 40) < 0.001
+            and card.value.points[3] == valueTop, "Cards and their text must adapt to window width")
+    end
+    UI.frame:SetSize(windowWidth, windowHeight)
+    toggle.scripts.OnClick(toggle)
+    assert(not UI.state.currencyIcons and not toggle.checkboxState)
+    for _, card in ipairs(cards) do
+        assert(not card.icon:IsShown() and card.title.points[2] == 10 and card.value.points[2] == 10
+            and math.abs(card.value:GetWidth() - textWidth - 30) < 0.001
+            and card.value.points[3] == valueTop, "Hiding icons must reclaim space without moving the value down")
+    end
+    UI.SaveSettings()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(not UI.state.currencyIcons and UI.state.currencyIconSize == 24,
+        "Hidden icons must retain their size across reloads")
+    toggle.scripts.OnClick(toggle)
+    assert(UI.state.currencyIcons and UI.state.currencyIconSize == 24)
+    assert(cards[1].icon:IsShown() and cards[1].icon:GetWidth() == 24,
+        "The size must survive hiding and showing icons")
+    slider:SetValue(1)
+    assert(UI.state.currencyIconSize == 10 and cards[1].icon:GetWidth() == 10)
+    slider:SetValue(22)
+    UI.NextFrame = scheduled
+    UI.SaveSettings()
+    UI.state.currencyIcons, UI.state.currencyIconSize = false, 10
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.currencyIcons and UI.state.currencyIconSize == 22,
+        "Currency icon preferences must persist in the active profile")
+    assert(UI.CaptureTheme().options.currencyIcons == nil and UI.CaptureTheme().options.currencyIconSize == nil,
+        "Currency icons are profile preferences, not theme data")
+    local otherProfile = UI.Profiles.Capture()
+    otherProfile.options.currencyIcons, otherProfile.options.currencyIconSize = false, 19
+    UI.Profiles.store.saved.OtherCurrencyIcons = otherProfile
+    UI.Profiles.Use("OtherCurrencyIcons")
+    assert(not UI.state.currencyIcons and UI.state.currencyIconSize == 19)
+    UI.Profiles.Use("Default")
+    assert(UI.state.currencyIcons and UI.state.currencyIconSize == 22,
+        "Switching profiles must restore each profile's currency icon settings")
+    UI.state.fontDelta = 12
+    UI.ApplyAppearance()
+    for _, card in ipairs(cards) do
+        assert(card:GetHeight() > height and card.title:GetHeight() >= 23 and card.value:GetHeight() >= 30
+            and -card.title.points[3] + card.title:GetHeight() <= -card.value.points[3]
+            and -card.value.points[3] + card.value:GetHeight() <= card:GetHeight(),
+            "Larger fonts must expand the card without overlapping or clipping the text")
+    end
+    assert(body.SearchTarget("Currency icon size") and body.SearchTarget("Show currency icons"))
+    UI.Settings.sections["Icons"].reset()
+    assert(UI.state.currencyIcons and UI.state.currencyIconSize == 24)
+    assert(UI.state.classIcons and UI.state.classIconSize == 22 and UI.state.statusStyle == "words"
+        and UI.state.logo == UI.LOGOS[1] and not addon.Data.GetMinimapSettings().hidden,
+        "Resetting Icons must restore all approved defaults")
+    print("Currency icon controls, layout and persistence checks passed.")
+    return
+end
+if arg[1] == "--raid-scrollbar-theme" then
+    UI.state.tab = "Raids"
+    UI.Refresh()
+    local raidPage = env.AshoholicLiveRaidMatrix.parent
+    local raidBar
+    for _, object in ipairs(objects) do
+        if object.parent == raidPage and object.kind == "Slider" and object.points[2] == 210
+            and object:GetThumbTexture() then raidBar = object end
+    end
+    assert(raidBar)
+    local rosterBar = env.AshoholicLiveRosterScroll.parent.horizontalBar
+    UI.Copy(UI.BUTTON_BG, { 0.21, 0.12, 0.17, 1 })
+    UI.Copy(UI.BORDER, { 0.4, 0.3, 0.2, 1 })
+    UI.Copy(UI.GOLD, { 0.7, 0.4, 0.3, 1 })
+    UI.ApplyAppearance()
+    UI.state.tab = "Roster"
+    UI.Refresh()
+    assert(UI.SameTheme(raidBar.backdropColor, rosterBar.backdropColor)
+        and UI.SameTheme(raidBar.backdropBorderColor, rosterBar.backdropBorderColor)
+        and UI.SameTheme(raidBar.thumb.vertexColor, rosterBar.thumb.vertexColor),
+        "The raid and roster horizontal bars must share theme colors")
+    print("Raid horizontal scrollbar theme checks passed.")
     return
 end
 if arg[1] == "--class-icons" then
     env.CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 }, WARRIOR = { 0.25, 0.5, 0, 0.25 } }
-    assert(UI.state.classIconSize == 14)
+    assert(UI.state.classIconSize == 22)
 
     UI.ShowSettings("Icons")
     local body, slider = UI.Settings.bodies["Icons"]
     for _, object in ipairs(objects) do
-        if object.parent == body and object.kind == "Slider" and object.low == 10 and object.high == 24 then
+        if object.parent == body and object.kind == "Slider" and object.low == 10 and object.high == 24
+            and object.points[3] == -185 then
             slider = object
             break
         end
     end
-    assert(slider and slider:GetValue() == 14)
+    assert(slider and slider:GetValue() == 22)
     slider:SetValue(1)
     assert(UI.state.classIconSize == 10)
     assert(UI.ClassName(UI.model.accounts[1].characters[1]):find(":10:10:", 1, true))
@@ -1689,8 +2524,7 @@ if arg[1] == "--class-icons" then
                 and object:GetText():find(":24:24:", 1, true) then
                 assert(object:GetHeight() >= 24, tab .. " class icon must fit its label")
                 if tab == "Roster" and object.parent.swap and object.parent.cells then
-                    assert(-object.parent.hint.points[3] >= -object.points[3] + object:GetHeight())
-                    assert(object.parent:GetHeight() >= -object.parent.hint.points[3] + 10)
+                    assert(-object.points[3] + object:GetHeight() <= object.parent:GetHeight())
                 elseif tab == "Activities" and object.parent.track then
                     assert(-object.parent.track.points[3] >= object:GetHeight())
                     assert(object.parent:GetHeight() >= -object.parent.track.points[3] + 5)
@@ -1705,7 +2539,7 @@ if arg[1] == "--class-icons" then
     local raidScroll = assert(env.AshoholicLiveRaidMatrix)
     assert(raidScroll.points[3] == -145)
     UI.Settings.sections["Icons"].reset()
-    assert(UI.state.classIconSize == 14)
+    assert(UI.state.classIconSize == 22)
     print("Class icon size checks passed.")
     return
 end
@@ -1720,23 +2554,23 @@ if arg[1] == "--theme-icons" then
 
     UI.ShowSettings("Icons")
     local body = UI.Settings.bodies["Icons"]
-    local textOnly
+    local currencyToggle
     for _, object in ipairs(objects) do
-        if object.parent == body and object.text and object.text:GetText() == "Text only" then
-            textOnly = object
+        if object.parent == body and object.text and object.text:GetText() == "Show currency icons" then
+            currencyToggle = object
             break
         end
     end
-    assert(textOnly)
-    textOnly.scripts.OnClick(textOnly)
-    assert(UI.state.iconStyle == "text" and not UI.ThemeChanged())
+    assert(currencyToggle)
+    currencyToggle.scripts.OnClick(currencyToggle)
+    assert(not UI.state.currencyIcons and not UI.ThemeChanged())
     UI.Settings.RequestClose()
     assert(not UI.settingsFrame:IsShown())
 
     local columns = UI.Clone(UI.columnOrder)
     UI.state.numberFormats.ash = "compact"
     UI.ApplyCustomTheme({ id = 100, name = "Old theme", appearance = validated })
-    assert(UI.state.iconStyle == "text" and UI.state.classIcons)
+    assert(not UI.state.currencyIcons and UI.state.classIcons)
     assert(UI.SameTheme(UI.columnOrder, columns) and UI.state.numberFormats.ash == "compact")
     assert(UI.CaptureTheme().options.classIconSize == nil)
     UI.RememberTheme()
@@ -1748,12 +2582,12 @@ if arg[1] == "--theme-icons" then
 
     local oldProfile = UI.Profiles.Capture()
     oldProfile.appearance = legacy
-    for _, key in ipairs({ "iconStyle", "classIcons", "classIconSize", "statusStyle", "logo" }) do
+    for _, key in ipairs({ "currencyIcons", "currencyIconSize", "classIcons", "classIconSize", "statusStyle", "logo" }) do
         oldProfile.options[key] = nil
     end
     UI.Profiles.store.saved.LegacyIcons = oldProfile
     UI.Profiles.Use("LegacyIcons")
-    assert(UI.state.iconStyle == "large" and UI.state.classIcons == false)
+    assert(UI.state.currencyIcons and UI.state.currencyIconSize == 22 and UI.state.classIcons == false)
     assert(UI.state.classIconSize == 22 and UI.state.statusStyle == "icons")
     assert(UI.state.logo == "Interface\\Icons\\INV_Misc_QuestionMark")
     local newProfile = UI.Profiles.Capture()
@@ -1880,6 +2714,13 @@ if arg[1] == "--settings-search-profiles" then
     Search("silver roster")
     Click(Result("Show silver and copper in Roster"))
     assert(UI.Settings.current == "Numbers & Currency")
+    Search("soul anchor column")
+    Click(Result("Soul anchor column"))
+    RunNextFrame()
+    local columnsScroll = env.AshoholicRosterColumnsScroll
+    assert(columnsScroll:GetVerticalScroll() > 0 and Highlight().parent == columnsScroll.child,
+        "Column search must scroll and highlight the reordered list")
+    UI.Settings.ShowSection("Numbers & Currency")
     Search("%[")
     assert(frame.searchResults.empty:IsShown(), "Search punctuation must be literal, not a Lua pattern")
     local count = #objects
@@ -2209,6 +3050,9 @@ if arg[1] == "--activities" then
             state = 2, accountWide = false, rewards = { ash = 3 } },
     }
     roster[1].characters[#roster[1].characters + 1] = second
+    local noBoard = UI.Clone(hero)
+    noBoard.name, noBoard.isPlayer, noBoard.activities = "NoBoard", false, nil
+    roster[1].characters[#roster[1].characters + 1] = noBoard
     local other = roster[2].characters[1]
     other.activities = UI.Clone(second.activities)
     other.activities.quests[3].state = 2
@@ -2219,9 +3063,17 @@ if arg[1] == "--activities" then
         UI.Refresh()
     end
     local function Button(text)
+        local expected = text:match("^%[(.)%] ")
+        if expected then text = text:sub(5) end
         for _, object in ipairs(objects) do
             if object.kind == "Button" and object.text and object.text:GetText() == text
-                and object:IsVisible() then return object end
+                and object:IsVisible() then
+                if expected then
+                    assert(object.checkbox and object.checkboxState == (expected == "x")
+                        and object.checkboxPartial == (expected == "-"), "Incorrect checkbox state for " .. text)
+                end
+                return object
+            end
         end
         error("Activity button not found: " .. text)
     end
@@ -2240,51 +3092,126 @@ if arg[1] == "--activities" then
         local button = Button(text)
         button.scripts.OnClick(button)
     end
+    local function CacheLine(name)
+        for _, object in ipairs(objects) do
+            if object.track and object.character and object.character.name == name and object:IsVisible() then
+                return object
+            end
+        end
+    end
+    local function Warning(count)
+        for _, object in ipairs(objects) do
+            if object.characters and object.tipProvider and object.text
+                and object.text:GetText():find("outdated Call Board", 1, true)
+                and object:IsVisible() and #object.characters == count then return object end
+        end
+        error("Activity warning not found for " .. count .. " characters")
+    end
     RefreshActivities()
     assert(VisibleText("READY TO CLAIM  /  FREE") and VisibleText("COMPLETED  /  CLAIM COSTS"))
     assert(CountRows("one", 1) == 2 and CountRows("one", 2) == 2,
         "Free and paid claims should appear in both overview and activity list")
     assert(CountRows("one", 3) == 0, "A newer claimed shared quest must suppress an older complete copy")
     assert(CountRows("two", 3) == 2, "Shared quests are independent across accounts")
+    Click("Character: All  v")
+    Click("[ ] Hero")
+    assert(CountRows("one", 3) == 0, "An unselected newer claimed copy must suppress an older shared quest")
+    Click("[x] Hero")
+    Click("Character: All  v")
 
     second.activities.quests[3].state = 2
     RefreshActivities()
     Click("Character: All  v")
-    Click("Second / Account one")
+    local accountRow = Button("[ ] Account one")
+    accountRow.arrow.scripts.OnClick(accountRow.arrow)
+    for _, object in ipairs(objects) do
+        assert(not (object.choice and object.choice.label == "Second" and object:IsVisible()),
+            "Collapsed accounts must hide their characters")
+    end
+    accountRow.arrow.scripts.OnClick(accountRow.arrow)
+    Click("[ ] Second")
     assert(VisibleText("Character: Second  v"))
     assert(CountRows("one", 1) == 0 and CountRows("one", 4) == 2)
     assert(CountRows("one", 3) == 2 and CountRows("two", 3) == 0,
         "Character filtering must retain only that account's newest shared quest")
-    Click("Cadence: All cadences")
+    assert(CacheLine("Second") and not CacheLine("Hero") and not CacheLine("Alt"))
+    assert(not VisibleText("1 character has no saved Call Board"),
+        "Unselected characters must not appear in missing-board notices")
+    Click("[ ] NoBoard")
+    assert(VisibleText("1 character has no saved Call Board"))
+    Click("[x] Second")
+    assert(VisibleText("No saved Call Board for these characters")
+        and CountRows("one", 3) == 2 and not VisibleText("Reset time unknown"),
+        "A selected character without a board still receives the account's shared activity and reset times")
+    Click("[ ] Second")
+    Click("[x] NoBoard")
+    Click("[ ] Alt")
+    assert(VisibleText("Character: 2 selected  v") and CacheLine("Alt"))
+    assert(CountRows("one", 4) == 2 and CountRows("two", 3) == 2,
+        "Selections across accounts must retain both accounts' activities")
+    Click("[x] Alt")
+    Click("[-] Account one")
+    assert(CountRows("one", 1) == 2 and CountRows("one", 4) == 2,
+        "Selecting a partially selected account must select all its characters")
+    Click("[x] Account one")
+    assert(VisibleText("Character: All  v") and CacheLine("Hero") and CacheLine("Alt"),
+        "Clearing the last selection must show all characters")
+    Click("[ ] Hero")
+    assert(CountRows("one", 3) == 2,
+        "Shared activities must use the newest board even when its owner is not selected")
+    visible.one = false
+    RefreshActivities()
+    assert(VisibleText("No selected characters in visible accounts"))
+    visible.one = true
+    RefreshActivities()
+    Click("Cadence: All cadences  v")
+    Click("Daily")
     assert(CountRows("one", 3) == 0 and CountRows("one", 4) == 0)
     Click("Clear filters")
-    Click("Reward: All rewards")
-    Click("Reward: Soul Ash")
+    Click("Reward: All rewards  v")
+    Click("Soul Shards")
     assert(CountRows("one", 1) == 0 and CountRows("one", 2) == 2 and CountRows("one", 3) == 2)
-    Click("Cost: All costs")
+    Click("Cost: All costs  v")
+    Click("Free")
     assert(CountRows("one", 2) == 0 and CountRows("one", 3) == 2)
-    Click("Cost: Free")
+    Click("Cost: Free  v")
+    Click("Paid")
     assert(CountRows("one", 2) == 2 and CountRows("one", 3) == 0)
     Click("Clear filters")
 
     hero.activities.dailyResetAt = 99999
     RefreshActivities()
-    assert(VisibleText("Hero / daily reset passed"))
+    local warning = Warning(1)
+    warning.scripts.OnEnter(warning)
+    assert(table.concat(env.GameTooltip.lines, " "):find("Daily reset passed", 1, true))
     assert(CountRows("one", 1, 4) == 1 and CountRows("one", 2) == 2,
         "A daily reset must not expire weekly claims")
     hero.activities.dailyResetAt = 110000
     hero.activities.weeklyResetAt = 99999
     RefreshActivities()
-    assert(VisibleText("Hero / weekly reset passed"))
+    warning = Warning(1)
+    warning.scripts.OnEnter(warning)
+    assert(table.concat(env.GameTooltip.lines, " "):find("Weekly reset passed", 1, true))
     assert(CountRows("one", 1) == 2 and CountRows("one", 2, 4) == 1,
         "A weekly reset must not expire daily claims")
     hero.activities.dailyResetAt = 99999
+    second.activities.weeklyResetAt = 99999
     RefreshActivities()
-    assert(VisibleText("Hero / daily and weekly reset passed"))
+    warning = Warning(2)
+    warning.scripts.OnEnter(warning)
+    local warningText = table.concat(env.GameTooltip.lines, " ")
+    assert(warningText:find("Hero", 1, true) and warningText:find("Daily and weekly reset passed", 1, true)
+        and warningText:find("Second", 1, true) and warningText:find("Weekly reset passed", 1, true),
+        "The combined warning must explain each character's outdated resets")
+    second.activities.weeklyResetAt = 120000
+    RefreshActivities()
     assert(CountRows("one", 1, 4) == 1 and CountRows("one", 2, 4) == 1,
         "Expired completed quests must remain unknown and never appear in the overview")
     assert(CountRows("one", 3) == 2 and CountRows("one", 4) == 2 and CountRows("one", 5) == 2,
         "A different fresh board and one-time quests on an expired board must remain claimable")
+    Click("Character: All  v")
+    Click("[ ] Second")
+    assert(not VisibleText("outdated Call Board"), "Unselected characters' warnings must be hidden")
     print("Activity overview and filter checks passed.")
     return
 end

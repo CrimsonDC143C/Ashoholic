@@ -6,6 +6,61 @@ addon.Integrations.ProjectEbonhold = addon.Integrations.ProjectEbonhold or {}
 
 local Integration = addon.Integrations.ProjectEbonhold
 
+-- Read the same upgraded item levels used by the companion's character pane.
+-- A missing cached item or unresolved heirloom is not a zero-level item.
+local equipmentTooltip
+function Integration.ReadEquippedItemLevel()
+    local upgrades = LibStub and LibStub("LibItemUpgradeInfo-1.0", true)
+    if not upgrades or type(upgrades.GetUpgradedItemLevel) ~= "function" then
+        error("Ashoholic cannot read equipped item levels: the companion's item-upgrade library is unavailable.")
+    end
+    local total, slots, links = 0, 16, {}
+    for slot = 1, 18 do
+        if slot ~= 4 then
+            local link = GetInventoryItemLink("player", slot)
+            local itemId = GetInventoryItemID("player", slot)
+            if not link and (itemId or GetInventoryItemTexture("player", slot)) then
+                return nil, "equipped item information is still loading"
+            end
+            links[#links + 1] = link or "-"
+            if link then
+                if slot == 17 then slots = slots + 1 end
+                local level = upgrades:GetUpgradedItemLevel(link)
+                if not level then return nil, "equipped item information is still loading" end
+                if level == 1 then
+                    if type(HEIRLOOMILVL) ~= "string" or HEIRLOOMILVL == "" then
+                        error("Ashoholic cannot read heirloom item levels: the companion's item-level label is unavailable.")
+                    end
+                    if not equipmentTooltip then
+                        equipmentTooltip = CreateFrame("GameTooltip", "AshoholicEquipmentScan", UIParent, "GameTooltipTemplate")
+                    end
+                    equipmentTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+                    equipmentTooltip:SetHyperlink(link)
+                    local heirloom
+                    for index = 2, equipmentTooltip:NumLines() do
+                        local line = _G["AshoholicEquipmentScanTextLeft" .. index]
+                        local text = line and line:GetText()
+                        if text and string.find(text, HEIRLOOMILVL, 1, true) then
+                            heirloom = tonumber(string.match(text, "%d+"))
+                            break
+                        end
+                    end
+                    equipmentTooltip:Hide()
+                    if not heirloom or heirloom <= 0 then return nil, "an heirloom item level is not available" end
+                    level = heirloom
+                end
+                if type(level) ~= "number" or level <= 0 or level ~= math.floor(level) then
+                    error("Ashoholic received an invalid equipped item level.")
+                end
+                total = total + level
+            end
+        end
+    end
+    local average = math.floor(total / slots)
+    if average <= 0 then return nil, "equipped item levels are not available" end
+    return average, table.concat(links, "\031")
+end
+
 -- A post-hook still runs inside the companion's call. Report our errors to
 -- WoW without interrupting the rest of the companion's server handling.
 local function ProtectObserver(observer)

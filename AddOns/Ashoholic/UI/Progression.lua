@@ -32,7 +32,7 @@ local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
 local HALF_PANEL_WIDTH, PANEL_GAP = UI.HALF_PANEL_WIDTH, UI.PANEL_GAP
 
 -- Layout from the approved preview.
-local VIEWPORT = PAGE_HEIGHT - 75     -- height of both columns
+local VIEWPORT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 57
 local INNER = HALF_PANEL_WIDTH - 32   -- width inside a panel's 16 px margins
 local LADDER_TOP = 46                 -- top of the clipped ladder area in its panel
 local LADDER_FIRST = 6                -- first row inside it (52 from the panel top)
@@ -265,12 +265,12 @@ local function BuildProgression(parent)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local footer = UI.Label(page, "Informational only. Open Ebonhold's Prestige panel for a fresh server snapshot.",
-        0, PAGE_HEIGHT - 9, CONTENT_WIDTH, 10, MUTED)
+        0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
 
     local rows, panels = {}, {}
 
     page.Refresh = function()
-        local viewport = page:GetHeight() - 75
+        local viewport = page:GetHeight() + UI.PAGE_CONTENT_BOTTOM - 57
         local halfWidth = (page:GetWidth() - UI.SCROLLBAR_WIDTH - PANEL_GAP) / 2
         local inner = halfWidth - 32
         local ladderViewport = viewport - LADDER_TOP - 8
@@ -283,8 +283,9 @@ local function BuildProgression(parent)
         scroll:SetSize(halfWidth, viewport)
         body:SetWidth(halfWidth)
         footer:ClearAllPoints()
-        footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() - 9))
+        footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 6))
         footer:SetWidth(page:GetWidth())
+        UI.FitFooter(footer, UI.SIDEBAR_BOTTOM - 6)
         local rules = UI.model.rules
         -- Without the rules the ladder size is unknown, so no pips are shown.
         local pipCount = rules and (rules.tormentLadderTop - 1) or 0

@@ -117,6 +117,108 @@ local addon = environment.Ashoholic
 local Schema, Data, Codec, Sync = addon.Data.Schema, addon.Data, addon.Sync.Codec, addon.Sync
 local Integration = addon.Integrations.ProjectEbonhold
 
+if arg[1] == "--equipment" then
+    local equipped, levels = {}, {}
+    environment.UnitGUID = function() return "main-guid" end
+    environment.UnitClass = function() return "Mage", "MAGE" end
+    environment.UnitLevel = function() return 80 end
+    environment.GetMoney = function() return 123 end
+    environment.GetRealZoneText = function() return "Dalaran" end
+    environment.GetInventoryItemLink = function(_, slot) return equipped[slot] end
+    environment.GetInventoryItemID = function(_, slot) return equipped[slot] and slot end
+    environment.GetInventoryItemTexture = function(_, slot) return equipped[slot] and "texture" end
+    environment.LibStub = function(name)
+        assert(name == "LibItemUpgradeInfo-1.0")
+        return { GetUpgradedItemLevel = function(_, link) return levels[link] end }
+    end
+    environment.HEIRLOOMILVL = "Item Level"
+    local originalCreateFrame = environment.CreateFrame
+    environment.CreateFrame = function(kind, name, ...)
+        if kind ~= "GameTooltip" then return originalCreateFrame(kind, name, ...) end
+        local tooltip = NewFrame()
+        function tooltip:SetOwner() end
+        function tooltip:SetHyperlink(link)
+            environment.AshoholicEquipmentScanTextLeft2 = {
+                GetText = function() return link == "heirloom" and "Item Level 160" or "" end,
+            }
+        end
+        function tooltip:NumLines() return 2 end
+        return tooltip
+    end
+    for slot = 1, 18 do
+        if slot ~= 4 and slot ~= 17 then equipped[slot] = "gear" .. slot; levels[equipped[slot]] = 200 end
+    end
+    levels[equipped[1]] = nil
+    Load("AddOns\\Ashoholic\\Collectors\\Character.lua")
+    Fire("ADDON_LOADED", "Ashoholic")
+    Fire("PLAYER_LOGIN")
+    Tick(1)
+    assert(Data.GetRoster()[1].characters[1].itemLevel == nil, "Uncached gear must not produce an average")
+    levels[equipped[1]] = 200
+    Tick(1)
+    assert(Data.GetRoster()[1].characters[1].itemLevel == nil, "Wait for a stable second equipment scan")
+    clock = 1001
+    Tick(1)
+    local character = Data.GetRoster()[1].characters[1]
+    assert(character.itemLevel == 200 and character.itemLevelUpdatedAt == 1001
+        and character.itemLevelSource == "Equipped gear")
+    Data.SaveCharacterActivities("Realm", "Main", "main-guid", {
+        cacheProgress = 1, cacheRequired = 9, cachesOpened = 0, equippedItemLevel = 210,
+        dailyResetAt = 2000, weeklyResetAt = 3000, quests = {}, updatedAt = 1002,
+    })
+    character = Data.GetRoster()[1].characters[1]
+    assert(character.itemLevel == 210 and character.itemLevelUpdatedAt == 1002
+        and character.itemLevelSource == "Call Board")
+    equipped[1], levels.heirloom = "heirloom", 1
+    equipped[17], levels.offhand = "offhand", 220
+    Fire("PLAYER_EQUIPMENT_CHANGED")
+    Tick(1)
+    clock = 1003
+    Tick(1)
+    character = Data.GetRoster()[1].characters[1]
+    assert(character.itemLevel == 198 and character.itemLevelUpdatedAt == 1003
+        and character.activities.equippedItemLevel == 210 and character.activities.updatedAt == 1002,
+        "Gear updates must not change the independent Call Board observation")
+    local packet = Data.ExportCurrentAccount()
+    assert(packet.account.realms.Realm.Main.equipment.itemLevel == 198)
+    local detailsOnly = Data.ExportCurrentAccount("100000000")
+    assert(detailsOnly.account.realms.Realm.Main.equipment.itemLevel == 198
+        and not detailsOnly.account.realms.Realm.Main.activities)
+    Data.SaveCharacterEquipment("Realm", "Main", "main-guid", { itemLevel = 100, updatedAt = 1000 })
+    assert(Data.GetRoster()[1].characters[1].itemLevel == 198, "Older equipment must not overwrite newer gear")
+    ExpectError("positive item level", function()
+        Data.SaveCharacterEquipment("Realm", "Main", "main-guid", { itemLevel = 0, updatedAt = 1004 })
+    end)
+    local legacy = Codec.Decode(Codec.Encode(packet))
+    legacy.schemaVersion, legacy.accountId = 18, "legacy-equipment"
+    legacy.account.realms.Realm.Main.equipment = nil
+    assert(Data.ImportAccount(legacy), "Schema 18 Full packets must retain their Call Board observations")
+    local oldFull = Codec.Decode(Codec.Encode(packet))
+    oldFull.schemaVersion, oldFull.accountId = 20, "schema20-equipment"
+    assert(Data.ImportAccount(oldFull), "Schema 20 Full packets must remain importable")
+    local imported = Codec.Decode(Codec.Encode(packet))
+    imported.accountId = "other-equipment"
+    assert(Data.ImportAccount(imported))
+    local other
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "other-equipment" then other = account.characters[1] end
+    end
+    assert(other and other.itemLevel == 198 and other.activities.equippedItemLevel == 210)
+    imported.account.realms.Realm.Main.equipment = { itemLevel = 150, updatedAt = 1000 }
+    imported.account.realms.Realm.Main.activities.equippedItemLevel = 230
+    imported.account.realms.Realm.Main.activities.updatedAt = 1004
+    assert(Data.ImportAccount(imported))
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "other-equipment" then other = account.characters[1] end
+    end
+    assert(other.itemLevel == 230 and other.itemLevelUpdatedAt == 1004
+        and other.itemLevelSource == "Call Board", "Sync must merge equipment and boards independently")
+    imported.account.realms.Realm.Main.equipment.itemLevel = 0
+    ExpectError("invalid shared item level", function() Data.ImportAccount(imported) end)
+    print("Equipment observation, freshness and sync checks passed.")
+    return
+end
+
 if arg[1] == "--character-notes" then
     Data.Initialize()
     local accountId = Data.GetLocalAccountId()
@@ -451,9 +553,46 @@ local oldIcons = { schemaVersion = 10, accounts = {}, settings = { ui = {
 Schema.Migrate(oldIcons)
 assert(oldIcons.schemaVersion == Schema.VERSION and oldTheme.options.iconStyle == nil and oldTheme.options.classIcons == nil)
 assert(oldIcons.settings.ui.dashboard.appearance.options.classIcons == nil)
-assert(oldProfile.options.iconStyle == "text" and oldProfile.options.classIcons == false)
+assert(oldProfile.options.iconStyle == nil and oldProfile.options.currencyIcons == false
+    and oldProfile.options.currencyIconSize == 16 and oldProfile.options.classIcons == false)
 assert(oldProfile.options.classIconSize == 20 and oldProfile.options.statusStyle == "icons")
 assert(oldProfile.options.logo == "profile-logo" and oldProfile.appearance.options.logo == nil)
+
+-- Version 22 preserves the appearance of each old currency icon choice.
+local oldCurrency = { schemaVersion = 21, accounts = {}, settings = { ui = {
+    dashboard = { state = { iconStyle = "large" } },
+    profiles = { saved = {
+        Normal = { options = { iconStyle = "icons" } },
+        Hidden = { options = { iconStyle = "text" } },
+        Legacy = { appearance = { options = { iconStyle = "large" } } },
+        Existing = { options = { iconStyle = "large", currencyIcons = false, currencyIconSize = 19 } },
+        Missing = {}, Broken = "bad",
+    } },
+} } }
+Schema.Migrate(oldCurrency)
+local currencyState, currencyProfiles = oldCurrency.settings.ui.dashboard.state, oldCurrency.settings.ui.profiles.saved
+assert(currencyState.iconStyle == nil and currencyState.currencyIcons and currencyState.currencyIconSize == 22)
+assert(currencyProfiles.Normal.options.currencyIcons and currencyProfiles.Normal.options.currencyIconSize == 16)
+assert(not currencyProfiles.Hidden.options.currencyIcons and currencyProfiles.Hidden.options.currencyIconSize == 16)
+assert(currencyProfiles.Legacy.options.currencyIcons and currencyProfiles.Legacy.options.currencyIconSize == 22)
+assert(not currencyProfiles.Existing.options.currencyIcons and currencyProfiles.Existing.options.currencyIconSize == 19)
+assert(currencyProfiles.Missing.options == nil and currencyProfiles.Broken == "bad")
+if arg[1] == "--currency-icons" then
+    local packet = { schemaVersion = 21, accountId = "old-peer",
+        account = { name = "Old peer", realms = {} } }
+    assert(Data.ImportAccount(packet), "A full schema 21 account must remain importable")
+    print("Currency icon migration and older full-sync checks passed.")
+    return
+end
+
+-- Sidebar preferences are local and optional in databases from version 17.
+local oldSidebar = { schemaVersion = 17, accounts = {}, settings = { ui = {
+    dashboard = { state = { tab = "Trials" } },
+} } }
+Schema.Migrate(oldSidebar)
+assert(oldSidebar.schemaVersion == Schema.VERSION)
+assert(oldSidebar.settings.ui.dashboard.state.tab == "Trials")
+assert(oldSidebar.settings.ui.dashboard.state.sidebarSide == nil)
 
 if arg[1] == "--dashboard-window" then
     assert(Data.GetRosterWindow() == nil)
@@ -1510,6 +1649,7 @@ end)
 assert(Data.ImportAccount(OtherPacket(13)) == false)
 assert(Data.ImportAccount(OtherPacket(15)) == false)
 assert(Data.ImportAccount(OtherPacket(16)) == false)
+assert(Data.ImportAccount(OtherPacket(17)) == false)
 ExpectError("different schema version", function() Data.ImportAccount(OtherPacket(Schema.VERSION + 1)) end)
 assert(OtherAccount().warband.gold == 888)
 

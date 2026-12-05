@@ -206,18 +206,20 @@ end
 -- Shared controls
 -------------------------------------------------------------------------------
 
--- A "[x] text" button that switches one true/false preference.
+-- A checkbox row that switches one true/false preference.
 --   get()      returns the current value
 --   set(value) stores the new value and redraws whatever it affects
 function Settings.Toggle(parent, text, x, y, width, get, set)
     local button = UI.Button(parent, "", x, y, width, 28)
+    UI.AddCheckbox(button)
     button:SetScript("OnClick", function()
         set(not get())
         Settings.UpdateAll()
         Settings.Persist()
     end)
     button.Update = function()
-        button.text:SetText((get() and "[x] " or "[ ] ") .. text)
+        button.text:SetText(text)
+        UI.SetCheckbox(button, get())
     end
     button.Update()
     return Settings.AddGroup(button)
