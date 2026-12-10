@@ -209,8 +209,8 @@
         opens and handles it in a private function, so Ashoholic reads only
         its balance header with its own CHAT_MSG_ADDON listener (Rule 5 d).
         Replies are read only within 30 seconds of a loadout request. The
-        optional eleventh header field is lifetime Soul Ash, not a balance,
-        and is not stored here.
+        optional eleventh and twelfth header fields are lifetime Soul Ash
+        and a node rank cap, not balances, and are not stored here.
      3) A successful Apply in the Soul Ash tree. Its server reply only says
         "success" (confirmed in-game: the cards did not change until
         /reload). Hook ProjectEbonhold.SkillTree.OnApplyChangesResult; on

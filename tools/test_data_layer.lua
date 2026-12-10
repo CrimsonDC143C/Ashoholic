@@ -140,9 +140,16 @@ if arg[1] == "--account-currency-replies" then
         and current.shardSpendable == 14 and current.shardBanked == 15
         and current.essenceSpendable == 16 and current.essenceBanked == 17
         and current.artisanSpendable == 18 and current.artisanBanked == 19)
-    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,101,201,3,14,15,16,17,18,19,123456,42")
+    -- A newer server adds the realm's node rank cap as a twelfth field.
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,102,202,3,24,25,26,27,28,29,123456,42")
+    current = snapshots[4]
+    assert(#snapshots == 4 and current.ashSpendable == 102 and current.ashBanked == 202
+        and current.shardSpendable == 24 and current.shardBanked == 25
+        and current.essenceSpendable == 26 and current.essenceBanked == 27
+        and current.artisanSpendable == 28 and current.artisanBanked == 29)
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,101,201,3,14,15,16,17,18,19,123456,42,99")
     Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,101,201,3,14,15,16,17,18,19,invalid")
-    assert(#snapshots == 3, "Unrecognized headers must not overwrite balances")
+    assert(#snapshots == 4, "Unrecognized headers must not overwrite balances")
     print("Account currency loadout reply checks passed.")
     return
 end

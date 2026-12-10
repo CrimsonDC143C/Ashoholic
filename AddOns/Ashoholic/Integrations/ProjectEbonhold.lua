@@ -270,9 +270,9 @@ end
 -- when the header does not have the expected layout. Its fields, in order:
 --   selected loadout ID, Soul Ash spendable, Soul Ash banked, permanent Echoes,
 --   then (newer servers) spendable/banked pairs for shards, essence, artisan.
--- The current reply can also include lifetime Soul Ash as an eleventh field;
--- it is not part of the currency balances saved by Ashoholic. Older servers
--- send only the first four fields. Other layouts are ignored, not guessed.
+-- Newer replies can also include lifetime Soul Ash and a node rank cap as
+-- fields 11 and 12; neither is a currency balance. Older servers send only
+-- the first four fields. Other layouts are ignored, not guessed.
 local function ParseLoadoutBalances(header)
     local fields = {}
     -- The extra "," lets the pattern find the last field like all the others.
@@ -282,7 +282,7 @@ local function ParseLoadoutBalances(header)
         end
         table.insert(fields, tonumber(field))
     end
-    if #fields ~= 4 and #fields ~= 10 and #fields ~= 11 then
+    if #fields ~= 4 and #fields ~= 10 and #fields ~= 11 and #fields ~= 12 then
         return nil
     end
 
