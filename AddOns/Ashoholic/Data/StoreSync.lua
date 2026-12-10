@@ -109,6 +109,8 @@ local function CopySyncAccountGroup(group, snapshot)
         return CopyWarband(snapshot, "shared Warband bank gold")
     elseif group == "warbandItems" then
         return CopyItemContainerSnapshot(snapshot, "warbandItems")
+    elseif group == "dungeonHour" then
+        return Store.CopyDungeonHour(snapshot)
     end
     error("Ashoholic cannot share unknown account group " .. tostring(group) .. ".")
 end
@@ -172,6 +174,8 @@ local function CopySyncCharacterGroup(group, snapshot)
         return { currentTier = snapshot.currentTier, updatedAt = snapshot.updatedAt }
     elseif group == "raids" then
         return { lockedUntil = CopyRaidLocks(snapshot.lockedUntil), updatedAt = snapshot.updatedAt }
+    elseif group == "dungeons" then
+        return Store.CopyDungeons(snapshot)
     elseif group == "activities" then
         return CopyActivities(snapshot)
     end
@@ -404,7 +408,8 @@ function Data.ImportAccount(packet)
         or packet.schemaVersion == 24 or packet.schemaVersion == 25
         or packet.schemaVersion == 26 or packet.schemaVersion == 27 or packet.schemaVersion == 28
         or packet.schemaVersion == 29 or packet.schemaVersion == 30
-        or packet.schemaVersion == 31 or packet.schemaVersion == 32 then
+        or packet.schemaVersion == 31 or packet.schemaVersion == 32 or packet.schemaVersion == 33
+        or packet.schemaVersion == 34 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = Store.CopyTree(packet.account) },

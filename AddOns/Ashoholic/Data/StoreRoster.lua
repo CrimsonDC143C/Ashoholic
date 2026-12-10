@@ -121,6 +121,7 @@ function Data.GetRoster()
             warband = CopyAccountWarband(account, accountId),
             warbandItems = account.warbandItems
                 and Store.CopyItemContainerSnapshot(account.warbandItems, "warbandItems"),
+            dungeonHour = account.dungeonHour and Store.CopyDungeonHour(account.dungeonHour),
             characters = {},
         }
         local realms = account.realms
@@ -179,6 +180,7 @@ function Data.GetRoster()
                             echoBuild = CopyOptionalGroup(character, "echoBuild", ECHO_BUILD_FIELDS),
                             torment = CopyTorment(character, account),
                             raids = CopyRaids(character),
+                            dungeons = character.dungeons and Store.CopyDungeons(character.dungeons),
                             activities = character.activities and CopyActivities(character.activities),
                             trials = CopyCharacterTrials(character),
                         })

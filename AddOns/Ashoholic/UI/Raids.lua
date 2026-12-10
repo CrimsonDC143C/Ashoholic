@@ -3,8 +3,8 @@
 
     Left: the watched-encounter matrix. One row per watched boss and one
     column per character of the visible accounts. Raid cells show the saved
-    weekly loot status. Dungeon cells only say "Tracked": a dungeon entry is
-    a planning note and never claims a kill or loot.
+    weekly loot status. Dungeon headers can show an observed Normal dungeon
+    save; individual boss cells remain planning notes, not kill claims.
 
     Right: the tracking selection tree (category > expansion > instance >
     boss). The choices are saved through Data as the encounter watchlist.
@@ -30,7 +30,7 @@ local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
 
 -- Layout from the approved preview.
 local MATRIX_FIRST = 210                    -- x of the first character column
-local MATRIX_HEIGHT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 135
+local MATRIX_HEIGHT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 151
 local PICKER_WIDTH = 332
 local PICKER_X = CONTENT_WIDTH - PICKER_WIDTH
 local PICKER_HEIGHT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 190
@@ -82,7 +82,7 @@ local function CellTip(character, boss)
     UI.TipTitle(character.name .. " - " .. boss.name)
     if status == "Tracked" then
         UI.TipLine("Dungeon names are a watchlist, not recorded kills or loot.")
-        UI.TipLine("Per-character dungeon status is not collected.")
+        UI.TipLine("The server does not identify individual dungeon bosses.")
     elseif status == "Unknown" then
         UI.TipLine("No complete raid loot update has been received for this character.")
         UI.TipLine("Log in on this character; opening Raid Info can request a fresh update.")
@@ -98,6 +98,180 @@ local function CellTip(character, boss)
         UI.TipLine("Last received", UI.FormatLastSeen(source.raids.updatedAt), MUTED)
     end
     UI.TipLine("Saved status", status)
+end
+
+-- The server sends map names, not IDs. Never guess at a missing or ambiguous
+-- match (for example different instances sharing the same map name).
+local function DungeonObservation(character, instance)
+    local snapshot = character.source.dungeons
+    if not snapshot then return nil end
+    local match
+    for _, entry in ipairs(snapshot.entries) do
+        if entry.name == instance.name then
+            if match then return nil end
+            match = entry
+        end
+    end
+    return match
+end
+
+local function DungeonEntrySummary(entry)
+    if not entry then return "Unknown" end
+    if entry.cleared then return "Cleared" end
+    if entry.total > 0 then return entry.dead .. "/" .. entry.total end
+    return "Saved"
+end
+
+local function DungeonSummary(character, instance)
+    return DungeonEntrySummary(DungeonObservation(character, instance))
+end
+
+local function DungeonSummaryTip(character, instance)
+    UI.TipTitle(character.name .. " - " .. instance.name)
+    UI.TipLine("Normal dungeon", DungeonSummary(character, instance))
+    UI.TipLine("Last received", UI.FormatLastSeen(character.source.dungeons
+        and character.source.dungeons.updatedAt), MUTED)
+    UI.TipLine("A dungeon reset or new activity may have changed this since the observation.")
+    UI.TipLine("Individual boss kills are not provided.")
+end
+
+local function DungeonHourValues(snapshot, now)
+    if not snapshot then return nil, nil end
+    local count, nextExpiry = 0, nil
+    for _, entry in ipairs(snapshot.entries) do
+        if entry.endsAt > now then
+            count = count + 1
+            if not nextExpiry or entry.endsAt < nextExpiry then nextExpiry = entry.endsAt end
+        end
+    end
+    return count, nextExpiry
+end
+
+local function DungeonHourSummary(account, now)
+    local snapshot = account.source.dungeonHour
+    if not snapshot then return "Dng: ?" end
+    local count = DungeonHourValues(snapshot, now)
+    return "Dng: " .. count .. "/" .. snapshot.cap .. "*"
+end
+
+-- This separate screen widget always uses the current account, even if the
+-- dashboard is closed or that account is hidden from the roster.
+local counterFrame
+local function CurrentDungeonInfo()
+    for _, account in ipairs(UI.model.accounts) do
+        if account.isCurrent then
+            for _, character in ipairs(account.characters) do
+                if character.isPlayer then
+                    return account.source.dungeonHour, character.source.dungeons
+                end
+            end
+            return account.source.dungeonHour, nil
+        end
+    end
+end
+
+function UI.RefreshDungeonCounter()
+    if not counterFrame or not counterFrame:IsShown() then return end
+    local snapshot, saved = CurrentDungeonInfo()
+    local now = time()
+    local count, nextExpiry = DungeonHourValues(snapshot, now)
+    counterFrame.count:SetText(snapshot and ("Dungeons: " .. count .. "/" .. snapshot.cap .. "*")
+        or "Dungeons: Unknown")
+    counterFrame.nextSlot:SetText(nextExpiry and ("Next slot: " .. UI.RemainingTime(nextExpiry - now))
+        or "Next slot: --")
+    UI.FitFooter(counterFrame.count, 15)
+    UI.FitFooter(counterFrame.nextSlot, 13)
+    UI.FitFooter(counterFrame.bossTitle, 14)
+    local entries = saved and saved.entries
+    local rowCount = entries and math.max(1, #entries) or 1
+    for index = 1, rowCount do
+        local row = counterFrame.bossRows[index]
+        if not row then
+            row = UI.Label(counterFrame, "", 8, 59 + (index - 1) * 17, 264, 10, UI.TEXT)
+            counterFrame.bossRows[index] = row
+        end
+        local entry = entries and entries[index]
+        if entry then
+            row:SetText((entry.name or "Unknown dungeon") .. " - " .. DungeonEntrySummary(entry))
+        else
+            row:SetText(saved and "None" or "Unknown")
+        end
+        UI.FitFooter(row, 14)
+        row:Show()
+    end
+    for index = rowCount + 1, #counterFrame.bossRows do counterFrame.bossRows[index]:Hide() end
+    counterFrame:SetHeight(64 + rowCount * 17)
+    UI.RefreshTip(counterFrame)
+end
+
+function UI.StartDungeonCounter()
+    if counterFrame then return end
+    local counter = view.dungeonCounter
+    local frame = CreateFrame("Button", "AshoholicDungeonCounter", UIParent)
+    counterFrame = frame
+    frame:SetSize(280, 81)
+    frame:SetPoint("CENTER", UIParent, "CENTER", counter.x or 0, counter.y or 150)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForClicks("RightButtonUp")
+    frame:RegisterForDrag("LeftButton")
+    frame:SetBackdrop(UI.Backdrop())
+    frame:SetBackdropColor(unpack(UI.PANEL))
+    frame:SetBackdropBorderColor(unpack(UI.BORDER))
+    UI.surfaces[frame] = UI.PANEL
+    frame.count = UI.Label(frame, "", 8, 5, 264, 12, UI.TEXT)
+    frame.nextSlot = UI.Label(frame, "", 8, 24, 264, 10, MUTED)
+    frame.bossTitle = UI.Label(frame, "Bosses: *", 8, 42, 264, 10, MUTED)
+    frame.bossRows = {}
+    UI.NoWrap(frame.count)
+    UI.NoWrap(frame.nextSlot)
+    UI.FitFooter(frame.bossTitle, 14)
+    UI.TipProvider(frame, function()
+        local snapshot, saved = CurrentDungeonInfo()
+        UI.TipTitle("Dungeons this hour")
+        UI.TipLine("Hourly count received", UI.FormatLastSeen(snapshot and snapshot.updatedAt))
+        UI.TipLine("Dungeon saves received", UI.FormatLastSeen(saved and saved.updatedAt))
+        UI.TipLine("* Last observed; later activity may not be included.")
+        UI.TipLine("Updates are requested at login and after observed dungeon activity.")
+        UI.TipLine("Opening Raid Info also requests an update.")
+        UI.TipLine(counter.locked and "Right-click to unlock." or "Drag to move. Right-click to lock.")
+    end, "ANCHOR_CURSOR")
+    frame:SetScript("OnClick", function(_, button)
+        if button ~= "RightButton" then return end
+        counter.locked = not counter.locked
+        UI.SaveSettings()
+        UI.RefreshTip(frame)
+    end)
+    frame:SetScript("OnDragStart", function(self)
+        if counter.locked then return end
+        self.dragging = true
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        if not self.dragging then return end
+        self.dragging = nil
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local parentX, parentY = UIParent:GetCenter()
+        if not x or not y or not parentX or not parentY then
+            error("Ashoholic could not save the dungeon counter position.")
+        end
+        counter.x, counter.y = x - parentX, y - parentY
+        self:ClearAllPoints()
+        self:SetPoint("CENTER", UIParent, "CENTER", counter.x, counter.y)
+        UI.SaveSettings()
+    end)
+    local elapsed = 0
+    frame:SetScript("OnUpdate", function(_, delta)
+        elapsed = elapsed + delta
+        if elapsed < 1 then return end
+        elapsed = 0
+        UI.RefreshDungeonCounter()
+    end)
+    if counter.shown then frame:Show() else frame:Hide() end
+    UI.RefreshDungeonCounter()
 end
 
 -- Summaries cover the whole raid, not just the bosses on the watchlist.
@@ -132,7 +306,9 @@ end
 
 local function BuildRaids(parent)
     local page = UI.Page(parent, "Raid & dungeon watchlist",
-        "Select a category, expansion, instance or individual boss. Raid statuses are saved observations.")
+        "Select encounters to compare saved raid and dungeon observations.")
+    page.subtitle:ClearAllPoints()
+    page.subtitle:SetPoint("TOPLEFT", 0, -32)
     -- nil when ProjectEbonhold did not supply its raid list (see UI/Model.lua).
     local catalog = UI.EncounterCatalog()
 
@@ -143,6 +319,15 @@ local function BuildRaids(parent)
     local shown = {}          -- the characters in the columns right now
     local refreshing = false  -- true while Refresh moves the slider itself
 
+    local counterToggle = UI.Button(page, "Show counter", PICKER_X - 300, 0, 128, 26, function()
+        view.dungeonCounter.shown = not view.dungeonCounter.shown
+        UI.StartDungeonCounter()
+        if view.dungeonCounter.shown then counterFrame:Show() else counterFrame:Hide() end
+        UI.RefreshDungeonCounter()
+        UI.SaveSettings()
+        page.Refresh()
+    end)
+    UI.Tip(counterToggle, "Dungeon counter", "Show or hide the floating account dungeon counter.")
     local focusButton = UI.Button(page, "Focus encounters", PICKER_X - 164, 0, 156, 26, function()
         state.raidsFocus = not state.raidsFocus
         UI.Refresh()
@@ -208,17 +393,17 @@ local function BuildRaids(parent)
     end)
     UI.Tip(groupingButton, "Group by expansion",
         "Show collapsible expansion headings within raids and dungeons. Sorting still applies within each group.")
-    local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 135,
+    local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 151,
         MATRIX_WITH_PICKER + UI.SCROLLBAR_WIDTH, MATRIX_HEIGHT)
-    local header = UI.Surface(page, 0, 84, MATRIX_WITH_PICKER, 47)
+    local header = UI.Surface(page, 0, 84, MATRIX_WITH_PICKER, 63)
     -- The character range shares the encounter header rather than the
     -- controls row, which can be narrow beside the expanded sidebar.
     local position = UI.Label(header, "", 7, 6, 190, 9, MUTED)
-    UI.Label(header, "ENCOUNTER", 7, 26, 198, 10, MUTED)
+    UI.Label(header, "ENCOUNTER", 7, 42, 198, 10, MUTED)
     local hint = UI.Label(page, "", 0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 5, 205, 9, MUTED)
     local empty = UI.Label(matrix, "", 8, 12, 670, 12, MUTED)
     local note = UI.Label(page, "Raids: saved weekly loot status; catalogue Normal ilvl shown "
-        .. "when available. Dungeons: tracking only; no weekly loot lockout is assumed.",
+        .. "when available. Dungeon summaries are last-observed Normal saves; boss rows are tracking only.",
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 20, CONTENT_WIDTH, 10, MUTED)
 
     ---------------------------------------------------------------------------
@@ -325,10 +510,25 @@ local function BuildRaids(parent)
             UI.TipTitle(character.name)
             UI.TipLine("Account", character.account.name)
             UI.TipLine("Raid snapshot", UI.FormatLastSeen(raids and raids.updatedAt))
+            local hour = character.account.source.dungeonHour
+            UI.TipLine("Dungeons this hour", DungeonHourSummary(character.account, time()))
+            if hour then
+                local _, nextExpiry = DungeonHourValues(hour, time())
+                if nextExpiry then UI.TipLine("Next observed slot returns in", UI.RemainingTime(nextExpiry - time())) end
+                UI.TipLine("Last received", UI.FormatLastSeen(hour.updatedAt), MUTED)
+                UI.TipLine("* Based on the last reply; later dungeon activity is not included.")
+            else
+                UI.TipLine("Log in on this account or open Raid Info to request Dungeon Info.")
+            end
+            local dungeons = character.source.dungeons
+            if dungeons and dungeons.held == false then
+                UI.TipLine("This character was exempt from the hourly limit when observed.")
+            end
         else
             UI.TipTitle("Watched characters")
             UI.TipLine("Shift + mouse wheel scrolls sideways. Gold lines separate accounts; "
                 .. "the account name appears once above its first visible character.")
+            UI.TipLine("Dng is the last-observed account hourly dungeon count.")
         end
     end, "ANCHOR_CURSOR")
     FollowColumns(header)
@@ -338,8 +538,9 @@ local function BuildRaids(parent)
         if column and row.boss then
             CellTip(shown[column], row.boss)
             return
-        elseif column and row.instance and row.instance.kind == "Raids" then
-            RaidSummaryTip(shown[column], row.instance)
+        elseif column and row.instance then
+            if row.instance.kind == "Raids" then RaidSummaryTip(shown[column], row.instance)
+            else DungeonSummaryTip(shown[column], row.instance) end
             return
         end
         UI.TipTitle(row.title)
@@ -351,7 +552,7 @@ local function BuildRaids(parent)
         elseif row.instance and not row.boss then
             UI.TipLine("Click to collapse or expand this instance. Tracking selections are kept.")
             if row.instance.kind == "Dungeons" then
-                UI.TipLine("Dungeon watchlist only. Tracked does not imply a weekly lockout or a recorded kill.")
+                UI.TipLine("Hover a character's status for its last-observed Normal dungeon save.")
             else
                 UI.TipLine("Hover a character's count to see all raid bosses and their saved statuses.")
                 local metadata = RaidMetadata(row.instance)
@@ -377,15 +578,17 @@ local function BuildRaids(parent)
         if not cell then
             cell = {
                 account = UI.Label(header, "", 0, 6, 80, 9, GOLD, "account"),
-                name = UI.Label(header, "", 0, 26, 80, 11, STYLE.rowText, "character"),
+                dungeon = UI.Label(header, "", 0, 22, 80, 9, MUTED),
+                name = UI.Label(header, "", 0, 42, 80, 11, STYLE.rowText, "character"),
                 separator = header:CreateTexture(nil, "OVERLAY"),
             }
             cell.account:SetHeight(14)
             cell.name:SetHeight(14)
             UI.NoWrap(cell.account)
+            UI.NoWrap(cell.dungeon)
             UI.NoWrap(cell.name)
             cell.separator:SetTexture(UI.WHITE)
-            cell.separator:SetSize(2, 39)
+            cell.separator:SetSize(2, 55)
             headerCells[index] = cell
         end
         return cell
@@ -855,8 +1058,8 @@ local function BuildRaids(parent)
 
         -- Raid headers summarize every boss; dungeon headers make no loot claim.
         -- Cell labels are pooled and reused for both headers and boss rows.
-        local raidHeader = instance and not boss and instance.kind == "Raids"
-        local cellCount = (boss or raidHeader) and columnCount or 0
+        local instanceHeader = instance and not boss
+        local cellCount = (boss or instanceHeader) and columnCount or 0
         for index = 1, cellCount do
             local cell = row.cells[index]
             if not cell then
@@ -872,8 +1075,10 @@ local function BuildRaids(parent)
             if character then
                 if boss then
                     text = statusTexts[UI.RaidStatus(character.source, boss.id, now)]
-                else
+                elseif instance.kind == "Raids" then
                     text = RaidSummary(character, instance, now)
+                else
+                    text = DungeonSummary(character, instance)
                 end
             end
             cell:SetText(text)
@@ -896,6 +1101,12 @@ local function BuildRaids(parent)
             widget:ClearAllPoints()
             widget:SetPoint("TOPLEFT", x, -y)
         end
+        Place(counterToggle, pickerX - 300, 0)
+        counterToggle.text:SetText(view.dungeonCounter.shown and "Hide counter" or "Show counter")
+        UI.FitFooter(counterToggle.text, 14)
+        page.heading:SetWidth(math.max(1, pickerX - 308))
+        UI.FitFooter(page.heading, 26)
+        UI.FitFooter(page.subtitle, 16)
         Place(focusButton, pickerX - 164, 0)
         Place(pickerToggle, pickerX, 0)
         Place(compactToggle, pickerX + 168, 0)
@@ -934,8 +1145,8 @@ local function BuildRaids(parent)
         note:SetWidth(page:GetWidth())
         matrixScroll:SetHeight(matrixHeight)
         matrixScroll:ClearAllPoints()
-        matrixScroll:SetPoint("TOPLEFT", 0, -(135 + iconExtra))
-        header:SetHeight(47 + iconExtra)
+        matrixScroll:SetPoint("TOPLEFT", 0, -(151 + iconExtra))
+        header:SetHeight(63 + iconExtra)
         pickerScroll:SetHeight(pickerHeight)
         hbar:ClearAllPoints()
         hbar:SetPoint("TOPLEFT", MATRIX_FIRST, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 4))
@@ -980,7 +1191,7 @@ local function BuildRaids(parent)
             local character = shown[index]
             local x = MATRIX_FIRST + (index - 1) * columnWidth
             cell.name:ClearAllPoints()
-            cell.name:SetPoint("TOPLEFT", x, -26)
+            cell.name:SetPoint("TOPLEFT", x, -42)
             cell.name:SetWidth(columnWidth - 6)
             cell.name:SetHeight(14 + iconExtra)
             cell.name:SetText(character and UI.ClassName(character) or "")
@@ -989,6 +1200,10 @@ local function BuildRaids(parent)
             cell.account:SetPoint("TOPLEFT", x, -6)
             cell.account:SetText("")
             cell.account:Show()
+            cell.dungeon:ClearAllPoints()
+            cell.dungeon:SetPoint("TOPLEFT", x, -22)
+            cell.dungeon:SetText("")
+            cell.dungeon:Show()
             if character then
                 local previous = visible[offset + index - 1]
                 if index == 1 or previous.account ~= character.account then
@@ -1000,6 +1215,8 @@ local function BuildRaids(parent)
                     local continued = previous and previous.account == character.account
                     cell.account:SetWidth(span * columnWidth - 10)
                     cell.account:SetText((continued and "< " or "") .. string.upper(character.account.name))
+                    cell.dungeon:SetWidth(span * columnWidth - 10)
+                    cell.dungeon:SetText(DungeonHourSummary(character.account, now))
                     UI.Paint(cell.account, character.account.color or GOLD)
                 end
             end
@@ -1013,6 +1230,7 @@ local function BuildRaids(parent)
         for index = columnCount + 1, #headerCells do
             local cell = headerCells[index]
             cell.account:Hide()
+            cell.dungeon:Hide()
             cell.name:Hide()
             cell.separator:Hide()
         end

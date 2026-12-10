@@ -413,6 +413,9 @@ if arg[1] == "--items-search" then
             requiredLevel = 1, itemLevel = 80, maxStack = 1 },
     } }
 end
+if arg[1] == "--dungeon-counter-restore" then
+    dashboard = { raidView = { dungeonCounter = { shown = true, locked = true, x = 50, y = 80 } } }
+end
 if arg[1] == "--swap-visibility" or arg[1] == "--remove-character" then
     local alt = UI.Clone(roster[1].characters[1])
     alt.name, alt.isPlayer, alt.guid = "Second", false, "second-guid"
@@ -2698,6 +2701,123 @@ if arg[1] == "--dashboard-alignment" then
     print("Dashboard content and sidebar bottom alignment checks passed.")
     return
 end
+if arg[1] == "--dungeon-counter-restore" then
+    UI.StartDungeonCounter()
+    local counter = assert(env.AshoholicDungeonCounter)
+    local point, parent, relativePoint, x, y = counter:GetPoint()
+    assert(counter:IsShown() and point == "CENTER" and parent == env.UIParent
+        and relativePoint == "CENTER" and x == 50 and y == 80)
+    counter.scripts.OnDragStart(counter)
+    assert(not counter.dragging, "The saved lock must be restored")
+    print("Floating dungeon counter restore checks passed.")
+    return
+end
+if arg[1] == "--dungeon-counter" then
+    local now = 100000
+    env.time = function() return now end
+    roster[1].dungeonHour = {
+        cap = 10, updatedAt = now - 20,
+        entries = { { endsAt = now + 65, cleared = true }, { endsAt = now - 1, cleared = true } },
+    }
+    roster[2].dungeonHour = { cap = 5, updatedAt = now, entries = {} }
+    roster[1].characters[1].dungeons = { updatedAt = now - 10, entries = {
+        { name = "The Stockade", dead = 1, total = 5, cleared = false },
+        { name = "Gnomeregan", dead = 4, total = 4, cleared = true },
+    } }
+    UI.state.tab = "Raids"
+    UI.ReadModel(true)
+    UI.Refresh()
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Show counter"
+            and object:IsVisible() then toggle = object end
+    end
+    assert(toggle, "The Raids tab must offer the counter")
+    UI.state.fontDelta = 20
+    UI.ApplyAppearance()
+    UI.Refresh()
+    assert(toggle.parent.heading:GetStringWidth() <= toggle.points[2] - 8,
+        "The heading must not overlap the counter button with larger fonts")
+    assert(toggle.text:GetStringWidth() <= toggle.text:GetWidth())
+    assert(toggle.parent.subtitle.points[3] == -32 and toggle.parent.subtitle:GetStringHeight() <= 16,
+        "The subtitle must leave space below the top buttons and above the next row")
+    UI.state.fontDelta = 0
+    UI.ApplyAppearance()
+    UI.Refresh()
+    toggle.scripts.OnClick(toggle)
+    local counter = assert(env.AshoholicDungeonCounter)
+    assert(counter:IsShown() and counter.count:GetText() == "Dungeons: 1/10*")
+    assert(counter.nextSlot:GetText() == "Next slot: 1m")
+    assert(counter.bossRows[1]:GetText() == "The Stockade - 1/5")
+    assert(counter.bossRows[2]:GetText() == "Gnomeregan - Cleared")
+    assert(counter:GetHeight() == 98)
+    UI.frame:Hide()
+    assert(counter:IsVisible(), "The counter must remain visible after closing the dashboard")
+    now = now + 66
+    counter.scripts.OnUpdate(counter, 1)
+    assert(counter.count:GetText() == "Dungeons: 0/10*" and counter.nextSlot:GetText() == "Next slot: --")
+    counter.scripts.OnEnter(counter)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Dungeon saves received", 1, true))
+    counter.scripts.OnClick(counter, "RightButton")
+    counter.scripts.OnDragStart(counter)
+    assert(not counter.dragging and dashboard.raidView.dungeonCounter.locked)
+    counter.scripts.OnClick(counter, "RightButton")
+    env.UIParent.GetCenter = function() return 960, 540 end
+    counter.GetCenter = function() return 1010, 620 end
+    counter.scripts.OnDragStart(counter)
+    assert(counter.dragging)
+    counter.scripts.OnDragStop(counter)
+    assert(dashboard.raidView.dungeonCounter.x == 50 and dashboard.raidView.dungeonCounter.y == 80)
+    assert(dashboard.raidView.dungeonCounter.shown)
+    roster[1].dungeonHour = nil
+    roster[1].characters[1].dungeons.entries = {}
+    UI.ReadModel(true)
+    UI.RefreshDungeonCounter()
+    assert(counter.count:GetText() == "Dungeons: Unknown")
+    assert(counter.bossRows[1]:GetText() == "None" and not counter.bossRows[2]:IsShown())
+    assert(counter:GetHeight() == 81)
+    roster[1].characters[1].dungeons = nil
+    UI.ReadModel(true)
+    UI.RefreshDungeonCounter()
+    assert(counter.bossRows[1]:GetText() == "Unknown")
+    toggle.scripts.OnClick(toggle)
+    assert(not counter:IsShown() and not dashboard.raidView.dungeonCounter.shown)
+    print("Floating dungeon counter checks passed.")
+    return
+end
+if arg[1] == "--dungeon-info" then
+    roster[1].dungeonHour = {
+        cap = 10, updatedAt = 99900,
+        entries = { { name = "Test dungeon", endsAt = 100060, cleared = false },
+            { name = "Old dungeon", endsAt = 99999, cleared = true } },
+    }
+    roster[1].characters[1].dungeons = {
+        updatedAt = 99900, held = true,
+        entries = { { name = "Test dungeon", dead = 2, total = 4, cleared = false } },
+    }
+    UI.state.tab = "Raids"
+    UI.ReadModel(true)
+    UI.Refresh()
+    local header, boss, summary
+    for _, object in ipairs(objects) do
+        if object.instance == dungeonInstance and object:IsVisible() then
+            if object.boss then boss = object else header = object end
+        end
+        if object.kind == "FontString" and object:GetText() == "Dng: 1/10*" and object:IsVisible() then
+            summary = object
+        end
+    end
+    assert(summary and header and header.cells[1]:GetText() == "2/4")
+    assert(boss and boss.cells[1]:GetText():find("Tracked", 1, true))
+    roster[1].characters[1].dungeons.entries[2] = {
+        name = "Test dungeon", dead = 4, total = 4, cleared = true,
+    }
+    UI.ReadModel(true)
+    UI.Refresh()
+    assert(header.cells[1]:GetText() == "Unknown", "Ambiguous names must not claim dungeon progress")
+    print("Dungeon account and character display checks passed.")
+    return
+end
 if arg[1] == "--raid-indent" then
     raidBoss.name = string.rep("Long boss name ", 15)
     UI.state.tab = "Raids"
@@ -2800,7 +2920,7 @@ if arg[1] == "--dashboard-resize" then
     local viewports = {
         { "Activities", "AshoholicActivityScroll", 677, 1258 },
         { "Progression", "AshoholicProgressionScroll", 711, 619 },
-        { "Raids", "AshoholicLiveRaidMatrix", 633, 902 },
+        { "Raids", "AshoholicLiveRaidMatrix", 609, 902 },
         { "Trials", "AshoholicTrialScroll", 670, 1258 },
     }
     for _, item in ipairs(viewports) do
@@ -2812,7 +2932,7 @@ if arg[1] == "--dashboard-resize" then
     UI.state.tab = "Raids"
     UI.state.raidsFocus = true
     UI.Refresh()
-    assert(env.AshoholicLiveRaidMatrix:GetHeight() == 685, "Focus must retain its extra height")
+    assert(env.AshoholicLiveRaidMatrix:GetHeight() == 661, "Focus must retain its extra height")
     UI.state.raidsFocus = false
 
     local maximize = frame.maximizeButton

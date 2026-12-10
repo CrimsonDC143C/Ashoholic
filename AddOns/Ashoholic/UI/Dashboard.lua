@@ -8,6 +8,7 @@ local function RefreshData()
     if not started then return end
     UI.ReadModel()
     UI.UpdateAlerts()
+    UI.RefreshDungeonCounter()
     UI.Refresh()
     UI.RefreshSettings()
 end
@@ -20,6 +21,7 @@ local function Start()
     UI.LoadSettings()
     UI.ReadModel()
     UI.UpdateAlerts()
+    UI.StartDungeonCounter()
     if UI.state.window.openLogin then addon:ShowRosterUI() end
 end
 

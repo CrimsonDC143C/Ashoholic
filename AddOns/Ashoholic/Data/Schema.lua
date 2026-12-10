@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 33,             -- which version of this blueprint the data uses
+     schemaVersion = 35,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -54,6 +54,7 @@
              torment    = { ... },   -- GROUP: account-wide unlock evidence
              warband    = { ... },   -- GROUP: account-wide Warband bank gold
              warbandItems = { ... }, -- GROUP: observed account-wide bank items
+             dungeonHour = { ... },  -- GROUP: observed rolling dungeon entries
              characterRevisions = {  -- deletion/restore history, keyed by GUID
                  ["<guid>"] = { revision = 1, deleted = true, updatedAt = time() },
              },
@@ -75,6 +76,7 @@
                          echoBuild  = { ... },   -- GROUP: active live Echo loadout
                          torment    = { ... },   -- GROUP: character-selected tier
                          raids      = { ... },   -- GROUP
+                         dungeons   = { ... },   -- GROUP: observed Normal dungeon saves
                          activities = { ... },   -- GROUP
                          trials = {
                              champion = { ... }, -- GROUP
@@ -150,7 +152,10 @@
    Integrations/ProjectEbonhold.lua may ask for the Soul Ash tree's loadout
    reply once per UI session (see the currencies group below), and may request
    a Trials leaderboard when the user first selects an uncached board or
-   explicitly presses Refresh. Leaderboard rows are temporary display data,
+   explicitly presses Refresh. The raid collector may request Raid Info at
+   login, on dungeon entry/exit, after a dungeon tracker change, and after a
+   confirmed instance reset. Requests are coalesced and at least five seconds
+   apart. Leaderboard rows are temporary display data,
    not saved or synced character records.
    The item windows may also initiate ordinary client item-cache lookups when
    the user explicitly requests one item or starts a controlled batch. A batch
@@ -395,13 +400,26 @@
    Source: a complete SEND_RAID_LOOT_LOCKOUTS reply, also read by the
            companion's RaidLockout service. The reply lists each looted boss
            and its remaining lock time. Ashoholic observes it without
-           replacing the companion's handler or requesting data itself.
+           replacing the companion's handler. Dungeon activity may also trigger
+           the bounded Raid Info request described in Rule 5.
      lockedUntil       table   { [bossId] = time } for each reported lock
      updatedAt         time
    The group is nil until a complete reply arrives. Only then does an absent
    or expired lock mean Available in that snapshot. Individual end times are
    retained instead of assuming every server-provided timer is identical.
-   Dungeon names are a watchlist only; dungeon status remains Unknown.
+   Dungeon boss names remain a watchlist; individual kills are not reported.
+
+ dungeonHour and dungeons
+   Source: a complete SEND_DUNGEON_INFO reply, passively observed when
+   ProjectEbonhold requests Raid Info or Ashoholic refreshes it after login or
+   dungeon activity (Rule 5). The account group contains the reported
+   cap, rolling entries and their absolute expiry times. The character group
+   contains the reported Normal dungeon saves, keyed by their exact English
+   server map name. It also records whether the current character is subject
+   to the hourly limit. Both groups retain their own observation timestamp.
+   Names that cannot be matched exactly to the catalogue remain unknown.
+   Neither an expired hourly entry nor an old dungeon save proves the current
+   state: new activity or a reset may have happened since the observation.
 
  equipment   (current equipped gear)
    Source: WoW's equipped item links and the companion's item-upgrade library.
@@ -631,6 +649,9 @@
                                background and number; older appearances gain
                                compatible defaults when loaded.
      ui.dashboard.raidView.sort number 1-3; groupByExpansion boolean
+     ui.dashboard.raidView.dungeonCounter
+                          table   { shown, locked, x, y } floating counter preferences;
+                                  offsets are relative to the screen center
      ui.dashboard.state.window
                          table   window options, all booleans:
                                { openLogin  = open the window at login,
@@ -711,7 +732,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 33
+Schema.VERSION = 35
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -723,10 +744,10 @@ Schema.EQUIPMENT_WINDOW_HEIGHT = 440
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
-Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband", "warbandItems" }
+Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband", "warbandItems", "dungeonHour" }
 Schema.CHARACTER_GROUPS = {
     "basics", "equipment", "run", "contracts", "echoBuild", "torment", "raids", "activities",
-    "gear", "stats", "bags", "keyring", "personalBank", "extendedBank",
+    "gear", "stats", "bags", "keyring", "personalBank", "extendedBank", "dungeons",
 }
 -- These two groups live one level deeper, inside character.trials.
 Schema.TRIAL_GROUPS = { "champion", "crusader" }
@@ -742,8 +763,8 @@ Schema.SYNC_CATEGORIES = {
       accountGroups = { "prestige", "torment" } },
     { key = "run", title = "Run & builds", description = "Run, offerings, anchor, Echo and selected Torment",
       characterGroups = { "run", "contracts", "echoBuild", "torment" } },
-    { key = "raids", title = "Raid loot locks", description = "Boss loot locks and their end times",
-      characterGroups = { "raids" } },
+    { key = "raids", title = "Raids & Dungeons", description = "Boss loot locks and observed dungeon information",
+      accountGroups = { "dungeonHour" }, characterGroups = { "raids", "dungeons" } },
     { key = "activities", title = "Call Board", description = "Activities, rewards and equipped item level",
       characterGroups = { "activities" } },
     { key = "trials", title = "Trials", description = "Personal records, not leaderboards" },
@@ -1214,6 +1235,12 @@ function Schema.Migrate(database)
         elseif version == 32 then
             MigrateCharacterStats(database)
             version = 33
+        elseif version == 33 then
+            -- Dungeon observations remain unknown until a complete reply arrives.
+            version = 34
+        elseif version == 34 then
+            -- The optional floating counter starts hidden until enabled.
+            version = 35
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

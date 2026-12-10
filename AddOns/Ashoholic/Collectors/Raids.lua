@@ -1,5 +1,4 @@
--- Collect the current character's raid loot observations. The companion
--- requests and receives the data; this collector only listens and saves it.
+-- Collect raid and dungeon observations from complete companion replies.
 local addonName = ...
 local addon = _G[addonName]
 local Data = addon.Data
@@ -71,3 +70,62 @@ Integration.WatchRaidLoot(function(snapshot)
     pendingSnapshot = snapshot
     SavePendingSnapshot()
 end)
+
+-- Dungeon Info arrives with Raid Info, but has separate account and character
+-- observations and must not share the raid loot timestamp.
+local pendingDungeon, dungeonElapsed = nil, 0
+local dungeonFrame = CreateFrame("Frame")
+local function SavePendingDungeon()
+    if not pendingDungeon or not databaseReady then return end
+    local realm, name, guid = Character.Collect()
+    if not realm then return end
+    local snapshot = pendingDungeon
+    pendingDungeon = nil
+    dungeonFrame:SetScript("OnUpdate", nil)
+    Data.SaveDungeonInfo(realm, name, guid, snapshot.hour, snapshot.saved)
+end
+dungeonFrame:RegisterEvent("PLAYER_LOGIN")
+dungeonFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+dungeonFrame:SetScript("OnEvent", SavePendingDungeon)
+local dungeonSupported = Integration.WatchDungeonInfo(function(hour, saved)
+    pendingDungeon = { hour = hour, saved = saved }
+    dungeonFrame:SetScript("OnUpdate", function(_, elapsed)
+        dungeonElapsed = dungeonElapsed + elapsed
+        if dungeonElapsed >= 1 then
+            dungeonElapsed = 0
+            SavePendingDungeon()
+        end
+    end)
+    SavePendingDungeon()
+end)
+
+-- Coalesce login, zoning, boss updates and reset bursts. A cooldown bounds
+-- server traffic, but pending activity is always refreshed after it expires.
+if dungeonSupported then
+    local refreshFrame = CreateFrame("Frame")
+    local lastRequest, dueAt, wasInDungeon
+    local function ScheduleRefresh()
+        local now = GetTime()
+        dueAt = math.max(now + 1, lastRequest and lastRequest + 5 or 0)
+        refreshFrame:SetScript("OnUpdate", function(self)
+            if GetTime() < dueAt then return end
+            self:SetScript("OnUpdate", nil)
+            lastRequest = GetTime()
+            Integration.RequestDungeonInfo()
+        end)
+    end
+    refreshFrame:RegisterEvent("PLAYER_LOGIN")
+    refreshFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    refreshFrame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGIN" then
+            ScheduleRefresh()
+            return
+        end
+        local inside, kind = IsInInstance()
+        local inDungeon = inside and kind == "party" or false
+        if inDungeon or wasInDungeon then ScheduleRefresh() end
+        wasInDungeon = inDungeon
+    end)
+    Integration.WatchDungeonResets(ScheduleRefresh)
+    Integration.WatchDungeonActivity(ScheduleRefresh)
+end

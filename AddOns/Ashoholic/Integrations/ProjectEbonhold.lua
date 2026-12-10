@@ -1246,16 +1246,9 @@ local function ParseRaidLoot(body)
     return { lockedUntil = lockedUntil, updatedAt = observedAt }
 end
 
--- A raid reply can exceed one addon message. Assemble every numbered piece
--- before replacing a saved snapshot, just as the companion's dispatcher does.
--- Incomplete or unrecognized replies never turn Unknown into Available.
-function Integration.WatchRaidLoot(onSnapshot)
-    RequireObserver(onSnapshot, "raid loot")
-    local messageIds = ProjectEbonhold and ProjectEbonhold.SS
-    if type(messageIds) ~= "table" or type(messageIds.SEND_RAID_LOOT_LOCKOUTS) ~= "number" then
-        error("Ashoholic cannot collect raid loot: ProjectEbonhold's message ID is unavailable.")
-    end
-
+-- Both raid and dungeon replies can span several addon messages. Never pass a
+-- partial reply to a collector, and never apply an older reply after a newer one.
+local function WatchChunkedReply(messageId, label, onReply)
     local inflight = {}
     local nextSequence, latestAppliedSequence = 0, 0
     local function ApplyReply(body, sequence)
@@ -1264,9 +1257,8 @@ function Integration.WatchRaidLoot(onSnapshot)
         if sequence <= latestAppliedSequence then
             return
         end
-        local snapshot = ParseRaidLoot(body)
+        onReply(body)
         latestAppliedSequence = sequence
-        onSnapshot(snapshot)
     end
     local listener = CreateFrame("Frame")
     listener:RegisterEvent("CHAT_MSG_ADDON")
@@ -1275,7 +1267,7 @@ function Integration.WatchRaidLoot(onSnapshot)
             return
         end
         local rawId, body = string.match(message, "^(%d+)\t(.*)$")
-        if not rawId or tonumber(rawId) ~= messageIds.SEND_RAID_LOOT_LOCKOUTS then
+        if not rawId or tonumber(rawId) ~= messageId then
             return
         end
 
@@ -1283,7 +1275,7 @@ function Integration.WatchRaidLoot(onSnapshot)
         for key, record in pairs(inflight) do
             if now - record.startedAt > 15 then
                 inflight[key] = nil
-                print("|cffffca63Ashoholic:|r An incomplete raid loot update expired; waiting for another update.")
+                print("|cffffca63Ashoholic:|r An incomplete " .. label .. " update expired; waiting for another update.")
             end
         end
 
@@ -1297,11 +1289,11 @@ function Integration.WatchRaidLoot(onSnapshot)
             body, "^@(%x%x%x%x)\t(%x%x%x)/(%x%x%x)\t(.*)$"
         )
         if not messageKey then
-            error("Ashoholic received an invalid chunked raid loot reply.")
+            error("Ashoholic received an invalid chunked " .. label .. " reply.")
         end
         local index, total = tonumber(rawIndex, 16), tonumber(rawTotal, 16)
         if total < 1 or index < 1 or index > total then
-            error("Ashoholic received an invalid raid loot chunk number.")
+            error("Ashoholic received an invalid " .. label .. " chunk number.")
         end
         messageKey = string.upper(messageKey)
         local record = inflight[messageKey]
@@ -1311,11 +1303,11 @@ function Integration.WatchRaidLoot(onSnapshot)
             inflight[messageKey] = record
         elseif record.total ~= total then
             inflight[messageKey] = nil
-            error("Ashoholic received conflicting raid loot chunks.")
+            error("Ashoholic received conflicting " .. label .. " chunks.")
         end
         if record.parts[index] and record.parts[index] ~= part then
             inflight[messageKey] = nil
-            error("Ashoholic received conflicting copies of a raid loot chunk.")
+            error("Ashoholic received conflicting copies of a " .. label .. " chunk.")
         end
         if not record.parts[index] then
             record.parts[index] = part
@@ -1326,6 +1318,141 @@ function Integration.WatchRaidLoot(onSnapshot)
             ApplyReply(table.concat(record.parts, "", 1, record.total), record.sequence)
         end
     end))
+end
+
+function Integration.WatchRaidLoot(onSnapshot)
+    RequireObserver(onSnapshot, "raid loot")
+    local ids = ProjectEbonhold and ProjectEbonhold.SS
+    if type(ids) ~= "table" or type(ids.SEND_RAID_LOOT_LOCKOUTS) ~= "number" then
+        error("Ashoholic cannot collect raid loot: ProjectEbonhold's message ID is unavailable.")
+    end
+    WatchChunkedReply(ids.SEND_RAID_LOOT_LOCKOUTS, "raid loot", function(body)
+        onSnapshot(ParseRaidLoot(body))
+    end)
+end
+
+local function ParseDungeonInfo(body)
+    local fields = {}
+    for field in string.gmatch(body .. "|", "([^|]*)|") do fields[#fields + 1] = field end
+    if (#fields ~= 4 and #fields ~= 5) or not fields[1]:match("^%d+$")
+        or not fields[2]:match("^%d+$")
+        or (#fields == 5 and fields[5] ~= "0" and fields[5] ~= "1") then
+        error("Ashoholic received an unrecognized Dungeon Info reply.")
+    end
+    local observedAt = time()
+    local hour = { cap = tonumber(fields[1]), entries = {}, updatedAt = observedAt }
+    local saved = { entries = {}, updatedAt = observedAt }
+    if #fields == 5 then saved.held = fields[5] == "1" end
+    local function Entries(text, hourly)
+        if text:sub(1, 1) == ";" or text:find(";;", 1, true) then
+            error("Ashoholic received invalid dungeon entries.")
+        end
+        for entry in text:gmatch("[^;]+") do
+            local name, first, second, third = entry:match("^([^~]*)~(%d+)~(%d+)~(%d+)$")
+            if hourly then
+                name, first, second = entry:match("^([^~]*)~(%d+)~([01])$")
+                third = nil
+            end
+            if not name or (not hourly and third ~= "0" and third ~= "1") then
+                error("Ashoholic received an invalid dungeon entry.")
+            end
+            if hourly then
+                hour.entries[#hour.entries + 1] = {
+                    name = name ~= "" and name or nil, endsAt = observedAt + tonumber(first),
+                    cleared = second == "1",
+                }
+            else
+                saved.entries[#saved.entries + 1] = {
+                    name = name ~= "" and name or nil, dead = tonumber(first), total = tonumber(second),
+                    cleared = third == "1",
+                }
+            end
+        end
+    end
+    Entries(fields[3], true)
+    Entries(fields[4], false)
+    return hour, saved
+end
+
+function Integration.WatchDungeonInfo(onSnapshot)
+    RequireObserver(onSnapshot, "Dungeon Info")
+    local ids = ProjectEbonhold and ProjectEbonhold.SS
+    if type(ids) ~= "table" or type(ids.SEND_DUNGEON_INFO) ~= "number" then
+        return false
+    end
+    WatchChunkedReply(ids.SEND_DUNGEON_INFO, "Dungeon Info", function(body)
+        local hour, saved = ParseDungeonInfo(body)
+        onSnapshot(hour, saved)
+    end)
+    return true
+end
+
+-- The companion's live instance tracker is pushed as dungeon bosses change.
+-- It is only a refresh signal: Dungeon Info remains the authoritative source
+-- for saved Normal dungeons and the account's hourly entries.
+function Integration.WatchDungeonActivity(onActivity)
+    RequireObserver(onActivity, "dungeon activity")
+    local ids = ProjectEbonhold and ProjectEbonhold.SS
+    if type(ids) ~= "table" or type(ids.SEND_INSTANCE_TRACKER) ~= "number" then
+        return false
+    end
+    local previous
+    WatchChunkedReply(ids.SEND_INSTANCE_TRACKER, "instance tracker", function(body)
+        if body == "" then
+            previous = nil
+            return
+        end
+        local name, raid, torment, cleared, shards, orbs, item, level, bosses =
+            body:match("^([^|]+)|([01])|(%d+)|([01])|([%-]?%d+)|(%d+)|(%d+)|(%d+)|(.*)$")
+        if not name or raid == "1" or bosses == "" then
+            previous = nil
+            return
+        end
+        local states = {}
+        if bosses:sub(1, 1) == ";" or bosses:sub(-1) == ";" or bosses:find(";;", 1, true) then return end
+        for boss in bosses:gmatch("[^;]+") do
+            local bossName, dead = boss:match("^([^~]+)~([01])~[01]$")
+            if not bossName then return end
+            states[#states + 1] = bossName .. "~" .. dead
+        end
+        local signature = name .. "|" .. cleared .. "|" .. table.concat(states, ";")
+        if signature ~= previous then
+            previous = signature
+            onActivity()
+        end
+    end)
+    return true
+end
+
+-- WoW announces each successful instance reset in a localized system message.
+-- Match the literal prefix and suffix, not Lua patterns or failed resets.
+function Integration.WatchDungeonResets(onReset)
+    RequireObserver(onReset, "instance resets")
+    if type(INSTANCE_RESET_SUCCESS) ~= "string" then
+        error("Ashoholic cannot recognize successful instance resets: the client message is unavailable.")
+    end
+    local first, last = INSTANCE_RESET_SUCCESS:find("%s", 1, true)
+    if not first or INSTANCE_RESET_SUCCESS:find("%s", last + 1, true) then
+        error("Ashoholic cannot recognize the client's instance reset message.")
+    end
+    local prefix = INSTANCE_RESET_SUCCESS:sub(1, first - 1)
+    local suffix = INSTANCE_RESET_SUCCESS:sub(last + 1)
+    local listener = CreateFrame("Frame")
+    listener:RegisterEvent("CHAT_MSG_SYSTEM")
+    listener:SetScript("OnEvent", ProtectObserver(function(_, _, message)
+        if type(message) ~= "string" or #message <= #prefix + #suffix then return end
+        if message:sub(1, #prefix) == prefix
+            and (#suffix == 0 or message:sub(-#suffix) == suffix) then
+            onReset()
+        end
+    end))
+end
+
+function Integration.RequestDungeonInfo()
+    if type(RequestRaidInfo) ~= "function" then
+        error("Ashoholic cannot refresh Dungeon Info: RequestRaidInfo is unavailable.")
+    end
+    RequestRaidInfo()
 end
 
 -- SEND_PRESTIGE_DATA is a small, unchunked reply:

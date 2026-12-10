@@ -137,9 +137,25 @@ Use `/ash` or `/ashoholic` to open the live window.
   local watchlist presets and load them to replace the current selection.
   Clearing the watchlist or updating or deleting a preset requires confirmation. Sort order and
   optional collapsible expansion grouping are remembered across reloads.
-  Selection is saved across reloads. Dungeon names come from Ashoholic's
-  catalogue; **Tracked** means a planning/watchlist reference only, not a kill,
-  loot, completion, accessibility or weekly-lockout claim.
+  Selection is saved across reloads. Above each account's characters, **Dng**
+  shows the last-observed hourly dungeon count and limit; hover for the next
+  observed slot expiry and observation age. An asterisk reminds you that later
+  activity may not be included. Ashoholic requests updates at login, on dungeon
+  entry or exit, after observed dungeon tracker changes, and after confirmed
+  instance resets. Opening the game's **Raid Info** also requests an update.
+  Dungeon headers show the last-observed
+  Normal dungeon save when its English server name matches the catalogue
+  unambiguously; Unknown does not mean unsaved. Individual dungeon boss rows
+  still say **Tracked**, a planning reference, not a kill or loot claim. These
+  snapshots can be outdated after a reset or further activity.
+  **Show counter** opens a small floating counter for the current account,
+  even when the dashboard is closed. Drag it to move it; right-click to lock
+  or unlock it. The button hides it again. Its position and visibility are
+  saved locally. The countdown runs locally, but new activity requires a fresh
+  Dungeon Info reply; hover for the observation time. The widget also lists
+  the current character's last-observed Normal dungeon saves and boss counts.
+  Nearby automatic refreshes are combined and spaced at least five seconds
+  apart; the last observation remains visible until a complete reply arrives.
 - **Activities:** the latest Hero's Call Board snapshots, rewards and reset
   times, with shared objectives displayed once per account. Open the Call Board
   on each character to collect them. The overview separates free ready claims

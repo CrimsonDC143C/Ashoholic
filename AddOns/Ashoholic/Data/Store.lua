@@ -1130,6 +1130,72 @@ function Data.SaveCharacterRaids(realmName, characterName, guid, snapshot)
     NotifyRosterChanged()
 end
 
+local function CopyDungeonEntries(entries, hourly)
+    RequireTable(entries, "dungeon entries")
+    local copy, count = {}, 0
+    for key in pairs(entries) do
+        if not IsNonNegativeInteger(key) or key == 0 or key > #entries then
+            error("Ashoholic received an invalid dungeon entry list.")
+        end
+        count = count + 1
+    end
+    if count ~= #entries or count > 200 then
+        error("Ashoholic received an incomplete or oversized dungeon entry list.")
+    end
+    for index, entry in ipairs(entries) do
+        RequireTable(entry, "dungeon entry")
+        if entry.name ~= nil then
+            RequireName(entry.name, "dungeon name")
+            if entry.name:find("|", 1, true) then error("Ashoholic received an invalid dungeon name.") end
+        end
+        if type(entry.cleared) ~= "boolean" then error("Ashoholic received an invalid dungeon status.") end
+        if hourly then
+            if not IsNonNegativeInteger(entry.endsAt) or entry.endsAt == 0 then
+                error("Ashoholic received an invalid dungeon expiry.")
+            end
+            copy[index] = { name = entry.name, cleared = entry.cleared, endsAt = entry.endsAt }
+        else
+            if not IsNonNegativeInteger(entry.dead) or not IsNonNegativeInteger(entry.total)
+                or (entry.total > 0 and entry.dead > entry.total) then
+                error("Ashoholic received invalid dungeon boss counts.")
+            end
+            copy[index] = { name = entry.name, cleared = entry.cleared, dead = entry.dead, total = entry.total }
+        end
+    end
+    return copy
+end
+
+local function CopyDungeonHour(snapshot)
+    RequireObservation(snapshot, "hourly dungeons")
+    if not IsNonNegativeInteger(snapshot.cap) or snapshot.cap == 0 or snapshot.cap > 200 then
+        error("Ashoholic received an invalid hourly dungeon cap.")
+    end
+    return { cap = snapshot.cap, entries = CopyDungeonEntries(snapshot.entries, true), updatedAt = snapshot.updatedAt }
+end
+
+local function CopyDungeons(snapshot)
+    RequireObservation(snapshot, "saved dungeons")
+    if snapshot.held ~= nil and type(snapshot.held) ~= "boolean" then
+        error("Ashoholic received an invalid dungeon limit flag.")
+    end
+    return { entries = CopyDungeonEntries(snapshot.entries, false), held = snapshot.held, updatedAt = snapshot.updatedAt }
+end
+
+function Data.SaveDungeonInfo(realmName, characterName, guid, hour, dungeons)
+    local hourCopy, dungeonCopy = CopyDungeonHour(hour), CopyDungeons(dungeons)
+    local character = RequireCharacter(realmName, characterName, guid, "dungeon information")
+    local account = database.accounts[database.myAccountId]
+    local replaceHour = not HasNewerObservation(account.dungeonHour, hourCopy, "hourly dungeons")
+    local replaceDungeons = not HasNewerObservation(character.dungeons, dungeonCopy, "saved dungeons")
+    if replaceHour then
+        account.dungeonHour = hourCopy
+    end
+    if replaceDungeons then
+        character.dungeons = dungeonCopy
+    end
+    if replaceHour or replaceDungeons then NotifyRosterChanged() end
+end
+
 local REWARD_FIELDS = { "ash", "shards", "copper", "artisan", "orbs" }
 local TRIAL_FIELDS = { "best", "rank", "total", "season", "seasonName", "teamSize", "updatedAt" }
 -- Limits of the Call Board's weekly reward rail (see Data/Schema.lua).
@@ -1494,6 +1560,8 @@ StoreInternal.CopyOptionalGroup = CopyOptionalGroup
 StoreInternal.NotifyRosterChanged = NotifyRosterChanged
 StoreInternal.InitialAccountName = InitialAccountName
 StoreInternal.CopyRaidLocks = CopyRaidLocks
+StoreInternal.CopyDungeonHour = CopyDungeonHour
+StoreInternal.CopyDungeons = CopyDungeons
 StoreInternal.CopyActivities = CopyActivities
 StoreInternal.CopyTrial = CopyTrial
 StoreInternal.CopyAccountCurrencies = CopyAccountCurrencies

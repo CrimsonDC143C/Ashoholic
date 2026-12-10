@@ -136,7 +136,8 @@ UI.nextThemeId = 0
 UI.accountConfig = {}
 -- Raids page layout. The watchlist itself is saved separately through Data.
 UI.raidView = { compact = true, showPicker = true, matrixOffset = 0, sort = 1,
-    groupByExpansion = false, expanded = { Raids = true, Dungeons = true }, collapsed = {} }
+    groupByExpansion = false, expanded = { Raids = true, Dungeons = true }, collapsed = {},
+    dungeonCounter = { shown = false, locked = false } }
 
 -------------------------------------------------------------------------------
 -- Capturing and validating appearances
@@ -731,6 +732,14 @@ local function LoadRaidView(saved)
     end
     if type(saved.groupByExpansion) == "boolean" then
         view.groupByExpansion = saved.groupByExpansion
+    end
+    local counter = saved.dungeonCounter
+    if type(counter) == "table" then
+        view.dungeonCounter.shown = counter.shown == true
+        view.dungeonCounter.locked = counter.locked == true
+        if IsNumberBetween(counter.x, -10000, 10000) and IsNumberBetween(counter.y, -10000, 10000) then
+            view.dungeonCounter.x, view.dungeonCounter.y = counter.x, counter.y
+        end
     end
     if IsNumberBetween(saved.matrixOffset, 0, 10000) then
         view.matrixOffset = math.floor(saved.matrixOffset)
