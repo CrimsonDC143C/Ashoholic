@@ -225,6 +225,229 @@ local function CopyTree(value, copies)
     return copy
 end
 
+local function CopyItemContainerSnapshot(snapshot, description)
+    RequireObservation(snapshot, description)
+    RequireTable(snapshot.containers, description .. " containers")
+    local containers, itemCount = {}, 0
+    local isExtendedBank = description == "extendedBank" or description == "extended bank"
+        or description == "warbandItems"
+    local maxContainers = isExtendedBank and 200 or 16
+    local maxItems = isExtendedBank and (200 * 256) or 2000
+    for index, container in ipairs(snapshot.containers) do
+        if index > maxContainers then error("Ashoholic " .. description .. " has too many containers.") end
+        RequireTable(container, description .. " container")
+        if not IsNonNegativeInteger(container.bag) and container.bag ~= -1 and container.bag ~= -2 then
+            error("Ashoholic received an invalid " .. description .. " container index.")
+        end
+        if isExtendedBank and container.bag >= 200 then
+            error("Ashoholic received an invalid Extended Bank container index.")
+        end
+        if not IsNonNegativeInteger(container.slots) or container.slots > 256 then
+            error("Ashoholic received an invalid " .. description .. " container size.")
+        end
+        if container.freeSlots ~= nil
+            and (not IsNonNegativeInteger(container.freeSlots) or container.freeSlots > container.slots) then
+            error("Ashoholic received an invalid " .. description .. " free-slot count.")
+        end
+        if container.bagType ~= nil and not IsNonNegativeInteger(container.bagType) then
+            error("Ashoholic received an invalid " .. description .. " bag type.")
+        end
+        if container.bagItemId ~= nil
+            and (not IsNonNegativeInteger(container.bagItemId) or container.bagItemId == 0) then
+            error("Ashoholic received an invalid " .. description .. " bag item.")
+        end
+        if container.bagIcon ~= nil and (type(container.bagIcon) ~= "string" or #container.bagIcon > 256) then
+            error("Ashoholic received an invalid " .. description .. " bag icon.")
+        end
+        RequireTable(container.items, description .. " items")
+        local items, seenSlots = {}, {}
+        for itemIndex, item in ipairs(container.items) do
+            itemCount = itemCount + 1
+            if itemCount > maxItems then error("Ashoholic " .. description .. " has too many items.") end
+            RequireTable(item, description .. " item")
+            if not IsNonNegativeInteger(item.slot) or item.slot < 1 or item.slot > container.slots
+                or seenSlots[item.slot] then
+                error("Ashoholic received an invalid or repeated " .. description .. " item slot.")
+            end
+            if not IsNonNegativeInteger(item.itemId) or item.itemId == 0
+                or not IsNonNegativeInteger(item.count) or item.count == 0
+                or type(item.link) ~= "string" or #item.link > 256
+                or not string.find(item.link, "item:" .. item.itemId .. ":", 1, true) then
+                error("Ashoholic received invalid " .. description .. " item details.")
+            end
+            if item.name ~= nil and (type(item.name) ~= "string" or #item.name > 128) then
+                error("Ashoholic received an invalid " .. description .. " item name.")
+            end
+            if item.icon ~= nil and (type(item.icon) ~= "string" or #item.icon > 256) then
+                error("Ashoholic received an invalid " .. description .. " item icon.")
+            end
+            if item.quality ~= nil and (not IsNonNegativeInteger(item.quality) or item.quality > 7) then
+                error("Ashoholic received an invalid " .. description .. " item quality.")
+            end
+            if item.itemLevel ~= nil and not IsNonNegativeInteger(item.itemLevel) then
+                error("Ashoholic received an invalid " .. description .. " item level.")
+            end
+            if item.requiredLevel ~= nil and not IsNonNegativeInteger(item.requiredLevel) then
+                error("Ashoholic received an invalid " .. description .. " required level.")
+            end
+            if item.maxStack ~= nil and (not IsNonNegativeInteger(item.maxStack) or item.maxStack == 0) then
+                error("Ashoholic received an invalid " .. description .. " stack size.")
+            end
+            if item.itemInfoUpdatedAt ~= nil
+                and (not IsNonNegativeInteger(item.itemInfoUpdatedAt) or item.itemInfoUpdatedAt == 0) then
+                error("Ashoholic received an invalid " .. description .. " item-details time.")
+            end
+            if item.enchant ~= nil and not IsNonNegativeInteger(item.enchant) then
+                error("Ashoholic received an invalid " .. description .. " item enchant.")
+            end
+            if item.randomProperty ~= nil and (type(item.randomProperty) ~= "number"
+                or item.randomProperty < -2147483648 or item.randomProperty > 2147483647
+                or item.randomProperty ~= math.floor(item.randomProperty)) then
+                error("Ashoholic received an invalid " .. description .. " random property.")
+            end
+            if item.variantComplete ~= nil and type(item.variantComplete) ~= "boolean" then
+                error("Ashoholic received invalid " .. description .. " variant completeness.")
+            end
+            if (item.unique ~= nil and type(item.unique) ~= "boolean")
+                or (item.soulbound ~= nil and type(item.soulbound) ~= "boolean") then
+                error("Ashoholic received invalid " .. description .. " item flags.")
+            end
+            if (item.itemType ~= nil and (type(item.itemType) ~= "string" or #item.itemType > 128))
+                or (item.itemSubType ~= nil and (type(item.itemSubType) ~= "string" or #item.itemSubType > 128))
+                or (item.equipLoc ~= nil and (type(item.equipLoc) ~= "string" or #item.equipLoc > 64)) then
+                error("Ashoholic received invalid " .. description .. " item categories.")
+            end
+            seenSlots[item.slot] = true
+            items[itemIndex] = {
+                slot = item.slot, itemId = item.itemId, count = item.count, link = item.link,
+                name = item.name, icon = item.icon, quality = item.quality, itemLevel = item.itemLevel,
+                requiredLevel = item.requiredLevel,
+                maxStack = item.maxStack, itemType = item.itemType, itemSubType = item.itemSubType,
+                equipLoc = item.equipLoc, itemInfoUpdatedAt = item.itemInfoUpdatedAt,
+                enchant = item.enchant, randomProperty = item.randomProperty,
+                variantComplete = item.variantComplete,
+                unique = item.unique, soulbound = item.soulbound,
+            }
+        end
+        containers[index] = {
+            bag = container.bag,
+            slots = container.slots,
+            freeSlots = container.freeSlots,
+            bagType = container.bagType,
+            bagItemId = container.bagItemId,
+            bagIcon = container.bagIcon,
+            items = items,
+        }
+    end
+    for key in pairs(snapshot.containers) do
+        if not IsNonNegativeInteger(key) or key < 1 or key > #containers then
+            error("Ashoholic received an invalid " .. description .. " container list.")
+        end
+    end
+    return { containers = containers, updatedAt = snapshot.updatedAt }
+end
+
+local function CopyGearSnapshot(snapshot)
+    RequireObservation(snapshot, "equipped gear")
+    RequireTable(snapshot.slots, "equipped gear slots")
+    local slots, seen = {}, {}
+    for index, item in ipairs(snapshot.slots) do
+        if index > 19 then error("Ashoholic received too many equipped gear slots.") end
+        RequireTable(item, "equipped gear item")
+        if not IsNonNegativeInteger(item.slot) or item.slot < 1 or item.slot > 19 or seen[item.slot]
+            or not IsNonNegativeInteger(item.itemId) or item.itemId == 0
+            or type(item.link) ~= "string" or #item.link > 256
+            or not string.find(item.link, "item:" .. item.itemId .. ":", 1, true) then
+            error("Ashoholic received invalid equipped gear.")
+        end
+        if (item.name ~= nil and (type(item.name) ~= "string" or #item.name > 128))
+            or (item.icon ~= nil and (type(item.icon) ~= "string" or #item.icon > 256))
+            or (item.quality ~= nil and (not IsNonNegativeInteger(item.quality) or item.quality > 7))
+            or (item.itemLevel ~= nil and not IsNonNegativeInteger(item.itemLevel))
+            or (item.requiredLevel ~= nil and not IsNonNegativeInteger(item.requiredLevel))
+            or (item.itemType ~= nil and (type(item.itemType) ~= "string" or #item.itemType > 128))
+            or (item.itemSubType ~= nil and (type(item.itemSubType) ~= "string" or #item.itemSubType > 128))
+            or (item.equipLoc ~= nil and (type(item.equipLoc) ~= "string" or #item.equipLoc > 64))
+            or (item.affixName ~= nil and (type(item.affixName) ~= "string" or #item.affixName > 128))
+            or (item.affixRank ~= nil and (not IsNonNegativeInteger(item.affixRank) or item.affixRank == 0))
+            or (item.affixState ~= nil and item.affixState ~= "known"
+                and item.affixState ~= "none" and item.affixState ~= "unknown")
+            or (item.unique ~= nil and type(item.unique) ~= "boolean")
+            or (item.soulbound ~= nil and type(item.soulbound) ~= "boolean")
+            or (item.itemInfoUpdatedAt ~= nil
+                and (not IsNonNegativeInteger(item.itemInfoUpdatedAt) or item.itemInfoUpdatedAt == 0)) then
+            error("Ashoholic received invalid equipped gear details.")
+        end
+        if item.affixState == "known" and (not item.affixName or not item.affixRank) then
+            error("Ashoholic received an incomplete known item affix.")
+        end
+        if item.affixState ~= nil and item.affixState ~= "known"
+            and (item.affixName ~= nil or item.affixRank ~= nil) then
+            error("Ashoholic received affix details without a known item affix.")
+        end
+        seen[item.slot] = true
+        slots[index] = {
+            slot = item.slot, itemId = item.itemId, link = item.link, name = item.name,
+            icon = item.icon, quality = item.quality, itemLevel = item.itemLevel,
+            requiredLevel = item.requiredLevel,
+            itemType = item.itemType, itemSubType = item.itemSubType,
+            equipLoc = item.equipLoc, itemInfoUpdatedAt = item.itemInfoUpdatedAt,
+            affixName = item.affixName, affixRank = item.affixRank, affixState = item.affixState,
+            unique = item.unique, soulbound = item.soulbound,
+        }
+    end
+    for key in pairs(snapshot.slots) do
+        if not IsNonNegativeInteger(key) or key < 1 or key > #slots then
+            error("Ashoholic received an invalid equipped gear slot list.")
+        end
+    end
+    return { slots = slots, updatedAt = snapshot.updatedAt }
+end
+
+local STATS_FIELDS = {
+    Base = { "Strength", "Agility", "Stamina", "Intellect", "Spirit", "Armor" },
+    Melee = { "Damage", "Speed", "Power", "Hit", "Crit", "Expertise" },
+    Ranged = { "Damage", "Speed", "Power", "Hit", "Crit" },
+    Spell = { "Damage", "Healing", "Hit", "Crit", "Haste", "ManaRegen" },
+    Defenses = { "Armor", "Versatility", "Dodge", "Parry", "Block", "Mastery" },
+    Resistances = { "Holy", "Fire", "Nature", "Frost", "Shadow", "Arcane" },
+}
+
+local function CopyStatsSnapshot(snapshot)
+    RequireObservation(snapshot, "character stats")
+    if snapshot.kind ~= "latest" then error("Ashoholic received an invalid character stats kind.") end
+    RequireTable(snapshot.values, "character stats values")
+    local allowed, values, count = {}, {}, 0
+    for section, fields in pairs(STATS_FIELDS) do
+        allowed[section] = {}
+        for _, field in ipairs(fields) do allowed[section][field] = true end
+        local sectionValues = snapshot.values[section]
+        if sectionValues ~= nil then
+            RequireTable(sectionValues, "character " .. section .. " stats")
+            values[section] = {}
+            for field, value in pairs(sectionValues) do
+                if not allowed[section][field] or (type(value) ~= "number" and type(value) ~= "string") then
+                    error("Ashoholic received an invalid character stat.")
+                end
+                if type(value) == "number" and (value ~= value or value == math.huge or value == -math.huge) then
+                    error("Ashoholic received a non-finite character stat.")
+                end
+                if type(value) == "string" and #value > 48 then
+                    error("Ashoholic received an oversized character stat.")
+                end
+                values[section][field] = value
+                count = count + 1
+                if count > 64 then error("Ashoholic received too many character stats.") end
+            end
+        end
+    end
+    for section in pairs(snapshot.values) do
+        if not STATS_FIELDS[section] then error("Ashoholic received an unknown character stats section.") end
+    end
+    if count == 0 then error("Ashoholic cannot save an empty character stats snapshot.") end
+    return { kind = "latest", values = values, updatedAt = snapshot.updatedAt }
+end
+
 local function CopyOptionalGroup(record, name, fields)
     if record[name] == nil then
         return nil
@@ -542,6 +765,226 @@ function Data.SaveCharacterEquipment(realmName, characterName, guid, snapshot)
     if HasNewerObservation(character.equipment, snapshot, "equipment") then return end
     character.equipment = { itemLevel = snapshot.itemLevel, updatedAt = snapshot.updatedAt }
     NotifyRosterChanged()
+end
+
+local ITEM_CONTAINER_GROUPS = { "bags", "keyring", "personalBank", "extendedBank" }
+local ITEM_DETAILS_FIELDS = {
+    name = true, icon = true, quality = true, itemLevel = true, requiredLevel = true, maxStack = true,
+    itemType = true, itemSubType = true, equipLoc = true, unique = true,
+}
+local itemDetailsCache, itemDetailsCacheKeys, nextItemDetailsCacheKey = {}, {}, 1
+
+local function RememberItemDetails(link, details, updatedAt)
+    if not itemDetailsCache[link] then
+        local previousKey = itemDetailsCacheKeys[nextItemDetailsCacheKey]
+        if previousKey then itemDetailsCache[previousKey] = nil end
+        itemDetailsCacheKeys[nextItemDetailsCacheKey] = link
+        nextItemDetailsCacheKey = nextItemDetailsCacheKey % 1000 + 1
+        itemDetailsCache[link] = {}
+    end
+    local cached = itemDetailsCache[link]
+    if (cached.itemInfoUpdatedAt or 0) > (updatedAt or 0) then return end
+    for field in pairs(ITEM_DETAILS_FIELDS) do
+        if details[field] ~= nil then cached[field] = details[field] end
+    end
+    cached.itemInfoUpdatedAt = updatedAt
+end
+
+local function PreserveItemDetails(previous, snapshot)
+    -- Keep metadata independent of membership: removing an item is not forgetting its name.
+    for _, container in ipairs(previous and previous.containers or {}) do
+        for _, item in ipairs(container.items) do
+            if item.name or item.icon then RememberItemDetails(item.link, item, item.itemInfoUpdatedAt) end
+        end
+    end
+    for _, container in ipairs(snapshot.containers) do
+        for _, item in ipairs(container.items) do
+            local known = itemDetailsCache[item.link]
+            if known and (known.itemInfoUpdatedAt or 0) >= (item.itemInfoUpdatedAt or 0) then
+                for field in pairs(ITEM_DETAILS_FIELDS) do
+                    if known[field] ~= nil then item[field] = known[field] end
+                end
+                item.itemInfoUpdatedAt = known.itemInfoUpdatedAt
+            end
+        end
+    end
+end
+
+function Data.SaveCharacterItemContainers(realmName, characterName, guid, group, snapshot)
+    local allowed = false
+    for _, name in ipairs(ITEM_CONTAINER_GROUPS) do
+        if name == group then allowed = true; break end
+    end
+    if not allowed then error("Ashoholic cannot save an unknown item-container group.") end
+    local character = RequireCharacter(realmName, characterName, guid, group)
+    local copy = CopyItemContainerSnapshot(snapshot, group)
+    if HasNewerObservation(character[group], copy, group) then return end
+    if group == "extendedBank" then PreserveItemDetails(character[group], copy) end
+    character[group] = copy
+    NotifyRosterChanged()
+end
+
+-- The shared bank belongs to the account, not to the character who opened it.
+function Data.SaveAccountWarbandItems(snapshot)
+    if not database then error("Ashoholic Warband items were saved before Data.Initialize().") end
+    local copy = CopyItemContainerSnapshot(snapshot, "warbandItems")
+    local account = RequireTable(database.accounts[database.myAccountId], "current account")
+    if HasNewerObservation(account.warbandItems, copy, "warbandItems") then return end
+    PreserveItemDetails(account.warbandItems, copy)
+    account.warbandItems = copy
+    NotifyRosterChanged()
+end
+
+function Data.SaveCharacterGear(realmName, characterName, guid, snapshot)
+    local character = RequireCharacter(realmName, characterName, guid, "equipped gear")
+    local copy = CopyGearSnapshot(snapshot)
+    if HasNewerObservation(character.gear, copy, "equipped gear") then return end
+    character.gear = copy
+    NotifyRosterChanged()
+end
+
+function Data.SaveCharacterStats(realmName, characterName, guid, snapshot)
+    local character = RequireCharacter(realmName, characterName, guid, "character stats")
+    local copy = CopyStatsSnapshot(snapshot)
+    if HasNewerObservation(character.stats, copy, "character stats") then return end
+    character.stats = copy
+    NotifyRosterChanged()
+end
+
+local function RequireItemDetailsLink(link)
+    if type(link) ~= "string" or #link > 256 then
+        error("Ashoholic item details require a valid item link.")
+    end
+    local itemId = tonumber(string.match(link, "item:(%d+)"))
+    if not itemId or itemId == 0 or not string.find(link, "item:" .. itemId .. ":", 1, true) then
+        error("Ashoholic item details require a valid item link.")
+    end
+end
+
+-- A manual category can outlive every saved occurrence of an item. This
+-- read-only cache copy lets its icon reuse explicitly loaded metadata.
+function Data.GetCachedItemDetails(link)
+    RequireItemDetailsLink(link)
+    return CopyTree(itemDetailsCache[link])
+end
+
+local function ValidateItemDetails(link, details)
+    RequireItemDetailsLink(link)
+    RequireTable(details, "item details")
+    local hasValue = false
+    for key in pairs(details) do
+        if not ITEM_DETAILS_FIELDS[key] then error("Ashoholic received an unknown item detail.") end
+    end
+    if details.name ~= nil then
+        if type(details.name) ~= "string" or #details.name > 128 then
+            error("Ashoholic received an invalid item name.")
+        end
+        hasValue = true
+    end
+    if details.icon ~= nil then
+        if type(details.icon) ~= "string" or #details.icon > 256 then
+            error("Ashoholic received an invalid item icon.")
+        end
+        hasValue = true
+    end
+    if details.quality ~= nil then
+        if not IsNonNegativeInteger(details.quality) or details.quality > 7 then
+            error("Ashoholic received an invalid item quality.")
+        end
+        hasValue = true
+    end
+    if details.itemLevel ~= nil then
+        if not IsNonNegativeInteger(details.itemLevel) then
+            error("Ashoholic received an invalid item level.")
+        end
+        if details.requiredLevel ~= nil then
+            if not IsNonNegativeInteger(details.requiredLevel) then
+                error("Ashoholic received an invalid required level.")
+            end
+            hasValue = true
+        end
+        hasValue = true
+    end
+    if details.maxStack ~= nil then
+        if not IsNonNegativeInteger(details.maxStack) or details.maxStack == 0 then
+            error("Ashoholic received an invalid item stack size.")
+        end
+        hasValue = true
+    end
+    for _, field in ipairs({ "itemType", "itemSubType" }) do
+        if details[field] ~= nil then
+            if type(details[field]) ~= "string" or #details[field] > 128 then
+                error("Ashoholic received invalid item category details.")
+            end
+            hasValue = true
+        end
+    end
+    if details.equipLoc ~= nil then
+        if type(details.equipLoc) ~= "string" or #details.equipLoc > 64 then
+            error("Ashoholic received an invalid item equipment location.")
+        end
+        hasValue = true
+    end
+    if details.unique ~= nil then
+        if type(details.unique) ~= "boolean" then error("Ashoholic received invalid item uniqueness.") end
+        hasValue = true
+    end
+    if not hasValue then error("Ashoholic item details contained no resolved values.") end
+end
+
+local function UpdateItemRecord(item, link, details, updatedAt)
+    if item.link ~= link then return false end
+    local changed = false
+    for field in pairs(ITEM_DETAILS_FIELDS) do
+        if details[field] ~= nil and item[field] ~= details[field] then
+            item[field] = details[field]
+            changed = true
+        end
+    end
+    if item.itemInfoUpdatedAt ~= updatedAt then
+        item.itemInfoUpdatedAt = updatedAt
+        changed = true
+    end
+    return changed
+end
+
+function Data.SaveItemDetails(link, details)
+    ValidateItemDetails(link, details)
+    local database = StoreInternal.GetDatabase()
+    if not database then error("Ashoholic item details were saved before Data.Initialize().") end
+    local updatedAt, changed = time(), 0
+    RememberItemDetails(link, details, updatedAt)
+    for _, account in pairs(RequireTable(database.accounts, "accounts")) do
+        if account.warbandItems then
+            for _, container in ipairs(account.warbandItems.containers) do
+                for _, item in ipairs(container.items) do
+                    if UpdateItemRecord(item, link, details, updatedAt) then changed = changed + 1 end
+                end
+            end
+        end
+        for _, realm in pairs(RequireTable(account.realms, "account realms")) do
+            for _, character in pairs(RequireTable(realm, "realm characters")) do
+                for _, group in ipairs(ITEM_CONTAINER_GROUPS) do
+                    local snapshot = character[group]
+                    if snapshot then
+                        for _, container in ipairs(snapshot.containers) do
+                            for _, item in ipairs(container.items) do
+                                if UpdateItemRecord(item, link, details, updatedAt) then changed = changed + 1 end
+                            end
+                        end
+                    end
+                end
+                local gear = character.gear
+                if gear then
+                    for _, item in ipairs(gear.slots) do
+                        if UpdateItemRecord(item, link, details, updatedAt) then changed = changed + 1 end
+                    end
+                end
+            end
+        end
+    end
+    if changed > 0 then NotifyRosterChanged() end
+    return changed
 end
 
 -- Local observations replace the run's balances even when they decrease or
@@ -1042,6 +1485,10 @@ StoreInternal.CopyCharacterRevisions = CopyCharacterRevisions
 StoreInternal.NextCharacterRevision = NextCharacterRevision
 StoreInternal.CompareCharacterRevisions = CompareCharacterRevisions
 StoreInternal.CopyFields = CopyFields
+StoreInternal.CopyTree = CopyTree
+StoreInternal.CopyItemContainerSnapshot = CopyItemContainerSnapshot
+StoreInternal.CopyGearSnapshot = CopyGearSnapshot
+StoreInternal.CopyStatsSnapshot = CopyStatsSnapshot
 StoreInternal.CopyTree = CopyTree
 StoreInternal.CopyOptionalGroup = CopyOptionalGroup
 StoreInternal.NotifyRosterChanged = NotifyRosterChanged

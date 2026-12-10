@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 22,             -- which version of this blueprint the data uses
+     schemaVersion = 33,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -53,6 +53,7 @@
              prestige   = { ... },   -- GROUP: account-wide Prestige progress
              torment    = { ... },   -- GROUP: account-wide unlock evidence
              warband    = { ... },   -- GROUP: account-wide Warband bank gold
+             warbandItems = { ... }, -- GROUP: observed account-wide bank items
              characterRevisions = {  -- deletion/restore history, keyed by GUID
                  ["<guid>"] = { revision = 1, deleted = true, updatedAt = time() },
              },
@@ -64,6 +65,11 @@
                      ["<character name>"] = {
                          basics     = { ... },   -- GROUP
                          equipment  = { ... },   -- GROUP: equipped item level
+                         gear       = { ... },   -- GROUP: last-observed equipped item links
+                         stats      = { ... },   -- GROUP: latest-observed stats
+                         bags       = { ... },   -- GROUP: carried bag contents and capacity
+                         keyring    = { ... },   -- GROUP: keyring contents
+                         personalBank = { ... }, -- GROUP: observed personal-bank contents
                          run        = { ... },   -- GROUP
                          contracts  = { ... },   -- GROUP: offerings and Soul Anchor
                          echoBuild  = { ... },   -- GROUP: active live Echo loadout
@@ -146,6 +152,15 @@
    a Trials leaderboard when the user first selects an uncached board or
    explicitly presses Refresh. Leaderboard rows are temporary display data,
    not saved or synced character records.
+   The item windows may also initiate ordinary client item-cache lookups when
+   the user explicitly requests one item or starts a controlled batch. A batch
+   may retry a limited number of times, but opening or hovering in the item
+   windows must not start Ashoholic's own automatic background lookups.
+   Explicitly pressing Load details (or enabling its Inventory session control)
+   also authorizes paced loading of newly observed bank items until logout.
+   That session has bounded distinct links and retries, can be stopped in
+   Settings, and never reconstructs missing item-variant fields.
+   These are client item queries, not ProjectEbonhold operation requests.
 
  Rule 6 - Daily and weekly data saves its reset time.
    Groups with daily or weekly counts save when they reset (resetAt, a time()
@@ -193,7 +208,9 @@
      2) The Soul Ash tree's loadout reply. The tree asks for it when it first
         opens and handles it in a private function, so Ashoholic reads only
         its balance header with its own CHAT_MSG_ADDON listener (Rule 5 d).
-        Replies are read only within 30 seconds of a loadout request.
+        Replies are read only within 30 seconds of a loadout request. The
+        optional eleventh header field is lifetime Soul Ash, not a balance,
+        and is not stored here.
      3) A successful Apply in the Soul Ash tree. Its server reply only says
         "success" (confirmed in-game: the cards did not change until
         /reload). Hook ProjectEbonhold.SkillTree.OnApplyChangesResult; on
@@ -394,6 +411,55 @@
      updatedAt         time    when that equipment was observed
    This is independent of the Call Board, and travels with character details.
 
+ gear, bags, keyring, personalBank, extendedBank   (last-observed snapshots)
+    Source: WoW's read-only container and equipped-item APIs, plus a passive
+    post-hook of ProjectEbonhold's Extended Bank packet handler. Carried bags,
+    keyring and equipped gear are observed on login and relevant item changes.
+    The personal bank is observed only while open. Extended Bank uses a full
+    server snapshot as its baseline and applies validated item deltas; a delta
+    without a baseline is ignored. A missing group means unobserved, not empty.
+     gear.slots       table   { slot, itemId, link, name?, icon?, quality?,
+                                itemLevel?, requiredLevel?, itemType?, itemSubType?, equipLoc?,
+                                itemInfoUpdatedAt?, unique?, soulbound?, affixName?, affixRank?,
+                                affixState? ("known", "none" or "unknown") }
+   stats              GROUP: { kind = "latest", values = sections/fields,
+                                updatedAt }; all captured values are marked as
+                                latest-observed, not a proven unbuffed baseline.
+                                Stats have independent freshness and are synced
+                                with Equipment; they are not a proven unbuffed
+                                baseline. Defenses.Versatility is the defense
+                                combat rating; Defenses.Mastery is the spell
+                                crit-taken combat rating used by Ebonhold.
+                                Older Defense skill and minimum Resilience
+                                observations cannot establish either rating.
+     containers       table   { bag, slots, freeSlots?, bagType?, bagItemId?, bagIcon?, items }
+                                bagIcon is the last observed equipped bag
+                                texture; older observations may not have one.
+     items            table   { slot, itemId, count, link, name?, icon?,
+                                quality?, itemLevel?, requiredLevel?, maxStack?, itemType?,
+                                itemSubType?, equipLoc?, itemInfoUpdatedAt?, unique?, soulbound?,
+                                enchant?, randomProperty?, variantComplete? }
+   Extended Bank item variants may not include all gems or upgrade details in
+   the companion packet. Those items set variantComplete = false and are never
+   combined with another entry.
+   unique is a cached tooltip observation and may be shared with matching
+   item details. soulbound is observed only from a real bag/equipment slot:
+   it belongs to that instance and must never be copied by item link or ID.
+   Both are optional booleans; absent means unknown, not false. Tooltip scans
+   use already resolved items; unknown bank flags do not initiate requests.
+     updatedAt        time    when that whole snapshot was observed
+   Item links retain variants. The UI combines only known-compatible
+   stackable items; unresolved stack information stays separate. Search
+   groups compatible stack counts by character and location. These snapshots
+   are optional sync groups and do not include local display preferences.
+
+ warbandItems   (account-wide Warband bank contents)
+   The same passive bank observer records store 1 independently of the
+   character's Extended Bank and the Warband gold group. A complete snapshot
+   is required before applying deltas; missing means unobserved, not empty.
+   The container and item format matches extendedBank, including incomplete
+   variant markers. Inventory sync shares it once per account.
+
  activities   (Hero's Call Board)
    Source: ProjectEbonhold.Callboard.OnChanged("board") and Callboard.board.
            Arrives after the companion receives the board, normally when the
@@ -498,6 +564,54 @@
                                anchors refer to UIParent, offsets are finite.
                                Never save maximized dimensions here. This is
                                local window placement, not a profile or theme.
+     ui.itemWindows      table   optional Inventory and Equipment geometry:
+                               { inventory = geometry, equipment = geometry }
+                               each geometry has { width, height, point,
+                               relativePoint, x, y }; Equipment may also store
+                               statsVisible. Anchors refer to UIParent.
+                               minimums are Inventory 640 x 480 and Equipment
+                               600 x 440.
+                               This local placement is never included in sync.
+     ui.dashboard.state.itemCollapsedCategories
+                               table   { [category name] = true }; local
+                               Inventory category-heading state
+     ui.dashboard.state.itemOneBag
+                               boolean; local Inventory one-bag/category layout
+     ui.dashboard.state.itemCustomGroups
+                               table { [unique group name] = true }; retained
+                               for compatibility with existing flat profiles
+     ui.dashboard.state.itemCategoryOverrides
+                               table { [item ID] = group name }; manual choices
+                               take priority over custom rules
+     ui.dashboard.state.itemGroupConfig
+                               optional local profile setting:
+                               { order = { group names }, parents = {
+                                   [category name] = parent name or false },
+                                 layout = { custom and built-in category names },
+                                 folders = { [custom name] = boolean },
+                                 hidden = { [category name] = true },
+                                 rules = { [custom name] = { rule, ... } } }
+                               Folder true means parent-only, false means an
+                               item category; missing preserves legacy mixed
+                               groups. False parents override default nesting.
+                               Layout supports moving built-ins without
+                               changing their protected fallback expressions.
+                               Hidden categories and descendants of hidden
+                               parents are omitted only from Inventory's
+                               Categories layout. Observations, assignments,
+                               One bag, By bag and Search All are unchanged.
+                               Rules use enabled, names, classes (name and
+                               optional subclasses), qualities, minLevel,
+                               maxLevel and ids. Limits: 64 groups, 8 nesting
+                               levels, 16 rules/group, 1000 manual assignments.
+                               Missing configuration keeps old flat groups
+                               in alphabetical order; no observed-data layout
+                               changes or migration. Folder/layout/visibility fields are
+                               optional in profiles and ASHG1 configuration
+                               exports. Never in character-data sync.
+     ui.dashboard.state.combineEquipmentCategories
+                               boolean; combine Weapons, Armor and Jewelry in
+                               the optional category layout
      ui.raids.watched    table   { [stable encounter key] = true }
                                raid keys use real encounter IDs; dungeon keys
                                use their names, not invented server IDs
@@ -511,6 +625,8 @@
      ui.dashboard        table   state, columnOrder, appearance, customThemes,
                                nextThemeId, raidView, accountConfig by account ID
                                (colors, collapsed state, original alias)
+                               state.includeKeyring is a legacy local preference;
+                               Bags and Keyring now have separate views
                                Appearance colors include sidebar alert badge
                                background and number; older appearances gain
                                compatible defaults when loaded.
@@ -595,16 +711,23 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 22
+Schema.VERSION = 33
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
 Schema.ROSTER_WINDOW_HEIGHT = 720
+Schema.INVENTORY_WINDOW_WIDTH = 640
+Schema.INVENTORY_WINDOW_HEIGHT = 480
+Schema.EQUIPMENT_WINDOW_WIDTH = 600
+Schema.EQUIPMENT_WINDOW_HEIGHT = 440
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
 -- the lists. A "group" is a small table with its own updatedAt (Rule 2).
-Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband" }
-Schema.CHARACTER_GROUPS = { "basics", "equipment", "run", "contracts", "echoBuild", "torment", "raids", "activities" }
+Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband", "warbandItems" }
+Schema.CHARACTER_GROUPS = {
+    "basics", "equipment", "run", "contracts", "echoBuild", "torment", "raids", "activities",
+    "gear", "stats", "bags", "keyring", "personalBank", "extendedBank",
+}
 -- These two groups live one level deeper, inside character.trials.
 Schema.TRIAL_GROUPS = { "champion", "crusader" }
 
@@ -626,6 +749,10 @@ Schema.SYNC_CATEGORIES = {
     { key = "trials", title = "Trials", description = "Personal records, not leaderboards" },
     { key = "notes", title = "Character notes", description = "Written notes, including cleared notes" },
     { key = "names", title = "Shared account names", description = "Chosen aliases for known accounts" },
+    { key = "inventory", title = "Inventory", description = "Bags, keyring and observed bank items",
+      accountGroups = { "warbandItems" }, characterGroups = { "bags", "keyring", "personalBank", "extendedBank" } },
+    { key = "gear", title = "Equipment", description = "Last-observed equipped items and character stats",
+      characterGroups = { "gear", "stats" } },
 }
 
 -- nil means Full sync. Custom masks must select at least one category.
@@ -893,6 +1020,65 @@ local function MigrateCurrencyIcons(database)
     end
 end
 
+-- Old Defense was a skill, and old Resilience was the minimum of three
+-- ratings. Neither proves the Ebonhold ratings shown in the character pane.
+local function MigrateCharacterStats(database)
+    if database.accounts == nil then return end
+    if type(database.accounts) ~= "table" then error("Ashoholic cannot migrate invalid stats accounts.") end
+    local migrations = {}
+    for _, account in pairs(database.accounts) do
+        if type(account) ~= "table" then error("Ashoholic cannot migrate an invalid stats account.") end
+        if account.realms ~= nil then
+            if type(account.realms) ~= "table" then error("Ashoholic cannot migrate invalid stats realms.") end
+            for _, realm in pairs(account.realms) do
+                if type(realm) ~= "table" then error("Ashoholic cannot migrate invalid stats characters.") end
+                for _, character in pairs(realm) do
+                    if type(character) ~= "table" then error("Ashoholic cannot migrate an invalid stats character.") end
+                    local stats = character.stats
+                    if stats ~= nil then
+                        if type(stats) ~= "table" or stats.kind ~= "latest" or type(stats.values) ~= "table"
+                            or type(stats.updatedAt) ~= "number" or stats.updatedAt <= 0
+                            or stats.updatedAt >= math.huge or stats.updatedAt ~= math.floor(stats.updatedAt) then
+                            error("Ashoholic cannot migrate invalid character stats.")
+                        end
+                        local total, retained, defenses = 0, 0, stats.values.Defenses
+                        for section, values in pairs(stats.values) do
+                            if type(values) ~= "table" then error("Ashoholic cannot migrate invalid stat values.") end
+                            for field, value in pairs(values) do
+                                total = total + 1
+                                if (type(value) ~= "number" and type(value) ~= "string")
+                                    or (type(value) == "number"
+                                        and (value ~= value or value == math.huge or value == -math.huge))
+                                    or (type(value) == "string" and #value > 48) then
+                                    error("Ashoholic cannot migrate an invalid character stat.")
+                                end
+                                if section == "Defenses" and (field == "Versatility" or field == "Mastery") then
+                                    error("Ashoholic cannot migrate a future character stat.")
+                                end
+                                if section ~= "Defenses" or (field ~= "Defense" and field ~= "Resilience") then
+                                    retained = retained + 1
+                                end
+                            end
+                        end
+                        if total == 0 or total > 64 then error("Ashoholic cannot migrate invalid character stats.") end
+                        migrations[#migrations + 1] = {
+                            character = character, defenses = defenses, removeStats = retained == 0,
+                        }
+                    end
+                end
+            end
+        end
+    end
+    for _, migration in ipairs(migrations) do
+        if migration.removeStats then
+            migration.character.stats = nil
+        elseif migration.defenses then
+            migration.defenses.Defense = nil
+            migration.defenses.Resilience = nil
+        end
+    end
+end
+
 function Schema.Migrate(database)
     local version = database.schemaVersion
     if type(version) ~= "number" then
@@ -991,6 +1177,43 @@ function Schema.Migrate(database)
         elseif version == 21 then
             MigrateCurrencyIcons(database)
             version = 22
+        elseif version == 22 then
+            -- Item and gear snapshots are optional until observed. Existing
+            -- equipped item levels remain in the independent equipment group.
+            version = 23
+        elseif version == 23 then
+            -- The optional keyring view preference defaults to excluded.
+            version = 24
+        elseif version == 24 then
+            -- Item window geometry is optional and local to this installation.
+            version = 25
+        elseif version == 25 then
+            -- Item details can be user-requested independently of the location
+            -- snapshot, so their own freshness is optional.
+            version = 26
+        elseif version == 26 then
+            -- Extended Bank observations are optional and have no baseline
+            -- until the companion sends a complete server snapshot.
+            version = 27
+        elseif version == 27 then
+            -- Character stats are an optional, separately timestamped snapshot.
+            version = 28
+        elseif version == 28 then
+            -- Warband items remain unknown until a complete account snapshot arrives.
+            version = 29
+        elseif version == 29 then
+            -- Required levels and container item IDs are optional observations.
+            version = 30
+        elseif version == 30 then
+            -- Older snapshots do not have the observed bag icon.
+            version = 31
+        elseif version == 31 then
+            -- Item flags are optional observations. Old items remain unknown;
+            -- no uniqueness or binding state can be inferred from their IDs.
+            version = 32
+        elseif version == 32 then
+            MigrateCharacterStats(database)
+            version = 33
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

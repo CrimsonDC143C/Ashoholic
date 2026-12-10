@@ -18,6 +18,7 @@ Data\StoreSettings.lua
 Data\StoreRoster.lua
 Collectors\Character.lua
 Integrations\ProjectEbonhold.lua
+Collectors\Items.lua
 Integrations\FastSwap.lua
 Collectors\Run.lua
 Collectors\Currencies.lua
@@ -27,6 +28,7 @@ Collectors\Activities.lua
 Libraries\LibDeflateBounded.lua
 Sync\Codec.lua
 Sync\Transport.lua
+Collectors\Presence.lua
 Integrations\Diagnostics.lua
 UI\ColorPicker.lua
 UI\Widgets.lua

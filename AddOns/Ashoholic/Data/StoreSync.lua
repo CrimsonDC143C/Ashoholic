@@ -37,6 +37,9 @@ local CopyActivities = Store.CopyActivities
 local CopyWarband = Store.CopyWarband
 local CopyRaidLocks = Store.CopyRaidLocks
 local CopyCharacterTrials = Store.CopyCharacterTrials
+local CopyItemContainerSnapshot = Store.CopyItemContainerSnapshot
+local CopyGearSnapshot = Store.CopyGearSnapshot
+local CopyStatsSnapshot = Store.CopyStatsSnapshot
 local InitialAccountName = Store.InitialAccountName
 
 local BASIC_FIELDS = { "guid", "class", "level", "gold", "location", "updatedAt" }
@@ -44,6 +47,32 @@ local CURRENCY_FIELDS = {
     "ashSpendable", "ashBanked", "shardSpendable", "shardBanked",
     "essenceSpendable", "essenceBanked", "artisanSpendable", "artisanBanked", "updatedAt",
 }
+
+-- Presence is a session-only observation, not saved or included in sync.
+local onlineSyncPeers = {}
+
+function Data.SetOnlineSyncPeers(peers)
+    if type(peers) ~= "table" then error("Ashoholic received invalid online sync peers.") end
+    local copy, changed = {}, false
+    for key, online in pairs(peers) do
+        if type(key) ~= "string" or key == "" or online ~= true then
+            error("Ashoholic received an invalid online sync peer.")
+        end
+        copy[key] = true
+        if not onlineSyncPeers[key] then changed = true end
+    end
+    for key in pairs(onlineSyncPeers) do
+        if not copy[key] then changed = true end
+    end
+    if changed then
+        onlineSyncPeers = copy
+        Store.NotifyRosterChanged()
+    end
+end
+
+function Data.IsSyncPeerOnline(key)
+    return onlineSyncPeers[key] == true
+end
 
 local function CopySyncAccountGroup(group, snapshot)
     RequireObservation(snapshot, group)
@@ -78,6 +107,8 @@ local function CopySyncAccountGroup(group, snapshot)
         return copy
     elseif group == "warband" then
         return CopyWarband(snapshot, "shared Warband bank gold")
+    elseif group == "warbandItems" then
+        return CopyItemContainerSnapshot(snapshot, "warbandItems")
     end
     error("Ashoholic cannot share unknown account group " .. tostring(group) .. ".")
 end
@@ -107,6 +138,12 @@ local function CopySyncCharacterGroup(group, snapshot)
             error("Ashoholic received an invalid shared item level.")
         end
         return { itemLevel = snapshot.itemLevel, updatedAt = snapshot.updatedAt }
+    elseif group == "gear" then
+        return CopyGearSnapshot(snapshot)
+    elseif group == "stats" then
+        return CopyStatsSnapshot(snapshot)
+    elseif group == "bags" or group == "keyring" or group == "personalBank" or group == "extendedBank" then
+        return CopyItemContainerSnapshot(snapshot, group)
     elseif group == "run" then
         if not IsNonNegativeInteger(snapshot.soulAsh) or not IsNonNegativeInteger(snapshot.soulShards) then
             error("Ashoholic received invalid shared run data.")
@@ -362,7 +399,12 @@ function Data.ImportAccount(packet)
         or packet.schemaVersion == 13 or packet.schemaVersion == 14
         or packet.schemaVersion == 15 or packet.schemaVersion == 16
         or packet.schemaVersion == 17 or packet.schemaVersion == 18
-        or packet.schemaVersion == 19 or packet.schemaVersion == 20 or packet.schemaVersion == 21 then
+        or packet.schemaVersion == 19 or packet.schemaVersion == 20 or packet.schemaVersion == 21
+        or packet.schemaVersion == 22 or packet.schemaVersion == 23
+        or packet.schemaVersion == 24 or packet.schemaVersion == 25
+        or packet.schemaVersion == 26 or packet.schemaVersion == 27 or packet.schemaVersion == 28
+        or packet.schemaVersion == 29 or packet.schemaVersion == 30
+        or packet.schemaVersion == 31 or packet.schemaVersion == 32 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = Store.CopyTree(packet.account) },

@@ -119,6 +119,8 @@ function Data.GetRoster()
             prestige = CopyOptionalGroup(account, "prestige", PRESTIGE_FIELDS),
             torment = CopyTorment(account),
             warband = CopyAccountWarband(account, accountId),
+            warbandItems = account.warbandItems
+                and Store.CopyItemContainerSnapshot(account.warbandItems, "warbandItems"),
             characters = {},
         }
         local realms = account.realms
@@ -162,6 +164,14 @@ function Data.GetRoster()
                                 or board and board.equippedItemLevel and board.updatedAt,
                             itemLevelSource = gearIsNewer and "Equipped gear"
                                 or board and board.equippedItemLevel and "Call Board",
+                            gear = character.gear and Store.CopyGearSnapshot(character.gear),
+                            stats = character.stats and Store.CopyStatsSnapshot(character.stats),
+                            bags = character.bags and Store.CopyItemContainerSnapshot(character.bags, "bags"),
+                            keyring = character.keyring and Store.CopyItemContainerSnapshot(character.keyring, "keyring"),
+                            personalBank = character.personalBank
+                                and Store.CopyItemContainerSnapshot(character.personalBank, "personal bank"),
+                            extendedBank = character.extendedBank
+                                and Store.CopyItemContainerSnapshot(character.extendedBank, "extended bank"),
                             runAsh = run and run.soulAsh,
                             runShards = run and run.soulShards,
                             runUpdatedAt = run and run.updatedAt,

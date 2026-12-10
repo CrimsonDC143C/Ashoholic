@@ -270,8 +270,9 @@ end
 -- when the header does not have the expected layout. Its fields, in order:
 --   selected loadout ID, Soul Ash spendable, Soul Ash banked, permanent Echoes,
 --   then (newer servers) spendable/banked pairs for shards, essence, artisan.
--- Older servers send only the first four fields. Any other layout is ignored
--- rather than guessed, because it would mean Ebonhold changed the format.
+-- The current reply can also include lifetime Soul Ash as an eleventh field;
+-- it is not part of the currency balances saved by Ashoholic. Older servers
+-- send only the first four fields. Other layouts are ignored, not guessed.
 local function ParseLoadoutBalances(header)
     local fields = {}
     -- The extra "," lets the pattern find the last field like all the others.
@@ -281,7 +282,7 @@ local function ParseLoadoutBalances(header)
         end
         table.insert(fields, tonumber(field))
     end
-    if #fields ~= 4 and #fields ~= 10 then
+    if #fields ~= 4 and #fields ~= 10 and #fields ~= 11 then
         return nil
     end
 
@@ -290,7 +291,7 @@ local function ParseLoadoutBalances(header)
         ashBanked = fields[3],
         updatedAt = time(),
     }
-    if #fields == 10 then
+    if #fields >= 10 then
         snapshot.shardSpendable, snapshot.shardBanked = fields[5], fields[6]
         snapshot.essenceSpendable, snapshot.essenceBanked = fields[7], fields[8]
         snapshot.artisanSpendable, snapshot.artisanBanked = fields[9], fields[10]
@@ -619,6 +620,246 @@ function Integration.WatchWarbandBank(onSnapshot)
             return
         end
         onSnapshot({ gold = gold, unlocked = unlocked, updatedAt = time() })
+    end))
+    return true
+end
+
+local EXT_BANK_CONTENT_BASE = 20
+local EXT_BANK_MAX_BAGS = 200
+local EXT_BANK_MAX_CELLS = EXT_BANK_MAX_BAGS * 256
+local EXT_BANK_MAX_ITEMS = EXT_BANK_MAX_CELLS
+
+local function ReadExtendedBankPacket(hex)
+    if type(hex) ~= "string" or #hex % 2 ~= 0 or #hex > 2 * 1500000 then return nil end
+    local packetBytes = #hex / 2
+    if packetBytes < 4 then return nil end
+    local kind = ReadPacketByte(hex, 1)
+    local unlockedBags = ReadPacketByte(hex, 2)
+    local bagCount = ReadPacketByte(hex, 3)
+    if not kind or not unlockedBags or not bagCount or unlockedBags > EXT_BANK_MAX_BAGS then return nil end
+    local position = 4
+    local state = { unlockedBags = unlockedBags, bags = {}, cells = {} }
+    if kind == 0 then
+        if bagCount > unlockedBags then return nil end
+        local seenBags = {}
+        for _ = 1, bagCount do
+            local bagIndex = ReadPacketByte(hex, position)
+            local itemId = ReadPacketNumber(hex, position + 1, 4)
+            local lowGuid = ReadPacketNumber(hex, position + 5, 4)
+            local size = ReadPacketByte(hex, position + 9)
+            if not bagIndex or not itemId or not lowGuid or not size
+                or bagIndex >= unlockedBags or seenBags[bagIndex] then
+                return nil
+            end
+            seenBags[bagIndex] = true
+            if itemId ~= 0 then
+                if size == 0 then return nil end
+                state.bags[bagIndex] = { itemId = itemId, size = size }
+            end
+            position = position + 10
+        end
+    end
+
+    local cellCount = ReadPacketNumber(hex, position, 2)
+    if not cellCount then return nil end
+    if cellCount > EXT_BANK_MAX_CELLS then
+        error("Ashoholic does not support Extended Bank packets with more than "
+            .. EXT_BANK_MAX_CELLS .. " cells.")
+    end
+    position = position + 2
+    local cells, seenCells = {}, {}
+    for _ = 1, cellCount do
+        local bag = ReadPacketByte(hex, position)
+        local slot = ReadPacketByte(hex, position + 1)
+        local itemId = ReadPacketNumber(hex, position + 2, 4)
+        local count = ReadPacketNumber(hex, position + 6, 4)
+        local lowGuid = ReadPacketNumber(hex, position + 10, 4)
+        local enchant = ReadPacketNumber(hex, position + 14, 4)
+        local randomProperty = ReadPacketNumber(hex, position + 18, 4)
+        if randomProperty and randomProperty >= 2147483648 then
+            randomProperty = randomProperty - 4294967296
+        end
+        local durability = ReadPacketByte(hex, position + 22)
+        if not bag or not slot or not itemId or not count or not lowGuid or not enchant
+            or not randomProperty or not durability then
+            return nil
+        end
+        local cellKey = bag .. ":" .. slot
+        if seenCells[cellKey] or (itemId ~= 0 and count == 0) then return nil end
+        seenCells[cellKey] = true
+        if kind ~= 0 and bag <= 4 then
+            -- A move can also report its native backpack/bag endpoint. WoW's
+            -- own container events collect that endpoint independently.
+        elseif bag >= EXT_BANK_CONTENT_BASE
+            and bag < EXT_BANK_CONTENT_BASE + (kind == 0 and unlockedBags or EXT_BANK_MAX_BAGS) then
+            cells[#cells + 1] = {
+                bag = bag - EXT_BANK_CONTENT_BASE, slot = slot, itemId = itemId, count = count,
+                enchant = enchant, randomProperty = randomProperty, durability = durability,
+            }
+        else
+            -- Bag-slot changes require a fresh complete baseline.
+            return nil
+        end
+        position = position + 23
+    end
+
+    local tailBytes = packetBytes - position + 1
+    if tailBytes ~= 1 and tailBytes ~= 9 and tailBytes ~= 10 then return nil end
+    local store = ReadPacketByte(hex, position)
+    if store ~= 0 and store ~= 1 then return nil end
+    if tailBytes >= 9 then
+        if not ReadPacketNumber(hex, position + 1, 4) or not ReadPacketNumber(hex, position + 5, 4) then
+            return nil
+        end
+    end
+    if tailBytes == 10 then
+        local open = ReadPacketByte(hex, position + 9)
+        if open ~= 0 and open ~= 1 then return nil end
+    end
+    if kind == 0 then
+        for _, cell in ipairs(cells) do
+            local bag = state.bags[cell.bag]
+            if not bag or cell.slot >= bag.size then return nil end
+        end
+    end
+    return kind, store, state, cells
+end
+
+local function CopyExtendedBankState(source)
+    if not source then return nil end
+    local copy = { unlockedBags = source.unlockedBags, bags = {}, cells = {} }
+    for bag, data in pairs(source.bags) do
+        copy.bags[bag] = { itemId = data.itemId, size = data.size }
+    end
+    for bag, page in pairs(source.cells) do
+        copy.cells[bag] = {}
+        for slot, item in pairs(page) do
+            local itemCopy = {}
+            for key, value in pairs(item) do itemCopy[key] = value end
+            copy.cells[bag][slot] = itemCopy
+        end
+    end
+    return copy
+end
+
+local function MakeExtendedBankSnapshot(state)
+    local snapshot, itemCount = { containers = {}, updatedAt = time() }, 0
+    for bagIndex = 0, state.unlockedBags - 1 do
+        local bag = state.bags[bagIndex]
+        if bag then
+            local container = { bag = bagIndex, slots = bag.size, bagItemId = bag.itemId, items = {} }
+            for slot, savedItem in pairs(state.cells[bagIndex] or {}) do
+                itemCount = itemCount + 1
+                if itemCount > EXT_BANK_MAX_ITEMS then error("Extended Bank snapshot exceeds the item limit.") end
+                container.items[#container.items + 1] = {
+                    slot = slot + 1, itemId = savedItem.itemId, count = savedItem.count,
+                    link = ("item:%d:%d:0:0:0:0:%d"):format(
+                        savedItem.itemId, savedItem.enchant, savedItem.randomProperty),
+                    enchant = savedItem.enchant, randomProperty = savedItem.randomProperty,
+                    variantComplete = false,
+                }
+            end
+            table.sort(container.items, function(left, right) return left.slot < right.slot end)
+            container.freeSlots = bag.size - #container.items
+            snapshot.containers[#snapshot.containers + 1] = container
+        end
+    end
+    return snapshot
+end
+
+-- Gear can be observed before any bank packet arrives.
+function Integration.GetItemAffix(link)
+    if type(link) ~= "string" then return nil end
+    local randomProperty = tonumber(string.match(link,
+        "item:[^:|]+:[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:([%-]?%d+)"))
+    if not randomProperty then return { state = "unknown" } end
+    if randomProperty == 0 then return { state = "none" } end
+    if randomProperty < 0 then return { state = "unknown" } end
+    local project = _G.ProjectEbonhold
+    local database = project and project.AffixDatabase
+    if type(database) ~= "table" or type(database.families) ~= "table"
+        or type(database.familyCount) ~= "number" or type(database.ranks) ~= "number" then
+        return { state = "unknown" }
+    end
+    for familyId = 0, database.familyCount - 1 do
+        local family = database.families[familyId]
+        if family and type(family.name) == "string" and type(family.ranks) == "table" then
+            for rank = 1, database.ranks do
+                local entry = family.ranks[rank]
+                if entry and entry.enchantId == randomProperty then
+                    local roman = database.roman and database.roman[rank] or tostring(rank)
+                    local affix = {
+                        state = "known", name = family.name .. " " .. roman, familyName = family.name, rank = rank,
+                    }
+                    local service = _G.ExtractionService
+                    if service and type(service.DisplayName) == "function" then
+                        affix.name = service.DisplayName(affix) or affix.name
+                    end
+                    return affix
+                end
+            end
+        end
+    end
+    return { state = "unknown" }
+end
+
+-- Each observer keeps its own complete baseline, so switching stores cannot
+-- apply one bank's deltas to the other bank.
+function Integration.WatchExtendedBank(onSnapshot, watchedStore)
+    watchedStore = watchedStore or 0
+    if watchedStore ~= 0 and watchedStore ~= 1 then error("Ashoholic received an invalid bank store.") end
+    RequireObserver(onSnapshot, watchedStore == 1 and "Warband Bank items" or "Extended Bank items")
+    if type(_G.ExtBank_OnPacket) ~= "function" then return false end
+    local completeState
+    hooksecurefunc("ExtBank_OnPacket", ProtectObserver(function(hex)
+        local previousState = completeState
+        completeState = nil
+        local kind, store, packetState, cells = ReadExtendedBankPacket(hex)
+        if kind == nil then return end
+        if store ~= watchedStore then completeState = previousState; return end
+        local nextState
+        if kind == 0 then
+            nextState = packetState
+        else
+            if not previousState then return end
+            nextState = CopyExtendedBankState(previousState)
+            for _, cell in ipairs(cells) do
+                local bag = nextState.bags[cell.bag]
+                if not bag or cell.slot >= bag.size then
+                    completeState = nil
+                    return
+                end
+
+                local page = nextState.cells[cell.bag]
+                if not page then page = {}; nextState.cells[cell.bag] = page end
+                if cell.itemId == 0 then
+                    page[cell.slot] = nil
+                else
+                    page[cell.slot] = {
+                        itemId = cell.itemId, count = cell.count,
+                        enchant = cell.enchant, randomProperty = cell.randomProperty,
+                        durability = cell.durability,
+                    }
+                end
+            end
+        end
+        if not nextState.cells then nextState.cells = {} end
+        if kind == 0 then
+            for _, cell in ipairs(cells) do
+                if cell.itemId ~= 0 then
+                    local page = nextState.cells[cell.bag]
+                    if not page then page = {}; nextState.cells[cell.bag] = page end
+                    page[cell.slot] = {
+                        itemId = cell.itemId, count = cell.count,
+                        enchant = cell.enchant, randomProperty = cell.randomProperty,
+                        durability = cell.durability,
+                    }
+                end
+            end
+        end
+        local snapshot = MakeExtendedBankSnapshot(nextState)
+        local accepted = onSnapshot(snapshot)
+        if accepted ~= false then completeState = nextState end
     end))
     return true
 end

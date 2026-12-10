@@ -335,11 +335,56 @@ local function CopyWindowGeometry(geometry, name, minimumWidth, minimumHeight)
         or not Finite(geometry.x) or not Finite(geometry.y) then
         error("Ashoholic cannot use invalid " .. name .. " window geometry.")
     end
-    return {
+    local copy = {
         width = geometry.width, height = geometry.height,
         point = geometry.point, relativePoint = geometry.relativePoint,
         x = geometry.x, y = geometry.y,
     }
+    if name == "Equipment" and geometry.statsVisible ~= nil then
+        if type(geometry.statsVisible) ~= "boolean" then
+            error("Ashoholic cannot use invalid Equipment stats-panel visibility.")
+        end
+        copy.statsVisible = geometry.statsVisible
+    end
+    return copy
+end
+
+local ITEM_WINDOW_RULES = {
+    inventory = { name = "Inventory", width = Schema.INVENTORY_WINDOW_WIDTH,
+        height = Schema.INVENTORY_WINDOW_HEIGHT },
+    equipment = { name = "Equipment", width = Schema.EQUIPMENT_WINDOW_WIDTH,
+        height = Schema.EQUIPMENT_WINDOW_HEIGHT },
+}
+
+local function ItemWindows(create)
+    local database = Store.GetDatabase()
+    if not database then error("Ashoholic item window settings were requested before Data.Initialize().") end
+    local ui = database.settings.ui
+    if ui == nil then
+        if not create then return nil end
+        database.settings.ui = {}
+        ui = database.settings.ui
+    end
+    RequireTable(ui, "UI settings")
+    if ui.itemWindows == nil and create then ui.itemWindows = {} end
+    if ui.itemWindows ~= nil then RequireTable(ui.itemWindows, "item window settings") end
+    return ui.itemWindows
+end
+
+function Data.GetItemWindow(kind)
+    local rule = ITEM_WINDOW_RULES[kind]
+    if not rule then error("Ashoholic cannot read geometry for an unknown item window.") end
+    local windows = ItemWindows(false)
+    local geometry = windows and windows[kind]
+    return geometry ~= nil and CopyWindowGeometry(geometry, rule.name,
+        rule.width, rule.height) or nil
+end
+
+function Data.SaveItemWindow(kind, geometry)
+    local rule = ITEM_WINDOW_RULES[kind]
+    if not rule then error("Ashoholic cannot save geometry for an unknown item window.") end
+    local copy = CopyWindowGeometry(geometry, rule.name, rule.width, rule.height)
+    ItemWindows(true)[kind] = copy
 end
 
 function Data.GetSettingsWindow()

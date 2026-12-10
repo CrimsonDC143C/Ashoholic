@@ -1,6 +1,5 @@
--- Focused Lua 5.1 checks for the data layer: the schema version 7 migration,
--- the new Call Board fields, Warband bank gold (packet reading, saving and
--- sync merging) and the sync updater that now runs only while it has work.
+-- Focused Lua 5.1 checks for saved-data migrations, item snapshots, bank
+-- observations, sync categories and collector behavior.
 -- Run from the repository root; the game client is still needed for live tests.
 local environment = setmetatable({}, { __index = _G })
 environment._G = environment
@@ -49,6 +48,7 @@ function environment.geterrorhandler() return function(problem) errors[#errors +
 function environment.print(message) printed[#printed + 1] = message end
 function environment.RegisterAddonMessagePrefix(prefix)
     if prefix == "ASHO_SYNCLIVE" and arg[1] ~= "--sync-liveness" then return false end
+    if prefix == "ASHO_SYNCC" and arg[1] ~= "--sync-compression-transport" then return false end
     return true
 end
 function environment.SendAddonMessage(prefix, message, channel, target)
@@ -108,6 +108,7 @@ Load("AddOns\\Ashoholic\\Data\\StoreSettings.lua")
 Load("AddOns\\Ashoholic\\Data\\StoreRoster.lua")
 Load("AddOns\\Ashoholic\\Integrations\\ProjectEbonhold.lua")
 Load("AddOns\\Ashoholic\\Collectors\\Currencies.lua")
+Load("AddOns\\Ashoholic\\Libraries\\LibDeflateBounded.lua")
 Load("AddOns\\Ashoholic\\Sync\\Codec.lua")
 local frameCount = #frames
 Load("AddOns\\Ashoholic\\Sync\\Transport.lua")
@@ -116,6 +117,259 @@ local transportFrame = frames[#frames]
 local addon = environment.Ashoholic
 local Schema, Data, Codec, Sync = addon.Data.Schema, addon.Data, addon.Sync.Codec, addon.Sync
 local Integration = addon.Integrations.ProjectEbonhold
+
+if arg[1] == "--account-currency-replies" then
+    local snapshots = {}
+    Integration.WatchAccountCurrencies(function(snapshot)
+        snapshots[#snapshots + 1] = snapshot
+    end)
+    assert(Integration.RequestAccountCurrencies())
+
+    -- Older replies contain only Ash, while newer replies add three pairs.
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,100,200,3")
+    assert(#snapshots == 1 and snapshots[1].ashSpendable == 100
+        and snapshots[1].shardSpendable == nil)
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,100,200,3,4,5,6,7,8,9")
+    assert(#snapshots == 2 and snapshots[2].shardSpendable == 4
+        and snapshots[2].essenceBanked == 7 and snapshots[2].artisanBanked == 9)
+
+    -- The eleventh value is lifetime Ash; it must not shift the balances.
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t@abcd\t001/002\t1,101,201,3,14,15,16,17,18,19,123456_Loadout")
+    local current = snapshots[3]
+    assert(#snapshots == 3 and current.ashSpendable == 101 and current.ashBanked == 201
+        and current.shardSpendable == 14 and current.shardBanked == 15
+        and current.essenceSpendable == 16 and current.essenceBanked == 17
+        and current.artisanSpendable == 18 and current.artisanBanked == 19)
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,101,201,3,14,15,16,17,18,19,123456,42")
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,101,201,3,14,15,16,17,18,19,invalid")
+    assert(#snapshots == 3, "Unrecognized headers must not overwrite balances")
+    print("Account currency loadout reply checks passed.")
+    return
+end
+
+if arg[1] == "--sync-compression" then
+    local packet = { accountId = "compressed-test", text = string.rep("item:12345:0:0:0", 2000) }
+    local _, _, _, raw = Codec.EncodeTransferWire(packet)
+    local encoder, wire = Codec.StartCompression(raw)
+    repeat
+        local done
+        done, wire = Codec.CompressStep(encoder)
+    until wire
+    assert(#wire < #raw and wire:sub(1, 4) == "ASZ1")
+    local decoder, restored = Codec.StartDecompression(wire)
+    repeat
+        local done
+        done, restored = Codec.DecompressStep(decoder)
+    until restored
+    assert(restored.accountId == packet.accountId and restored.text == packet.text)
+    for _, invalid in ipairs({ wire:sub(1, -2), wire .. "x" }) do
+        ExpectError("Ashoholic received", function()
+            local state, done = Codec.StartDecompression(invalid), false
+            while not done do done = Codec.DecompressStep(state) end
+        end)
+    end
+    local empty = addon.Sync.Deflate:CompressDeflate("", { level = 1 })
+    assert(addon.Sync.Deflate:DecompressDeflateBounded(empty, 0) == "")
+    local blocks = string.char(0, 2, 0, 253, 255) .. "ab"
+        .. string.char(1, 2, 0, 253, 255) .. "cd"
+    assert(addon.Sync.Deflate:DecompressDeflateBounded(blocks, 4) == "abcd")
+    assert(addon.Sync.Deflate:DecompressDeflateBounded(blocks, 3) == nil)
+    local output, trailing = addon.Sync.Deflate:DecompressDeflateBounded(blocks .. "x", 4)
+    assert(output == "abcd" and trailing == 1)
+    for _, level in ipairs({ 0, 1, 6 }) do
+        local encoded = addon.Sync.Deflate:EncodeForPrint(addon.Sync.Deflate:CompressDeflate(string.rep("x", 8193), { level = level }))
+        local oversized = "ASZ1" .. 8192 .. ":" .. #encoded .. ":" .. encoded
+        ExpectError("invalid or oversized compressed block", function()
+            Codec.DecompressStep(Codec.StartDecompression(oversized))
+        end)
+    end
+    ExpectError("invalid compressed block", function()
+        Codec.DecompressStep(Codec.StartDecompression("ASZ18193:1:x"))
+    end)
+    ExpectError("invalid compressed block", function()
+        Codec.DecompressStep(Codec.StartDecompression("ASZ11:1:!"))
+    end)
+    ExpectError("empty compressed snapshot", function()
+        Codec.DecompressStep(Codec.StartDecompression("ASZ1"))
+    end)
+    local _, _, _, maximum = Codec.EncodeTransferWire({ text = string.rep("x", 4194281) })
+    local maximumState, maximumWire = Codec.StartCompression(maximum)
+    repeat
+        local done
+        done, maximumWire = Codec.CompressStep(maximumState)
+    until maximumWire
+    local maximumDecoder, maximumPacket = Codec.StartDecompression(maximumWire)
+    repeat
+        local done
+        done, maximumPacket = Codec.DecompressStep(maximumDecoder)
+    until maximumPacket
+    assert(#maximumPacket.text == 4194281, "The exact 4 MiB limit must round-trip compressed")
+    local encodedBlock = addon.Sync.Deflate:EncodeForPrint(
+        addon.Sync.Deflate:CompressDeflate(string.rep("x", 8192), { level = 1 }))
+    local block = "8192:" .. #encodedBlock .. ":" .. encodedBlock
+    local oversizedDecoder = Codec.StartDecompression("ASZ1" .. string.rep(block, 513))
+    for _ = 1, 512 do assert(not Codec.DecompressStep(oversizedDecoder)) end
+    ExpectError("invalid compressed block length", function() Codec.DecompressStep(oversizedDecoder) end)
+    ExpectError("invalid compressed block length", function()
+        Codec.DecompressStep(Codec.StartDecompression("ASZ11:16385:" .. string.rep("a", 16385)))
+    end)
+    print("Incremental compression, round-trip and bounded expansion checks passed.")
+    return
+end
+
+if arg[1] == "--sync-presence" then
+    local friends = {
+        { "Alt", true }, { "Remote-Other Realm", 1 }, { "Offline", false }, { "Alt", false },
+    }
+    local guild = { { "Guildie", true }, { "Unknown", 0 } }
+    local inGuild, changes = true, 0
+    function environment.GetNumFriends() return #friends end
+    function environment.GetFriendInfo(index)
+        return friends[index][1], nil, nil, nil, friends[index][2]
+    end
+    function environment.IsInGuild() return inGuild end
+    function environment.GetNumGuildMembers() return #guild end
+    function environment.GetGuildRosterInfo(index)
+        return guild[index][1], nil, nil, nil, nil, nil, nil, nil, guild[index][2]
+    end
+    Data.OnRosterChanged(function() changes = changes + 1 end)
+    Load("AddOns\\Ashoholic\\Collectors\\Presence.lua")
+    Fire("FRIENDLIST_UPDATE")
+    assert(Data.IsSyncPeerOnline(Sync.PeerKey("Alt")))
+    assert(Data.IsSyncPeerOnline(Sync.PeerKey("Remote-OtherRealm")))
+    assert(Data.IsSyncPeerOnline(Sync.PeerKey("Guildie")))
+    assert(not Data.IsSyncPeerOnline(Sync.PeerKey("Remote")))
+    assert(not Data.IsSyncPeerOnline(Sync.PeerKey("Offline")))
+    assert(not Data.IsSyncPeerOnline(Sync.PeerKey("Unknown")))
+    assert(changes == 1 and environment.AshoholicDB == nil,
+        "Presence changes must notify the UI without creating saved data")
+    Fire("GUILD_ROSTER_UPDATE")
+    assert(changes == 1, "Unchanged rosters must not cause another UI refresh")
+    inGuild = false
+    friends[1][2], friends[2][2] = false, false
+    Fire("PLAYER_GUILD_UPDATE")
+    assert(not Data.IsSyncPeerOnline(Sync.PeerKey("Alt"))
+        and not Data.IsSyncPeerOnline(Sync.PeerKey("Guildie")) and changes == 2,
+        "Leaving a guild or losing an online observation must clear the badge")
+    local snapshot = { [Sync.PeerKey("Alt")] = true }
+    Data.SetOnlineSyncPeers(snapshot)
+    snapshot[Sync.PeerKey("Alt")] = nil
+    assert(Data.IsSyncPeerOnline(Sync.PeerKey("Alt")), "Presence snapshots must not be aliased")
+    ExpectError("invalid online sync peer", function() Data.SetOnlineSyncPeers({ bad = false }) end)
+    assert(#sentMessages == 0, "Passive presence collection must not send requests")
+    print("Passive sync presence collection and notification checks passed.")
+    return
+end
+
+local SELECTIVE_PROTOCOL = 4
+local function SyncMask(categoryKey)
+    local bits = {}
+    for index, category in ipairs(Schema.SYNC_CATEGORIES) do
+        bits[index] = category.key == categoryKey and "1" or "0"
+    end
+    return table.concat(bits)
+end
+
+if arg[1] == "--item-affix" then
+    environment.ProjectEbonhold.AffixDatabase = {
+        familyCount = 1, ranks = 2, roman = { "I", "II" },
+        families = { [0] = { name = "Test", ranks = { { enchantId = 41 }, { enchantId = 42 } } } },
+    }
+    for _, link in ipairs({
+        "item:100:2:0:0:0:0:42",
+        "|cffaabbcc|Hitem:100:2:0:0:0:0:42:0:80|h[Test item]|h|r",
+    }) do
+        local affix = Integration.GetItemAffix(link)
+        assert(affix.state == "known" and affix.rank == 2, "Raw and full links must use the random-property field.")
+    end
+    assert(Integration.GetItemAffix("item:100:0:0:0:0:0:0").state == "none")
+    assert(Integration.GetItemAffix("item:100").state == "unknown")
+    print("Item affix link parsing checks passed.")
+    return
+end
+
+if arg[1] == "--extended-bank-packet" then
+    local function U8(value) return string.char(value % 256) end
+    local function U16(value) return U8(value) .. U8(math.floor(value / 256)) end
+    local function U32(value)
+        if value < 0 then value = value + 4294967296 end
+        local bytes = {}
+        for index = 1, 4 do
+            bytes[index] = U8(value)
+            value = math.floor(value / 256)
+        end
+        return table.concat(bytes)
+    end
+    local function Hex(bytes)
+        return (string.gsub(bytes, ".", function(byte) return ("%02X"):format(string.byte(byte)) end))
+    end
+    local function Packet(kind, store, itemId, count, unlocked, nativeCell)
+        local parts = { U8(kind), U8(unlocked == nil and 1 or unlocked), U8(kind == 0 and 1 or 0) }
+        if kind == 0 then
+            parts[#parts + 1] = U8(0) .. U32(555) .. U32(1) .. U8(4)
+        end
+        parts[#parts + 1] = U16(nativeCell and 2 or 1)
+        parts[#parts + 1] = U8(20) .. U8(0) .. U32(itemId) .. U32(count)
+            .. U32(2) .. U32(12) .. U32(-3) .. U8(80)
+        if nativeCell then
+            parts[#parts + 1] = U8(0) .. U8(1) .. U32(400) .. U32(1)
+                .. U32(3) .. U32(0) .. U32(0) .. U8(100)
+        end
+        parts[#parts + 1] = U8(store) .. U32(0) .. U32(0) .. U8(1)
+        return Hex(table.concat(parts))
+    end
+
+    local snapshots = {}
+    local warbandSnapshots = {}
+    assert(Integration.WatchExtendedBank(function(snapshot)
+        snapshots[#snapshots + 1] = snapshot
+        return true
+    end))
+    assert(Integration.WatchExtendedBank(function(snapshot)
+        warbandSnapshots[#warbandSnapshots + 1] = snapshot
+        return true
+    end, 1))
+    environment.ExtBank_OnPacket(Packet(1, 0, 100, 3))
+    environment.ExtBank_OnPacket(Packet(1, 1, 300, 7))
+    assert(#snapshots == 0 and #warbandSnapshots == 0,
+        "A delta without a complete baseline must be ignored for either bank.")
+    local full = Packet(0, 0, 100, 3)
+    environment.ExtBank_OnPacket(full)
+    assert(#snapshots == 1)
+    local item = snapshots[1].containers[1].items[1]
+    assert(item.itemId == 100 and item.count == 3 and item.enchant == 12
+        and item.randomProperty == -3 and item.variantComplete == false
+        and item.link == "item:100:12:0:0:0:0:-3",
+        "Full snapshots must preserve available variant data and mark missing details.")
+    environment.ExtBank_OnPacket(Packet(1, 0, 200, 5))
+    assert(#snapshots == 2 and snapshots[2].containers[1].items[1].itemId == 200
+        and snapshots[2].containers[1].items[1].count == 5,
+        "Validated deltas should update the complete cached snapshot.")
+    environment.ExtBank_OnPacket(Packet(0, 1, 300, 7))
+    assert(#snapshots == 2 and #warbandSnapshots == 1
+        and warbandSnapshots[1].containers[1].items[1].itemId == 300,
+        "A Warband baseline must not replace the character's Extended Bank.")
+    environment.ExtBank_OnPacket(Packet(1, 1, 301, 4, 0, true))
+    assert(#warbandSnapshots == 2 and warbandSnapshots[2].containers[1].items[1].itemId == 301,
+        "Deltas must use the stored bag baseline, even without a bag count and with a native endpoint.")
+    environment.ExtBank_OnPacket(Packet(1, 1, 0, 0, 0, true))
+    assert(#warbandSnapshots == 3 and #warbandSnapshots[3].containers[1].items == 0,
+        "A live Warband removal must update its saved snapshot without reopening the bank.")
+    environment.ExtBank_OnPacket(Packet(1, 0, 201, 6))
+    assert(#snapshots == 3 and snapshots[3].containers[1].items[1].itemId == 201,
+        "Switching back must retain the Extended Bank baseline.")
+    environment.ExtBank_OnPacket(string.sub(full, 1, -5))
+    assert(#snapshots == 3, "Malformed snapshots must not replace saved observations.")
+    environment.ExtBank_OnPacket(Packet(1, 0, 400, 1))
+    environment.ExtBank_OnPacket(Packet(1, 1, 400, 1))
+    assert(#snapshots == 3 and #warbandSnapshots == 3,
+        "Deltas after a malformed packet must wait for a new full baseline.")
+    environment.ExtBank_OnPacket(Packet(0, 1, 0, 0))
+    assert(#warbandSnapshots == 4 and #warbandSnapshots[4].containers[1].items == 0,
+        "A complete empty Warband snapshot must replace the old contents.")
+    print("Extended Bank packet baseline, delta and variant checks passed.")
+    return
+end
 
 if arg[1] == "--equipment" then
     local equipped, levels = {}, {}
@@ -181,7 +435,7 @@ if arg[1] == "--equipment" then
         "Gear updates must not change the independent Call Board observation")
     local packet = Data.ExportCurrentAccount()
     assert(packet.account.realms.Realm.Main.equipment.itemLevel == 198)
-    local detailsOnly = Data.ExportCurrentAccount("100000000")
+    local detailsOnly = Data.ExportCurrentAccount(SyncMask("basics"))
     assert(detailsOnly.account.realms.Realm.Main.equipment.itemLevel == 198
         and not detailsOnly.account.realms.Realm.Main.activities)
     Data.SaveCharacterEquipment("Realm", "Main", "main-guid", { itemLevel = 100, updatedAt = 1000 })
@@ -652,6 +906,41 @@ if arg[1] == "--settings-window" then
     return
 end
 
+if arg[1] == "--item-window" then
+    assert(Data.GetItemWindow("inventory") == nil and Data.GetItemWindow("equipment") == nil)
+    local geometry = {
+        width = 850, height = 650, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 20, y = -40,
+    }
+    Data.SaveItemWindow("inventory", geometry)
+    geometry.width = 900
+    local saved = Data.GetItemWindow("inventory")
+    assert(saved.width == 850 and saved.height == 650 and saved.y == -40)
+    saved.width = 1000
+    assert(Data.GetItemWindow("inventory").width == 850)
+    Data.SaveItemWindow("equipment", {
+        width = 1120, height = 710, point = "CENTER", relativePoint = "CENTER", x = 0, y = 0,
+        statsVisible = false,
+    })
+    assert(Data.GetItemWindow("equipment").statsVisible == false,
+        "Equipment stats-panel visibility should persist independently of geometry")
+    for _, change in ipairs({
+        { "width", 639 }, { "height", 479 }, { "width", math.huge },
+        { "x", 0 / 0 }, { "y", -math.huge }, { "point", "invalid" },
+    }) do
+        local invalid = Data.GetItemWindow("inventory")
+        invalid[change[1]] = change[2]
+        ExpectError("invalid Inventory window geometry", function() Data.SaveItemWindow("inventory", invalid) end)
+        assert(Data.GetItemWindow("inventory").width == 850)
+    end
+    ExpectError("unknown item window", function() Data.GetItemWindow("unknown") end)
+    local old = { schemaVersion = 24, accounts = {}, settings = { ui = {} } }
+    Schema.Migrate(old)
+    assert(old.schemaVersion == Schema.VERSION and old.settings.ui.itemWindows == nil)
+    assert(Data.ExportCurrentAccount().settings == nil, "Item window geometry must not enter character sync")
+    print("Item window geometry validation and migration checks passed.")
+    return
+end
+
 -- 2. Call Board observations: new optional fields, and a quest Ashoholic
 -- cannot identify is skipped instead of discarding the whole board.
 Data.SaveCharacterBasics("Realm", "Main", {
@@ -659,6 +948,308 @@ Data.SaveCharacterBasics("Realm", "Main", {
 })
 local rosterChanges = 0
 Data.OnRosterChanged(function() rosterChanges = rosterChanges + 1 end)
+
+if arg[1] == "--stats" then
+    local snapshot = {
+        kind = "latest",
+        values = {
+            Base = { Strength = 120, Armor = 1600 },
+            Melee = { Damage = "100-140", Crit = 8.25 },
+            Defenses = { Armor = 562, Versatility = 296, Mastery = 263 },
+            Resistances = { Fire = 12 },
+        },
+        updatedAt = clock,
+    }
+    Data.SaveCharacterStats("Realm", "Main", "main-guid", snapshot)
+    snapshot.values.Base.Strength = 1
+    local own
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.isCurrent then own = account.characters[1] end
+    end
+    assert(own.stats.kind == "latest" and own.stats.values.Base.Strength == 120
+        and own.stats.values.Melee.Damage == "100-140",
+        "Stats snapshots should retain copied values, ranges and latest-observed labeling")
+    local packet = Data.ExportCurrentAccount(SyncMask("gear"))
+    packet.accountId = "stats-remote"
+    Data.ImportAccount(packet)
+    local imported
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "stats-remote" then imported = account.characters[1] end
+    end
+    assert(imported.stats.values.Base.Armor == 1600 and imported.stats.values.Resistances.Fire == 12
+        and imported.stats.values.Defenses.Versatility == 296 and imported.stats.values.Defenses.Mastery == 263,
+        "Equipment selective sync should include validated stats")
+    for _, oldVersion in ipairs({ 31, 32 }) do
+        local oldPacket = Data.ExportCurrentAccount()
+        oldPacket.schemaVersion, oldPacket.accountId = oldVersion, "legacy-stats-" .. oldVersion
+        local oldStats = oldPacket.account.realms.Realm.Main.stats
+        oldStats.values.Defenses = { Armor = 562, Defense = 400, Resilience = 263 }
+        assert(Data.ImportAccount(oldPacket), "Older Full sync packets must migrate.")
+        local oldCharacter
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.id == oldPacket.accountId then oldCharacter = account.characters[1] end
+        end
+        local defenses = oldCharacter.stats.values.Defenses
+        assert(defenses.Armor == 562 and defenses.Versatility == nil and defenses.Mastery == nil
+            and defenses.Defense == nil and defenses.Resilience == nil
+            and oldCharacter.stats.updatedAt == oldStats.updatedAt,
+            "Legacy Defense and Resilience must not be relabeled as Ebonhold ratings.")
+        assert(oldStats.values.Defenses.Defense == 400,
+            "Migrating a sync packet must not mutate the caller's packet.")
+    end
+    local oldDatabase = { schemaVersion = 32, accounts = { a = { realms = { R = { C = {
+        stats = { kind = "latest", updatedAt = 100, values = { Defenses = { Defense = 400, Resilience = 263 } } },
+    } } } } } }
+    Schema.Migrate(oldDatabase)
+    assert(oldDatabase.schemaVersion == Schema.VERSION and oldDatabase.accounts.a.realms.R.C.stats == nil,
+        "A legacy stats snapshot containing only obsolete values must become unobserved.")
+    local invalid = {
+        kind = "latest", values = { UnknownSection = { Value = 1 } }, updatedAt = clock,
+    }
+    ExpectError("unknown character stats section", function()
+        Data.SaveCharacterStats("Realm", "Main", "main-guid", invalid)
+    end)
+    print("Latest-observed stats validation, roster projection and selective sync checks passed.")
+    return
+end
+
+if arg[1] == "--item-details" then
+    local link = "|Hitem:12345:0:0:0|h[Unresolved item]|h"
+    Data.SaveCharacterItemContainers("Realm", "Main", "main-guid", "bags", {
+        updatedAt = 900, containers = {
+            { bag = 0, slots = 1, freeSlots = 0, bagIcon = "bag-icon", items = {
+                { slot = 1, itemId = 12345, count = 1, link = link, icon = "item-icon", unique = false, soulbound = false },
+            } },
+        },
+    })
+    local observed = Data.GetRoster()[1].characters[1].bags.containers[1].items[1]
+    assert(observed.unique == false and observed.soulbound == false, "Observed negative flags must survive storage.")
+    rosterChanges = 0
+    local updated = Data.SaveItemDetails(link, {
+        name = "Resolved item", quality = 3, itemLevel = 42, maxStack = 1,
+        itemType = "Armor", itemSubType = "Cloth", equipLoc = "INVTYPE_HEAD",
+        unique = true,
+    })
+    assert(updated == 1 and rosterChanges == 1)
+    local character = Data.GetRoster()[1].characters[1]
+    assert(character.bags.containers[1].bagIcon == "bag-icon", "Bag icons must survive validated storage.")
+    local item = character.bags.containers[1].items[1]
+    assert(item.name == "Resolved item" and item.maxStack == 1 and item.itemInfoUpdatedAt == 1000)
+    assert(item.unique == true and item.soulbound == false, "Link metadata must never overwrite instance binding.")
+    local cached = Data.GetCachedItemDetails(link)
+    assert(cached.name == "Resolved item" and cached.unique == true and cached.soulbound == nil,
+        "Manual icons can read cached metadata without exposing instance binding.")
+    cached.name = "Changed outside Data"
+    assert(Data.GetCachedItemDetails(link).name == "Resolved item", "Cache readers must not expose mutable internal records.")
+    assert(character.bags.updatedAt == 900, "Metadata lookup must not refresh inventory observation time")
+    local invalid = pcall(Data.SaveItemDetails, link, { maxStack = 0 })
+    assert(not invalid, "Invalid item metadata must be rejected")
+    assert(not pcall(Data.SaveItemDetails, link, { unique = "yes" }), "Uniqueness must be validated without an equipment-location field.")
+    assert(not pcall(Data.SaveItemDetails, link, { soulbound = true }), "Binding cannot be saved as link-level metadata.")
+    local packet = Data.ExportCurrentAccount()
+    packet.accountId = "bag-icon-peer"
+    Data.ImportAccount(packet)
+    local imported
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "bag-icon-peer" then imported = account end
+    end
+    assert(imported.characters[1].bags.containers[1].bagIcon == "bag-icon",
+        "Bag icons must survive account sync.")
+    assert(imported.characters[1].bags.containers[1].items[1].unique == true
+        and imported.characters[1].bags.containers[1].items[1].soulbound == false, "Optional flags must survive account sync.")
+    packet.schemaVersion, packet.accountId = 30, "older-bag-peer"
+    packet.account.realms.Realm.Main.bags.containers[1].bagIcon = nil
+    Data.ImportAccount(packet)
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "older-bag-peer" then imported = account end
+    end
+    assert(imported.characters[1].bags.containers[1].bagIcon == nil,
+        "Older snapshots must not invent a bag icon.")
+    local invalidBagIcon = pcall(Data.SaveCharacterItemContainers, "Realm", "Main", "main-guid", "bags", {
+        updatedAt = 901, containers = { { bag = 1, slots = 1, bagIcon = 123, items = {} } },
+    })
+    assert(not invalidBagIcon, "Invalid bag icon values must be rejected.")
+    for _, group in ipairs({ "extendedBank", "warbandItems" }) do
+        local function Save(snapshot)
+            if group == "warbandItems" then Data.SaveAccountWarbandItems(snapshot)
+            else Data.SaveCharacterItemContainers("Realm", "Main", "main-guid", group, snapshot) end
+        end
+        local function Snapshot(count, itemLink, updatedAt)
+            return { updatedAt = updatedAt, containers = {
+                { bag = 0, slots = 2, freeSlots = 1, items = {
+                    { slot = 1, itemId = 12345, count = count, link = itemLink, variantComplete = false },
+                } },
+            } }
+        end
+        Save(Snapshot(1, link, 900))
+        Data.SaveItemDetails(link, { name = "Resolved bank item", icon = "bank-icon", maxStack = 20 })
+        Save(Snapshot(7, link, 901))
+        local snapshot
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.isCurrent then
+                if group == "warbandItems" then snapshot = account.warbandItems
+                else snapshot = account.characters[1][group] end
+            end
+        end
+        local bankItem = snapshot.containers[1].items[1]
+        assert(bankItem.count == 7 and bankItem.name == "Resolved bank item" and bankItem.icon == "bank-icon"
+            and bankItem.itemInfoUpdatedAt == 1000 and snapshot.updatedAt == 901
+            and bankItem.variantComplete == false,
+            "Bank refreshes must retain matching metadata without retaining quantities or inventing variants.")
+        assert(bankItem.unique == true and bankItem.soulbound == nil,
+            "Generic bank snapshots may reuse uniqueness, but never a matching bag item's binding.")
+        Save(Snapshot(2, "item:12345:8:0:0:0:0:0", 902))
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.isCurrent then
+                snapshot = group == "warbandItems" and account.warbandItems or account.characters[1][group]
+            end
+        end
+        assert(snapshot.containers[1].items[1].name == nil,
+            "Resolved details must not leak into a different saved item variant.")
+        Save({ updatedAt = 903, containers = {
+            { bag = 0, slots = 2, freeSlots = 2, items = {} },
+        } })
+        Save(Snapshot(9, link, 904))
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.isCurrent then
+                snapshot = group == "warbandItems" and account.warbandItems or account.characters[1][group]
+            end
+        end
+        bankItem = snapshot.containers[1].items[1]
+        assert(bankItem.count == 9 and bankItem.name == "Resolved bank item" and bankItem.icon == "bank-icon"
+            and bankItem.variantComplete == false and snapshot.updatedAt == 904
+            and bankItem.itemInfoUpdatedAt == 1000,
+            "Removing and re-adding a bank item must reuse its resolved metadata without a new lookup.")
+    end
+    print("Explicit item detail storage checks passed.")
+    return
+end
+
+if arg[1] == "--extended-bank" then
+    local link = "item:777:12:0:0:0:0:-4"
+    local function U8(value) return string.char(value % 256) end
+    local function U16(value) return U8(value) .. U8(math.floor(value / 256)) end
+    local function U32(value)
+        if value < 0 then value = value + 4294967296 end
+        local bytes = {}
+        for index = 1, 4 do
+            bytes[index] = U8(value)
+            value = math.floor(value / 256)
+        end
+        return table.concat(bytes)
+    end
+    local rawPacket = table.concat({
+        U8(0), U8(1), U8(1), U8(0) .. U32(555) .. U32(1) .. U8(4),
+        U16(1), U8(20) .. U8(0) .. U32(777) .. U32(2) .. U32(2)
+            .. U32(12) .. U32(-4) .. U8(80),
+        U8(0) .. U32(0) .. U32(0) .. U8(1),
+    })
+    local packetHex = string.gsub(rawPacket, ".", function(byte) return ("%02X"):format(string.byte(byte)) end)
+    addon.Collectors = addon.Collectors or {}
+    addon.Collectors.Character = { Collect = function() return "Realm", "Main", "main-guid" end }
+    Load("AddOns\\Ashoholic\\Collectors\\Items.lua")
+    environment.ExtBank_OnPacket(packetHex)
+    local warbandPacket = string.sub(rawPacket, 1, -11) .. U8(1) .. U32(0) .. U32(0) .. U8(1)
+    environment.ExtBank_OnPacket((string.gsub(warbandPacket, ".", function(byte)
+        return ("%02X"):format(string.byte(byte))
+    end)))
+    assert(Data.GetRoster()[1].warbandItems == nil,
+        "A Warband packet received before login must wait for database readiness.")
+    Fire("PLAYER_LOGIN")
+    local character = Data.GetRoster()[1].characters[1]
+    local savedItem = character.extendedBank.containers[1].items[1]
+    assert(savedItem.variantComplete == false and savedItem.enchant == 12
+        and savedItem.randomProperty == -4 and savedItem.count == 2,
+        "The passive collector must persist available variants through the Data API.")
+    assert(Data.GetRoster()[1].warbandItems.containers[1].items[1].count == 2,
+        "The passive collector must save Warband items at account scope.")
+    clock = 1001
+    Data.SaveItemDetails(link, { name = "Bank item", maxStack = 20, itemType = "Trade Goods", requiredLevel = 42 })
+    character = Data.GetRoster()[1].characters[1]
+    assert(character.extendedBank.containers[1].items[1].name == "Bank item"
+        and character.extendedBank.updatedAt == 1000,
+        "Explicit metadata updates must not refresh the bank observation time.")
+    assert(Data.GetRoster()[1].warbandItems.containers[1].items[1].name == "Bank item"
+        and Data.GetRoster()[1].warbandItems.updatedAt == 1000,
+        "Item details must update account bank items without refreshing the bank observation.")
+    Data.SaveDashboardSettings({ itemCustomGroups = { Favorites = true },
+        itemCategoryOverrides = { [777] = "Favorites" } })
+    local selection = string.rep("0", 9) .. "10"
+    local packet = Data.ExportCurrentAccount(selection)
+    assert(packet.account.settings == nil and packet.account.itemCustomGroups == nil
+        and packet.account.itemCategoryOverrides == nil, "Local item layout settings must not enter sync.")
+    local shared = packet.account.realms.Realm.Main.extendedBank
+    assert(shared and shared.containers[1].items[1].variantComplete == false
+        and shared.containers[1].bagItemId == 555
+        and shared.containers[1].items[1].requiredLevel == 42
+        and packet.account.warbandItems.containers[1].items[1].count == 2
+        and packet.account.realms.Realm.Main.gear == nil,
+        "Custom Inventory sync must include Extended Bank without the Equipment group.")
+    packet.accountId = "extended-bank-peer"
+    assert(Data.ImportAccount(packet), "A validated Extended Bank sync group should import.")
+    local importedAccount
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "extended-bank-peer" then importedAccount = account; break end
+    end
+    assert(importedAccount and importedAccount.characters[1].extendedBank.containers[1].items[1].variantComplete == false,
+        "Imports must preserve the Extended Bank variant-completeness marker.")
+    assert(importedAccount.characters[1].extendedBank.containers[1].bagItemId == 555
+        and importedAccount.characters[1].extendedBank.containers[1].items[1].requiredLevel == 42,
+        "Imports must preserve optional physical bag identity and required level.")
+    assert(importedAccount.warbandItems.containers[1].items[1].count == 2,
+        "Inventory sync must import the account-wide Warband snapshot.")
+    local older = Data.ExportCurrentAccount()
+    older.accountId = "extended-bank-peer"
+    older.account.warbandItems.updatedAt = 999
+    older.account.warbandItems.containers[1].items[1].count = 9
+    Data.ImportAccount(older)
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "extended-bank-peer" then importedAccount = account; break end
+    end
+    assert(importedAccount.warbandItems.containers[1].items[1].count == 2,
+        "An older shared Warband observation must not overwrite a newer one.")
+    local currenciesOnly = Data.ExportCurrentAccount(SyncMask("currencies"))
+    assert(currenciesOnly.account.warbandItems == nil,
+        "Warband items must be excluded when only currencies are selected.")
+    local invalid = Data.ExportCurrentAccount()
+    invalid.accountId = "extended-bank-peer"
+    invalid.account.warbandItems.containers[1].items[1].count = 0
+    ExpectError("invalid warbandItems item details", function() Data.ImportAccount(invalid) end)
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "extended-bank-peer" then importedAccount = account; break end
+    end
+    assert(importedAccount.warbandItems.containers[1].items[1].count == 2,
+        "An invalid incoming snapshot must not alter stored items.")
+    local previousVersion = Data.ExportCurrentAccount()
+    previousVersion.schemaVersion = 28
+    previousVersion.accountId = "previous-bank-peer"
+    previousVersion.account.warbandItems = nil
+    Data.ImportAccount(previousVersion)
+    previousVersion.schemaVersion = 29
+    previousVersion.accountId = "previous-items-peer"
+    previousVersion.account.realms.Realm.Main.extendedBank.containers[1].bagItemId = nil
+    previousVersion.account.realms.Realm.Main.extendedBank.containers[1].items[1].requiredLevel = nil
+    Data.ImportAccount(previousVersion)
+    local previous
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "previous-items-peer" then previous = account; break end
+    end
+    assert(previous and previous.characters[1].extendedBank.containers[1].bagItemId == nil
+        and previous.characters[1].extendedBank.containers[1].items[1].requiredLevel == nil,
+        "Older imports must keep unobserved bag identity and required level unknown.")
+    local old = { schemaVersion = 26, accounts = {} }
+    Schema.Migrate(old)
+    assert(old.schemaVersion == Schema.VERSION)
+    ExpectError("too many containers", function()
+        local containers = {}
+        for index = 1, 201 do containers[index] = { bag = index - 1, slots = 0, items = {} } end
+        Data.SaveCharacterItemContainers("Realm", "Main", "main-guid", "extendedBank", {
+            updatedAt = 1001, containers = containers,
+        })
+    end)
+    print("Extended Bank data, sync selection and migration checks passed.")
+    return
+end
 
 local function Quest(questId, cadence, title, changes)
     local quest = {
@@ -841,6 +1432,415 @@ local warband = CurrentAccount().warband
 assert(warband.gold == 123456789012 and warband.unlocked == true and warband.updatedAt == 2000)
 assert(not transportFrame.shown)
 
+if arg[1] == "--sync-compression-transport" then
+    local items = {}
+    for slot = 1, 150 do
+        items[slot] = { slot = slot, itemId = 12345, count = 1,
+            link = "item:12345:" .. string.rep("0:", 40),
+            name = string.rep("N", 80), icon = string.rep("I", 80) }
+    end
+    Data.SaveCharacterItemContainers("Realm", "Main", "main-guid", "bags", {
+        containers = { { bag = 0, slots = #items, items = items } }, updatedAt = clock,
+    })
+    local export = Data.ExportCurrentAccount
+    Data.ExportCurrentAccount = function(selection)
+        local packet = export(selection)
+        packet.accountId, packet.accountNames = "compressed-remote", {}
+        return packet
+    end
+    local import, imports = Data.ImportAccount, 0
+    Data.ImportAccount = function(packet)
+        imports = imports + 1
+        return import(packet)
+    end
+    local function Transfer(target)
+        for _, entry in ipairs(Sync.GetTransfers()) do
+            if entry.target == target then return entry end
+        end
+        error("Missing transfer for " .. target)
+    end
+    local function WaitSent(start, target, prefix, pattern)
+        for _ = 1, 2000 do
+            for index = start + 1, #sentMessages do
+                local sent = sentMessages[index]
+                if sent.target == target and sent.prefix == prefix and sent.message:match(pattern) then
+                    return sent, index
+                end
+            end
+            Tick(0.3)
+        end
+        error("Expected message not sent to " .. target .. ": " .. prefix .. " " .. pattern)
+    end
+    local function Start(target, selection, supportsCompression)
+        Data.SetTrustedPeer(string.lower(target) .. "-realm", target)
+        local start = #sentMessages
+        Sync.Start(target, selection)
+        local version = WaitSent(start, target, "ASHO_SYNCCTL", "^H:")
+        local token = assert(version.message:match("^H:(%x+):"))
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL",
+            "V:" .. token .. ":" .. (selection and 4 or 2) .. ":" .. Schema.VERSION, "WHISPER", target)
+        local probe = WaitSent(start, target, "ASHO_SYNCC", "^H:")
+        local id = assert(probe.message:match("^H:(%x+)$"))
+        if supportsCompression then
+            Fire("CHAT_MSG_ADDON", "ASHO_SYNCC", "V:" .. id, "WHISPER", target)
+        end
+        return start, id, token
+    end
+    local function FinishSending(target)
+        for _ = 1, 2000 do
+            Tick(0.3)
+            if Transfer(target).send == "Waiting for import confirmation" then return end
+        end
+        error("Compressed transfer did not finish sending to " .. target)
+    end
+    local function Chunks(start, target)
+        local result = {}
+        for index = start + 1, #sentMessages do
+            local sent = sentMessages[index]
+            if sent.target == target and sent.prefix == "ASHO_SYNCC" and sent.message:match("^C:") then
+                assert(#sent.prefix + #sent.message <= 254)
+                result[#result + 1] = sent.message
+            end
+        end
+        assert(#result > 0, "Expected compressed chunks")
+        return result
+    end
+    local function Deliver(chunks, target, id)
+        for _, chunk in ipairs(chunks) do
+            chunk = chunk:gsub("^C:%x+:", "C:" .. id .. ":", 1)
+            Fire("CHAT_MSG_ADDON", "ASHO_SYNCC", chunk, "WHISPER", target)
+        end
+    end
+    local function DecodeChunks(chunks)
+        local parts = {}
+        for _, chunk in ipairs(chunks) do
+            parts[#parts + 1] = assert(chunk:match("^C:%x+:%d+:%d+:%d+:%d+:(.+)$"))
+        end
+        local state, packet = Codec.StartDecompression(table.concat(parts))
+        repeat
+            local done
+            done, packet = Codec.DecompressStep(state)
+        until packet
+        return packet
+    end
+
+    local start = Start("Compressed", nil, true)
+    FinishSending("Compressed")
+    local chunks = Chunks(start, "Compressed")
+    assert(DecodeChunks(chunks).accountId == "compressed-remote")
+    Deliver(chunks, "Compressed", "aabb")
+    assert(imports == 0, "A complete compressed transfer must not import before validation")
+    for _ = 1, 100 do
+        Tick(0.3)
+        if imports > 0 then break end
+    end
+    assert(imports == 1 and Transfer("Compressed").receive == "Imported")
+    Sync.Cancel("Compressed")
+
+    local selection = SyncMask("inventory")
+    local customStart, _, token = Start("Customzip", selection, true)
+    FinishSending("Customzip")
+    local customChunks = Chunks(customStart, "Customzip")
+    assert(DecodeChunks(customChunks).selection == selection)
+    local requested = false
+    for index = customStart + 1, #sentMessages do
+        if sentMessages[index].target == "Customzip"
+            and sentMessages[index].message == "Q:2:" .. token .. ":" .. selection then requested = true end
+    end
+    assert(requested, "Compression must preserve the Custom request")
+    Deliver(customChunks, "Customzip", "ccdc")
+    for _ = 1, 100 do
+        Tick(0.3)
+        if imports == 2 then break end
+    end
+    assert(imports == 2 and Transfer("Customzip").receive == "Imported",
+        "A compressed Custom snapshot must import after validation")
+    Deliver(chunks, "Customzip", "ccdd")
+    for _ = 1, 100 do
+        Tick(0.3)
+        if Transfer("Customzip").receive == "Import failed" then break end
+    end
+    assert(imports == 2 and Transfer("Customzip").receive == "Import failed",
+        "A Full snapshot must not be imported into a Custom exchange")
+    Sync.Cancel("Customzip")
+
+    Data.SetTrustedPeer("cancelzip-realm", "Cancelzip")
+    Deliver(chunks, "Cancelzip", "eeff")
+    Sync.Cancel("Cancelzip")
+    for _ = 1, 30 do Tick(0.3) end
+    assert(imports == 2, "Cancellation must discard pending decompression")
+
+    Data.SetTrustedPeer("untrustedzip-realm", "Untrustedzip")
+    Deliver(chunks, "Untrustedzip", "eeab")
+    Data.SetTrustedPeer("untrustedzip-realm", nil)
+    Tick(0.3)
+    assert(imports == 2 and not Transfer("Untrustedzip").active,
+        "Removing trust must discard pending decompression")
+
+    Data.SetTrustedPeer("corruptzip-realm", "Corruptzip")
+    local corrupt = {}
+    for index, chunk in ipairs(chunks) do corrupt[index] = chunk end
+    corrupt[1] = assert(corrupt[1]:match("^(C:%x+:%d+:%d+:%d+:%d+:)")) .. "!"
+    Deliver(corrupt, "Corruptzip", "ff00")
+    for _ = 1, 30 do Tick(0.3) end
+    assert(imports == 2 and Transfer("Corruptzip").receive == "Import failed",
+        "Corrupt compressed snapshots must not be partially imported")
+    Sync.Cancel("Corruptzip")
+
+    Start("Removedzip", nil, true)
+    Data.SetTrustedPeer("removedzip-realm", nil)
+    Tick(0.3)
+    assert(Transfer("Removedzip").send == "Trust removed" and not Transfer("Removedzip").active)
+
+    local oldStart, oldId = Start("Oldzip", nil, false)
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC4", "V:" .. oldId, "WHISPER", "Oldzip")
+    Tick(0.3)
+    assert(not Transfer("Oldzip").sent or Transfer("Oldzip").sent == 0,
+        "An unrelated capability reply must not authorize compressed data")
+    Tick(10)
+    WaitSent(oldStart, "Oldzip", "ASHO_SYNC2", "^Q:1$")
+    WaitSent(oldStart, "Oldzip", "ASHO_SYNC2", "^D:")
+    for index = oldStart + 1, #sentMessages do
+        local sent = sentMessages[index]
+        assert(sent.target ~= "Oldzip" or not sent.message:match("^C:"),
+            "An older peer must never receive compressed chunks")
+    end
+    Sync.Cancel("Oldzip")
+
+    -- If printable data cannot be compressed profitably, keep the old wire.
+    local random, seed = {}, 1
+    for index = 1, 12000 do
+        seed = (seed * 48271) % 2147483647
+        random[index] = string.char(33 + (seed % 90))
+    end
+    Data.ExportCurrentAccount = function() return { payload = table.concat(random) } end
+    local randomStart = Start("Randomzip", nil, true)
+    WaitSent(randomStart, "Randomzip", "ASHO_SYNC2", "^D:")
+    for index = randomStart + 1, #sentMessages do
+        local sent = sentMessages[index]
+        assert(sent.target ~= "Randomzip" or not sent.message:match("^C:"),
+            "Ineffective compression must fall back to the original wire")
+    end
+    Sync.Cancel("Randomzip")
+    Data.ImportAccount = import
+    print("Compressed transport, Custom selection, cancellation and old-peer fallback checks passed.")
+    return
+end
+
+if arg[1] == "--sync-batches" then
+    local containers = {}
+    for bag = 0, 7 do
+        local items = {}
+        for slot = 1, 200 do
+            items[slot] = {
+                slot = slot, itemId = 12345, count = 1,
+                link = "item:12345:0:0:0:0:0:0:0:0:" .. string.rep("1", 100),
+                name = string.rep("N", 100), icon = string.rep("I", 100),
+            }
+        end
+        containers[#containers + 1] = { bag = bag, slots = 200, items = items }
+    end
+    Data.SaveCharacterItemContainers("Realm", "Main", "main-guid", "bags", {
+        containers = containers, updatedAt = clock,
+    })
+    local originalExport = Data.ExportCurrentAccount
+    Data.ExportCurrentAccount = function(selection)
+        local packet = originalExport(selection)
+        packet.accountId, packet.accountNames = "batch-remote", {}
+        return packet
+    end
+    local packet = Data.ExportCurrentAccount()
+    ExpectError("too large to synchronize", function() Codec.EncodeWire(packet) end)
+    local wire, batched = Codec.EncodeTransferWire(packet)
+    assert(batched and #wire > 262144)
+    assert(Codec.DecodeTransferWire(wire).accountId == "batch-remote")
+    local limitWire, limitBatched, limitLarge = Codec.EncodeTransferWire({ text = string.rep("x", 4194281) })
+    assert(limitBatched and limitLarge and #limitWire == 4194304
+        and #Codec.DecodeTransferWire(limitWire).text == 4194281,
+        "A snapshot exactly at the chosen 4 MiB raw limit must round-trip")
+    limitWire = nil
+    ExpectError("too large to synchronize", function()
+        Codec.EncodeTransferWire({ text = string.rep("x", 4194282) })
+    end)
+
+    Data.SetTrustedPeer("batchpeer-realm", "Batchpeer")
+    Sync.Start("Batchpeer")
+    Tick(0.3)
+    local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):2:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", "Batchpeer")
+    Tick(0.3)
+    local probe = sentMessages[#sentMessages]
+    assert(probe.prefix == "ASHO_SYNCB")
+    local id = assert(probe.message:match("^H:(%x+)$"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", "H:abc123", "WHISPER", "Batchpeer")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].prefix == "ASHO_SYNCB"
+        and sentMessages[#sentMessages].message == "V:abc123", "A supporting peer must answer the capability check")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", "V:" .. id, "WHISPER", "Batchpeer")
+    local function Transfer(target)
+        for _, transfer in ipairs(Sync.GetTransfers()) do
+            if transfer.target == target then return transfer end
+        end
+        error("Missing transfer for " .. target)
+    end
+    for _ = 1, 20000 do
+        Tick(0.3)
+        if Transfer("Batchpeer").send == "Waiting for import confirmation" then break end
+    end
+    assert(Transfer("Batchpeer").send == "Waiting for import confirmation")
+    local chunks, batches = {}, {}
+    for _, sent in ipairs(sentMessages) do
+        if sent.prefix == "ASHO_SYNCB" and sent.message:match("^B:") then
+            assert(#sent.prefix + #sent.message <= 254, "A batch message exceeds the addon-message limit")
+            batches[assert(sent.message:match("^B:%x+:(%d+):"))] = true
+            chunks[#chunks + 1] = sent.message
+        end
+    end
+    assert(#chunks > 1000 and batches["1"] and batches["2"], "The snapshot must span multiple batches")
+    local rejected = CountPrinted("Transfer rejected:")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", "B:bad:1:2:1001:1001:x", "WHISPER", "Batchpeer")
+    assert(CountPrinted("Transfer rejected:") == rejected + 1)
+    local function HasRemote()
+        for _, account in ipairs(Data.GetRoster()) do
+            if account.id == "batch-remote" then return true end
+        end
+        return false
+    end
+    Data.SetTrustedPeer("cancelpeer-realm", "Cancelpeer")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", chunks[1], "WHISPER", "Cancelpeer")
+    assert(not HasRemote())
+    Sync.Cancel("Cancelpeer")
+    for _, chunk in ipairs(chunks) do
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", chunk, "WHISPER", "Cancelpeer")
+    end
+    assert(not HasRemote(), "Cancelling must discard partial batches and ignore late chunks")
+    Data.SetTrustedPeer("corrupt-realm", "Corrupt")
+    rejected = CountPrinted("Transfer rejected:")
+    for index, chunk in ipairs(chunks) do
+        if index == 1 then chunk = assert(chunk:match("^(B:%x+:%d+:%d+:%d+:%d+:)")) .. "!" end
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", chunk, "WHISPER", "Corrupt")
+    end
+    assert(not HasRemote() and CountPrinted("Transfer rejected:") == rejected + 1,
+        "A corrupt complete batch set must not be imported")
+    for index, chunk in ipairs(chunks) do
+        Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", chunk, "WHISPER", "Batchpeer")
+        if index == 1 or index == math.floor(#chunks / 2) or index == #chunks - 1 then
+            assert(not HasRemote(), "Partial batches must not be imported")
+        end
+    end
+    assert(HasRemote() and Transfer("Batchpeer").receive == "Imported")
+
+    Data.SetTrustedPeer("oldpeer-realm", "Oldpeer")
+    Sync.Start("Oldpeer")
+    Tick(0.3)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):2:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", "Oldpeer")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].prefix == "ASHO_SYNCB")
+    Tick(11)
+    assert(Transfer("Oldpeer").send == "Could not prepare transfer"
+        and Transfer("Oldpeer").error:find("Update both addons", 1, true),
+        "An older peer must not receive unsupported large chunks")
+    Data.SetTrustedPeer("replypeer-realm", "Replypeer")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", chunks[1], "WHISPER", "Replypeer")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:1", "WHISPER", "Replypeer")
+    for _ = 1, 10 do
+        Tick(0.3)
+        if sentMessages[#sentMessages].target == "Replypeer"
+            and sentMessages[#sentMessages].message:match("^H:%x+$") then break end
+    end
+    Tick(11)
+    assert(Transfer("Replypeer").send == "Could not prepare transfer"
+        and Transfer("Replypeer").receive == "Receiving",
+        "A failed reply must be reported without interrupting the incoming direction")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].target == "Replypeer" and sentMessages[#sentMessages].message == "F:1",
+        "A failed reply must notify the requester")
+    Sync.Cancel("Replypeer")
+    Data.SetTrustedPeer("removed-realm", "Removed")
+    Sync.Start("Removed")
+    Tick(0.3)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):2:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", "Removed")
+    Data.SetTrustedPeer("removed-realm", nil)
+    Tick(0.3)
+    assert(Transfer("Removed").send == "Trust removed" and not Transfer("Removed").active,
+        "Removing trust must clear an unsent large-sync check and its job")
+    Data.SetTrustedPeer("removedlater-realm", "Removedlater")
+    Sync.Start("Removedlater")
+    Tick(0.3)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):2:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", "Removedlater")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].prefix == "ASHO_SYNCB")
+    Data.SetTrustedPeer("removedlater-realm", nil)
+    Tick(0.3)
+    assert(Transfer("Removedlater").send == "Trust removed" and not Transfer("Removedlater").active,
+        "Removing trust after the check was sent must also clear the pending job")
+    local bits = {}
+    for index, category in ipairs(Schema.SYNC_CATEGORIES) do
+        bits[index] = category.key == "inventory" and "1" or "0"
+    end
+    local selection = table.concat(bits)
+    Data.SetTrustedPeer("custom-realm", "Custom")
+    Sync.Start("Custom", selection)
+    Tick(0.3)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):4:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":4:" .. Schema.VERSION, "WHISPER", "Custom")
+    Tick(0.3)
+    id = assert(sentMessages[#sentMessages].message:match("^H:(%x+)$"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", "V:" .. id, "WHISPER", "Custom")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "Q:2:" .. token .. ":" .. selection,
+        "Large Custom sync must preserve the negotiated category mask")
+    for _ = 1, 20000 do
+        Tick(0.3)
+        if Transfer("Custom").send == "Waiting for import confirmation" then break end
+    end
+    assert(Transfer("Custom").send == "Waiting for import confirmation")
+    local customParts = {}
+    for _, sent in ipairs(sentMessages) do
+        if sent.target == "Custom" and sent.prefix == "ASHO_SYNCB" then
+            local part = sent.message:match("^B:%x+:%d+:%d+:%d+:%d+:(.+)$")
+            if part then customParts[#customParts + 1] = part end
+        end
+    end
+    local customPacket = Codec.DecodeTransferWire(table.concat(customParts))
+    assert(customPacket.selection == selection and customPacket.account.realms.Realm.Main.bags
+        and customPacket.account.realms.Realm.Main.activities == nil,
+        "Large Custom batches must include only the selected data")
+    Data.ExportCurrentAccount = function(selected)
+        local result = originalExport(selected)
+        result.accountId, result.accountNames, result.padding = "batch-remote", {}, string.rep("x", 2097152)
+        return result
+    end
+    Data.SetTrustedPeer("fourmeg-realm", "Fourmeg")
+    Sync.Start("Fourmeg")
+    Tick(0.3)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):2:"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", "Fourmeg")
+    Tick(0.3)
+    local fourProbe = sentMessages[#sentMessages]
+    assert(fourProbe.prefix == "ASHO_SYNC4", "Snapshots over 2 MiB must negotiate the 4 MiB protocol")
+    id = assert(fourProbe.message:match("^H:(%x+)$"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCB", "V:" .. id, "WHISPER", "Fourmeg")
+    local sentBefore = #sentMessages
+    Tick(0.3)
+    for index = sentBefore + 1, #sentMessages do
+        assert(sentMessages[index].target ~= "Fourmeg", "An old batch reply must not authorize 4 MiB data")
+    end
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNC4", "V:" .. id, "WHISPER", "Fourmeg")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].message == "Q:1")
+    Tick(0.3)
+    assert(sentMessages[#sentMessages].prefix == "ASHO_SYNC4"
+        and sentMessages[#sentMessages].message:match("^B:"),
+        "Large chunks must use only the negotiated 4 MiB prefix")
+    Sync.Cancel("Fourmeg")
+    print("Atomic large sync batches, limits and older-peer checks passed.")
+    return
+end
+
 if arg[1] == "--diagnostics" then
     clock = 800000
     local account = environment.AshoholicDB.accounts[Data.GetLocalAccountId()]
@@ -900,7 +1900,7 @@ if arg[1] == "--diagnostics" then
 end
 
 if arg[1] == "--selective-sync" then
-    local notesMask, namesMask = "000000010", "000000001"
+    local notesMask, namesMask = SyncMask("notes"), SyncMask("names")
     local localId = Data.GetLocalAccountId()
     Data.SaveCharacterNote(localId, "Realm", "Main", "main-guid", "Bring potions")
     Data.SetAccountName(localId, "Chosen name")
@@ -911,8 +1911,12 @@ if arg[1] == "--selective-sync" then
     assert(partial.account.warband == nil and partial.account.realms.Realm.Main.activities == nil)
     assert(next(partial.accountNames) == nil and partial.account.characterNotes["main-guid"].text == "Bring potions")
     assert(#Codec.EncodeWire(partial) < #Codec.EncodeWire(full), "Notes-only Custom must send less data")
-    ExpectError("valid sync category", function() Data.ExportCurrentAccount("000000000") end)
-    ExpectError("valid sync category", function() Data.ExportCurrentAccount("1111111111") end)
+    ExpectError("valid sync category", function()
+        Data.ExportCurrentAccount(string.rep("0", #Schema.SYNC_CATEGORIES))
+    end)
+    ExpectError("valid sync category", function()
+        Data.ExportCurrentAccount(string.rep("1", #Schema.SYNC_CATEGORIES - 1))
+    end)
     local names = Data.ExportCurrentAccount(namesMask)
     assert(next(names.account.realms) == nil and next(names.account.characterNotes) == nil)
     assert(names.accountNames[localId].name == "Chosen name")
@@ -970,14 +1974,14 @@ if arg[1] == "--selective-sync" then
     end
     Sync.Start("Selective", notesMask)
     Tick(0.3)
-    local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):3:"))
+    local token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):" .. SELECTIVE_PROTOCOL .. ":"))
     Control("V:" .. token .. ":2:" .. Schema.VERSION)
     assert(Transfer().send == "Incompatible protocol" and not Transfer().canFallback)
     ExpectError("no longer available", function() Sync.StartWithoutReply("Selective") end)
     Sync.Start("Selective", notesMask)
     Tick(0.3)
-    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):3:"))
-    Control("V:" .. token .. ":3:" .. Schema.VERSION)
+    token = assert(sentMessages[#sentMessages].message:match("^H:(%x+):" .. SELECTIVE_PROTOCOL .. ":"))
+    Control("V:" .. token .. ":" .. SELECTIVE_PROTOCOL .. ":" .. Schema.VERSION)
     local before = #sentMessages
     Drain()
     assert(sentMessages[before + 1].message == "Q:2:" .. token .. ":" .. notesMask)
@@ -1016,7 +2020,7 @@ if arg[1] == "--selective-sync" then
     -- A receiving installation must build the same selected subset, not
     -- silently send its usual Full snapshot back.
     Data.SetTrustedPeer("requester-realm", "Requester")
-    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "H:feed:3:" .. Schema.VERSION, "WHISPER", "Requester")
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "H:feed:" .. SELECTIVE_PROTOCOL .. ":" .. Schema.VERSION, "WHISPER", "Requester")
     Drain()
     before = #sentMessages
     Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "Q:2:feed:" .. notesMask, "WHISPER", "Requester")
