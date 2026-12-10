@@ -17,7 +17,7 @@
       UI.model.byKey       [character key] = character view
       UI.model.rules       Prestige/Torment display rules from the companion
                            (nil if ProjectEbonhold did not supply them)
-      UI.model.stamp       grows by one on every rebuild (used by caches)
+      UI.model.stamp       changes when cached roster measurements need updating
 
     Account view:
       id, name, isCurrent, source (the copied account from Data.GetRoster),
@@ -106,6 +106,24 @@ local function NotePreview(note)
     return index <= #note and preview .. "..." or preview
 end
 
+-- These values change with the clock even when no new snapshot was saved.
+local function UpdateCharacterTime(view, now)
+    local lastSeen = view.source.lastSeen
+    local seen = UI.FormatLastSeen(lastSeen)
+    local textChanged = view.values.seen ~= seen
+    view.values.seen, view.seen = seen, seen
+    view.sortValues.seen = lastSeen and now - lastSeen
+    view.stale = lastSeen ~= nil and now - lastSeen >= UI.STALE_SECONDS
+    if view.isPlayer then
+        view.action = "Currently playing"
+    elseif view.stale then
+        view.action = "Snapshot over 7 days old; log in to refresh."
+    else
+        view.action = "Saved character snapshot"
+    end
+    return textChanged
+end
+
 local function CharacterView(account, character, rules, now)
     local contracts, build, torment = character.contracts, character.echoBuild, character.torment
     local view = {
@@ -127,7 +145,6 @@ local function CharacterView(account, character, rules, now)
     values.runAsh = UI.FormatCurrency(character.runAsh, "ash")
     values.runShards = UI.FormatCurrency(character.runShards, "shard")
     values.gold = UI.FormatCopper(character.gold, false, not state.rosterGoldDenominations)
-    values.seen = UI.FormatLastSeen(character.lastSeen)
     values.bonus, values.offerings = "Unknown", "Unknown"
     values.anchor, values.build = "Unknown", "Unknown"
     values.location = character.location or "Unknown"
@@ -168,7 +185,6 @@ local function CharacterView(account, character, rules, now)
     sortValues.runAsh = character.runAsh
     sortValues.runShards = character.runShards
     sortValues.gold = character.gold
-    sortValues.seen = character.lastSeen and now - character.lastSeen
     sortValues.bonus = contracts and contracts.offeringBonusPct
     sortValues.offerings = remaining
     sortValues.build = build and string.lower(values.build)
@@ -193,15 +209,7 @@ local function CharacterView(account, character, rules, now)
     }
 
     view.location = values.location
-    view.seen = values.seen
-    view.stale = character.lastSeen ~= nil and now - character.lastSeen >= UI.STALE_SECONDS
-    if view.isPlayer then
-        view.action = "Currently playing"
-    elseif view.stale then
-        view.action = "Snapshot over 7 days old; log in to refresh."
-    else
-        view.action = "Saved character snapshot"
-    end
+    UpdateCharacterTime(view, now)
     return view
 end
 
@@ -218,8 +226,8 @@ local function AccountOrder(left, right)
     return left.id < right.id
 end
 
--- Rebuilds UI.model when saved data changed (or when force is true, for
--- example to update "5 min ago" texts). Returns the model.
+-- Rebuilds UI.model when saved data changed or a caller explicitly requests
+-- it (for example after changing currency formatting). Returns the model.
 function UI.ReadModel(force)
     if not dirty and not force then
         return model
@@ -265,6 +273,16 @@ function UI.ReadModel(force)
     model.stamp = model.stamp + 1
     dirty = false
     return model
+end
+
+-- Refresh ages without copying unchanged bags, banks and equipment. A changed
+-- label can need a wider roster column, so invalidate its measurement cache.
+function UI.RefreshModelTime()
+    local now, textChanged = time(), false
+    for _, character in ipairs(model.characters) do
+        if UpdateCharacterTime(character, now) then textChanged = true end
+    end
+    if textChanged then model.stamp = model.stamp + 1 end
 end
 
 -------------------------------------------------------------------------------

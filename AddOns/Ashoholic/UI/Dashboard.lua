@@ -67,7 +67,8 @@ events:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + delta
     if elapsed < 30 then return end
     elapsed = 0
-    UI.ReadModel(true)
+    UI.ReadModel()
+    UI.RefreshModelTime()
     UI.ArmAlerts()
     UI.UpdateAlerts()
     UI.Refresh()
