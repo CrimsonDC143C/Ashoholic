@@ -164,6 +164,17 @@ UI.STATE_DEFAULTS = {
     hiddenTabs = {},
     sidebarSide = "left",
     sidebarCollapsed = false,
+    includeKeyring = false,
+    itemCollapsedCategories = {},
+    itemOneBag = false,
+    itemBagByBag = false,
+    showKeyringItems = true,
+    combineEquipmentCategories = false,
+    itemTooltipOwnership = true,
+    gameTooltipOwnership = false,
+    itemCustomGroups = {},
+    itemCategoryOverrides = {},
+    itemGroupConfig = { order = {}, parents = {}, rules = {} },
     logo = "Interface\\Icons\\inv_soulash",
     scale = 1,
     opacity = 1,
@@ -177,9 +188,9 @@ UI.STATE_DEFAULTS = {
     window = { openLogin = false, combatHide = false, lockWindow = false, escClose = true },
     alerts = { reset = true, cache = true, boss = true, prestige = false, stale = true },
     alertStyle = "chat",
-    numberFormats = { ash = "full", shard = "full", essence = "full", artisan = "full", gold = "full" },
-    goldDenominations = "letters",
-    rosterGoldDenominations = true,
+    numberFormats = { ash = "compact", shard = "compact", essence = "compact", artisan = "compact", gold = "compact" },
+    goldDenominations = "icons",
+    rosterGoldDenominations = false,
 }
 
 UI.state = {}
@@ -279,6 +290,7 @@ UI.checkboxes = {}    -- [button] = true
 UI.resizeGrips = {}   -- [corner handle] = true
 UI.scrollBars = {}    -- [vertical slider] = true
 UI.progressFills = {} -- [texture] = true
+UI.themeTextures = {} -- [texture] = theme color table
 UI.popups = {}        -- [frame] = true (Settings, dialogs and prompts)
 
 -- Tab pages. Each tab file registers a builder here:
@@ -407,6 +419,21 @@ function UI.SetSurfaceColor(panel, color)
     panel:SetBackdropColor(unpack(color))
 end
 
+-- Unlike the Blizzard template, this backdrop also renders on unnamed edit boxes.
+function UI.EditBox(parent, name, x, y, width, height)
+    local box = CreateFrame("EditBox", name, parent)
+    box:SetPoint("TOPLEFT", x, -y)
+    box:SetSize(width, height)
+    box:SetBackdrop(UI.Backdrop())
+    box:SetBackdropColor(unpack(PANEL))
+    box:SetBackdropBorderColor(unpack(BORDER))
+    UI.surfaces[box] = PANEL
+    box:SetFontObject(ChatFontNormal)
+    box:SetTextInsets(6, 6, 0, 0)
+    box:SetAutoFocus(false)
+    return box
+end
+
 function UI.Button(parent, text, x, y, width, height, onClick)
     height = height or 28
     local button = CreateFrame("Button", nil, parent)
@@ -427,22 +454,50 @@ function UI.Button(parent, text, x, y, width, height, onClick)
     return button
 end
 
+-- Dropdown labels leave a fixed space for the themed disclosure marker.
+function UI.AddDropdownArrow(button)
+    if button.dropdownArrow then return end
+    local arrow = UI.Label(button, "v", 0, 0, 12, 11, GOLD, "button")
+    arrow:ClearAllPoints()
+    arrow:SetPoint("RIGHT", button, "RIGHT", -7, 0)
+    button.dropdownArrow = arrow
+    local function ResizeLabel()
+        button.text:SetWidth(math.max(1, button:GetWidth() - 32))
+    end
+    button:HookScript("OnSizeChanged", ResizeLabel)
+    ResizeLabel()
+end
+
+-- Each group lists fields in visual order; hidden fields are skipped.
+function UI.SetTabOrder(fields)
+    for index, field in ipairs(fields) do
+        field:SetScript("OnTabPressed", function()
+            local direction = IsShiftKeyDown() and -1 or 1
+            for step = 1, #fields do
+                local nextField = fields[((index - 1 + direction * step) % #fields) + 1]
+                if nextField:IsVisible() then
+                    field:ClearFocus()
+                    nextField:SetFocus()
+                    return
+                end
+            end
+        end)
+    end
+end
+
 -- A button remains the click target; the square only displays its state.
--- Draw the check from small squares so it works without new artwork or fonts.
+-- Use the client's filtered checkmark rather than separate subpixel squares.
 function UI.AddCheckbox(button)
     local box = CreateFrame("Frame", nil, button)
     box:SetPoint("LEFT", 9, 0)
     box:SetSize(15, 15)
     box:SetBackdrop(UI.Backdrop(1))
     box.check = {}
-    for _, point in ipairs({ { 3, 7 }, { 4, 8 }, { 5, 9 }, { 6, 9 },
-        { 7, 8 }, { 8, 7 }, { 9, 6 }, { 10, 5 } }) do
-        local pixel = box:CreateTexture(nil, "OVERLAY")
-        pixel:SetTexture(WHITE)
-        pixel:SetSize(2, 2)
-        pixel:SetPoint("TOPLEFT", point[1], -point[2])
-        box.check[#box.check + 1] = pixel
-    end
+    local check = box:CreateTexture(nil, "OVERLAY")
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:SetSize(18, 18)
+    check:SetPoint("CENTER")
+    box.check[1] = check
     box.partial = box:CreateTexture(nil, "OVERLAY")
     box.partial:SetTexture(WHITE)
     box.partial:SetSize(7, 2)
@@ -866,8 +921,8 @@ function UI.FormatCurrency(value, currency)
     local amount = math.abs(value)
     local scales = { { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "K" } }
     for _, scale in ipairs(scales) do
-        if amount >= scale[1] or (amount >= 1000 and amount >= scale[1] - scale[1] / 200000) then
-            return string.format("%.2f", value / scale[1]) .. scale[2]
+        if amount >= scale[1] or (amount >= 1000 and amount >= scale[1] - scale[1] / 2000000) then
+            return string.format("%.3f", value / scale[1]) .. scale[2]
         end
     end
     return UI.FormatNumber(value)

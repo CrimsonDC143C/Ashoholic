@@ -1,7 +1,7 @@
 -- Focused interaction checks; the live client is still needed for UI testing.
 local env = setmetatable({}, { __index = _G })
 env._G = env
-env.Ashoholic = {}
+env.Ashoholic = { UI = { SetTabOrder = function(fields) assert(#fields == 5) end } }
 local objects, cursorX, cursorY = {}, 0, 0
 local methods = {}
 local function Noop() end

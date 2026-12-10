@@ -156,6 +156,7 @@ local function BuildPicker()
     Field("b", "B", 112, 42, 3)
     Field("hex", "# (RRGGBB or RRGGBBAA)", 160, 162, 9)
     Field("a", "A %", 330, 66, 3)
+    addon.UI.SetTabOrder({ fields.r, fields.g, fields.b, fields.hex, fields.a })
 
     local function ClearFocus(discard)
         for _, input in pairs(fields) do

@@ -323,7 +323,6 @@ local function BuildRaids(parent)
         if character then
             local raids = character.source.raids
             UI.TipTitle(character.name)
-            UI.TipLine("Realm", character.realm)
             UI.TipLine("Account", character.account.name)
             UI.TipLine("Raid snapshot", UI.FormatLastSeen(raids and raids.updatedAt))
         else
@@ -577,6 +576,7 @@ local function BuildRaids(parent)
             presetMenu:Show()
         end
     end)
+    UI.AddDropdownArrow(presetButton)
     local manageButton = UI.Button(page, "Manage", PICKER_X + 230, 153, 102, 28, function()
         if presetMenu then presetMenu:Hide() end
         if not presetPopup then

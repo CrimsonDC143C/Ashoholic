@@ -765,7 +765,6 @@ local function BuildActivities(parent)
                 row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(menuScroll, delta) end)
                 UI.TipProvider(row, function(self)
                     UI.TipTitle(self.choice.label)
-                    if self.choice.character then UI.TipLine("Realm", self.choice.character.realm) end
                 end)
                 row.arrow = UI.Button(menuBody, "", 0, (index - 1) * 30, 32, 28, function(self)
                     local accountId = self.row.choice.account.id
@@ -807,6 +806,7 @@ local function BuildActivities(parent)
             characterMenu:Show()
         end
     end)
+    UI.AddDropdownArrow(characterButton)
     UI.TipProvider(characterButton, function()
         UI.TipTitle("Character filter")
         for key in pairs(filters.characters) do
@@ -839,10 +839,11 @@ local function BuildActivities(parent)
             HideMenus()
             if not open then menu:Show() end
         end)
+        UI.AddDropdownArrow(button)
         button.Update = function()
             for _, option in ipairs(options) do
                 if option[1] == filters[key] then
-                    button.text:SetText(title .. ": " .. option[2] .. "  v")
+                    button.text:SetText(title .. ": " .. option[2])
                     return
                 end
             end
@@ -889,9 +890,9 @@ local function BuildActivities(parent)
             end
         end
         local selecting = selectedCount > 0
-        characterButton.text:SetText(not selecting and "Character: All  v"
-            or selectedCount == 1 and ("Character: " .. selectedCharacter.name .. "  v")
-            or ("Character: " .. selectedCount .. " selected  v"))
+        characterButton.text:SetText(not selecting and "Character: All"
+            or selectedCount == 1 and ("Character: " .. selectedCharacter.name)
+            or ("Character: " .. selectedCount .. " selected"))
         if characterMenu:IsShown() then RenderCharacterMenu() end
         cadenceButton.Update()
         rewardButton.Update()

@@ -161,6 +161,14 @@ local function BuildThemes(body)
             card.theme.starred = (not card.theme.starred) or nil
             Settings.ShowSection("Themes")
         end)
+        card.star.icon = card.star:CreateTexture(nil, "ARTWORK")
+        card.star.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+        card.star.icon:SetSize(16, 16)
+        card.star.icon:SetPoint("CENTER")
+        UI.TipProvider(card.star, function()
+            UI.TipTitle(card.theme.starred and "Unstar preset" or "Star preset")
+            UI.TipLine("Starred presets appear first.")
+        end)
         UI.Button(card, "Edit", 73, 42, 55, 26, function()
             UI.ApplyCustomTheme(card.theme)
             Settings.ShowSection("Customize Theme")
@@ -203,7 +211,7 @@ local function BuildThemes(body)
                 -(customY + 28 + math.floor((index - 1) / columns) * 86))
             row.text:SetText(theme.name)
             row:SetBackdropBorderColor(unpack(state.customTheme == theme.id and GOLD or BUTTON_BORDER))
-            row.star.text:SetText(theme.starred and "* Star" or "Star")
+            row.star.icon:SetVertexColor(1, 1, 1, theme.starred and 1 or 0.3)
             for swatchIndex, colorIndex in ipairs({ 1, 2, 3, 6 }) do
                 local color = theme.appearance.colors[colorIndex]
                 row.swatches[swatchIndex]:SetVertexColor(color[1], color[2], color[3], 1)
@@ -265,21 +273,33 @@ end
 -- Customize Theme: colors, fonts and layout in one scrolling editor
 -------------------------------------------------------------------------------
 
--- Every color the player can change, in display order. The tables are the
--- live theme colors themselves, so changing one recolors the whole UI.
-local COLOR_SLOTS = {
-    { "Window background", UI.BACKGROUND }, { "Panels & rows", UI.PANEL }, { "Borders", UI.BORDER },
-    { "Buttons", UI.BUTTON_BG }, { "Accent / headings", UI.GOLD }, { "Body text", UI.TEXT },
-    { "Secondary text", UI.MUTED }, { "Highlighted values", UI.TEAL },
-    { "Button borders", UI.BUTTON_BORDER }, { "Button text", STYLE.buttonText },
-    { "Button hover", STYLE.buttonHover }, { "Title text", STYLE.titleText },
-    { "Column header text", STYLE.headerText }, { "Character row text", STYLE.rowText },
-    { "Account name text", STYLE.accountText }, { "Account row background", STYLE.rowAccount },
-    { "Odd character rows", STYLE.rowOdd }, { "Even character rows", STYLE.rowEven },
-    { "Character row hover", STYLE.rowHover }, { "Selected row border", STYLE.selectedBorder },
-    { "Tab background", STYLE.tabBg }, { "Active tab background", STYLE.tabActiveBg },
-    { "Tab text", STYLE.tabText }, { "Active tab text", STYLE.tabActiveText },
-    { "Alert badge background", STYLE.alertBadge }, { "Alert badge number", STYLE.alertBadgeText },
+-- The editor's groups change only presentation, not saved theme color order.
+-- Each entry still points directly to its existing live theme color.
+local COLOR_GROUPS = {
+    { "WINDOWS & PANELS", {
+        { "Window background", UI.BACKGROUND }, { "Panels & rows", UI.PANEL }, { "Borders", UI.BORDER },
+    } },
+    { "BUTTONS", {
+        { "Buttons", UI.BUTTON_BG }, { "Button borders", UI.BUTTON_BORDER },
+        { "Button text", STYLE.buttonText }, { "Button hover", STYLE.buttonHover },
+    } },
+    { "TEXT & ACCENTS", {
+        { "Accent / headings", UI.GOLD }, { "Body text", UI.TEXT }, { "Secondary text", UI.MUTED },
+        { "Highlighted values", UI.TEAL }, { "Title text", STYLE.titleText },
+    } },
+    { "ROSTER", {
+        { "Column header text", STYLE.headerText }, { "Character row text", STYLE.rowText },
+        { "Account name text", STYLE.accountText }, { "Account row background", STYLE.rowAccount },
+        { "Odd character rows", STYLE.rowOdd }, { "Even character rows", STYLE.rowEven },
+        { "Character row hover", STYLE.rowHover }, { "Selected row border", STYLE.selectedBorder },
+    } },
+    { "TABS", {
+        { "Tab background", STYLE.tabBg }, { "Active tab background", STYLE.tabActiveBg },
+        { "Tab text", STYLE.tabText }, { "Active tab text", STYLE.tabActiveText },
+    } },
+    { "ALERTS", {
+        { "Alert badge background", STYLE.alertBadge }, { "Alert badge number", STYLE.alertBadgeText },
+    } },
 }
 
 -- Fonts that exist in every 3.3.5 client.
@@ -410,15 +430,13 @@ end
 local function FontDropdown(parent, x, y, get, set, allowInherit)
     local button = UI.Button(parent, "", x, y, 310, 28)
     UI.labels[button.text] = nil
-    button.text:SetWidth(270)
-    local arrow = UI.Label(button, "v", 288, 7, 14, 11, GOLD)
+    UI.AddDropdownArrow(button)
     button.Update = function()
         local path = get()
         local name = path == "inherit" and "Global font" or fontNames[string.lower(path)]
         button.text:SetText(name or ("Custom: " .. path))
         PreviewFont(button.text, path == "inherit" and state.font or path)
         button.text:SetTextColor(unpack(STYLE.buttonText))
-        UI.Paint(arrow, GOLD)
     end
     button:SetScript("OnClick", function()
         local menu = FontMenu()
@@ -500,39 +518,44 @@ local function BuildColors(editor)
     colorBody:SetWidth(634)
     UI.Label(colorBody, "COLORS & OPACITY", 0, 0, 630, 11, GOLD)
 
-    local swatches = {}
-    for index, slot in ipairs(COLOR_SLOTS) do
-        local title, target = slot[1], slot[2]
-        local row = UI.Surface(colorBody, ((index - 1) % 2) * 320, 28 + math.floor((index - 1) / 2) * 52, 310, 44)
-        UI.Label(row, title, 9, 15, 143, 11)
-        local swatch = row:CreateTexture(nil, "OVERLAY")
-        swatch:SetTexture(UI.WHITE)
-        swatch:SetPoint("TOPLEFT", 204, -9)
-        swatch:SetSize(24, 26)
-        swatches[index] = swatch
+    local swatches, targets, y = {}, {}, 28
+    for _, group in ipairs(COLOR_GROUPS) do
+        UI.Label(colorBody, group[1], 0, y, 630, 11, GOLD)
+        y = y + 24
+        for index, slot in ipairs(group[2]) do
+            local title, target = slot[1], slot[2]
+            local x, rowY = ((index - 1) % 2) * 320, y + math.floor((index - 1) / 2) * 52
+            local row = UI.Surface(colorBody, x, rowY, 310, 44)
+            targets[title .. " color"] = { x, rowY }
+            UI.Label(row, title, 9, 15, 143, 11)
+            local swatch = row:CreateTexture(nil, "OVERLAY")
+            swatch:SetTexture(UI.WHITE)
+            swatch:SetPoint("TOPLEFT", 204, -9)
+            swatch:SetSize(24, 26)
+            swatches[#swatches + 1] = { texture = swatch, color = target }
 
-        -- The color picker calls this many times per second while dragging,
-        -- so the repaint waits for the next frame and runs once per frame.
-        local function SetColor(color)
-            UI.Copy(target, color)
-            state.theme = "Custom"
-            UI.NextFrame(UI.ApplyAppearance)
-            Settings.Say(title .. " changed. Save or update your custom preset to keep this draft.")
+            -- Coalesce rapid color-picker changes into one repaint per frame.
+            local function SetColor(color)
+                UI.Copy(target, color)
+                state.theme = "Custom"
+                UI.NextFrame(UI.ApplyAppearance)
+                Settings.Say(title .. " changed. Save or update your custom preset to keep this draft.")
+            end
+            UI.Button(row, "Change", 236, 8, 70, 28, function()
+                UI.PickColor(SetColor, target)
+            end)
         end
-        UI.Button(row, "Change", 236, 8, 70, 28, function()
-            UI.PickColor(SetColor, target)
-        end)
+        y = y + math.ceil(#group[2] / 2) * 52 + 12
     end
     Settings.AddGroup({ Update = function()
-        for index, slot in ipairs(COLOR_SLOTS) do
-            local color = slot[2]
-            swatches[index]:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+        for _, entry in ipairs(swatches) do
+            local color = entry.color
+            entry.texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
         end
     end })
 
-    local height = 28 + math.ceil(#COLOR_SLOTS / 2) * 52
-    colorBody:SetHeight(height)
-    return height, colorBody
+    colorBody:SetHeight(y)
+    return y, colorBody, targets
 end
 
 -- Font and size choices for one text role.
@@ -668,7 +691,7 @@ local function BuildCustomize(body)
     scroll:HookScript("OnVerticalScroll", CloseFontMenu)
 
     -- The three groups are stacked in one scrolling editor, 24 pixels apart.
-    local colorHeight, colorBody = BuildColors(editor)
+    local colorHeight, colorBody, colorTargets = BuildColors(editor)
     local fontTop = colorHeight + 24
     local fontHeight, textBody = BuildFonts(editor, fontTop)
     local layoutTop = fontTop + fontHeight + 24
@@ -713,11 +736,9 @@ local function BuildCustomize(body)
         UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
     end
     body.SearchTarget = function(label)
-        for index, slot in ipairs(COLOR_SLOTS) do
-            if label == slot[1] .. " color" then
-                return Settings.SearchArea(colorBody, ((index - 1) % 2) * 320,
-                    28 + math.floor((index - 1) / 2) * 52, 310, 44, scroll)
-            end
+        local colorTarget = colorTargets[label]
+        if colorTarget then
+            return Settings.SearchArea(colorBody, colorTarget[1], colorTarget[2], 310, 44, scroll)
         end
         if label == "Global font" then return Settings.SearchArea(textBody, 0, 0, 310, 50, scroll) end
         if label == "Text size" then return Settings.SearchArea(textBody, 0, 72, 630, 50, scroll) end
@@ -880,7 +901,11 @@ local appearanceSearch = {
     "Roster row height", "Roster row spacing", "Panel & button border thickness",
     "Save as new custom preset", "Update selected custom preset", "Revert to default",
 }
-for _, slot in ipairs(COLOR_SLOTS) do appearanceSearch[#appearanceSearch + 1] = slot[1] .. " color" end
+for _, group in ipairs(COLOR_GROUPS) do
+    for _, slot in ipairs(group[2]) do
+        appearanceSearch[#appearanceSearch + 1] = slot[1] .. " color"
+    end
+end
 for _, role in ipairs(FONT_ROLES) do
     appearanceSearch[#appearanceSearch + 1] = role[2] .. " font"
     appearanceSearch[#appearanceSearch + 1] = role[2] .. " size adjustment"
