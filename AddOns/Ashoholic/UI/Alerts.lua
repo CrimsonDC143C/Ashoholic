@@ -36,27 +36,33 @@ local state = UI.state
 -- ProjectEbonhold's Callboard.STATE.COMPLETE: finished, the reward can be claimed.
 local STATE_COMPLETE = 2
 
--- The reminder choices in Settings > Alerts, in the order they are shown.
+-- Settings groups these choices by their destination tab.
 UI.ALERT_OPTIONS = {
-    { key = "reset", label = "Raid loot lock expired (server-reported time)" },
-    { key = "cache", label = "Call Board cache within reach" },
-    { key = "boss", label = "Watched boss available in saved snapshot" },
-    { key = "prestige", label = "Account ready to Prestige" },
-    { key = "stale", label = "Character snapshot is at least 7 days old" },
+    { key = "reset", tab = "Raids", label = "Raid loot lock expired (server-reported time)" },
+    { key = "cache", tab = "Activities", label = "Call Board cache within reach" },
+    { key = "boss", tab = "Raids", label = "Watched boss available in saved snapshot" },
+    { key = "prestige", tab = "Progression", label = "Account ready to Prestige" },
+    { key = "stale", tab = "Roster", label = "Saved character information is at least 7 days old" },
 }
 
--- The tab each reminder badges and the text it announces.
+-- Announcements and short, actionable sidebar explanations.
 local CATEGORIES = {
-    reset = { tab = "Raids",
+    reset = {
         message = "A saved raid loot lock has ended. Log in to that character to refresh its raids (Raids tab)." },
-    cache = { tab = "Activities",
+    cache = {
+        singular = "1 character can fill its Call Board cache.",
+        plural = "%d characters can fill their Call Board cache.",
         message = "A character can fill its Call Board cache by claiming finished activities (Activities tab)." },
-    boss = { tab = "Raids",
+    boss = {
         message = "A watched boss is available in a saved raid snapshot (Raids tab)." },
-    prestige = { tab = "Progression",
+    prestige = {
+        singular = "1 account meets its Prestige currency requirements.",
+        plural = "%d accounts meet their Prestige currency requirements.",
         message = "An account meets its Prestige currency requirements (Progression tab)." },
-    stale = { tab = "Roster",
-        message = "Some character snapshots are at least 7 days old (Roster tab)." },
+    stale = {
+        singular = "1 character's saved information is at least 7 days old.",
+        plural = "%d characters' saved information is at least 7 days old.",
+        message = "Some characters' saved information is at least 7 days old. Check Last seen in the Roster tab." },
 }
 
 -- conditions[key][signature] = true: what the last check found.
@@ -68,9 +74,25 @@ end
 
 -- UI.badges[tab] = number of current conditions. Refilled on every check.
 UI.badges = {}
+local alertCounts = {}
 
 local armed = false       -- true once announcements may be made
 local testBadge = false    -- Settings > Alerts > Send test alert
+
+-- Counts and explanations use the same check, including the account filter.
+function UI.AlertTip(tab)
+    if tab == "Raids" then return end
+    for _, option in ipairs(UI.ALERT_OPTIONS) do
+        local count = alertCounts[option.key] or 0
+        if option.tab == tab and count > 0 then
+            local category = CATEGORIES[option.key]
+            UI.TipLine(count == 1 and category.singular or string.format(category.plural, count))
+        end
+    end
+    if tab == "Roster" and testBadge then
+        UI.TipLine("Test alert - clears after /reload.")
+    end
+end
 
 -------------------------------------------------------------------------------
 -- Announcing
@@ -223,6 +245,7 @@ function UI.UpdateAlerts()
     FindConditions(time())
     local badges = UI.badges
     wipe(badges)
+    wipe(alertCounts)
     for _, option in ipairs(UI.ALERT_OPTIONS) do
         local key = option.key
         local found, done = conditions[key], announced[key]
@@ -246,7 +269,8 @@ function UI.UpdateAlerts()
                 Notify(CATEGORIES[key].message)
             end
             if count > 0 then
-                local tab = CATEGORIES[key].tab
+                alertCounts[key] = count
+                local tab = option.tab
                 badges[tab] = (badges[tab] or 0) + count
             end
         else

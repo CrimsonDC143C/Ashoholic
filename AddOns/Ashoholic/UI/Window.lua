@@ -18,6 +18,7 @@ local TAB_ICONS = {
     Activities = "INV_Misc_Note_01",
     Progression = "Spell_Holy_SealOfMight",
     Trials = "Achievement_Reputation_ArgentChampion",
+    Items = "INV_Misc_Bag_08",
 }
 
 local DEFINITIONS = {
@@ -33,12 +34,14 @@ local DEFINITIONS = {
 local function CreateBadge(tab)
     local badge = CreateFrame("Frame", nil, tab)
     badge:SetFrameLevel(tab:GetFrameLevel() + 1)
-    badge.strips = {}
+    badge.strips, badge.edges = {}, {}
     for index = 1, BADGE_STRIPS do
         local strip = badge:CreateTexture(nil, "BACKGROUND")
         strip:SetTexture(UI.WHITE)
         strip:SetVertexColor(unpack(STYLE.alertBadge))
         badge.strips[index] = strip
+        badge.edges[index] = { badge:CreateTexture(nil, "BACKGROUND"), badge:CreateTexture(nil, "BACKGROUND") }
+        for _, edge in ipairs(badge.edges[index]) do edge:SetTexture(UI.WHITE) end
     end
     badge.text = UI.Label(badge, "", 0, 0, 18, 10, STYLE.alertBadgeText)
     badge.text:ClearAllPoints()
@@ -72,8 +75,17 @@ local function LayoutBadge(badge, count, collapsed)
         local y = (index - 0.5) * height / BADGE_STRIPS - radius
         local stripWidth = width - height + 2 * math.sqrt(radius * radius - y * y)
         strip:ClearAllPoints()
-        strip:SetPoint("TOPLEFT", (width - stripWidth) / 2, -(index - 1) * height / BADGE_STRIPS)
-        strip:SetSize(stripWidth, height / BADGE_STRIPS)
+        local left, top = (width - stripWidth) / 2, -(index - 1) * height / BADGE_STRIPS
+        local edgeWidth = math.min(1, stripWidth / 2)
+        strip:SetPoint("TOPLEFT", left + edgeWidth, top)
+        strip:SetSize(math.max(0.01, stripWidth - edgeWidth * 2), height / BADGE_STRIPS)
+        for side, edge in ipairs(badge.edges[index]) do
+            edge:SetVertexColor(STYLE.alertBadge[1], STYLE.alertBadge[2], STYLE.alertBadge[3],
+                (STYLE.alertBadge[4] or 1) * 0.5)
+            edge:ClearAllPoints()
+            edge:SetPoint("TOPLEFT", side == 1 and left or left + stripWidth - edgeWidth, top)
+            edge:SetSize(edgeWidth, height / BADGE_STRIPS)
+        end
     end
     badge:Show()
     return width
@@ -303,7 +315,7 @@ local function RefreshFilter()
     if count == 1 then
         for _, account in ipairs(accounts) do if account.visible then label = account.name end end
     end
-    accountButton.text:SetText(label .. "  v")
+    accountButton.text:SetText(label)
     UI.SetCheckbox(checks[0], #accounts > 0 and count == #accounts, count > 0 and count < #accounts)
     checks[0].text:SetText("All Accounts")
     for index, account in ipairs(accounts) do
@@ -520,6 +532,7 @@ local function BuildWindow()
     accountButton = UI.Button(frame, "", WIDTH - 450, 14, 232, 28, function()
         UI.SetVisible(accountMenu, not accountMenu:IsShown())
     end)
+    UI.AddDropdownArrow(accountButton)
     accountButton:ClearAllPoints()
     accountButton:SetPoint("TOPRIGHT", -218, -14)
     UI.Tip(accountButton, "Accounts to display", "Choose which accounts appear in the roster, tabs and tooltip breakdowns.")
@@ -552,7 +565,10 @@ local function BuildWindow()
         UI.TipProvider(tab, function()
             UI.TipTitle(titleText)
             local count = tabName ~= "Raids" and (UI.badges[tabName] or 0) or 0
-            if count > 0 then UI.TipLine("Alerts", tostring(count)) end
+            if count > 0 then
+                UI.TipLine("Alerts:")
+                UI.AlertTip(tabName)
+            end
         end)
         tabs[name] = tab
     end
@@ -652,6 +668,7 @@ function UI.ShowWindow()
         frame:Show()
     end
     UI.ReadModel()
+    UI.RefreshModelTime()
     UI.UpdateAlerts()
     UI.Refresh()
     return frame
