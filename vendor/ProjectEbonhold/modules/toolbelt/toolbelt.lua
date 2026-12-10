@@ -113,30 +113,6 @@ local function MakeCheck(parent, name, label, x, y, onClick, tipTitle, tipText)
     return cb
 end
 
-local function MakeDropDown(parent, name, x, y, width, tipTitle, tipText)
-    local dd = CreateFrame("Frame", name, parent, "UIDropDownMenuTemplate")
-    dd:SetPoint("TOPLEFT", x, y)
-    UIDropDownMenu_SetWidth(dd, width)
-    if tipTitle then AddTooltip(_G[name .. "Button"], tipTitle, tipText) end
-    return dd
-end
-
-local function QualityItems(dd, from, to, current, onPick)
-    for q = from, to do
-        local info = UIDropDownMenu_CreateInfo()
-        info.text = QUALITY_COLOR[q] .. QUALITY_NAME[q] .. "|r"
-        info.value = q
-        info.checked = (q == current)
-        info.func = function() onPick(q) end
-        UIDropDownMenu_AddButton(info)
-    end
-end
-
-local function SetDropDownQuality(dd, q)
-    UIDropDownMenu_SetSelectedValue(dd, q)
-    UIDropDownMenu_SetText(dd, (QUALITY_COLOR[q] or "") .. (QUALITY_NAME[q] or "?") .. "|r")
-end
-
 -- The bottom-bar action button (UIPanelButtonTemplate, the client's own).
 local function BarButton(parent, name, label, width, onClick)
     local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
@@ -754,68 +730,84 @@ local LOOT_TYPES = {
     { class = 15, label = misc or L["Miscellaneous"] },
 }
 
+-- The quality grid (a player's request, 2026-12-08: each quality its own option, like guild rank
+-- permissions): one row per quality, one box per action, a single box ticked per row.
+-- Action ids are the server's (ToolbeltMgr LootAction): 0 leave, 1 pick up, 2 disenchant, 3 destroy.
+local EYE_QUALITIES = { 0, 1, 2, 3, 4, 5 }
+local EYE_ACTIONS = {
+    { id = 0, label = L["Leave"], tip = L["Left on the corpse, for you to loot by hand."] },
+    { id = 1, label = L["Loot"], tip = L["Put in your bags."] },
+    { id = 2, label = L["Disenchant"], tip = L["Turned into enchanting materials in your bags: weapons and armour you can disenchant (needs Enchanting) that are no upgrade for you, the same rule as the Card Loot Setting. Anything else goes to your bags."] },
+    { id = 3, label = L["Destroy"], tip = L["Removed from the corpse without ever entering your bags. Never quest items, bind-on-pickup items or items that cannot be destroyed: those go to your bags. Poor and common items you loot by hand are destroyed too."] },
+}
+local EYE_COL_X0, EYE_COL_W, EYE_ROW_Y0, EYE_ROW_H = 132, 56, -138, 20
+
+local function SetEyeRow(row, action)
+    for id, cb in pairs(row) do cb:SetChecked(id == action and 1 or nil) end
+end
+
 local function BuildEye(panel, c)
     panel.master = MakeCheck(c, "ProjectEbonholdEyeMasterCheck", L["Enable remote looting"], 12, -68,
         function(checked) Service.SetLoot({ on = checked }) end,
         L["Remote looting"], L["The loot of everything that dies near you is picked up for you, filtered by the rules below."])
     panel.master.text:SetFontObject(GameFontNormal)
 
-    SectionHeader(c, L["What Gets Picked Up"], -98)
-    local minQLabel = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    minQLabel:SetPoint("TOPLEFT", 16, -128)
-    minQLabel:SetText(L["Minimum quality"])
-    panel.qualityDropDown = MakeDropDown(c, "ProjectEbonholdEyeQualityDropDown", 136, -118, 120,
-        L["Minimum quality"], L["Items below this quality stay on the corpse. Quest items are always picked up."])
-    UIDropDownMenu_Initialize(panel.qualityDropDown, function(self)
-        QualityItems(self, 0, 4, Service.GetState().loot.minQuality, function(q) Service.SetLoot({ minQuality = q }) end)
-    end)
+    SectionHeader(c, L["What Happens to Each Quality"], -98)
+    for i, a in ipairs(EYE_ACTIONS) do
+        local head = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        head:SetPoint("TOP", c, "TOPLEFT", EYE_COL_X0 + (i - 1) * EYE_COL_W, -122)
+        head:SetText(a.label)
+    end
+    panel.qualityRows = {}
+    for r, q in ipairs(EYE_QUALITIES) do
+        local y = EYE_ROW_Y0 - (r - 1) * EYE_ROW_H
+        local label = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetPoint("TOPLEFT", 16, y - 5)
+        label:SetText(QUALITY_COLOR[q] .. QUALITY_NAME[q] .. "|r")
+        local row = {}
+        for i, a in ipairs(EYE_ACTIONS) do
+            local name = "ProjectEbonholdEyeQ" .. q .. "A" .. a.id
+            local cb = CreateFrame("CheckButton", name, c, "UICheckButtonTemplate")
+            cb:SetSize(20, 20)
+            cb:SetPoint("TOP", c, "TOPLEFT", EYE_COL_X0 + (i - 1) * EYE_COL_W, y)
+            cb:SetScript("OnClick", function()
+                PlaySound("igMainMenuOptionCheckBoxOn")
+                SetEyeRow(row, a.id)   -- at once: the server's state comes back a moment later
+                local l = Service.GetState().loot
+                Service.SetLoot({ qualityActions = Service.WithQualityAction(l.qualityActions, q, a.id) })
+            end)
+            AddTooltip(cb, QUALITY_COLOR[q] .. QUALITY_NAME[q] .. "|r: " .. a.label, a.tip)
+            row[a.id] = cb
+        end
+        panel.qualityRows[q] = row
+    end
+    Note(c, L["Disenchant needs Enchanting. An upgrade, or an item you cannot disenchant, goes to your bags."], -262)
 
+    SectionHeader(c, L["Item Types"], -296)
     panel.typeChecks = {}
     for i, t in ipairs(LOOT_TYPES) do
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-        panel.typeChecks[t.class] = MakeCheck(c, "ProjectEbonholdEyeType" .. i, t.label, 12 + col * 158, -152 - row * 22,
+        panel.typeChecks[t.class] = MakeCheck(c, "ProjectEbonholdEyeType" .. i, t.label, 12 + col * 158, -320 - row * 22,
             function() Service.SetLoot({ classMask = ToggleBit(Service.GetState().loot.classMask, t.class) }) end,
             T("Pick up {label}", { label = t.label }), L["Untick to leave this type on the corpse for manual looting."])
     end
-    Note(c, L["Quest items and gold are always picked up."], -288)
+    Note(c, L["Unticked types stay on the corpse; Destroy still applies to them. Quest items and gold are always picked up."], -458)
 
-    SectionHeader(c, L["Destroy on Pickup"], -312)
-    panel.destroy = MakeCheck(c, "ProjectEbonholdEyeDestroy", L["Destroy junk instead of keeping it"], 12, -334,
-        function(checked) Service.SetLoot({ destroy = checked }) end,
-        L["Destroy on pickup"], L["Matching drops are removed from the corpse without ever entering your bags. Never quest items, bind-on-pickup items or items that cannot be destroyed."])
-    panel.destroyLabel = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    panel.destroyLabel:SetPoint("TOPLEFT", 16, -368)
-    panel.destroyLabel:SetText(L["Up to quality"])
-    panel.destroyDropDown = MakeDropDown(c, "ProjectEbonholdEyeDestroyDropDown", 136, -358, 120,
-        L["Destroy up to"], L["Drops of this quality or lower are destroyed."])
-    UIDropDownMenu_Initialize(panel.destroyDropDown, function(self)
-        QualityItems(self, 0, 1, Service.GetState().loot.destroyMaxQuality, function(q) Service.SetLoot({ destroyMaxQuality = q }) end)
-    end)
-
-    Note(c, L["In a group, only loot that is yours is picked up. Master loot is left to the loot window."], -398)
+    Note(c, L["In a group, only loot that is yours is picked up. Master loot is left to the loot window."], -492)
 end
 
 local function RefreshEye()
     local l = Service.GetState().loot
     Eye.master:SetChecked(l.on and 1 or nil)
-    SetDropDownQuality(Eye.qualityDropDown, l.minQuality)
+    for q, row in pairs(Eye.qualityRows) do SetEyeRow(row, Service.GetQualityAction(l.qualityActions, q)) end
     for class, cb in pairs(Eye.typeChecks) do cb:SetChecked(HasBit(l.classMask, class) and 1 or nil) end
-    Eye.destroy:SetChecked(l.destroy and 1 or nil)
-    SetDropDownQuality(Eye.destroyDropDown, l.destroyMaxQuality)
-    if l.destroy then
-        UIDropDownMenu_EnableDropDown(Eye.destroyDropDown)
-        Eye.destroyLabel:SetFontObject(GameFontHighlightSmall)
-    else
-        UIDropDownMenu_DisableDropDown(Eye.destroyDropDown)
-        Eye.destroyLabel:SetFontObject(GameFontDisableSmall)
-    end
 end
 
 Eye = MakePanel({
     name = "ProjectEbonholdScavengersEyePanel",
     title = L["Scavenger's Eye"],
     icon = ICON_EYE,
-    height = 440,
+    height = 540,
     subtitle = L["The loot of everything that dies near you, picked up for you."],
     build = BuildEye,
     refresh = RefreshEye,

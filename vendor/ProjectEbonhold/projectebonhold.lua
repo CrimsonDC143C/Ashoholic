@@ -165,7 +165,7 @@ local CS = {
     REQUEST_RAID_RENEWAL                      = 1244, -- body: map id - drink one Elixir of Renewal on that raid (answered by SEND_RAID_RENEWAL)
     REQUEST_LOOT_CARDS_PICK                   = 1246, -- body: card index, 0-based - keep that card of the first loot card choice
     REQUEST_LOOT_CARDS_OFFER                  = 1247, -- body: empty - the first waiting loot card choice again (login, /reload, /cache, after a pick)
-    REQUEST_LOOT_CARDS_MODE                   = 1249, -- body: loot mode 0 always choose / 1 choose in raids, auto in dungeons / 2 auto / 3 auto disenchant, empty = ask (answered "MODE|<n>")
+    REQUEST_LOOT_CARDS_MODE                   = 1249, -- body: loot mode 0 always choose / 1 choose in raids, auto in dungeons / 2 auto / 3 auto disenchant (answered "MODE|<n>"), or "S0".."S3" loot specialization 0 automatic / 1-3 a talent tree (answered "SPEC|<n>"), empty = ask both
 
     -- Dungeon Finder (modules/dungeonFinder/dungeon_finder.lua): the Torment of the next run.
     REQUEST_LFG_TORMENT_DATA                  = 1250, -- body: "" - selected tier + highest queueable tier
@@ -372,6 +372,10 @@ local SS = {
     SEND_TORMENT_PORTAL_STATE                 = 1295,
     SEND_TORMENT_PORTAL_SEEN                  = 1296,
     SEND_TORMENT_PORTAL_USED                  = 1297,
+
+    -- Dungeon Info (modules/raidLockout/dungeon_info): "<cap>|<seconds before a new dungeon>|<map~secs~cleared;...>|<map~dead~bosses~cleared;...>",
+    -- the account's dungeons of the hourly cap and this character's saved dungeons, on RequestRaidInfo().
+    SEND_DUNGEON_INFO                         = 1298,
 
     SEND_SPEC_TALENTS                         = 1300, -- body: "specIndex|talentId:rank,..." (rank 1-based)
     SEND_TALENT_PLAN_RESULT                   = 1301, -- body: "OK" or "FAIL,reason,talentId"

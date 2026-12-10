@@ -976,16 +976,22 @@ local function ShowAffixList(opening)
     W.pick:SetHeight(math.min(n, PICK_ROWS) * PICK_ROW_H + 14 + 30)
     W.pickScroll:SetVerticalScroll(0)
     if opening then
+        W.pick:SetScale(W.anvil.c:GetEffectiveScale() / UIParent:GetEffectiveScale())
         W.pick:Show()
         W.pickSearch:SetFocus()
     end
 end
 
 local function BuildAffixList(c)
-    local pick = CreateFrame("Frame", nil, c)
+    -- A child of UIParent one strata above the anvil, not of the page (bug 4825: the list showed as a black square, its
+    -- rows unseen). Inside the window it sat 13 frame levels under a toplevel frame that climbs each time it is raised;
+    -- at the client's level ceiling the list's dark fill and its rows share one level and the fill can cover them.
+    -- It still sits on the page, at the page's scale (ShowAffixList), and goes when the page goes.
+    local pick = CreateFrame("Frame", nil, UIParent)
+    pick:SetFrameStrata("DIALOG")
     pick:SetWidth(PICK_W)
     pick:SetPoint("TOPLEFT", c, "TOPLEFT", 15, -262)
-    pick:SetFrameLevel(c:GetFrameLevel() + 10)
+    c:HookScript("OnHide", function() HideAffixList() end)
     pick:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",

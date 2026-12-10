@@ -264,12 +264,25 @@ local function hubTooltip(self)
     GameTooltip:AddLine(CT.ClassName(classId), r, g, b)
     GameTooltip:AddDoubleLine(L["Class level"], level .. " / " .. CT.MAX_LEVEL, 1, 1, 1, 1, 1, 1)
     GameTooltip:AddDoubleLine(L["Nodes owned"], CT.OwnedCount(classId) .. " / " .. CT.NODES_PER_CLASS, 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine(L["Soul Ashes earned"], FormatThousands(ashes), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Soul Ashes banked"], FormatThousands(ashes), 1, 1, 1, 1, 1, 1)
     if level < CT.MAX_LEVEL then
         GameTooltip:AddDoubleLine(L["Next level at"], FormatThousands(CT.AshesForLevel(level + 1)), 1, 1, 1, 1, 1, 1)
     end
+    -- The class level counts the run's ashes only when they are banked (server ClassTreeHandler, owner 2026-12-03):
+    -- on the player's own class, show what the current run will add at the next bank.
+    local _, _, playerClassId = UnitClass("player")
+    local run = ProjectEbonhold.PlayerRunService and ProjectEbonhold.PlayerRunService.GetCurrentData
+        and ProjectEbonhold.PlayerRunService.GetCurrentData()
+    local pending = (playerClassId == classId and run and tonumber(run.soulPoints)) or 0
+    if pending > 0 then
+        GameTooltip:AddDoubleLine(L["Waiting to be banked"], "+" .. FormatThousands(pending), 1, 1, 1, 0.1, 1, 0.1)
+        local after = CT.LevelForAshes(ashes + pending)
+        if after > level then
+            GameTooltip:AddDoubleLine(L["Class level after banking"], tostring(after), 1, 1, 1, 0.1, 1, 0.1)
+        end
+    end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(T("Earn Soul Ashes as a {classId} to raise this bar. Each level lets you buy one more node of this class.", { classId = CT.ClassName(classId) }), 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(T("Bank Soul Ashes as a {classId} to raise this bar: they count when you make an offering at a Spirit Healer or accept death. Each level lets you buy one more node of this class.", { classId = CT.ClassName(classId) }), 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
 end
 

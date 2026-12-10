@@ -122,7 +122,7 @@ end
 -- CACHE_RELEASE_ILVL + CACHE_BRACKET_ILVL for the item level, HardmodeMgr::GetTormentBracket
 -- for the tier -> bracket step. Retune the two together.
 local CACHE_MIN_LEVEL   = 80
-local CACHE_RELEASE_ILVL = { 213, 239, 239, 252, 265 }
+local CACHE_RELEASE_ILVL = { 213, 226, 239, 252, 265 }
 local CACHE_BRACKET_ILVL = { 0, 7, 13, 20, 26 }
 local CACHE_PHASE_NAME   = { "Adventurer's", "Champion's", "Conqueror's", "Vanquisher's", "Ascendant's" }
 local CACHE_BRACKET_NAME = { "", L[" of Suffering"], L[" of Torment"], L[" of Anguish"], L[" of Damnation"] }

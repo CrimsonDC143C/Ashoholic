@@ -69,7 +69,7 @@ local function BuildContent()
 
     content = CreateFrame("Frame", "ProjectEbonholdRaidLockoutFrame", RaidInfoFrame)
     content:SetPoint("TOPLEFT", RaidInfoFrame, "TOPLEFT", 16, -58)
-    content:SetPoint("BOTTOMRIGHT", RaidInfoFrame, "BOTTOMRIGHT", -16, 36)
+    content:SetPoint("BOTTOMRIGHT", RaidInfoFrame, "BOTTOMRIGHT", -16, 52)
 
     scroll = CreateFrame("ScrollFrame", "ProjectEbonholdRaidLockoutScroll", content, "UIPanelScrollFrameTemplate")
     utils.UseDragonScrollBar(scroll)  -- DragonUI's scroll bar (utils.lua)
@@ -92,9 +92,10 @@ local function BuildContent()
     note:SetJustifyH("LEFT")
     note:SetText(L["Item level of the gear on Normal difficulty."])
 
+    -- Above the button row: the Dungeon Info button (dungeon_info.lua) sits bottom left, beside Close.
     footer = RaidInfoFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    footer:SetPoint("BOTTOMLEFT", RaidInfoFrame, "BOTTOMLEFT", 18, 18)
-    footer:SetPoint("RIGHT", RaidInfoCancelButton, "LEFT", -8, 0)
+    footer:SetPoint("BOTTOMLEFT", RaidInfoFrame, "BOTTOMLEFT", 18, 36)
+    footer:SetWidth(RaidInfoFrame:GetWidth() - 36)
     footer:SetJustifyH("LEFT")
 end
 
@@ -203,6 +204,20 @@ function RL.Refresh()
     end
 end
 
+-- The Dungeon Info view (dungeon_info.lua) uses the same window: it hides this list while it shows.
+function RL.SetVisible(visible)
+    BuildContent()
+    if not content then return end
+    if visible then
+        content:Show()
+        footer:Show()
+        RL.Refresh()
+    else
+        content:Hide()
+        footer:Hide()
+    end
+end
+
 -- The stock list only knows raid IDs, which no longer exist: hide it and show ours instead.
 local function OnRaidInfoShow()
     for _, name in ipairs({ "RaidInfoScrollFrame", "RaidInfoExtendButton" }) do
@@ -212,6 +227,10 @@ local function OnRaidInfoShow()
     if RaidInfoInstanceLabel and RaidInfoInstanceLabel.text then RaidInfoInstanceLabel.text:SetText(L["Raid"]) end
     if RaidInfoIDLabel and RaidInfoIDLabel.text then RaidInfoIDLabel.text:SetText(L["Item level, looted"]) end
     RL.Refresh()
+    -- The view last chosen with the Dungeon Info button stays: it sets its own labels.
+    local dungeons = ProjectEbonhold.DungeonInfo
+    if dungeons and dungeons.OnWindowShown then dungeons.OnWindowShown() end
+    -- Answered by the raid loot locks and the Dungeon Info (SS.SEND_DUNGEON_INFO).
     if RequestRaidInfo then RequestRaidInfo() end
     -- The answer carries the realm's release, which opens the raid list (raid_finder.lua calls Refresh).
     if not CurrentRelease() and ProjectEbonhold.sendToServer and ProjectEbonhold.CS and ProjectEbonhold.CS.REQUEST_RAID_FINDER_DATA then

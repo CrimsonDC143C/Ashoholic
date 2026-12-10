@@ -11,6 +11,9 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- <de> is one 0/1 per card (owner, 2026-11-30): a 1 is a card the character could disenchant (enough Enchanting), with a
 -- Disenchant button under it that sends "<index>|de" - its materials instead of the item; "FAIL|disenchant" keeps the cards.
 -- The Pass button under the cards sends "skip": none of them is taken, the server answers "SKIP|<choices still waiting>".
+-- A field after <de>, "|<cache 0/1>": 1 = a gear cache (weekly Dungeon Finder cache, Call Board cache), not a boss's hand.
+-- Pass and Disenchant on a cache ask first (a player lost his weekly cache to one misclick, 2026-12-06); a boss's hand
+-- keeps the one click, dungeon farmers pick hundreds a day. An older server sends no field: no question.
 -- "OPENED|<choices waiting>" follows the OFFER of a Hero's Call cache the player just opened: the add-on asks again and
 -- shows the cards, even when they were closed with the cross (bug 4787).
 --
@@ -188,9 +191,99 @@ local function SkipAnimations()
     return ProjectEbonholdOptionsService and ProjectEbonholdOptionsService:GetSetting("skipCardAnimations")
 end
 
+-- Pass ("skip") or the Disenchant of card <what> (its index): the choice is thrown away, asked of the server now.
+local function SendDestroy(what)
+    if what == "skip" then
+        waitingPick, waitingDisenchant = "skip", false
+        PlaySound("igMainMenuOptionCheckBoxOn")
+        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_PICK, "skip")
+    else
+        waitingPick, waitingDisenchant = what, true
+        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_PICK, (what - 1) .. "|de")
+    end
+end
+
+-- The question before a cache is thrown away (see the header). Over the cards: they sit in the DIALOG strata too.
+local CONFIRM = "EBONHOLD_LOOT_CARDS_DESTROY"
+StaticPopupDialogs[CONFIRM] = {
+    text = "%s",
+    button1 = OKAY,     -- Pass or Disenchant, set by ConfirmDestroy
+    button2 = CANCEL,
+    OnShow = function(self) self:SetFrameStrata("FULLSCREEN_DIALOG") end,
+    OnHide = function(self) self:SetFrameStrata("DIALOG") end,
+    OnAccept = function(self, data)
+        -- still the same choice, still open to a click (a fight, an echo choice or a card click may have come between)
+        if not data or data.offer ~= offer or state ~= "dealt" or waitingPick then return end
+        SendDestroy(data.what)
+    end,
+    showAlert = 1,
+    timeout = 0,
+    whileDead = 1,
+    hideOnEscape = 1,
+    preferredIndex = 3,
+}
+
+local function ConfirmDestroy(text, button, what)
+    StaticPopupDialogs[CONFIRM].button1 = button
+    StaticPopup_Show(CONFIRM, text, nil, { offer = offer, what = what })
+end
+
 local function EchoScale()
     local perkUI = ProjectEbonhold.PerkUI
     return (perkUI and perkUI.GetScale and perkUI.GetScale()) or 1
+end
+
+-- Where the cards are dealt, movable in Edit Mode ("Loot Choice", owner 2026-12-03): an invisible frame the size of a
+-- row of three cards at the echo scale, centred on the row. Until Edit Mode places it, it follows the echo frame (the
+-- echo cards' spot, above); placed, it stays where the player put it (edit_mode.lua sets ebhEditModePlaced).
+local ROW_W = 2 * PITCH + CARD_W
+local lootAnchor = CreateFrame("Frame", "EbonholdLootCardsAnchor", UIParent)
+lootAnchor:SetSize(ROW_W, CARD_H)
+lootAnchor:SetPoint("CENTER", UIParent, "CENTER", 0, ECHO_FRAME_Y + ROW_Y)
+
+local function LootAnchor(scale)
+    local s = scale or EchoScale()
+    lootAnchor:SetSize(ROW_W * s, CARD_H * s)
+    -- the spot the player placed, set aside for one hand that it could not hold (ShowOffer): it comes back for the next
+    if lootAnchor.ebhSetAsidePoint then
+        if lootAnchor.ebhEditModePlaced then
+            lootAnchor:ClearAllPoints()
+            lootAnchor:SetPoint(unpack(lootAnchor.ebhSetAsidePoint))
+        end
+        lootAnchor.ebhSetAsidePoint = nil
+    end
+    if not lootAnchor.ebhEditModePlaced then
+        -- offsets in this frame's units (UIParent's): the row sits ROW_Y above the echo frame's centre at scale s
+        local echo = _G["ProjectEbonholdPerkFrame"]
+        lootAnchor:ClearAllPoints()
+        if echo then
+            lootAnchor:SetPoint("CENTER", echo, "CENTER", 0, ROW_Y * s)
+        else
+            lootAnchor:SetPoint("CENTER", UIParent, "CENTER", 0, (ECHO_FRAME_Y + ROW_Y) * s)
+        end
+    end
+    return lootAnchor
+end
+
+-- What a hand covers around the row's centre, in the cards' units: the cross on the right, the title above, Pass below.
+local ROW_HALF_W, ROW_TOP, ROW_BOTTOM = PITCH + CARD_W / 2 + 16, 230, 250
+
+-- The echo cards' scale, smaller when a hand would not fit on the screen (a small window, a big UI scale)
+local function FitScale()
+    local s = EchoScale()
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    if W and H and W > 0 and H > 0 then
+        s = math.min(s, W / (2 * ROW_HALF_W), H / (ROW_TOP + ROW_BOTTOM))
+    end
+    return s
+end
+
+-- True when the whole hand dealt on anchor a at scale s is on the screen (a is a child of UIParent: UIParent's units)
+local function RowOnScreen(a, s)
+    local x, y = a:GetCenter()
+    if not x then return false end
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    return x - ROW_HALF_W * s >= 0 and x + ROW_HALF_W * s <= W and y - ROW_BOTTOM * s >= 0 and y + ROW_TOP * s <= H
 end
 
 local function clamp(v) if v < 0 then return 0 elseif v > 1 then return 1 end return v end
@@ -355,9 +448,14 @@ local function BuildCard(i)
     de:SetFrameLevel(frame:GetFrameLevel() + 65)
     de:SetScript("OnClick", function()
         if state ~= "dealt" or waitingPick or not c.entry then return end
-        waitingPick, waitingDisenchant = i, true
         GameTooltip:Hide()
-        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_PICK, (i - 1) .. "|de")
+        if offer.cache then
+            local name = select(2, GetItemInfo(offer.cards[i].item)) or c.link or ("item:" .. c.entry)
+            ConfirmDestroy(T("Disenchant {item}? It is destroyed for its enchanting materials, and the other pieces of this cache are lost.",
+                { item = name }), ROLL_DISENCHANT or L["Disenchant"], i)
+            return
+        end
+        SendDestroy(i)
     end)
     de:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -665,9 +763,39 @@ local MODE_NAMES = {
     [0] = L["Always choose"],
     [1] = L["Choose in raids, automatic in dungeons"],
     [2] = L["Automatic: the best piece goes to my bags"],
-    [3] = L["Automatic, and disenchant what is no upgrade (needs Enchanting)"],
+    -- boss loot only: trash and the open world are the Scavenger's Eye's Disenchant column (players, 2026-12-08)
+    [3] = L["Automatic, and disenchant what is no upgrade (boss loot only, needs Enchanting)"],
 }
 local modeMenu
+
+-- The loot specialization (owner, 2026-12-08, like retail's): the specialization the gear caches roll for, kept by the
+-- server (PlayerLootCards::lootSpec, "S<n>" on REQUEST_LOOT_CARDS_MODE, answered "SPEC|<n>"). 0 = automatic, the talent
+-- tree with the most points (the default); 1..3 = a talent tree. The trees' names are the client's own.
+local lootSpec = 0
+local SPEC_COUNT = 3
+
+-- the tree the server reads in automatic: the most points in the active talent group, the first one on a tie
+local function AutoSpecName()
+    local group = GetActiveTalentGroup and GetActiveTalentGroup() or 1
+    local best, bestPoints = nil, 0
+    for i = 1, SPEC_COUNT do
+        local name, _, points = GetTalentTabInfo(i, false, false, group)
+        if name and (points or 0) > bestPoints then best, bestPoints = name, points end
+    end
+    return best
+end
+
+local function SpecName(i)
+    if i == 0 then
+        local auto = AutoSpecName()
+        return auto and T("Automatic ({spec})", { spec = auto }) or L["Automatic (from your talents)"]
+    end
+    return (GetTalentTabInfo(i)) or tostring(i)
+end
+
+local function SetLootSpec(i)
+    ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_MODE, "S" .. i)
+end
 
 local function ShowModeMenu(anchor)
     if not modeMenu then
@@ -681,6 +809,17 @@ local function ShowModeMenu(anchor)
             func = function() ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_MODE, tostring(i)) end,
         })
     end
+    table.insert(list, { text = L["Loot Specialization"], isTitle = true, notCheckable = true })
+    for i = 0, SPEC_COUNT do
+        table.insert(list, {
+            text = SpecName(i),
+            checked = lootSpec == i,
+            tooltipTitle = L["Loot Specialization"],
+            tooltipText = L["The specialization your gear caches (Hero's Call Board, Dungeon Finder) roll their pieces for."],
+            tooltipOnButton = true,
+            func = function() SetLootSpec(i) end,
+        })
+    end
     EasyMenu(list, modeMenu, anchor or "cursor", 0, 0, "MENU")
 end
 
@@ -688,6 +827,7 @@ end
 -- above Cancel, with an arrow to the modes (owner: "Card Loot Mode ->", named "Card Loot Setting"), a nested menu like the stock Loot Method.
 -- Only an add-on message is sent, nothing protected.
 local MODE_BUTTON = "EBONHOLD_LOOT_MODE"
+local SPEC_BUTTON = "EBONHOLD_LOOT_SPEC"
 if type(UnitPopupButtons) == "table" and type(UnitPopupMenus) == "table" and UnitPopupMenus["SELF"] then
     UnitPopupButtons[MODE_BUTTON] = { text = L["Card Loot Setting"], dist = 0, nested = 1 }
     local sub = {}
@@ -705,18 +845,48 @@ if type(UnitPopupButtons) == "table" and type(UnitPopupMenus) == "table" and Uni
         end
     end
     table.insert(menu, at, MODE_BUTTON)
-    hooksecurefunc("UnitPopup_OnClick", function(self)
-        local mode = type(self.value) == "string" and tonumber(self.value:match("^" .. MODE_BUTTON .. "_(%d)$"))
-        if mode then ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_MODE, tostring(mode)) end
+
+    -- "Loot Specialization" right under it, the same way (owner, 2026-12-08). The entries' texts are the talent trees'
+    -- names and the automatic tree of the moment: refreshed at login and on every talent change, before a menu opens.
+    UnitPopupButtons[SPEC_BUTTON] = { text = L["Loot Specialization"], dist = 0, nested = 1 }
+    local specSub = {}
+    for i = 0, SPEC_COUNT do
+        UnitPopupButtons[SPEC_BUTTON .. "_" .. i] = { text = SpecName(i), dist = 0 }
+        specSub[#specSub + 1] = SPEC_BUTTON .. "_" .. i
+    end
+    UnitPopupMenus[SPEC_BUTTON] = specSub
+    table.insert(menu, at + 1, SPEC_BUTTON)
+    local specTexts = CreateFrame("Frame")
+    specTexts:RegisterEvent("PLAYER_ENTERING_WORLD")
+    specTexts:RegisterEvent("PLAYER_TALENT_UPDATE")
+    specTexts:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+    specTexts:SetScript("OnEvent", function()
+        for i = 0, SPEC_COUNT do UnitPopupButtons[SPEC_BUTTON .. "_" .. i].text = SpecName(i) end
     end)
-    -- the stock menu checks only its own entries: the mode in use gets its check here
+
+    hooksecurefunc("UnitPopup_OnClick", function(self)
+        if type(self.value) ~= "string" then return end
+        local mode = tonumber(self.value:match("^" .. MODE_BUTTON .. "_(%d)$"))
+        if mode then ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_MODE, tostring(mode)) end
+        local spec = tonumber(self.value:match("^" .. SPEC_BUTTON .. "_(%d)$"))
+        if spec then SetLootSpec(spec) end
+    end)
+    -- the stock menu checks only its own entries: the mode and the loot specialization in use get their check here
     hooksecurefunc("UnitPopup_ShowMenu", function()
-        if UIDROPDOWNMENU_MENU_LEVEL ~= 2 or UIDROPDOWNMENU_MENU_VALUE ~= MODE_BUTTON then return end
+        if UIDROPDOWNMENU_MENU_LEVEL ~= 2 then return end
+        local parent, current
+        if UIDROPDOWNMENU_MENU_VALUE == MODE_BUTTON then
+            parent, current = MODE_BUTTON, lootMode
+        elseif UIDROPDOWNMENU_MENU_VALUE == SPEC_BUTTON then
+            parent, current = SPEC_BUTTON, lootSpec
+        else
+            return
+        end
         for i = 1, UIDROPDOWNMENU_MAXBUTTONS do
             local button = _G["DropDownList2Button" .. i]
             local check = _G["DropDownList2Button" .. i .. "Check"]
-            if button and check and button:IsShown() and type(button.value) == "string" and button.value:find("^" .. MODE_BUTTON .. "_") then
-                if button.value == MODE_BUTTON .. "_" .. lootMode then check:Show() else check:Hide() end
+            if button and check and button:IsShown() and type(button.value) == "string" and button.value:find("^" .. parent .. "_") then
+                if button.value == parent .. "_" .. current then check:Show() else check:Hide() end
             end
         end
     end)
@@ -846,10 +1016,12 @@ local function CreateOnce()
     pass:SetFrameLevel(frame:GetFrameLevel() + 65)   -- placed under the middle card in ShowOffer
     pass:SetScript("OnClick", function()
         if state ~= "dealt" or waitingPick then return end
-        waitingPick, waitingDisenchant = "skip", false
         GameTooltip:Hide()
-        PlaySound("igMainMenuOptionCheckBoxOn")
-        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LOOT_CARDS_PICK, "skip")
+        if offer.cache then
+            ConfirmDestroy(L["Pass on this cache? None of its pieces will be yours, and this cannot be undone."], PASS or L["Pass"], "skip")
+            return
+        end
+        SendDestroy("skip")
     end)
     pass:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -882,6 +1054,7 @@ local function CreateOnce()
     frame:SetScript("OnUpdate", OnUpdate)
     frame:SetScript("OnHide", function()
         GameTooltip:Hide()
+        StaticPopup_Hide(CONFIRM)
         if yieldingToEcho then
             state = "hidden"   -- an echo choice took the screen: not closed by the player, it comes back after
         elseif state ~= "hidden" and state ~= "picked" then
@@ -927,8 +1100,11 @@ local function ShowOffer(body)
     pendingBody = nil
     shownBody = body
     CreateOnce()
-    offer = { cards = {}, bonus = bonus == "1", waiting = tonumber(waiting) or 0 }
-    -- one 0/1 per card, the last field (an older server sends none: no Disenchant button)
+    StaticPopup_Hide(CONFIRM)   -- a question about the choice before is no longer the right one
+    -- the field after <de>: 1 = a gear cache, Pass and Disenchant ask first (an older server sends none)
+    offer = { cards = {}, bonus = bonus == "1", waiting = tonumber(waiting) or 0,
+              cache = body:match("^OFFER|[^|]*|%d|%d*|[01]*|([01])") == "1" }
+    -- one 0/1 per card (an older server sends none: no Disenchant button)
     local disenchant = body:match("^OFFER|[^|]*|%d|%d*|([01]*)") or ""
     for part in list:gmatch("[^;]+") do
         local entry, map, mapName, count, affix = part:match("^(%d+)~(%d+)~([^~]*)~?(%d*)~?(%-?%d*)$")
@@ -951,10 +1127,20 @@ local function ShowOffer(body)
     else
         frame.more:Hide()
     end
-    -- the echo cards' size and place: their scale on the whole screen, the row around the echo frame's centre
-    frame:SetScale(EchoScale())
-    local echo = _G["ProjectEbonholdPerkFrame"]
-    if echo and echo:GetCenter() then anchor, anchorY = echo, 0 else anchor, anchorY = UIParent, ECHO_FRAME_Y end
+    -- the echo cards' size on the whole screen, the row on the Loot Choice anchor (the echo cards' spot until Edit Mode
+    -- moves it): its centre is the row's, ROW_Y above the point the slots are counted from
+    -- Never off the screen (bugs 4806, 4819: a hand dealt half outside, its first card out of reach, from a moved echo
+    -- frame or a Loot Choice spot saved for another window size): a spot that does not hold the whole hand gives way to
+    -- the echo cards' default one, for this hand; Edit Mode can place it again.
+    local s = FitScale()
+    frame:SetScale(s)
+    local a = LootAnchor(s)
+    if not RowOnScreen(a, s) then
+        if a.ebhEditModePlaced and a:GetNumPoints() > 0 then a.ebhSetAsidePoint = { a:GetPoint(1) } end
+        a:ClearAllPoints()
+        a:SetPoint("CENTER", UIParent, "CENTER", 0, (ECHO_FRAME_Y + ROW_Y) * s)
+    end
+    if a:GetCenter() then anchor, anchorY = a, -ROW_Y else anchor, anchorY = UIParent, ECHO_FRAME_Y end
     MeasurePixel()
     -- a picked card flies to the bottom-right corner of the screen, 80 from each edge (in this frame's units, from the anchor)
     do
@@ -1006,6 +1192,9 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_LOOT_CARDS_OFFER, functi
     elseif kind == "MODE" then
         local mode = tonumber(body:match("^MODE|(%d+)"))
         if mode and MODE_NAMES[mode] then lootMode = mode end
+    elseif kind == "SPEC" then
+        local spec = tonumber(body:match("^SPEC|(%d+)"))
+        if spec and spec <= SPEC_COUNT then lootSpec = spec end
     elseif kind == "TAKEN" then
         -- Auto mode put a boss's pieces in the bags: the Toolbelt's automatic sale (if owned and on) gets them
         local toolbelt = ProjectEbonhold.ToolbeltService
@@ -1099,6 +1288,9 @@ SlashCmdList.EBONHOLDLOOTMODE = function() ShowModeMenu("cursor") end
 -- Echo choices first (perks_service.lua calls these): an echo choice that comes in puts the cards on screen aside, kept
 -- (a pick under way finishes first); once no echo choice is left, the cards held back come.
 ProjectEbonhold.LootCards = ProjectEbonhold.LootCards or {}
+
+-- edit_mode.lua's "Loot Choice" box (refreshed to the echo scale and spot each time Edit Mode asks)
+ProjectEbonhold.LootCards.Anchor = LootAnchor
 
 function ProjectEbonhold.LootCards.YieldToEcho()
     if not (frame and frame:IsShown()) or state == "picked" or waitingPick then return end

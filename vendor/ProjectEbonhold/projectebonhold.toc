@@ -174,6 +174,7 @@ modules\spellUnlearn\spell_unlearn_service.lua
 
 modules\raidLockout\raid_lockout_data.lua
 modules\raidLockout\raid_lockout.lua
+modules\raidLockout\dungeon_info.lua
 
 modules\instanceTracker\instance_tracker.lua
 
@@ -277,6 +278,7 @@ modules\collections\core\opener.lua
 # frame creation, nothing here depends on their exact load position).
 # Infinite node tiers (2026-12-01): rules read by skillTree.lua, so loaded right before it.
 modules\skillTree\skillTree_infinite.lua
+modules\skillTree\skillTree_branches.lua
 # Soul Ash Well (2026-12-01): the centre of the tree, replaces the milestone bar.
 modules\skillTree\skillTree_well.lua
 modules\skillTree\skillTree.lua

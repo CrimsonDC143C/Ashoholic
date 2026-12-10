@@ -15,7 +15,8 @@ local CHAT_PREFIX = "|cff00ff00[Project Ebonhold]|r "
 local State = {
     received = false,
     owned = { bank = false, vendor = false, loot = false, mail = false, auction = false, guildBank = false, callboard = false },
-    loot = { on = false, minQuality = 0, classMask = 4294967295, destroy = false, destroyMaxQuality = 0, destroyClassMask = 4294967295 },
+    -- qualityActions: 4 bits per item quality (0 Poor .. 7), 0 leave, 1 pick up, 2 disenchant, 3 destroy.
+    loot = { on = false, qualityActions = 286331153, classMask = 4294967295, destroyClassMask = 4294967295 },
     repairCost = 0,
     waystones = {},   -- [slot 0-9] = checkpointId
 }
@@ -72,11 +73,20 @@ local function ParseState(body)
     State.owned.anvil = fields.anvil == "1"
     State.owned.forge = fields.forge == "1"
     State.loot.on = fields.on == "1"
-    State.loot.minQuality = tonumber(fields.q) or 0
     State.loot.classMask = tonumber(fields.t) or 4294967295
-    State.loot.destroy = fields.d == "1"
-    State.loot.destroyMaxQuality = tonumber(fields.dq) or 0
     State.loot.destroyClassMask = tonumber(fields.dt) or 4294967295
+    if fields.qa then
+        State.loot.qualityActions = tonumber(fields.qa) or 286331153
+    else
+        -- a server from before the quality grid: minimum quality picked up, destroy up to a quality
+        local minQ, destroyMax = tonumber(fields.q) or 0, fields.d == "1" and (tonumber(fields.dq) or 0) or -1
+        local qa = 0
+        for q = 0, 7 do
+            local action = (q <= destroyMax and 3) or (q >= minQ and 1) or 0
+            qa = qa + action * 16 ^ q
+        end
+        State.loot.qualityActions = qa
+    end
     State.repairCost = tonumber(fields.repair) or 0
 
     State.waystones = {}
@@ -203,22 +213,28 @@ function Service.Repair()
     ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_TOOLBELT_REPAIR, "")
 end
 
--- fields: any of on, minQuality, classMask, destroy, destroyMaxQuality, destroyClassMask.
+-- fields: any of on, qualityActions, classMask, destroyClassMask.
 -- Unspecified fields keep their current value (the server replies with the full state).
 function Service.SetLoot(fields)
     local l = State.loot
     local on = fields.on; if on == nil then on = l.on end
-    local d = fields.destroy; if d == nil then d = l.destroy end
     -- Masks use %.0f: "%d" breaks on a 32-bit mask at or above 2^31 (all boxes ticked = 4294967295).
     -- A negative mask from bit.* is fine too: the server keeps the low 32 bits.
-    local body = string.format("on:%d|q:%d|t:%.0f|d:%d|dq:%d|dt:%.0f",
+    local body = string.format("on:%d|qa:%.0f|t:%.0f|dt:%.0f",
         on and 1 or 0,
-        fields.minQuality or l.minQuality,
+        fields.qualityActions or l.qualityActions,
         fields.classMask or l.classMask,
-        d and 1 or 0,
-        fields.destroyMaxQuality or l.destroyMaxQuality,
         fields.destroyClassMask or l.destroyClassMask)
     ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_TOOLBELT_LOOT_SET, body)
+end
+
+-- The Eye's action for one item quality (0 Poor .. 7): 0 leave, 1 pick up, 2 disenchant, 3 destroy.
+function Service.GetQualityAction(qualityActions, quality)
+    return math.floor((qualityActions or 0) / 16 ^ quality) % 16
+end
+
+function Service.WithQualityAction(qualityActions, quality, action)
+    return (qualityActions or 0) + (action - Service.GetQualityAction(qualityActions, quality)) * 16 ^ quality
 end
 
 function Service.SetWaystone(slot, checkpointId)

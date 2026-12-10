@@ -176,7 +176,7 @@ ProjectEbonhold.UITexts = {
     tooltips = {
         soulPoints = {
             title = function(sp) return T("Soul Ashes: {sp}", { sp = ProjectEbonhold.FormatThousands(sp) }) end,
-            line = L["Earned this run. Banked when you make an offering at a Spirit Healer or accept death."],
+            line = L["Earned this run. Banked when you make an offering at a Spirit Healer or accept death; banking also raises your class level."],
         },
         soulShards = {
             title = function(n) return T("Soul Shards: {n}", { n = ProjectEbonhold.FormatThousands(n) }) end,

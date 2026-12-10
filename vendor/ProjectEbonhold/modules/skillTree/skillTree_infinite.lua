@@ -8,7 +8,8 @@
 --     tiers needs the nodes linked below it at rank 50 (IT.PARENTS: Stamina -> Critical Damage,
 --     Main Stat -> Movement Speed, both -> Mastery on Gear -> Endless Vitality / Endless Growth);
 --   * class nodes (32010-32039, one per spec) need their class at class level 90 in its class tree
---     (ProjectEbonhold.ClassTree, skillTree_classes.lua); rank r costs r x 1 M, no rank cap.
+--     (ProjectEbonhold.ClassTree, skillTree_classes.lua); rank r costs r x 1 M, no rank cap on Legacy,
+--     IT.nodeRankCap elsewhere (Fresh, 2026-12-08, see below).
 -- A rank the account already holds in any of its loadouts is never locked again (the server
 -- checks only the ranks an update buys).
 --
@@ -23,6 +24,9 @@ IT.CAPPED_MAX_RANK = 50
 IT.TIER3_CURVE_LAST_RANK = 49
 IT.TIER3_TAIL_BASE = 100000000
 IT.TIER3_TAIL_STEP = 1000000
+-- Endless Vitality / Growth: flat bonus up to this rank, then +ENDLESS_PCT_PER_RANK % of the stat per rank.
+IT.ENDLESS_PCT_FROM_RANK = 160
+IT.ENDLESS_PCT_PER_RANK = 1
 
 IT.TIER = {
     [32000] = 1, [32001] = 1,               -- Stamina on Gear, Main Stat on Gear
@@ -87,6 +91,16 @@ IT.CLASS_NODE = {
     [32039] = 11, -- Druid Restoration
 }
 
+-- Fresh realms (owner, 2026-12-08; server Ashendor::InfiniteTree::FRESH_*): on every realm but Legacy the
+-- server sends a rank cap (12th number of the loadout header). Then a branch rank gives +1 % to its spell
+-- and a class node rank +0.5 % to each spell of its list, whatever the spell's share, and neither counts
+-- more than the cap (links included). The healing nodes keep their value per rank, capped too. Ranks held
+-- above the cap stay, they give nothing more; buying past it is refused. Cap 0 = Legacy: 12/05 values.
+IT.FRESH_BRANCH_PCT_PER_RANK = 1
+IT.FRESH_CLASS_NODE_PCT_PER_RANK = 0.5
+IT.HEALER_NODE = { [32013] = true, [32022] = true, [32023] = true, [32030] = true, [32039] = true }
+IT.nodeRankCap = 0
+
 -- Filled from the loadout packet (skillTree.lua, after skillTree_service.lua parsed it).
 IT.lifetimeAshes = 0
 IT.ownedRanks = {}
@@ -103,11 +117,31 @@ function IT.MilestonesReached()
     return (IT.lifetimeAshes or 0) >= IT.LastMilestone()
 end
 
---- Max rank of an infinite node: 50 on tiers I and II, nil when it has no cap.
+--- Max rank of an infinite node: 50 on tiers I and II, the realm's cap on class nodes and branches
+--- (Fresh), nil when it has no cap.
 function IT.MaxRank(nodeId)
     local tier = IT.TIER[nodeId]
     if tier == 1 or tier == 2 then return IT.CAPPED_MAX_RANK end
+    if IT.CLASS_NODE[nodeId] and (IT.nodeRankCap or 0) > 0 then return IT.nodeRankCap end
     return nil
+end
+
+--- True for a class node or a branch on a capped (Fresh) realm.
+function IT.IsCappedClassNode(nodeId)
+    return IT.CLASS_NODE[nodeId] ~= nil and (IT.nodeRankCap or 0) > 0
+end
+
+--- Fresh value per rank of a damage class node or a branch, nil on Legacy and for the healing nodes
+--- (they keep the value of TalentDatabase.lua).
+function IT.FreshPctPerRank(nodeId)
+    if not IT.IsCappedClassNode(nodeId) or IT.HEALER_NODE[nodeId] then return nil end
+    return IT.BRANCH and IT.BRANCH[nodeId] and IT.FRESH_BRANCH_PCT_PER_RANK or IT.FRESH_CLASS_NODE_PCT_PER_RANK
+end
+
+--- The rank a node's bonus is computed at: held to the realm's cap on class nodes and branches.
+function IT.CountedRank(nodeId, rank)
+    if IT.IsCappedClassNode(nodeId) then return math.min(rank, IT.nodeRankCap) end
+    return rank
 end
 
 --- Price of one rank, or nil to fall back to the generic infinite formula.
@@ -122,6 +156,10 @@ function IT.Cost(nodeId, base, growth, rank)
     end
     return nil
 end
+
+--- Endless Vitality / Growth: the rank the flat bonus is computed at, and the % of the stat past it.
+function IT.EndlessFlatRank(rank) return math.min(rank, IT.ENDLESS_PCT_FROM_RANK) end
+function IT.EndlessPct(rank) return math.max(rank - IT.ENDLESS_PCT_FROM_RANK, 0) * IT.ENDLESS_PCT_PER_RANK end
 
 --- True when the account has class level 90 (the last) in that class's tree.
 function IT.ClassMaxed(classId)
@@ -185,6 +223,10 @@ end
 function IT.OnLoadoutData(parsed)
     if not parsed then return end
     IT.lifetimeAshes = parsed.lifetimeSoulAshes or IT.lifetimeAshes or 0
+    -- lifetime = banked + burned by prestiges; the burned part only moves with a prestige (which resends
+    -- this packet), so the pool packets can keep the lifetime current (IT.OnBankedChanged)
+    IT.burnedAshes = math.max(0, IT.lifetimeAshes - (parsed.totalCommitedSoulPoints or 0))
+    IT.nodeRankCap = parsed.nodeRankCap or 0
     local owned = {}
     for _, loadout in ipairs(parsed.loadouts or {}) do
         for nodeId, rank in pairs(loadout.nodeRanks or {}) do
@@ -192,4 +234,12 @@ function IT.OnLoadoutData(parsed)
         end
     end
     IT.ownedRanks = owned
+end
+
+--- Called with the banked Soul Ashes of every pool packet (an offering, a Callboard claim...): the loadout
+--- packet comes only when the tree is first opened, so without this the Soul Ash Well and the infinite
+--- node lock stayed at the login value until a relog (bug 4830).
+function IT.OnBankedChanged(banked)
+    if not banked or not IT.burnedAshes then return end
+    IT.lifetimeAshes = math.max(IT.lifetimeAshes or 0, banked + IT.burnedAshes)
 end

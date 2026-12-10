@@ -47,6 +47,9 @@ local function parseLoadoutData(dataString)
     pools = pools,
     -- 11th number (2026-12-01): lifetime Soul Ashes, for the infinite node lock (skillTree_infinite.lua)
     lifetimeSoulAshes = nums[11],
+    -- 12th number (2026-12-08): rank cap of the class nodes and Endless branches on this realm,
+    -- 0 or absent = no cap (Legacy, 12/05 values); set = Fresh values (skillTree_infinite.lua)
+    nodeRankCap = nums[12],
     loadouts = {}
   }
   if loadoutsPart and loadoutsPart ~= "" then

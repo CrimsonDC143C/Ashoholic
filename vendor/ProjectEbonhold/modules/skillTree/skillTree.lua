@@ -238,6 +238,7 @@ local function nodeSearchText(btn)
         local name = GetSpellInfo(spellId)
         if name then parts[#parts + 1] = string.lower(name) else complete = false end
     end
+    if btn.title then parts[#parts + 1] = string.lower(ProjectEbonhold.L[btn.title]) end
     local text = table.concat(parts, "\n")
     if complete then btn._searchText = text end
     return text
@@ -517,8 +518,14 @@ end
 -- from TalentDatabase.lua; %s placeholders are filled in gainsPerRank order
 -- (gain.amount x rank, or the ramp total when gain.ramp is set).
 -- White text, green numbers.
+-- Endless Vitality (2000) and Endless Growth (2002): the flat bonus stops growing at
+-- IT.ENDLESS_PCT_FROM_RANK, every rank above it adds IT.ENDLESS_PCT_PER_RANK % of the stat
+-- (owner, 2026-12-05). Mirrors EndlessFlatRank / EndlessStatPct in SkillTreeHandler.h.
+local ENDLESS_PCT_NODES = { [2000] = true, [2002] = true }
+
 local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
-    tooltip:AddLine(spellName, 1, 0.82, 0)
+    -- btn.title: a class node's name, ahead of the client's Spell.dbc (class nodes renamed 2026-12-05).
+    tooltip:AddLine(btn.title and ProjectEbonhold.L[btn.title] or spellName, 1, 0.82, 0)
 
     if not btn.computedDesc or not btn.gainsPerRank then return end
 
@@ -534,27 +541,69 @@ local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
     local function pctText(gain, r)
         return "+" .. FormatThousands((pctMult(gain, r) - 1) * 100 + 0.5) .. "%"
     end
+    local tiers = ProjectEbonhold.SkillTree.InfiniteTiers
+    local endless = ENDLESS_PCT_NODES[btn.id]
     local effRank = math.max(rank, 1)
+    -- Endless branches (2026-12-05): the bonus counts the free ranks of the synergy links too.
+    local linkRanks = tiers.BRANCH and tiers.BRANCH[btn.id] and rank > 0 and tiers.BranchBonus(btn.id, getNodeRank) or 0
+    effRank = effRank + linkRanks
+    -- Fresh realms (2026-12-08): class nodes and branches count at most the realm's cap, links included.
+    local countedRank = tiers.CountedRank and tiers.CountedRank(btn.id, effRank) or effRank
+    local freshPct = tiers.FreshPctPerRank and tiers.FreshPctPerRank(btn.id) or nil
+    local flatRank = endless and tiers.EndlessFlatRank(effRank) or countedRank
     local values = {}
     -- btn.mainStat (Endless Growth): the first %s is the class's stat name.
     local statName = btn.mainStat and mainStatName() or nil
     if statName then table.insert(values, statName) end
+    local endlessStat = statName
     for _, gain in ipairs(btn.gainsPerRank) do
         local value
         if gain.lin or gain.geo then value = pctText(gain, effRank)
-        elseif gain.ramp then value = infiniteRampTotal(effRank)
-        else value = gain.amount * effRank end
+        elseif gain.ramp then value = infiniteRampTotal(flatRank)
+        else value = (freshPct or gain.amount) * flatRank end
+        endlessStat = endlessStat or gain.label
         table.insert(values, "|cff00FF00" .. value .. "|r")
     end
 
     tooltip:AddLine(string.format(ProjectEbonhold.L[btn.computedDesc], unpack(values)), 1, 1, 1, true)   -- translated template, same %s slots
+
+    -- Ranks held above the realm's cap (bought before it existed) still show, but give nothing more.
+    if countedRank < effRank then
+        tooltip:AddLine(ProjectEbonhold.T("Ranks above {cap} add nothing more.", { cap = countedRank }), 1, 0.5, 0.25, true)
+    end
+
+    -- Endless branches: where the ranks come from, and the link rule.
+    if tiers.BRANCH and tiers.BRANCH[btn.id] then
+        if linkRanks > 0 then
+            tooltip:AddLine(ProjectEbonhold.T("Rank {total}: {bought} bought, {free} from links.",
+                { total = rank + linkRanks, bought = rank, free = "|cff00FF00+" .. linkRanks .. "|r" }), 1, 0.82, 0, true)
+        end
+        tooltip:AddLine(ProjectEbonhold.T("Each link to another Endless node gives both nodes 1 free rank per {n} ranks of the lower one.",
+            { n = tiers.BRANCH_LINK_STEP }), 0.8, 0.8, 0.8, true)
+    end
+
+    -- The percentage part: what it gives past the threshold, or when it starts.
+    if endless then
+        local pct = tiers.EndlessPct(rank)
+        if pct > 0 then
+            tooltip:AddLine(ProjectEbonhold.T("Also increases your {stat} by {pct}.",
+                { stat = endlessStat or "", pct = "|cff00FF00" .. FormatThousands(pct) .. "%|r" }), 1, 1, 1, true)
+        else
+            tooltip:AddLine(ProjectEbonhold.T("From rank {rank}, each rank adds {pct} {stat} instead of a flat bonus.",
+                { rank = tiers.ENDLESS_PCT_FROM_RANK, pct = "+" .. tiers.ENDLESS_PCT_PER_RANK .. "%", stat = endlessStat or "" }),
+                0.8, 0.8, 0.8, true)
+        end
+    end
 
     -- What the next stack grants — only for RAMPING gains, where it actually varies
     -- (fixed-gain nodes would just repeat their per-rank value). At rank 0 the
     -- description above already previews the first stack.
     if rank >= 1 and rank < INFINITE_NODE_MAX_RANK then
         local deltas = {}
-        for _, gain in ipairs(btn.gainsPerRank) do
+        if endless and rank + 1 > tiers.ENDLESS_PCT_FROM_RANK then
+            table.insert(deltas, "|cff00FF00+" .. tiers.ENDLESS_PCT_PER_RANK .. "%|r " .. (endlessStat or ""))
+        end
+        for _, gain in ipairs(endless and rank + 1 > tiers.ENDLESS_PCT_FROM_RANK and {} or btn.gainsPerRank) do
             if gain.lin or gain.geo then
                 table.insert(deltas, "|cff00FF00" .. pctText(gain, rank + 1) .. "|r " .. (gain.label or ""))
             elseif gain.ramp then
@@ -569,7 +618,6 @@ local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
     end
 
     -- While the next rank is locked, why (skillTree_infinite.lua). No "Tier" line (owner, 2026-12-01).
-    local tiers = ProjectEbonhold.SkillTree.InfiniteTiers
     local block = tiers.BlockReason(btn.id, getNodeRank(btn.id) + 1, getNodeRank)
     if block then
         tooltip:AddLine(tiers.BlockText(block, btn.id, getNodeRank), 1, 0.13, 0.13, true)
@@ -3034,7 +3082,10 @@ local function canDowngradeNode(nodeId)
     -- Check if any child node has progress and depends on this node
     -- Since hasPrerequisites requires ALL parents to be maxed,
     -- we cannot downgrade if ANY active child has this node as a parent
-    if not btn.isMultipleChoice and currentRank >= maxRank then
+    -- Class nodes and branches capped on Fresh realms are no one's prerequisite: their cap is not a "max rank"
+    -- a child waits for (2026-12-08).
+    if not btn.isMultipleChoice and currentRank >= maxRank
+        and not ProjectEbonhold.SkillTree.InfiniteTiers.IsCappedClassNode(nodeId) then
         for otherId, otherBtn in pairs(nodesById) do
             if otherId ~= nodeId then
                 local otherHasProgress = false
@@ -3289,7 +3340,7 @@ local function ConfirmRevertLine(btn, onDone)
             table.insert(parts, FormatThousands(plan.refund[cur]) .. " " .. currencyIcon(cur))
         end
     end
-    local name = btn.spells and btn.spells[1] and GetSpellInfo(btn.spells[1]) or ("node " .. btn.id)
+    local name = btn.title and ProjectEbonhold.L[btn.title] or btn.spells and btn.spells[1] and GetSpellInfo(btn.spells[1]) or ("node " .. btn.id)
     local others = #plan.nodes - 1
     local text = ProjectEbonhold.T("Take back |cffFFD700{name}|r", { name = name })
     if others > 0 then
@@ -3324,10 +3375,19 @@ local function linkLearned(n)
 end
 
 local function updateLinkColors()
+    local tiers = ProjectEbonhold.SkillTree.InfiniteTiers
     for _, L in ipairs(lines) do
         local a, b = L.a, L.b
         local color
-        if linkLearned(a) and linkLearned(b) then
+        -- Endless branches (2026-12-05): a synergy link glows with the free ranks it gives (pale gold at +10).
+        local linkBonus = L.synergy and tiers.LinkBonus(a.id, b.id, getNodeRank) or 0
+        if linkBonus > 0 then
+            local t = math.min(linkBonus / 10, 1)
+            L.glow = L.glow or {}
+            L.glow[1], L.glow[2], L.glow[3] = 1, 0.75 + 0.25 * t, 0.25 + 0.65 * t
+            color = L.glow
+            L.lastColor = nil
+        elseif linkLearned(a) and linkLearned(b) then
             color = COLOR_ORANGE
         elseif (linkLearned(a) and b.state == "ready") or
             (linkLearned(b) and a.state == "ready") then
@@ -3771,6 +3831,7 @@ local function CreateNodes()
         btn.gainsPerRank = n.gainsPerRank
         btn.gainsExclusive = n.gainsExclusive
         btn.computedDesc = n.computedDesc
+        btn.title = n.title
         btn.mainStat = n.mainStat
 
         btn.soulPointsCosts = n.soulPointsCosts
@@ -4357,10 +4418,13 @@ local function CreateLinks()
             local bx, by = NodeCenterOffsets(b)
 
 
-            -- every link 1 px wider than the old 3 (owner, 2026-12-01: first the Soul Ash Well area, then all)
-            local tex = MakeLinkTexture(ax, ay, bx, by, 4)
+            -- every link 1 px wider than the old 3 (owner, 2026-12-01: first the Soul Ash Well area, then all);
+            -- the synergy links of the Endless branches 2 px more (2026-12-05)
+            local branch = ProjectEbonhold.SkillTree.InfiniteTiers.BRANCH
+            local synergy = branch and branch[a.id] and branch[b.id] and true or false
+            local tex = MakeLinkTexture(ax, ay, bx, by, synergy and 6 or 4)
             if tex then
-                lines[#lines + 1] = { tex = tex, a = a, b = b }
+                lines[#lines + 1] = { tex = tex, a = a, b = b, synergy = synergy }
                 cullRegister(tex, math.min(ax, bx), math.min(-ay, -by), math.max(ax, bx), math.max(-ay, -by))
             end
         end
@@ -4599,6 +4663,9 @@ ProjectEbonhold.SkillTree.UpdateTotalSoulPoints =
         -- for an Apply stay deducted, like the unapplied ranks of the tree.
         TALENT_POINTS_TOTAL = spendablePoints - pendingClassCost()
         TALENT_POINT_TOTAL_BASE = committedPoints
+        -- Banked ashes move the Soul Ash Well and the infinite node lock at once, not at the next login (bug 4830)
+        ProjectEbonhold.totalCommittedSoulAshes = committedPoints
+        ProjectEbonhold.SkillTree.InfiniteTiers.OnBankedChanged(committedPoints)
         if pools then
             for c, v in pairs(pools) do
                 if CURRENCY_POOLS[c] then

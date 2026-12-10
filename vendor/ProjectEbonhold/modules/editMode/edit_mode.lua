@@ -333,6 +333,15 @@ local SYSTEMS = {
     -- its Show / Hide toggle: a child of the echo choice (shown with it, scaled with it),
     -- hanging under it until it is given a place of its own
     { key = "PerkHideButton", label = L["Echo Show/Hide"], always = true, unmanaged = true, noScale = true },
+    -- the loot card choice (cache_cards.lua, owner 2026-12-03): an invisible frame of the row's size the cards are
+    -- dealt on; unplaced it follows the echo choice. Scaled with the echo cards (perkUIScale), not here; no Hide:
+    -- hidden, the loot could no longer be chosen
+    { key = "EbonholdLootCardsAnchor", label = L["Loot Choice"], always = true, unmanaged = true,
+      noScale = true, noHide = true,
+      getFrame = function()
+          local lc = ProjectEbonhold.LootCards
+          return lc and lc.Anchor and lc.Anchor() or _G.EbonholdLootCardsAnchor
+      end },
 }
 
 local entries = {}          -- SYSTEMS + one entry per Details! window, by order
