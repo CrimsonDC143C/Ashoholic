@@ -32,6 +32,8 @@ Collectors\Presence.lua
 Integrations\Diagnostics.lua
 UI\ColorPicker.lua
 UI\Widgets.lua
+UI\ItemGroups.lua
+UI\ItemGroupSharing.lua
 UI\Theme.lua
 UI\Model.lua
 UI\Alerts.lua
