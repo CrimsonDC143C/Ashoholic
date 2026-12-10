@@ -119,6 +119,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["'The queen had three kittens. The first gave her a juicy rat. The second, a tasty hare. And the white, her favorite, presented the head of her rival.'"] = "« La reine avait trois chatons. Le premier lui offrit un rat bien gras. Le deuxième, un lièvre savoureux. Et le blanc, son préféré, lui présenta la tête de sa rivale. »",
     -- addon:core.new:text
     ["(new)"] = "(nouveau)",
+    -- addon:core.emblems_of_valor:text
+    ["+ {emblems} of Valor"] = "+ {emblems} de vaillance",
     -- addon:questTracker.more_objectives:text
     ["+ {overflow} more objectives"] = "+ {overflow} objectifs de plus",
     -- addon:perks.plus_defense:text
@@ -129,6 +131,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["+{count} more"] = "+{count} autres",
     -- addon:playerRun.until_your_account_catches_up_2:text
     ["+{currentCatchupPct}% until your account catches up with the previous patches."] = "+{currentCatchupPct}% jusqu'à ce que votre compte rattrape les patchs précédents.",
+    -- addon:core.pct_per_horde_monster_slain_during_the:text
+    ["+{pct}% per horde monster slain during the fight, up to x{max}."] = "+{pct}% par monstre de la horde tué pendant le combat, jusqu'à x{max}.",
     -- addon:torment.pct_per_horde_monster_slain_during_the:text
     ["+{pct}% per horde monster slain during the hold, up to x{max}."] = "+{pct}% par monstre de la horde tué pendant la défense, jusqu'à x{max}.",
     -- addon:dungeonFinder.orbs_daily:text
@@ -143,6 +147,22 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["- {criteria} ({done}/{total})"] = "- {criteria} ({done}/{total})",
     -- addon:prestige.and_more_browse_them_in:text
     ["...and {MAXREWARDLINES} more (browse them in the preview)"] = "...et {MAXREWARDLINES} de plus (parcourez-les dans l'aperçu)",
+    -- addon:core.0_shafts_as_bright_seen_from_any_side_hi:text
+    ["0 = shafts as bright seen from any side; higher = brighter looking toward the sun, fainter looking away (0-0.95)"] = "0 = rayons aussi lumineux quel que soit l'angle de vue ; plus élevé = plus lumineux face au soleil, plus pâles dos au soleil (0-0.95)",
+    -- addon:core.1_distant_land_fades_into_the_zone_s_own:text
+    ["1 = distant land fades into the zone's own fog colour (the sky at the horizon) and sunlight brightens the distance haze and fog only around the sun; 0 = the sun lights them from every side, which turns distant mountains pale. The low ground mist keeps its sunlit look either way (0-1)"] = "1 = le relief lointain se fond dans la couleur du brouillard propre à la zone (le ciel à l'horizon) et la lumière du soleil n'éclaircit la brume lointaine et le brouillard qu'autour du soleil ; 0 = le soleil les éclaire de tous côtés, ce qui pâlit les montagnes lointaines. La brume basse au sol garde son aspect ensoleillé dans les deux cas (0-1)",
+    -- addon:core.1_pre_compensate_the_fog_for_the_client:text
+    ["1 = pre-compensate the fog for the client's full-screen glow (ffxGlow), which otherwise bleaches bright fog around the sun to white; 0 = off"] = "1 = compense à l'avance le brouillard pour l'éclat plein écran du client (ffxGlow), qui blanchit sinon le brouillard lumineux autour du soleil ; 0 = désactivé",
+    -- addon:core.1_quarter_resolution_16_steps_2_half_res:text
+    ["1 = quarter resolution, 16 steps; 2 = half resolution, 24 steps; 3 = half resolution, 32 steps"] = "1 = quart de résolution, 16 pas ; 2 = demi-résolution, 24 pas ; 3 = demi-résolution, 32 pas",
+    -- addon:core.1_replace_the_client_s_linear_fog_with_t:text
+    ["1 = replace the client's linear fog with the volumetric distance fog, 0 = keep the stock fog"] = "1 = remplace le brouillard linéaire du client par le brouillard volumétrique de distance, 0 = conserve le brouillard d'origine",
+    -- addon:core.1_scatter_and_blend_in_linear_light_like:text
+    ["1 = scatter and blend in linear light like the modern client, with a soft highlight roll-off; 0 = gamma"] = "1 = diffuse et mélange en lumière linéaire comme le client moderne, avec une atténuation douce des hautes lumières ; 0 = gamma",
+    -- addon:core.1_trees_and_buildings_shade_the_shafts_f:text
+    ["1 = trees and buildings shade the shafts from a map of everything seen so far, fixed in the world (about 640 yd around the camera), so turning the camera does not change the shafts; 0 = only what is on screen, with a guess past the screen's edges"] = "1 = les arbres et les bâtiments ombrent les rayons à partir d'une carte de tout ce qui a été vu jusqu'ici, fixe dans le monde (environ 640 mètres autour de la caméra), si bien que tourner la caméra ne change pas les rayons ; 0 = seulement ce qui est à l'écran, avec une estimation au-delà des bords de l'écran",
+    -- addon:core.1_use_the_classic_client_s_fog_layers_wh:text
+    ["1 = use the Classic client's fog layers where its lights cover the map, 0 = derived layers everywhere"] = "1 = utilise les couches de brouillard du client Classic là où ses éclairages couvrent la carte, 0 = couches dérivées partout",
     -- addon:raidFinder.1_healer:text
     ["1 Healer"] = "1 soigneur",
     -- addon:raidFinder.1_tank:text
@@ -151,6 +171,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["1 contract"] = "1 contrat",
     -- addon:core.1_more_contract_this_week:text
     ["1 more contract this week."] = "Encore 1 contrat cette semaine.",
+    -- addon:core.1_player_waiting:text
+    ["1 player waiting"] = "1 joueur en attente",
     -- addon:torment.1_roll_each:text
     ["1 roll each"] = "1 jet chacun",
     -- addon:trials.1_wave:text
@@ -183,6 +205,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["A common sight on trade routes all across Azeroth, this calm, stalwart mount is the favorite of merchants traveling to exotic and distant markets."] = "Spectacle courant sur les routes commerciales d'Azeroth, cette monture calme et robuste est la préférée des marchands qui se rendent sur des marchés lointains et exotiques.",
     -- addon:data.petdesc.10709:text
     ["A complex system of burrows protects the prairie dog from its neighbors' massive hooves."] = "Un réseau complexe de terriers protège le chien de prairie des sabots massifs de ses voisins.",
+    -- addon:core.a_dungeon:text
+    ["A dungeon"] = "Un donjon",
     -- addon:core.a_dungeon_counts_once_all_its_bosses_are:text
     ["A dungeon counts once all its bosses are dead. Classic and Outland dungeons do not count."] = "Un donjon compte une fois tous ses boss vaincus. Les donjons classiques et de l'Outreterre ne comptent pas.",
     -- addon:data.petdesc.10713:text
@@ -199,6 +223,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["A forge and an anvil stand beside you for {minutes} minutes."] = "Une forge et une enclume se dressent à vos côtés pendant {minutes} minutes.",
     -- addon:data.petdesc.69535:text
     ["A gift from the Wildhammer dwarves to the heroes of the Alliance, these hatchlings are descendants of the same gryphons ridden by Falstad and his entourage into Grim Batol."] = "Cadeau des nains Marteau-hardi aux héros de l'Alliance, ces nouveau-nés descendent des mêmes griffons que montaient Falstad et sa suite jusqu'à Grim Batol.",
+    -- addon:core.a_lantern_at_your_belt_that_lights_your:text
+    ["A lantern at your belt that lights your way."] = "Une lanterne à votre ceinture qui éclaire votre chemin.",
     -- addon:editMode.a_layout_named_name_already_exists:text
     ["A layout named \"{name}\" already exists."] = "Une disposition nommée « {name} » existe déjà.",
     -- addon:perks.fail_nodelete:text
@@ -221,8 +247,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["A rare sight. Most disappeared once Baron Rivendare ruled in Stratholme."] = "Un spectacle rare. La plupart ont disparu lorsque le baron Vaillefendre a pris le pouvoir à Stratholme.",
     -- addon:data.petdesc.69539:text
     ["A rarely seen family of tigers, many believe (perhaps incorrectly) that some residual magic or other event is responsible for the unique color."] = "Famille de tigres rarement aperçue : beaucoup pensent (peut-être à tort) qu'une magie résiduelle ou un autre évènement explique leur couleur unique.",
+    -- addon:core.a_request_for_name_is_already_waiting_fo:text
+    ["A request for {name} is already waiting for the leader."] = "Une demande pour {name} attend déjà la réponse du chef de groupe.",
     -- addon:core.a_sealed_demonic_portal_waits_at_a_fixed:text
     ["A sealed demonic portal waits at a fixed place in the zone. Talk to it and make the offering - half of your life - to open it: the horde of the land pours through, at every level. Up to 4 per zone, in the open world only: none in dungeons or raids. Once closed, it can be opened again {min} minutes later. Everyone who fights is Drained by the Rift for {drain} minutes: no other portal until it fades. Come near one and it is marked on your map."] = "Un portail démoniaque scellé attend à un endroit fixe de la zone. Parlez-lui et faites l'offrande - la moitié de votre vie - pour l'ouvrir : la horde de cette terre s'y déverse, à tous les niveaux. Jusqu'à 4 par zone, en monde ouvert uniquement : aucun dans les donjons ni les raids. Une fois refermé, il peut être rouvert {min} minutes plus tard. Tous ceux qui combattent sont Drainés par la faille pendant {drain} minutes : aucun autre portail tant que l'effet dure. Approchez-vous-en et il est indiqué sur votre carte.",
+    -- addon:core.a_separate_copy_of_this_interface_addon:text
+    ["A separate copy of this interface addon was found and has been disabled: reload the interface to finish."] = "Une autre copie de cet add-on d'interface a été trouvée et désactivée : rechargez l'interface pour terminer.",
     -- addon:data.petdesc.44369:text
     ["A shy creature, the pink elekk will only make its presence known to those that have befriended it, or to anyone too intoxicated to harm it."] = "Créature timide, l'elekk rose ne se manifeste qu'à ceux qui se sont liés d'amitié avec lui, ou à quiconque est trop ivre pour lui nuire.",
     -- addon:data.petdesc.17709:text
@@ -315,6 +345,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Advanced (CVars)"] = "Avancé (CVars)",
     -- addon:data.boss.aeonus:text
     ["Aeonus"] = "Aeonus",
+    -- addon:core.aerial_perspective:text
+    ["Aerial perspective"] = "Perspective atmosphérique",
     -- addon:data.waystone.aerie_peak_the_hinterlands:text
     ["Aerie Peak, The Hinterlands"] = "Nid-de-l'Aigle, les Hinterlands",
     -- addon:data.petdesc.68810:text
@@ -359,6 +391,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Ahn'Qiraj"] = "Ahn'Qiraj",
     -- addon:data.instance.ahn_qiraj_temple:text
     ["Ahn'Qiraj Temple"] = "Temple d'Ahn'Qiraj",
+    -- addon:data.instance.ahn_kahet_the_old_kingdom:text
+    ["Ahn'kahet: The Old Kingdom"] = "Ahn'kahet : l'Ancien royaume",
     -- addon:data.affix_text.aimed_shot_rains_phoenix_quills_around_t:text
     ["Aimed Shot rains phoenix quills around the target: the ground burns for 6 sec, @value@50%@value@ @range@[10%-50%]@range@ of your Attack Power as Fire damage every second (Does not stack)"] = "Aimed Shot rains phoenix quills around the target: the ground burns for 6 sec, @value@50%@value@ @range@[10%-50%]@range@ of your Attack Power as Fire damage every second (Does not stack)",
     -- addon:data.boss.akil_zon:text
@@ -419,6 +453,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Already learned"] = "Déjà appris",
     -- addon:extraction.already_on_your_equipped_gear:text
     ["Already on your equipped gear:"] = "Déjà sur votre équipement porté :",
+    -- addon:core.also_increases_your_stat_by_pct:text
+    ["Also increases your {stat} by {pct}."] = "Augmente aussi votre {stat} de {pct}.",
     -- addon:prestige.also_unlocks:text
     ["Also unlocks: {unlock}"] = "Débloque aussi : {unlock}",
     -- addon:toolbelt.note_alt_click:text
@@ -439,6 +475,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Although raised in Stormwind, this breed showed unusual aptitude for the cold weather in Icecrown."] = "Bien qu'élevée à Hurlevent, cette race a montré une aptitude inhabituelle pour le climat froid de la Couronne de glace.",
     -- addon:data.petdesc.70613:text
     ["Although small, pugs are very dangerous when provoked."] = "Bien que petits, les carlins sont très dangereux lorsqu'on les provoque.",
+    -- addon:core.always:text
+    ["Always"] = "Toujours",
     -- addon:options.always_raise_occluded:text
     ["Always Raise Occluded"] = "Plaques masquées toujours au premier plan",
     -- addon:core.always_choose:text
@@ -463,6 +501,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Amber Ledge, Borean Tundra"] = "Escarpement d'Ambre, toundra Boréenne",
     -- addon:data.waystone.amberpine_lodge_grizzly_hills:text
     ["Amberpine Lodge, Grizzly Hills"] = "Gîte Ambrepin, les Grisonnes",
+    -- addon:core.ambient:text
+    ["Ambient"] = "Ambiance",
     -- addon:data.affix_text.ambush_critical_strikes_refund_value_20:text
     ["Ambush critical strikes refund @value@20@value@ @range@[20-60]@range@ energy (Does not stack)"] = "Ambush critical strikes refund @value@20@value@ @range@[20-60]@range@ energy (Does not stack)",
     -- addon:data.affix_text.ambush_critical_strikes_refund_value_30:text
@@ -479,6 +519,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Ammen Vale"] = "Val d'Ammen",
     -- addon:data.boss.amnennar_the_coldbringer:text
     ["Amnennar the Coldbringer"] = "Amnennar le Porte-Froid",
+    -- addon:core.an_apply_is_already_waiting_for_the_serv:text
+    ["An Apply is already waiting for the server, try again in a moment."] = "Une demande « Appliquer » attend déjà la réponse du serveur, réessayez dans un instant.",
     -- addon:dungeonFinder.an_orb_of_lost_memories:text
     ["An Orb of Lost Memories lets you forget one stack of an Echo you own and draw a fresh choice in its place. Spend them from the Echo Journal."] = "Un Orbe des souvenirs perdus vous permet d'oublier un cumul d'un Echo que vous possédez et de tirer un nouveau choix à sa place. Dépensez-les depuis le Journal des Echos.",
     -- addon:data.mountdesc.35712:text
@@ -497,6 +539,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["An independent echo build: its own echoes, locked echoes, banishes, rerolls and freezes."] = "Un build d'Echos indépendant : ses propres Echos, Echos verrouillés, bannissements, relances et gels.",
     -- addon:collections.gs_transmog_outfit_already_exists:text
     ["An outfit with that name already exists."] = "Une tenue portant ce nom existe déjà.",
+    -- addon:core.an_cffffd700orb_of_lost_memories_r_lets:text
+    ["An |cffffd700Orb of Lost Memories|r lets you forget an echo you already own and draw a new choice in its place. Click the orb, then click the echo to forget: one stack of it is removed and a fresh draw opens.\n\nYou can |cffffd700banish|r or |cffffd700freeze|r its cards, but your run's |cffff8080reroll|r does not apply: spending |cffffd700one more orb|r on the choice screen is what redraws it. Permanent echoes cannot be forgotten.\n\nSpend |cffffd700more than one orb|r on the same echo to raise the chance the replacement comes back at a higher quality.\n\n|cff9ec8ffWorth keeping for level 80|r: on a build you are refining, each orb trades an echo that no longer fits for a fresh draw.\n\nEarned from the |cffffd700Dungeon Finder|r, the |cffffd700Lich King|r and the |cffffd700Hero's Call Board|r contracts."] = "Un |cffffd700Orbe des souvenirs perdus|r vous permet d'oublier un Echo que vous possédez déjà et de tirer un nouveau choix à sa place. Cliquez sur l'orbe, puis sur l'Echo à oublier : un cumul en est retiré et un nouveau tirage s'ouvre.\n\nVous pouvez |cffffd700bannir|r ou |cffffd700geler|r ses cartes, mais la |cffff8080relance|r de votre expédition ne s'applique pas : c'est en dépensant |cffffd700un orbe de plus|r sur l'écran de choix que vous le relancez. Les Echos permanents ne peuvent pas être oubliés.\n\nDépensez |cffffd700plus d'un orbe|r sur le même Echo pour augmenter les chances que son remplaçant soit d'une qualité supérieure.\n\n|cff9ec8ffÀ garder pour le niveau 80|r : sur une configuration que vous peaufinez, chaque orbe échange un Echo qui ne convient plus contre un nouveau tirage.\n\nS'obtient via la |cffffd700Recherche de donjons|r, le |cffffd700roi-liche|r et les contrats du |cffffd700Tableau des Appels des Héros|r.",
     -- addon:journal.tour_orb_text:text
     ["An |cffffd700Orb of Lost Memories|r lets you forget an echo you already own and draw a new choice in its place. Click the orb, then click the echo to forget: one stack of it is removed and a fresh draw opens.\n\nYour run's |cffff8080reroll, freeze and banish|r do not apply to that draw: spending |cffffd700one more orb|r on the choice screen is what redraws it. Permanent echoes cannot be forgotten.\n\nSpend |cffffd700more than one orb|r on the same echo to raise the chance the replacement comes back at a higher quality.\n\n|cff9ec8ffWorth keeping for level 80|r: on a build you are refining, each orb trades an echo that no longer fits for a fresh draw.\n\nEarned from the |cffffd700Dungeon Finder|r, the |cffffd700Lich King|r and the |cffffd700Hero's Call Board|r contracts."] = "Un |cffffd700Orbe des souvenirs perdus|r vous permet d'oublier un Echo que vous possédez déjà et de tirer un nouveau choix à sa place. Cliquez sur l'orbe, puis sur l'Echo à oublier : un cumul en est retiré et un nouveau tirage s'ouvre.\n\nLa |cffff8080relance, le gel et le bannissement|r de votre expédition ne s'appliquent pas à ce tirage : c'est |cffffd700un orbe de plus|r, dépensé sur l'écran de choix, qui le relance. Les Echos permanents ne peuvent pas être oubliés.\n\nDépensez |cffffd700plus d'un orbe|r sur le même Echo pour augmenter les chances que le remplaçant soit d'une qualité supérieure.\n\n|cff9ec8ffÀ garder pour le niveau 80|r : sur un build que vous peaufinez, chaque orbe échange un Echo qui ne convient plus contre un nouveau tirage.\n\nS'obtient grâce à la |cffffd700Recherche de donjon|r, au |cffffd700roi-liche|r et aux contrats du |cffffd700Tableau des Appels des Héros|r.",
     -- addon:contracts.anchor_your_soul:text
@@ -663,6 +707,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Ashenvale, Shrine of Aessina"] = "Orneval, le sanctuaire d'Aessina",
     -- addon:core.ashes_shards:text
     ["Ashes + Shards"] = "Cendres + Éclats",
+    -- addon:core.asking_the_server:text
+    ["Asking the server..."] = "Demande au serveur...",
     -- addon:data.echo_family.assassination:text
     ["Assassination"] = "Assassinat",
     -- addon:raidFinder.assembling_raid:text
@@ -695,6 +741,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Auberdine, Darkshore"] = "Auberdine, Sombrivage",
     -- addon:data.waystone.auchindoun:text
     ["Auchindoun"] = "Auchindoun",
+    -- addon:data.instance.auchindoun_auchenai_crypts:text
+    ["Auchindoun: Auchenai Crypts"] = "Auchindoun : Cryptes Auchenaï",
+    -- addon:data.instance.auchindoun_mana_tombs:text
+    ["Auchindoun: Mana-Tombs"] = "Auchindoun : Tombes-mana",
+    -- addon:data.instance.auchindoun_sethekk_halls:text
+    ["Auchindoun: Sethekk Halls"] = "Auchindoun : Salles des Sethekk",
+    -- addon:data.instance.auchindoun_shadow_labyrinth:text
+    ["Auchindoun: Shadow Labyrinth"] = "Auchindoun : Labyrinthe des ombres",
     -- addon:toolbelt.menu_auction:text
     ["Auction House"] = "Hôtel des ventes",
     -- addon:data.boss.auriaya:text
@@ -705,12 +759,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Auto-sell when visiting a merchant"] = "Vente automatique chez un marchand",
     -- addon:toolbelt.hdr_automatic:text
     ["Automatic"] = "Automatique",
+    -- addon:core.automatic_from_your_talents:text
+    ["Automatic (from your talents)"] = "Automatique (selon vos talents)",
+    -- addon:core.automatic_spec:text
+    ["Automatic ({spec})"] = "Automatique ({spec})",
     -- addon:toolbelt.tip_auto_repair_title:text
     ["Automatic repair"] = "Réparation automatique",
     -- addon:toolbelt.tip_auto_sell_title:text
     ["Automatic sale"] = "Vente automatique",
     -- addon:core.automatic_and_disenchant_what_is_no_upgr:text
-    ["Automatic, and disenchant what is no upgrade (needs Enchanting)"] = "Automatique, et désenchanter ce qui n'est pas une amélioration (Enchantement requis)",
+    ["Automatic, and disenchant what is no upgrade (boss loot only, needs Enchanting)"] = "Automatique, et désenchanter ce qui n'est pas une amélioration (butin des boss uniquement, Enchantement requis)",
     -- addon:core.automatic_the_best_piece_goes_to_my_bags:text
     ["Automatic: the best piece goes to my bags"] = "Automatique : la meilleure pièce va dans mes sacs",
     -- addon:scrap.automatically_sells_everything_matching_your:text
@@ -787,16 +845,32 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Banish ({count})"] = "Bannir ({count})",
     -- addon:perks.tip_banish:text
     ["Banish this perk so it won't appear again this run."] = "Bannit cet Echo : il ne réapparaîtra plus pendant cette expédition.",
+    -- addon:core.banished_on_this_loadout:text
+    ["Banished on this loadout:"] = "Bannis sur cette configuration :",
     -- addon:toolbelt.menu_bank:text
     ["Bank"] = "Banque",
+    -- addon:core.bank_soul_ashes_as_a_classid_to_raise_th:text
+    ["Bank Soul Ashes as a {classId} to raise this bar: they count when you make an offering at a Spirit Healer or accept death. Each level lets you buy one more node of this class."] = "Versez des Cendres d'âme en jouant la classe {classId} pour remplir cette barre : elles comptent quand vous faites une offrande à un Gardien des âmes ou que vous choisissez « Accepter la mort ». Chaque niveau vous permet d'acheter un nœud de plus de cette classe.",
+    -- addon:core.bank_cover:text
+    ["Bank cover"] = "Couverture des bancs",
     -- addon:prestige.bank_enough_soul_shards_first:text
     ["Bank enough Soul Shards first: a prestige has to mint at least one Soul Essence, or it would give you nothing at all."] = "Mettez d'abord assez d'Eclats d'Âme en banque : un prestige doit produire au moins une Essence d'âme, sans quoi il ne vous rapporterait rien du tout.",
     -- addon:core.bank_enough_soul_shards_for_at_least_one:text
     ["Bank enough Soul Shards for at least one Soul Essence."] = "Mettez assez d'Eclats d'Âme en banque pour au moins une Essence d'âme.",
+    -- addon:core.bank_height:text
+    ["Bank height"] = "Hauteur des bancs",
+    -- addon:core.bank_pool:text
+    ["Bank pool"] = "Accumulation des bancs",
+    -- addon:core.bank_shadow:text
+    ["Bank shadow"] = "Ombre des bancs",
     -- addon:guildBank.bank_tabs_first_last:text
     ["Bank tabs {first} - {last}"] = "Onglets de banque {first} - {last}",
     -- addon:core.banked_soul_shards_shards_needed:text
     ["Banked Soul Shards: {shards} / {needed}"] = "Eclats d'Âme en banque : {shards} / {needed}",
+    -- addon:core.banks:text
+    ["Banks"] = "Bancs",
+    -- addon:core.banks_your_run_s_soul_ashes_and_soul_sha:text
+    ["Banks your run's Soul Ashes and Soul Shards on your account, with your contract bonus. This is not a Prestige: your run goes on, and your level, gear and Echoes stay."] = "Dépose les Cendres d'âme et les Eclats d'Âme de votre expédition sur votre compte, avec votre bonus de contrat. Ce n'est pas un Prestige : votre expédition continue, et votre niveau, votre équipement et vos Echos restent.",
     -- addon:data.affix_text.barkskin_also_covers_the_ally_your_lifeb:text
     ["Barkskin also covers the ally your Lifebloom is on, at @value@75%@value@ @range@[30%-75%]@range@ of its effect (Does not stack)"] = "Barkskin also covers the ally your Lifebloom is on, at @value@75%@value@ @range@[30%-75%]@range@ of its effect (Does not stack)",
     -- addon:data.affix_text.barkskin_reduces_damage_taken_by_an_extr:text
@@ -825,12 +899,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Bazzalan"] = "Bazzalan",
     -- addon:data.mountdesc.48025:text
     ["Be it into the flood, or into the fire, this one will go where you require."] = "Que ce soit dans les flots ou dans les flammes, celui-ci ira où vous le demanderez.",
+    -- addon:core.beams_of_sun_and_moon_light_through_tree:text
+    ["Beams of sun and moon light through trees, buildings and mountains."] = "Rayons de soleil et de lune à travers les arbres, les bâtiments et les montagnes.",
     -- addon:data.affix_family.bear_spirit:text
     ["Bear Spirit"] = "Esprit de l'ours",
     -- addon:collections.gs_battle_pet_name_8:text
     ["Beast"] = "Bête",
     -- addon:data.echo_family.beast_mastery:text
     ["Beast Mastery"] = "Maîtrise des bêtes",
+    -- addon:core.belt_lantern:text
+    ["Belt lantern"] = "Lanterne de ceinture",
+    -- addon:core.belt_lantern_a_lantern_at_the_player_s_b:text
+    ["Belt lantern: a lantern at the player's belt lights the ground, walls, plants and characters around them, and what stands in its light casts shadows (LampShadows). 0 = off; 1 = in the dark: it lights by itself at night and indoors (caves, dungeons, buildings) and goes out by day; 2 = always. Never while swimming or as a ghost. Needs the client's player position (see CoAVolFog.log). LanternKey switches it on or off and saves Lantern here (the key needs Overlay=1)"] = "Lanterne de ceinture : une lanterne à la ceinture du joueur éclaire le sol, les murs, les plantes et les personnages autour de lui, et ce qui se trouve dans sa lumière projette des ombres (LampShadows). 0 = désactivée ; 1 = dans l'obscurité : elle s'allume d'elle-même la nuit et en intérieur (grottes, donjons, bâtiments) et s'éteint le jour ; 2 = toujours. Jamais à la nage ni sous forme de fantôme. Nécessite la position du joueur fournie par le client (voir CoAVolFog.log). LanternKey l'allume ou l'éteint et enregistre Lantern ici (la touche nécessite Overlay=1)",
     -- addon:collections.illusion_berserking:text
     ["Berserking"] = "Berserker",
     -- addon:trials.best_attempt_of_every_season:text
@@ -855,6 +935,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Blackhand's Mace"] = "Masse de Main-noire",
     -- addon:data.boss.blackheart_the_inciter:text
     ["Blackheart the Inciter"] = "Cœur-Noir le Séditieux",
+    -- addon:data.instance.blackrock_depths:text
+    ["Blackrock Depths"] = "Profondeurs de Rochenoire",
     -- addon:data.waystone.blackrock_spire:text
     ["Blackrock Spire"] = "Pic Rochenoire",
     -- addon:data.other.blacksmithing:text
@@ -941,6 +1023,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Bloodthirst siphons the target's blood: it heals you for an extra @value@50%@value@ @range@[10%-50%]@range@ of the damage dealt (Does not stack)"] = "Bloodthirst siphons the target's blood: it heals you for an extra @value@50%@value@ @range@[10%-50%]@range@ of the damage dealt (Does not stack)",
     -- addon:data.waystone.bloodvenom_post_felwood:text
     ["Bloodvenom Post, Felwood"] = "Poste de la Vénéneuse, Gangrebois",
+    -- addon:core.blue_tint_of_the_fog_around_sunset_and_s:text
+    ["Blue tint of the fog around sunset and sunrise, while the sun is just below the horizon (0-2)"] = "Teinte bleue du brouillard au coucher et au lever du soleil, quand le soleil est juste sous l'horizon (0-2)",
     -- addon:callboard.board_disabled:text
     ["Board disabled"] = "Tableau désactivé",
     -- addon:data.prestige.bonescythe_armor_rogue:text
@@ -1015,6 +1099,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Bred specifically to honor those heroes who showed significant courage and persistence facing the dangers in Northrend."] = "Élevé tout spécialement pour honorer les héros qui ont fait preuve d'un courage et d'une persévérance remarquables face aux dangers du Norfendre.",
     -- addon:data.mountdesc.43899:text
     ["Brewers retired this mount from active advertising service after complaints that the beasts were \"too temperamental\" to control in major cities."] = "Les brasseurs ont retiré cette monture de leurs campagnes publicitaires après des plaintes selon lesquelles ces bêtes étaient « trop lunatiques » pour être menées dans les grandes villes.",
+    -- addon:core.brightness:text
+    ["Brightness"] = "Luminosité",
+    -- addon:core.brightness_of_the_classic_layers_1_as_au:text
+    ["Brightness of the Classic layers (1 = as authored; the modern client applies no exposure to its fog)"] = "Luminosité des couches Classic (1 = telles que conçues ; le client moderne n'applique aucune exposition à son brouillard)",
+    -- addon:core.brightness_of_the_final_picture:text
+    ["Brightness of the final picture."] = "Luminosité de l'image finale.",
+    -- addon:core.brightness_of_the_land_and_everything_on:text
+    ["Brightness of the land and everything on it, not the sky (1 = the client's, 0.25-2; needs ColorSpace=1)"] = "Luminosité du terrain et de tout ce qui s'y trouve, hors ciel (1 = celle du client, 0.25-2 ; nécessite ColorSpace=1)",
+    -- addon:core.brightness_of_the_sky_alone_in_linear_li:text
+    ["Brightness of the sky alone in linear light (1 = the client's, 0.25-8; needs ColorSpace=1)"] = "Luminosité du ciel seul en lumière linéaire (1 = celle du client, 0.25-8 ; nécessite ColorSpace=1)",
     -- addon:data.waystone.brill_tirisfal:text
     ["Brill, Tirisfal"] = "Brill, Tirisfal",
     -- addon:data.boss.broggok:text
@@ -1281,8 +1375,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Can be found on Malygos"] = "Se trouve sur Malygos",
     -- addon:core.can_be_found_on_mechanical_type_enemies:text
     ["Can be found on Mechanical-type enemies (Paladin, Shaman, Druid, Mage, Warlock, Priest)"] = "Se trouve sur les ennemis de type Mécanique (Paladin, Chaman, Druide, Mage, Démoniste, Prêtre)",
-    -- addon:core.can_be_found_on_mechanical_type_enemies_melee:text
-    ["Can be found on Mechanical-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Se trouve sur les ennemis de type Mécanique (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
+    -- addon:core.can_be_found_on_mechanical_type_enemies_2:text
+    ["Can be found on Mechanical-type enemies (Warrior, Death Knight, Paladin, Hunter, Shaman, Druid, Rogue)"] = "Peut se trouver sur les ennemis de type Mécanique (Guerrier, Chevalier de la mort, Paladin, Chasseur, Chaman, Druide, Voleur)",
     -- addon:core.can_be_found_on_mimiron:text
     ["Can be found on Mimiron"] = "Se trouve sur Mimiron",
     -- addon:core.can_be_found_on_nefarian:text
@@ -1377,8 +1471,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Can be found on enemies that use Arcane Explosion / Blizzard / Flamestrike / Cone of Cold / Dragon's Breath / Blast Wave"] = "Se trouve sur les ennemis qui utilisent Explosion des arcanes / Blizzard / Choc de flammes / Cône de froid / Souffle du dragon / Vague explosive",
     -- addon:core.can_be_found_on_enemies_that_use_caster:text
     ["Can be found on enemies that use Caster DoTs"] = "Se trouve sur les ennemis lanceurs de sorts qui utilisent des dégâts sur la durée",
-    -- addon:core.can_be_found_on_enemies_that_use_caster_single_target:text
-    ["Can be found on enemies that use Caster single-target DoTs and HoTs"] = "Se trouve sur les ennemis lanceurs de sorts qui utilisent des dégâts et des soins sur la durée sur une seule cible",
+    -- addon:core.can_be_found_on_enemies_that_use_caster_2:text
+    ["Can be found on enemies that use Caster single-target DoTs and HoTs"] = "Peut se trouver sur les ennemis qui utilisent des DoT et des HoT monocibles de lanceur de sorts",
     -- addon:core.can_be_found_on_enemies_that_use_chain_l:text
     ["Can be found on enemies that use Chain Lightning / Thunderstorm"] = "Se trouve sur les ennemis qui utilisent Chaîne d'éclairs / Orage",
     -- addon:core.can_be_found_on_enemies_that_use_death_k:text
@@ -1397,8 +1491,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Can be found on enemies that use Lightning Bolt / Chain Lightning / Lava Burst / Shaman healing spells (Healing Wave / Chain Heal)"] = "Se trouve sur les ennemis qui utilisent Eclair / Chaîne d'éclairs / Explosion de lave / des sorts de soins de chaman (Vague de soins / Salve de guérison)",
     -- addon:core.can_be_found_on_enemies_that_use_paladin:text
     ["Can be found on enemies that use Paladin-type spells"] = "Se trouve sur les ennemis qui utilisent des sorts de type Paladin",
-    -- addon:core.can_be_found_on_enemies_that_use_priest_paladin_heals:text
-    ["Can be found on enemies that use Priest / Paladin healing spells"] = "Se trouve sur les ennemis qui utilisent des sorts de soins de prêtre / paladin",
+    -- addon:core.can_be_found_on_enemies_that_use_priest_2:text
+    ["Can be found on enemies that use Priest / Paladin healing spells"] = "Peut se trouver sur les ennemis qui utilisent des sorts de soins de Prêtre / Paladin",
     -- addon:core.can_be_found_on_enemies_that_use_priest:text
     ["Can be found on enemies that use Priest-type spells"] = "Se trouve sur les ennemis qui utilisent des sorts de type Prêtre",
     -- addon:core.can_be_found_on_enemies_that_use_rain_of:text
@@ -1447,6 +1541,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Card Loot Setting"] = "Réglage du butin en cartes",
     -- addon:core.cards_from_your_active_wishlist_or_build:text
     ["Cards from your active |cffa080e0wishlist|r or |cff60a0e0build|r wear a |cffffd700golden glow and star|r."] = "Les cartes de votre |cffa080e0liste de souhaits|r ou de votre |cff60a0e0build|r actif portent une |cffffd700lueur dorée et une étoile|r.",
+    -- addon:core.carried_light_shadows_how_much_of_lampsh:text
+    ["Carried light shadows: how much of LampShadows the lights that move with things keep: spells, projectiles, enchants, the loot sparkle and the belt lantern (0-1, 0 = they cast no shadows, so no character's shadow swings around with them; placed lamps keep theirs)"] = "Ombres des lumières mobiles : part de LampShadows que conservent les lumières qui se déplacent avec les objets : sorts, projectiles, enchantements, scintillement du butin et lanterne de ceinture (0-1, 0 = elles ne projettent aucune ombre, si bien que l'ombre d'aucun personnage ne pivote avec elles ; les lampes fixes conservent les leurs)",
+    -- addon:core.carried_shadows:text
+    ["Carried shadows"] = "Ombres mobiles",
     -- addon:editMode.cast_bar:text
     ["Cast Bar"] = "Barre d'incantation",
     -- addon:data.echo_family.caster_dps:text
@@ -1495,6 +1593,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Character Progression"] = "Progression du personnage",
     -- addon:shop.cat_char_services:text
     ["Character Services"] = "Services de personnage",
+    -- addon:core.characters_and_the_armour_they_wear_on_t:text
+    ["Characters and the armour they wear on their body"] = "Les personnages et l'armure qu'ils portent sur le corps",
     -- addon:data.boss.charlga_razorflank:text
     ["Charlga Razorflank"] = "Charlga Trancheflanc",
     -- addon:editMode.chat_frame:text
@@ -1573,14 +1673,20 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Class Spells"] = "Sorts de classe",
     -- addon:skillTree.class_level_2:text
     ["Class level"] = "Niveau de classe",
+    -- addon:core.class_level_after_banking:text
+    ["Class level after banking"] = "Niveau de classe après versement",
     -- addon:skillTree.class_level_nodes_owned:text
     ["Class level {level} - nodes owned {owned}/{level2}"] = "Niveau de classe {level} - nœuds possédés {owned}/{level2}",
     -- addon:skillTree.class:text
     ["Class {classId}"] = "Classe {classId}",
     -- addon:collections.gs_expansion_name0:text
     ["Classic"] = "Classique",
+    -- addon:core.classic_exposure:text
+    ["Classic exposure"] = "Exposition Classic",
     -- addon:core.clear_northrend_dungeons_at_level_80:text
     ["Clear Northrend dungeons at level 80"] = "Terminer des donjons du Norfendre au niveau 80",
+    -- addon:core.clear_air_lit_by_the_shafts_so_they_show:text
+    ["Clear air lit by the shafts, so they show where the zone's fog is thin (0 = the fog only)"] = "Air clair éclairé par les rayons, pour qu'ils apparaissent là où le brouillard de la zone est fin (0 = le brouillard seul)",
     -- addon:journal.clear_highlight:text
     ["Clear highlight"] = "Retirer la mise en évidence",
     -- addon:core.click_a_node_to_take_a_rank_then_cffffd7:text
@@ -1677,8 +1783,24 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Cloak of Shadows also absorbs @value@405%@value@ @range@[120%-600%]@range@ of your Attack Power of physical damage, and attackers are poisoned while it lasts (Does not stack)"] = "Cloak of Shadows also absorbs @value@405%@value@ @range@[120%-600%]@range@ of your Attack Power of physical damage, and attackers are poisoned while it lasts (Does not stack)",
     -- addon:data.affix_text.cloak_of_shadows_also_absorbs_value_600:text
     ["Cloak of Shadows also absorbs @value@600%@value@ @range@[120%-600%]@range@ of your Attack Power of physical damage, and attackers are poisoned while it lasts (Does not stack)"] = "Cloak of Shadows also absorbs @value@600%@value@ @range@[120%-600%]@range@ of your Attack Power of physical damage, and attackers are poisoned while it lasts (Does not stack)",
+    -- addon:core.cloud_cover:text
+    ["Cloud cover"] = "Couverture nuageuse",
+    -- addon:core.cloud_shadows:text
+    ["Cloud shadows"] = "Ombres des nuages",
+    -- addon:core.cloud_shadows_drifting_with_the_wind_ove:text
+    ["Cloud shadows drifting with the wind over dry and green zones, on the ground and in the haze; with a low sun they give beams between the clouds (0-1, 1 = a cloud takes the sun's whole share of the light away, 0 = off). Cloud cover: 1 = about a quarter of the sky in dry zones and nearly half in green ones, at most 90% (0-2). Cloud size: how wide one cloud is, in yards (100-2000)"] = "Ombres des nuages dérivant avec le vent sur les zones arides et verdoyantes, au sol et dans la brume ; avec un soleil bas, elles créent des rayons entre les nuages (0-1, 1 = un nuage retire toute la part de lumière du soleil, 0 = désactivé). Couverture nuageuse : 1 = environ un quart du ciel dans les zones arides et près de la moitié dans les zones verdoyantes, 90% au maximum (0-2). Taille des nuages : largeur d'un nuage, en mètres (100-2000)",
+    -- addon:core.cloud_size:text
+    ["Cloud size"] = "Taille des nuages",
+    -- addon:core.coavolfog_settings_changes_apply_within:text
+    ["CoAVolFog settings. Changes apply within a second while the game runs, except Enable and EngineHooks, which need a client restart."] = "Réglages de CoAVolFog. Les modifications s'appliquent en moins d'une seconde pendant le jeu, sauf Enable et EngineHooks, qui nécessitent un redémarrage du client.",
     -- addon:data.instance.coilfang_serpentshrine_cavern:text
     ["Coilfang: Serpentshrine Cavern"] = "Glissecroc : caverne du sanctuaire du Serpent",
+    -- addon:data.instance.coilfang_the_slave_pens:text
+    ["Coilfang: The Slave Pens"] = "Glissecroc : les Enclos aux esclaves",
+    -- addon:data.instance.coilfang_the_steamvault:text
+    ["Coilfang: The Steamvault"] = "Glissecroc : le Caveau de la vapeur",
+    -- addon:data.instance.coilfang_the_underbog:text
+    ["Coilfang: The Underbog"] = "Glissecroc : la Basse-tourbière",
     -- addon:data.affix_family.cold:text
     ["Cold"] = "Froid",
     -- addon:data.zone.coldridge_valley:text
@@ -1691,6 +1813,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Collector's"] = "Collectionneur",
     -- addon:collections.collector_s_warpweaver_s_archive:text
     ["Collector's - Warpweaver's Archive"] = "Collectionneur - Archives du Tisseur de distorsion",
+    -- addon:core.color_space:text
+    ["Color space"] = "Espace colorimétrique",
+    -- addon:core.colour:text
+    ["Colour"] = "Couleur",
+    -- addon:core.colour_the_sun_s_or_moon_s_light_in_the:text
+    ["Colour: the sun's or moon's light in the fog, the shafts and the haze (1 = the client's, 0 = white at the same brightness), the whole picture and the sky alone (1 = unchanged, 0 = grey; the picture needs ColorSpace=1)"] = "Couleur : la lumière du soleil ou de la lune dans le brouillard, les rayons et la brume (1 = celle du client, 0 = blanche à luminosité égale), l'image entière et le ciel seul (1 = inchangés, 0 = gris ; l'image nécessite ColorSpace=1)",
     -- addon:data.echo_family.combat:text
     ["Combat"] = "Combat",
     -- addon:combinedBags.combine_all_bags_into_one_window:text
@@ -1811,6 +1939,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Cornered"] = "Acculé",
     -- addon:data.affix_family.corpse_explosion:text
     ["Corpse Explosion"] = "Explosion morbide",
+    -- addon:core.corpse_light:text
+    ["Corpse light"] = "Lumière des cadavres",
     -- addon:data.mountdesc.5784:text
     ["Corrupted by demonic power and once forced to serve the Shadow Council."] = "Corrompu par un pouvoir démoniaque et autrefois contraint de servir le Conseil des ombres.",
     -- addon:data.affix_text.corruption_turns_the_target_s_flesh_to_b:text
@@ -1823,6 +1953,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Cost: {cost} Soul Ashes"] = "Coût : {cost} Cendres d'âme",
     -- addon:journal.costs_s_gold_the_unlock:text
     ["Costs |cffffd700%s gold|r. The unlock is |cffffd700account-wide|r: all your characters get this slot."] = "Coûte |cffffd700%s pièces d'or|r. Le déblocage est |cffffd700valable pour tout le compte|r : tous vos personnages obtiennent cet emplacement.",
+    -- addon:core.could_not_send_the_full_tree_to_the_serv:text
+    ["Could not send the full tree to the server."] = "Impossible d'envoyer l'arbre complet au serveur.",
     -- addon:torment.crafting_materials:text
     ["Crafting materials"] = "Matériaux d'artisanat",
     -- addon:skillTree.create:text
@@ -1835,6 +1967,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Creates an |cffa080e0Echo Wishlist|r build: pick its echoes in the catalog, then save it.\nWhile active, its echoes are highlighted in your draws."] = "Crée un build |cffa080e0Liste de souhaits d'Echos|r : choisissez ses Echos dans le catalogue, puis enregistrez-le.\nTant qu'il est actif, ses Echos sont mis en évidence dans vos tirages.",
     -- addon:dungeonFinder.creature_modifiers:text
     ["Creature Modifiers"] = "Modificateurs de créatures",
+    -- addon:core.creatures_fur_hide_and_scales:text
+    ["Creatures: fur, hide and scales"] = "Créatures : fourrure, cuir et écailles",
     -- addon:data.affix_family.crippler:text
     ["Crippler"] = "Estropieur",
     -- addon:utils.crit:text
@@ -1949,6 +2083,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Darkshore, Twilight Vale"] = "Sombrivage, vallée du Crépuscule",
     -- addon:data.boss.darkweaver_syth:text
     ["Darkweaver Syth"] = "Tisseur d'ombre Syth",
+    -- addon:core.data_mode:text
+    ["Data mode"] = "Mode de données",
     -- addon:data.mountdesc.54729:text
     ["Dead or alive, you're coming with me."] = "Mort ou vif, vous venez avec moi.",
     -- addon:data.prestige.deadly_gladiator_s_battlegear_warrior:text
@@ -1971,6 +2107,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Deadly Gladiator's Vestments (Rogue)"] = "Habits de gladiateur mortel (Voleur)",
     -- addon:data.prestige.deadly_gladiator_s_vindication_paladin:text
     ["Deadly Gladiator's Vindication (Paladin)"] = "Justification de gladiateur mortel (Paladin)",
+    -- addon:data.instance.deadmines:text
+    ["Deadmines"] = "Mortemines",
     -- addon:data.graveyard.deadwind_pass_morgan_s_plot:text
     ["Deadwind Pass, Morgan's Plot"] = "Défilé de Deuillevent, le lopin de Morgan",
     -- addon:data.affix_text.dealing_damage_heals_you_for_value_1300:text
@@ -2063,6 +2201,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Demonic Vapor"] = "Vapeur démoniaque",
     -- addon:data.echo_family.demonology:text
     ["Demonology"] = "Démonologie",
+    -- addon:core.density:text
+    ["Density"] = "Densité",
+    -- addon:core.density_per_zone_the_zone_s_id_and_a_mul:text
+    ["Density per zone: the zone's id and a multiplier of Density, comma-separated (148:0.5,490:0.7), or none. The settings window's \"Density\" section sets the zone you stand in; a zone change fades over 4 seconds (0-4 each)"] = "Densité par zone : l'identifiant de la zone et un multiplicateur de Density, séparés par des virgules (148:0.5,490:0.7), ou none. La section « Densité » de la fenêtre de réglages règle la valeur de la zone où vous vous trouvez ; lors d'un changement de zone, la transition dure 4 secondes (0-4 chacun)",
     -- addon:extBank.deposit:text
     ["Deposit"] = "Déposer",
     -- addon:extBank.deposit_how_much_gold_into:text
@@ -2087,6 +2229,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Despite their docile nature, talbuks have been known to gore seasoned warriors to death when threatened."] = "Malgré leur nature docile, les talbuks sont connus pour encorner à mort des guerriers aguerris lorsqu'ils se sentent menacés.",
     -- addon:data.petdesc.65382:text
     ["Despite their smaller stature, the wolvar are some of the most aggressive creatures in Northrend. This often makes their curious nature intimidating."] = "Malgré leur petite taille, les wolvar comptent parmi les créatures les plus agressives du Norfendre. Leur nature curieuse en devient souvent intimidante.",
+    -- addon:core.destroy:text
+    ["Destroy"] = "Détruire",
     -- addon:extraction.popup_extract_text:text
     ["Destroy %s and learn %s?"] = "Détruire %s et apprendre %s ?",
     -- addon:toolbelt.chk_destroy:text
@@ -2129,6 +2273,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Dire Maul"] = "Hache-tripes",
     -- addon:data.mountdesc.59791:text
     ["Directly descended from the original progenitor of the mammoth race, wooly mammoths are considered more feral and primal than their shorter-haired cousins."] = "Descendants directs du tout premier ancêtre de la race des mammouths, les mammouths laineux sont réputés plus sauvages et plus primitifs que leurs cousins à poil court.",
+    -- addon:core.dirt_mud_soil_ash_and_ground_of_no_other:text
+    ["Dirt, mud, soil, ash, and ground of no other type"] = "Terre, boue, terreau, cendre et tout sol n'entrant dans aucune autre catégorie",
     -- addon:journal.disable_s_its_echo_will:text
     ["Disable |cffffd700%s|r?\n\nIts echo will no longer appear in your draws this run. You can re-enable it at level 1 anytime. The tome is never lost."] = "Désactiver |cffffd700%s|r ?\n\nSon Echo n'apparaîtra plus dans vos tirages pendant cette expédition. Vous pouvez le réactiver au niveau 1 à tout moment. Le tome n'est jamais perdu.",
     -- addon:journal.disabled:text
@@ -2145,6 +2291,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Discovery"] = "Découverte",
     -- addon:core.disenchant:text
     ["Disenchant"] = "Désenchanter",
+    -- addon:core.disenchant_needs_enchanting_an_upgrade_o:text
+    ["Disenchant needs Enchanting. An upgrade, or an item you cannot disenchant, goes to your bags."] = "Désenchanter requiert Enchantement. Une amélioration, ou un objet que vous ne pouvez pas désenchanter, va dans vos sacs.",
+    -- addon:core.disenchant_item_it_is_destroyed_for_its:text
+    ["Disenchant {item}? It is destroyed for its enchanting materials, and the other pieces of this cache are lost."] = "Désenchanter {item} ? L'objet est détruit pour ses composants d'enchantement, et les autres pièces de cette cache sont perdues.",
     -- addon:data.affix_text.disengage_leaves_a_gust_behind_you_absor:text
     ["Disengage leaves a gust behind you: absorbs @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power for 6 sec, and enemies in the gust are knocked down for 1 sec (not bosses) (Does not stack)"] = "Disengage leaves a gust behind you: absorbs @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power for 6 sec, and enemies in the gust are knocked down for 1 sec (not bosses) (Does not stack)",
     -- addon:data.affix_family.dissolution:text
@@ -2237,6 +2387,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Dreamscythe"] = "Fauche-rêve",
     -- addon:data.prestige.dreamwalker_raiment_druid:text
     ["Dreamwalker Raiment (Druid)"] = "Grande tenue de marcherêve (Druide)",
+    -- addon:core.drift:text
+    ["Drift"] = "Dérive",
+    -- addon:core.drift_detail:text
+    ["Drift detail"] = "Détail de la dérive",
+    -- addon:core.drift_size:text
+    ["Drift size"] = "Taille de la dérive",
+    -- addon:core.drift_speed_in_yards_per_second_in_clear:text
+    ["Drift speed in yards per second in clear weather (0-10), and in full rain, snow or sandstorm (0-20); weaker weather lies in between"] = "Vitesse de dérive en mètres par seconde par temps clair (0-10), et sous une pluie, une neige ou une tempête de sable intenses (0-20) ; une météo plus faible se situe entre les deux",
+    -- addon:core.drift_swirl:text
+    ["Drift swirl"] = "Tourbillon de la dérive",
+    -- addon:core.drifting_fog_how_patchy_the_fog_is_0_2_t:text
+    ["Drifting fog: how patchy the fog is (0-2). The patches drift with the wind, and the shafts brighten where the fog is thick and fade where it is thin. 0 = even fog, as before. Distant fog stays even."] = "Brouillard dérivant : irrégularité du brouillard (0-2). Les nappes dérivent avec le vent, et les rayons s'intensifient là où le brouillard est épais et s'estompent là où il est mince. 0 = brouillard uniforme, comme avant. Le brouillard lointain reste uniforme.",
     -- addon:collections.gs_battle_pet_source_1:text
     ["Drop"] = "Butin",
     -- addon:toolbelt.tip_destroy_up:text
@@ -2253,6 +2415,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Druid - Restoration"] = "Druide - Restauration",
     -- addon:data.petdesc.45175:text
     ["Druids think silver pigs have a special bond with golden pigs, as both breeds appeared on Azeroth at the same time."] = "Les druides pensent que les cochons argentés ont un lien particulier avec les cochons dorés, car les deux races sont apparues en Azeroth en même temps.",
+    -- addon:core.dry_zones:text
+    ["Dry zones"] = "Zones arides",
     -- addon:data.waystone.dubra_jin_zul_drak:text
     ["Dubra'Jin, Zul'Drak"] = "Dubra'Jin, Zul'Drak",
     -- addon:data.mountdesc.61470:text
@@ -2273,8 +2437,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Dun Niffelem, The Storm Peaks"] = "Dun Niffelem, Les pics Foudroyés",
     -- addon:toolbelt.kind_dungeon:text
     ["Dungeon"] = "Donjon",
+    -- addon:core.dungeon_raid_finder:text
+    ["Dungeon & Raid Finder"] = "Recherche de donjons et de raids",
     -- addon:levelup.dungeon_finder:text
     ["Dungeon Finder"] = "Recherche de donjon",
+    -- addon:core.dungeon_finder_groups_cannot_be_joined_t:text
+    ["Dungeon Finder groups cannot be joined this way."] = "Les groupes de la Recherche de donjons ne peuvent pas être rejoints de cette façon.",
+    -- addon:core.dungeon_info:text
+    ["Dungeon Info"] = "Infos donjons",
     -- addon:dungeonFinder.dungeon_adds:text
     ["Dungeon adds"] = "Monstres du donjon",
     -- addon:dungeonFinder.dungeon_boss:text
@@ -2283,6 +2453,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Dungeons"] = "Donjons",
     -- addon:collections.gs_wardrobe_tooltip_dungeons:text
     ["Dungeons in %s"] = "Donjons de %s",
+    -- addon:core.dungeons_this_hour_account_count_cap:text
+    ["Dungeons this hour (account): {count}/{cap}"] = "Donjons cette heure-ci (compte) : {count}/{cap}",
     -- addon:editMode.durability:text
     ["Durability"] = "Durabilité",
     -- addon:toolbelt.durability:text
@@ -2321,6 +2493,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Duskwood, Darkshire"] = "Bois de la Pénombre, Sombre-comté",
     -- addon:data.graveyard.duskwood_ravenhill:text
     ["Duskwood, Ravenhill"] = "Bois de la Pénombre, Colline-aux-Corbeaux",
+    -- addon:core.dust_haze:text
+    ["Dust haze"] = "Brume de poussière",
     -- addon:data.graveyard.dustwallow_marsh_brackenwall_village:text
     ["Dustwallow Marsh, Brackenwall Village"] = "Marécage d'Âprefange, Mur-de-Fougères",
     -- addon:data.graveyard.dustwallow_marsh_mudsprocket:text
@@ -2333,6 +2507,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Dwarves attribute this breed's even temperament to rigorous training, but other races argue that a daily diet of strong ale has something to do with it."] = "Les nains attribuent l'humeur égale de cette race à un dressage rigoureux, mais d'autres races soutiennent qu'un régime quotidien de bière forte n'y est pas étranger.",
     -- addon:core.dying_loses_the_bonus_and_the_contract_i:text
     ["Dying loses the bonus and the contract in progress, unless you have the Reaper's Reprieve. Accepting death banks your ashes without the bonus."] = "Mourir fait perdre le bonus et le contrat en cours, sauf si vous avez le Répit du faucheur. Accepter la mort met vos cendres en banque sans le bonus.",
+    -- addon:core.dying_loses_the_contract_in_progress_and:text
+    ["Dying loses the contract in progress and the bonus, unless you have the Reaper's Reprieve (2 hours after a won Wintergrasp siege). Accepting death ends the run: its ashes are banked without the bonus."] = "Mourir fait perdre le contrat en cours et le bonus, sauf si vous avez le Répit du faucheur (2 heures après un siège du Joug-d'hiver remporté). Accepter la mort met fin à l'expédition : ses cendres sont déposées sans le bonus.",
     -- addon:core.dying_loses_the_contracts_in_progress_an:text
     ["Dying loses the contracts in progress and the bonus, unless you hold the Reaper's Pact. Accepting death ends the run: its ashes are banked without the bonus."] = "Mourir fait perdre les contrats en cours et le bonus, sauf si vous possédez le Pacte du Faucheur. Accepter la mort met fin à l'expédition : ses cendres sont mises en banque sans le bonus.",
     -- addon:core.dying_loses_the_contracts_in:text
@@ -2389,6 +2565,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Each jump of Prayer of Mending reduces the remaining cooldown of Circle of Healing by @value@0,6@value@ @range@[0,2-0,6]@range@ sec (Does not stack)"] = "Each jump of Prayer of Mending reduces the remaining cooldown of Circle of Healing by @value@0,6@value@ @range@[0,2-0,6]@range@ sec (Does not stack)",
     -- addon:core.each_level_up_offers_echoes_powers_that:text
     ["Each level up offers echoes: powers that last until the run ends. Click a |cffffd700card|r to take it.\n\n|cffffd700Freeze|r keeps a card for your next draw. |cffffd700Banish|r removes it from this run."] = "Chaque gain de niveau propose des Echos : des pouvoirs qui durent jusqu'à la fin de l'expédition. Cliquez sur une |cffffd700carte|r pour la prendre.\n\n|cffffd700Geler|r garde une carte pour votre prochain tirage. |cffffd700Bannir|r la retire de cette expédition.",
+    -- addon:core.each_link_to_another_endless_node_gives_both:text
+    ["Each link to another Endless node gives both nodes 1 free rank per {n} ranks of the lower one."] = "Chaque lien vers un autre nœud sans fin donne aux deux nœuds 1 rang gratuit par tranche de {n} rangs du moins avancé des deux.",
+    -- addon:core.each_loadout_keeps_its_own_banishes:text
+    ["Each loadout keeps its own banishes."] = "Chaque configuration conserve ses propres bannissements.",
     -- addon:core.each_point_gives_0_1_up_to_100_points_10:text
     ["Each point gives 0.1% up to 100 points (+10%), half as much up to 125, a quarter as much up to 200, and nothing past 200 (+13.1% at most)."] = "Chaque point donne 0,1% jusqu'à 100 points (+10%), moitié moins jusqu'à 125, un quart jusqu'à 200, et rien au-delà de 200 (au maximum +13,1%).",
     -- addon:data.affix_text.each_poison_or_disease_your_cleansing_to:text
@@ -2433,6 +2613,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Earned in {label}."] = "Obtenu dans {label}.",
     -- addon:core.earned_this_run_banked_when:text
     ["Earned this run. Banked when you make an offering at a Spirit Healer or accept death."] = "Gagné pendant cette expédition. Versé quand vous faites une offrande à un Gardien des âmes ou que vous choisissez « Accepter la mort ».",
+    -- addon:core.earned_this_run_banked_when_you_make_an:text
+    ["Earned this run. Banked when you make an offering at a Spirit Healer or accept death; banking also raises your class level."] = "Gagné pendant cette expédition. Versé quand vous faites une offrande à un Gardien des âmes ou que vous choisissez « Accepter la mort » ; ce versement fait aussi monter votre niveau de classe.",
     -- addon:core.earned_this_run_banked_with:text
     ["Earned this run. Banked with your Soul Ashes."] = "Gagné pendant cette expédition. Versé avec vos Cendres d'âme.",
     -- addon:core.earned_when_every_boss_of_a_dungeon_or_r:text
@@ -2499,6 +2681,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Edit name for {specIndex} Specialization:"] = "Modifier le nom de la {specIndex} spécialisation :",
     -- addon:data.boss.edwin_vancleef:text
     ["Edwin VanCleef"] = "Edwin VanCleef",
+    -- addon:core.effect_light:text
+    ["Effect light"] = "Lumière des effets",
     -- addon:data.boss.elder_nadox:text
     ["Elder Nadox"] = "Ancien Nadox",
     -- addon:data.petdesc.45890:text
@@ -2531,6 +2715,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Emalon the Storm Watcher"] = "Emalon le Guetteur d'orage",
     -- addon:data.affix_family.ember_guardian:text
     ["Ember Guardian"] = "Gardien de braise",
+    -- addon:core.emblem:text
+    ["Emblem"] = "Emblème",
+    -- addon:core.emblem_of_valor:text
+    ["Emblem of Valor"] = "Emblème de vaillance",
     -- addon:data.affix_family.emerald_bloom:text
     ["Emerald Bloom"] = "Floraison d'émeraude",
     -- addon:data.waystone.emerald_sanctuary_felwood:text
@@ -2547,6 +2735,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Empty loadout.\nA fresh, independent echo build: its own echoes, locks, banishes, rerolls and freezes."] = "Configuration vide.\nUn build d'Echos neuf et indépendant : ses propres Echos, verrous, bannissements, relances et gels.",
     -- addon:toolbelt.empty_slot:text
     ["Empty slot"] = "Emplacement vide",
+    -- addon:core.enable_lumenveil:text
+    ["Enable Lumenveil"] = "Activer Lumenveil",
     -- addon:options.enable_advanced_font_rendering:text
     ["Enable advanced font rendering"] = "Activer le rendu avancé des polices",
     -- addon:toolbelt.chk_remote_loot:text
@@ -2565,6 +2755,276 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Enchanting"] = "Enchantement",
     -- addon:extraction.enchantments_gems_and_its_affix_are_kept:text
     ["Enchantments, gems and its affix are kept."] = "Les enchantements, les gemmes et l'affixe sont conservés.",
+    -- addon:data.talent.class_node_title_affliction:text
+    ["Endless Affliction"] = "Affliction sans fin",
+    -- addon:data.talent.branch_title_ambush:text
+    ["Endless Ambush"] = "Embuscade sans fin",
+    -- addon:data.talent.class_node_title_arcane:text
+    ["Endless Arcane"] = "Arcanes sans fin",
+    -- addon:data.talent.branch_title_arcane_barrage:text
+    ["Endless Arcane Barrage"] = "Barrage des arcanes sans fin",
+    -- addon:data.talent.branch_title_arcane_blast:text
+    ["Endless Arcane Blast"] = "Déflagration des arcanes sans fin",
+    -- addon:data.talent.branch_title_arcane_explosion:text
+    ["Endless Arcane Explosion"] = "Explosion des arcanes sans fin",
+    -- addon:data.talent.branch_title_arcane_missiles:text
+    ["Endless Arcane Missiles"] = "Projectiles des arcanes sans fin",
+    -- addon:data.talent.branch_title_arcane_shot:text
+    ["Endless Arcane Shot"] = "Tir des arcanes sans fin",
+    -- addon:data.talent.class_node_title_arms:text
+    ["Endless Arms"] = "Armes sans fin",
+    -- addon:data.talent.class_node_title_assassination:text
+    ["Endless Assassination"] = "Assassinat sans fin",
+    -- addon:data.talent.branch_title_avenger_s_shield:text
+    ["Endless Avenger's Shield"] = "Bouclier du vengeur sans fin",
+    -- addon:data.talent.branch_title_backstab:text
+    ["Endless Backstab"] = "Attaque sournoise sans fin",
+    -- addon:data.talent.class_node_title_balance:text
+    ["Endless Balance"] = "Equilibre sans fin",
+    -- addon:data.talent.class_node_title_beast_mastery:text
+    ["Endless Beast Mastery"] = "Maîtrise des bêtes sans fin",
+    -- addon:data.talent.branch_title_black_arrow:text
+    ["Endless Black Arrow"] = "Flèche noire sans fin",
+    -- addon:data.talent.branch_title_bladestorm:text
+    ["Endless Bladestorm"] = "Tempête de lames sans fin",
+    -- addon:data.talent.branch_title_blizzard:text
+    ["Endless Blizzard"] = "Blizzard sans fin",
+    -- addon:data.talent.class_node_title_blood:text
+    ["Endless Blood"] = "Sang sans fin",
+    -- addon:data.talent.branch_title_blood_boil:text
+    ["Endless Blood Boil"] = "Furoncle sanglant sans fin",
+    -- addon:data.talent.branch_title_blood_plague:text
+    ["Endless Blood Plague"] = "Peste de sang sans fin",
+    -- addon:data.talent.branch_title_bloodthirst:text
+    ["Endless Bloodthirst"] = "Sanguinaire sans fin",
+    -- addon:data.talent.branch_title_chain_lightning:text
+    ["Endless Chain Lightning"] = "Chaîne d'éclairs sans fin",
+    -- addon:data.talent.branch_title_chaos_bolt:text
+    ["Endless Chaos Bolt"] = "Trait du chaos sans fin",
+    -- addon:data.talent.branch_title_chimera_shot:text
+    ["Endless Chimera Shot"] = "Tir de la chimère sans fin",
+    -- addon:data.talent.class_node_title_combat:text
+    ["Endless Combat"] = "Combat sans fin",
+    -- addon:data.talent.branch_title_concussion_blow:text
+    ["Endless Concussion Blow"] = "Coup traumatisant sans fin",
+    -- addon:data.talent.branch_title_cone_of_cold:text
+    ["Endless Cone of Cold"] = "Cône de froid sans fin",
+    -- addon:data.talent.branch_title_conflagrate:text
+    ["Endless Conflagrate"] = "Conflagration sans fin",
+    -- addon:data.talent.branch_title_consecration:text
+    ["Endless Consecration"] = "Consécration sans fin",
+    -- addon:data.talent.branch_title_corruption:text
+    ["Endless Corruption"] = "Corruption sans fin",
+    -- addon:data.talent.branch_title_crusader_strike:text
+    ["Endless Crusader Strike"] = "Inquisition sans fin",
+    -- addon:data.talent.branch_title_curse_of_agony:text
+    ["Endless Curse of Agony"] = "Malédiction d'agonie sans fin",
+    -- addon:data.talent.branch_title_dancing_rune_weapon:text
+    ["Endless Dancing Rune Weapon"] = "Arme runique dansante sans fin",
+    -- addon:data.talent.branch_title_death_coil:text
+    ["Endless Death Coil"] = "Voile mortel sans fin",
+    -- addon:data.talent.branch_title_death_strike:text
+    ["Endless Death Strike"] = "Frappe de mort sans fin",
+    -- addon:data.talent.branch_title_death_and_decay:text
+    ["Endless Death and Decay"] = "Mort et décomposition sans fin",
+    -- addon:data.talent.branch_title_deep_freeze:text
+    ["Endless Deep Freeze"] = "Congélation sans fin",
+    -- addon:data.talent.class_node_title_demonology:text
+    ["Endless Demonology"] = "Démonologie sans fin",
+    -- addon:data.talent.class_node_title_destruction:text
+    ["Endless Destruction"] = "Destruction sans fin",
+    -- addon:data.talent.branch_title_devastate:text
+    ["Endless Devastate"] = "Dévaster sans fin",
+    -- addon:data.talent.branch_title_devouring_plague:text
+    ["Endless Devouring Plague"] = "Peste dévorante sans fin",
+    -- addon:data.talent.branch_title_divine_storm:text
+    ["Endless Divine Storm"] = "Tempête divine sans fin",
+    -- addon:data.talent.branch_title_earth_shock:text
+    ["Endless Earth Shock"] = "Horion de terre sans fin",
+    -- addon:data.talent.branch_title_ebon_gargoyle:text
+    ["Endless Ebon Gargoyle"] = "Gargouille d'ébène sans fin",
+    -- addon:data.talent.class_node_title_elemental:text
+    ["Endless Elemental"] = "Elémentaire sans fin",
+    -- addon:data.talent.class_node_title_enhancement:text
+    ["Endless Enhancement"] = "Amélioration sans fin",
+    -- addon:data.talent.branch_title_envenom:text
+    ["Endless Envenom"] = "Envenimer sans fin",
+    -- addon:data.talent.branch_title_eviscerate:text
+    ["Endless Eviscerate"] = "Eviscération sans fin",
+    -- addon:data.talent.branch_title_execute:text
+    ["Endless Execute"] = "Exécution sans fin",
+    -- addon:data.talent.branch_title_exorcism:text
+    ["Endless Exorcism"] = "Exorcisme sans fin",
+    -- addon:data.talent.branch_title_explosive_shot:text
+    ["Endless Explosive Shot"] = "Tir explosif sans fin",
+    -- addon:data.talent.branch_title_fan_of_knives:text
+    ["Endless Fan of Knives"] = "Eventail de couteaux sans fin",
+    -- addon:data.talent.branch_title_felguard:text
+    ["Endless Felguard"] = "Gangregarde sans fin",
+    -- addon:data.talent.class_node_title_feral_combat:text
+    ["Endless Feral Combat"] = "Combat farouche sans fin",
+    -- addon:data.talent.class_node_title_fire:text
+    ["Endless Fire"] = "Feu sans fin",
+    -- addon:data.talent.branch_title_fire_blast:text
+    ["Endless Fire Blast"] = "Trait de feu sans fin",
+    -- addon:data.talent.branch_title_fireball:text
+    ["Endless Fireball"] = "Boule de feu sans fin",
+    -- addon:data.talent.branch_title_flame_shock:text
+    ["Endless Flame Shock"] = "Horion de flammes sans fin",
+    -- addon:data.talent.branch_title_flamestrike:text
+    ["Endless Flamestrike"] = "Choc de flammes sans fin",
+    -- addon:data.talent.class_node_title_frost:text
+    ["Endless Frost"] = "Givre sans fin",
+    -- addon:data.talent.branch_title_frost_fever:text
+    ["Endless Frost Fever"] = "Fièvre de givre sans fin",
+    -- addon:data.talent.branch_title_frost_strike:text
+    ["Endless Frost Strike"] = "Frappe de givre sans fin",
+    -- addon:data.talent.branch_title_frostbolt:text
+    ["Endless Frostbolt"] = "Eclair de givre sans fin",
+    -- addon:data.talent.class_node_title_fury:text
+    ["Endless Fury"] = "Fureur sans fin",
+    -- addon:data.talent.branch_title_ghoul:text
+    ["Endless Ghoul"] = "Goule sans fin",
+    -- addon:data.talent.branch_title_hammer_of_wrath:text
+    ["Endless Hammer of Wrath"] = "Marteau de courroux sans fin",
+    -- addon:data.talent.branch_title_hammer_of_the_righteous:text
+    ["Endless Hammer of the Righteous"] = "Marteau du vertueux sans fin",
+    -- addon:data.talent.branch_title_haunt:text
+    ["Endless Haunt"] = "Hanter sans fin",
+    -- addon:data.talent.branch_title_heart_strike:text
+    ["Endless Heart Strike"] = "Frappe au coeur sans fin",
+    -- addon:data.talent.branch_title_hemorrhage:text
+    ["Endless Hemorrhage"] = "Hémorragie sans fin",
+    -- addon:data.talent.branch_title_heroic_strike_and_cleave:text
+    ["Endless Heroic Strike and Cleave"] = "Frappe héroïque et Enchaînement sans fin",
+    -- addon:data.talent.branch_title_howling_blast:text
+    ["Endless Howling Blast"] = "Rafale hurlante sans fin",
+    -- addon:data.talent.branch_title_ice_lance:text
+    ["Endless Ice Lance"] = "Javelot de glace sans fin",
+    -- addon:data.talent.branch_title_immolate:text
+    ["Endless Immolate"] = "Immolation sans fin",
+    -- addon:data.talent.branch_title_incinerate:text
+    ["Endless Incinerate"] = "Incinérer sans fin",
+    -- addon:data.talent.branch_title_insect_swarm:text
+    ["Endless Insect Swarm"] = "Essaim d'insectes sans fin",
+    -- addon:data.talent.branch_title_judgement:text
+    ["Endless Judgement"] = "Jugement sans fin",
+    -- addon:data.talent.branch_title_kill_shot:text
+    ["Endless Kill Shot"] = "Tir mortel sans fin",
+    -- addon:data.talent.branch_title_killing_spree:text
+    ["Endless Killing Spree"] = "Série meurtrière sans fin",
+    -- addon:data.talent.branch_title_lava_burst:text
+    ["Endless Lava Burst"] = "Explosion de lave sans fin",
+    -- addon:data.talent.branch_title_lava_lash:text
+    ["Endless Lava Lash"] = "Fouet de lave sans fin",
+    -- addon:data.talent.branch_title_lightning_bolt:text
+    ["Endless Lightning Bolt"] = "Eclair sans fin",
+    -- addon:data.talent.branch_title_living_bomb:text
+    ["Endless Living Bomb"] = "Bombe vivante sans fin",
+    -- addon:data.talent.branch_title_mangle_bear:text
+    ["Endless Mangle (Bear)"] = "Mutilation (ours) sans fin",
+    -- addon:data.talent.branch_title_mangle_cat:text
+    ["Endless Mangle (Cat)"] = "Mutilation (félin) sans fin",
+    -- addon:data.talent.class_node_title_marksmanship:text
+    ["Endless Marksmanship"] = "Précision sans fin",
+    -- addon:data.talent.branch_title_maul:text
+    ["Endless Maul"] = "Mutiler sans fin",
+    -- addon:data.talent.branch_title_mind_blast:text
+    ["Endless Mind Blast"] = "Attaque mentale sans fin",
+    -- addon:data.talent.branch_title_mind_flay:text
+    ["Endless Mind Flay"] = "Fouet mental sans fin",
+    -- addon:data.talent.branch_title_mind_sear:text
+    ["Endless Mind Sear"] = "Incandescence mentale sans fin",
+    -- addon:data.talent.branch_title_moonfire:text
+    ["Endless Moonfire"] = "Eclat lunaire sans fin",
+    -- addon:data.talent.branch_title_mortal_strike:text
+    ["Endless Mortal Strike"] = "Frappe mortelle sans fin",
+    -- addon:data.talent.branch_title_mutilate:text
+    ["Endless Mutilate"] = "Estropier sans fin",
+    -- addon:data.talent.branch_title_obliterate:text
+    ["Endless Obliterate"] = "Anéantissement sans fin",
+    -- addon:data.talent.branch_title_overpower:text
+    ["Endless Overpower"] = "Fulgurance sans fin",
+    -- addon:data.talent.branch_title_pet:text
+    ["Endless Pet"] = "Familier sans fin",
+    -- addon:data.talent.branch_title_poisons:text
+    ["Endless Poisons"] = "Poisons sans fin",
+    -- addon:data.talent.class_node_title_protection:text
+    ["Endless Protection"] = "Protection sans fin",
+    -- addon:data.talent.branch_title_pyroblast:text
+    ["Endless Pyroblast"] = "Explosion pyrotechnique sans fin",
+    -- addon:data.talent.branch_title_rain_of_fire:text
+    ["Endless Rain of Fire"] = "Pluie de feu sans fin",
+    -- addon:data.talent.branch_title_rake:text
+    ["Endless Rake"] = "Griffure sans fin",
+    -- addon:data.talent.class_node_title_retribution:text
+    ["Endless Retribution"] = "Vindicte sans fin",
+    -- addon:data.talent.branch_title_revenge:text
+    ["Endless Revenge"] = "Vengeance sans fin",
+    -- addon:data.talent.branch_title_rip:text
+    ["Endless Rip"] = "Déchirure sans fin",
+    -- addon:data.talent.branch_title_rupture:text
+    ["Endless Rupture"] = "Rupture sans fin",
+    -- addon:data.talent.branch_title_scourge_strike:text
+    ["Endless Scourge Strike"] = "Frappe du Fléau sans fin",
+    -- addon:data.talent.branch_title_seed_of_corruption:text
+    ["Endless Seed of Corruption"] = "Graine de Corruption sans fin",
+    -- addon:data.talent.branch_title_serpent_sting:text
+    ["Endless Serpent Sting"] = "Morsure de serpent sans fin",
+    -- addon:data.talent.class_node_title_shadow:text
+    ["Endless Shadow"] = "Ombre sans fin",
+    -- addon:data.talent.branch_title_shadow_bolt:text
+    ["Endless Shadow Bolt"] = "Trait de l'ombre sans fin",
+    -- addon:data.talent.branch_title_shadow_word_pain:text
+    ["Endless Shadow Word: Pain"] = "Mot de l'ombre : Douleur sans fin",
+    -- addon:data.talent.branch_title_shield_slam:text
+    ["Endless Shield Slam"] = "Heurt de bouclier sans fin",
+    -- addon:data.talent.branch_title_shield_of_righteousness:text
+    ["Endless Shield of Righteousness"] = "Bouclier de piété sans fin",
+    -- addon:data.talent.branch_title_shockwave:text
+    ["Endless Shockwave"] = "Onde de choc sans fin",
+    -- addon:data.talent.branch_title_shred:text
+    ["Endless Shred"] = "Lambeau sans fin",
+    -- addon:data.talent.branch_title_sinister_strike:text
+    ["Endless Sinister Strike"] = "Attaque pernicieuse sans fin",
+    -- addon:data.talent.branch_title_slam:text
+    ["Endless Slam"] = "Heurtoir sans fin",
+    -- addon:data.talent.branch_title_soul_fire:text
+    ["Endless Soul Fire"] = "Feu de l'âme sans fin",
+    -- addon:data.talent.branch_title_spirit_wolves:text
+    ["Endless Spirit Wolves"] = "Loups esprits sans fin",
+    -- addon:data.talent.branch_title_starfall:text
+    ["Endless Starfall"] = "Météores sans fin",
+    -- addon:data.talent.branch_title_starfire:text
+    ["Endless Starfire"] = "Feu stellaire sans fin",
+    -- addon:data.talent.branch_title_steady_shot:text
+    ["Endless Steady Shot"] = "Tir assuré sans fin",
+    -- addon:data.talent.branch_title_stormstrike:text
+    ["Endless Stormstrike"] = "Frappe-tempête sans fin",
+    -- addon:data.talent.class_node_title_subtlety:text
+    ["Endless Subtlety"] = "Finesse sans fin",
+    -- addon:data.talent.class_node_title_survival:text
+    ["Endless Survival"] = "Survie sans fin",
+    -- addon:data.talent.branch_title_swipe_bear:text
+    ["Endless Swipe (Bear)"] = "Balayage (ours) sans fin",
+    -- addon:data.talent.branch_title_swipe_cat:text
+    ["Endless Swipe (Cat)"] = "Balayage (félin) sans fin",
+    -- addon:data.talent.branch_title_thunder_clap:text
+    ["Endless Thunder Clap"] = "Coup de tonnerre sans fin",
+    -- addon:data.talent.branch_title_thunderstorm:text
+    ["Endless Thunderstorm"] = "Orage sans fin",
+    -- addon:data.talent.branch_title_traps:text
+    ["Endless Traps"] = "Pièges sans fin",
+    -- addon:data.talent.class_node_title_unholy:text
+    ["Endless Unholy"] = "Impie sans fin",
+    -- addon:data.talent.branch_title_unstable_affliction:text
+    ["Endless Unstable Affliction"] = "Affliction instable sans fin",
+    -- addon:data.talent.branch_title_vampiric_touch:text
+    ["Endless Vampiric Touch"] = "Toucher vampirique sans fin",
+    -- addon:data.talent.branch_title_whirlwind:text
+    ["Endless Whirlwind"] = "Tourbillon sans fin",
+    -- addon:data.talent.branch_title_wrath:text
+    ["Endless Wrath"] = "Colère sans fin",
     -- addon:data.affix_text.enemies_frozen_by_your_frost_nova_are_ta:text
     ["Enemies frozen by your Frost Nova are tainted. When the freeze breaks, each one bursts for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power as Nature damage and freezes enemies around it for 2 sec. A burst cannot trigger another burst (Does not stack)"] = "Enemies frozen by your Frost Nova are tainted. When the freeze breaks, each one bursts for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power as Nature damage and freezes enemies around it for 2 sec. A burst cannot trigger another burst (Does not stack)",
     -- addon:data.affix_text.enemies_killed_by_scourge_strike_explode:text
@@ -2577,6 +3037,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Enemy Nameplate Hitbox Height"] = "Hauteur de la zone de clic des plaques de nom ennemies",
     -- addon:options.enemy_nameplate_hitbox_width:text
     ["Enemy Nameplate Hitbox Width"] = "Largeur de la zone de clic des plaques de nom ennemies",
+    -- addon:core.engine_hooks:text
+    ["Engine hooks"] = "Crochets du moteur",
     -- addon:data.other.engineering:text
     ["Engineering"] = "Ingénierie",
     -- addon:extraction.btn_engrave:text
@@ -2623,6 +3085,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Erekem"] = "Erekem",
     -- addon:data.boss.escaped_from_arthas:text
     ["Escaped from Arthas"] = "Échappé à Arthas",
+    -- addon:data.boss.essence_of_suffering:text
+    ["Essence of Suffering"] = "Essence de la souffrance",
     -- addon:data.petdesc.49964:text
     ["Ethereal soul-traders will travel with those who can free the essences they need from unruly hosts."] = "Les marchands d'âmes éthériens accompagnent ceux qui savent arracher à leurs hôtes indociles les essences dont ils ont besoin.",
     -- addon:data.affix_family.evasive:text
@@ -2631,6 +3095,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Even the Draconic Native Association tests proved inconclusive in determining if the albino drake is related to a known dragonflight. -Breanni"] = "Même les tests de l'Association des natifs draconiques n'ont pu déterminer si le drake albinos est apparenté à un vol draconique connu. -Breanni",
     -- addon:data.mountdesc.55164:text
     ["Even the dead need a lift every now and then."] = "Même les morts ont besoin qu'on les emmène de temps en temps.",
+    -- addon:core.evening_haze:text
+    ["Evening haze"] = "Brume du soir",
+    -- addon:core.evening_haze_extra_fog_everywhere_in_the:text
+    ["Evening haze: extra fog everywhere in the evening (full 20:00 to 22:00, gone by midnight). 0.4 = 40% more (0-2)"] = "Brume du soir : brouillard supplémentaire partout le soir (maximal de 20 h à 22 h, disparu à minuit). 0.4 = 40% de plus (0-2)",
     -- addon:data.waystone.evergrove_blade_s_edge_mountains:text
     ["Evergrove, Blade's Edge Mountains"] = "Bosquet éternel, les Tranchantes",
     -- addon:data.waystone.everlook_winterspring:text
@@ -2661,6 +3129,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Every Soul Ash you have committed is destroyed. Your banked Soul Shards are consumed and mint Soul Essence, the only currency a prestige never takes back."] = "Chaque Cendre d'âme que vous avez engagée est détruite. Vos Eclats d'Âme en banque sont consommés et produisent de l'Essence d'âme, la seule monnaie qu'un prestige ne reprend jamais.",
     -- addon:playerRun.every_spirit_healer_offers_death:text
     ["Every Spirit Healer offers |cffffd700Death contracts|r: kill 50 creatures in a zone, or every boss of a dungeon or a raid. Each one you fulfil raises this bar. Then make an |cffffd700offering|r at any Spirit Healer: your run's Soul Ashes and Shards go to your account multiplied by |cffffd700(1 + bonus)|r. The bonus then starts over and your run goes on. Five offerings a week."] = "Chaque Gardien des âmes propose des |cffffd700contrats de mort|r : tuer 50 créatures dans une zone, ou tous les boss d'un donjon ou d'un raid. Chaque contrat rempli augmente cette barre. Faites ensuite une |cffffd700offrande|r à n'importe quel Gardien des âmes : les Cendres d'âme et les Eclats d'Âme de votre expédition sont versés à votre compte, multipliés par |cffffd700(1 + bonus)|r. Le bonus repart alors de zéro et votre expédition continue. Cinq offrandes par semaine.",
+    -- addon:core.every_boss_must_die_at_this_torment_or_h:text
+    ["Every boss must die at this Torment or higher. If a boss dies at a lower Torment, the contract no longer counts in that instance."] = "Chaque boss doit mourir à ce Tourment ou à un Tourment supérieur. Si un boss meurt à un Tourment inférieur, le contrat ne compte plus dans cette instance.",
     -- addon:callboard.every_claimed_contract_counts_toward:text
     ["Every claimed contract counts toward a cache. When the bar fills you receive a Hero's Call Cache: open it to take one piece of gear for your class and spec, above the item level you wear at that moment."] = "Chaque contrat réclamé vous rapproche d'une cache. Quand la barre est pleine, vous recevez une Cache des Appels des Héros : ouvrez-la pour prendre une pièce d'équipement pour votre classe et votre spécialisation, d'un niveau d'objet supérieur à celui que vous portez à cet instant.",
     -- addon:core.every_claimed_contract_fills_this_bar_wh:text
@@ -2681,6 +3151,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Every level up during a run offers a draw of echoes: temporary powers that last until the run ends. Click |cffffd700Select|r to claim one; the card's color shows its quality.\n\n|cffffd700Freeze|r holds a card for your next draw, |cffffd700Banish|r removes it from this run's pool."] = "Chaque niveau gagné pendant une expédition propose un tirage d'Echos : des pouvoirs temporaires qui durent jusqu'à la fin de l'expédition. Cliquez sur |cffffd700Choisir|r pour en obtenir un ; la couleur de la carte indique sa qualité.\n\n|cffffd700Geler|r garde une carte pour votre prochain tirage, |cffffd700Bannir|r la retire de la réserve de cette expédition.",
     -- addon:journal.every_level_up_during_a:text
     ["Every level up during a |cffffd700run|r offers you a new echo. These powers are temporary: they fade when the run ends.\n\nThe slots above are |cffffd700Permanent Echo Slots|r. Lock one of your echoes into a slot and it stays with you |cffffd700across runs|r, even through death. You unlock more slots by reaching |cffffd700Soul Ash milestones|r in your Skill Tree.\n\nClick an empty slot, then pick one of your echoes below to make it permanent.\nRight-click a locked echo to free the slot.\n\nPlaying with a |cffffd700build|r (see the Loadouts tab)? Its missing echoes appear |cff808080greyed out|r below until you collect them."] = "Chaque niveau gagné pendant une |cffffd700expédition|r vous propose un nouvel Echo. Ces pouvoirs sont temporaires : ils disparaissent à la fin de l'expédition.\n\nLes emplacements ci-dessus sont des |cffffd700emplacements d'Echo permanents|r. Verrouillez l'un de vos Echos dans un emplacement et il vous accompagne |cffffd700d'une expédition à l'autre|r, même après la mort. Vous débloquez d'autres emplacements en atteignant des |cffffd700paliers de Cendres d'âme|r dans votre Arbre des Cendres.\n\nCliquez sur un emplacement vide, puis choisissez l'un de vos Echos ci-dessous pour le rendre permanent.\nFaites un clic droit sur un Echo verrouillé pour libérer l'emplacement.\n\nVous jouez avec un |cffffd700build|r (voir l'onglet Configurations) ? Ses Echos manquants apparaissent |cff808080grisés|r ci-dessous jusqu'à ce que vous les obteniez.",
+    -- addon:core.every_node_is_already_at_its_max_rank_no:text
+    ["Every node is already at its max rank: nothing to send."] = "Chaque nœud est déjà à son rang maximal : rien à envoyer.",
     -- addon:skillTree.every_point_of_experience_you:text
     ["Every point of experience you gain during a run turns into Soul Ashes. When the run ends, they are banked on your account for good."] = "Chaque point d'expérience gagné pendant une expédition se transforme en Cendres d'âme. À la fin de l'expédition, elles sont définitivement versées sur votre compte.",
     -- addon:skillTree.every_rank_is_for_good:text
@@ -2737,6 +3209,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Explosive Trap scatters 3 volatile oozes around it. Each explodes after 2 sec for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power and knocks back non-boss enemies (Does not stack)"] = "Explosive Trap scatters 3 volatile oozes around it. Each explodes after 2 sec for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power and knocks back non-boss enemies (Does not stack)",
     -- addon:journal.export:text
     ["Export"] = "Exporter",
+    -- addon:core.exposure:text
+    ["Exposure"] = "Exposition",
     -- addon:extBank.extended_bank:text
     ["Extended Bank"] = "Banque étendue",
     -- addon:torment.extra_items_2:text
@@ -2763,6 +3237,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Eye of C'Thun"] = "Oeil de C'Thun",
     -- addon:playerRun.eye_of_the_reaper:text
     ["Eye of the Reaper"] = "Œil du Faucheur",
+    -- addon:core.f1_f24_insert_delete_home_end_pageup_pag:text
+    ["F1-F24, Insert, Delete, Home, End, PageUp, PageDown, Pause, ScrollLock, a letter or a digit, with optional Ctrl+, Shift+ and Alt+ in front"] = "F1-F24, Insert, Delete, Home, End, PageUp, PageDown, Pause, ScrollLock, une lettre ou un chiffre, précédés si besoin de Ctrl+, Shift+ et Alt+",
     -- addon:data.boss.faction_champions:text
     ["Faction Champions"] = "Champions de faction",
     -- addon:questTracker.failed:text
@@ -2781,6 +3257,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Family"] = "Famille",
     -- addon:data.boss.fankriss_the_unyielding:text
     ["Fankriss the Unyielding"] = "Fankriss l'Inflexible",
+    -- addon:core.far_clip_max:text
+    ["Far clip max"] = "Distance d'affichage max.",
+    -- addon:core.far_fog:text
+    ["Far fog"] = "Brouillard lointain",
+    -- addon:core.far_fog_stretch:text
+    ["Far fog stretch"] = "Étirement du brouillard lointain",
+    -- addon:core.far_lights:text
+    ["Far lights"] = "Lumières lointaines",
     -- addon:data.boss.fathom_lord_karathress:text
     ["Fathom-Lord Karathress"] = "Seigneur des fonds Karathress",
     -- addon:playerRun.fatigue:text
@@ -2885,6 +3369,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Fire Blast"] = "Trait de feu",
     -- addon:data.affix_text.fire_ward_also_wraps_you_in_a_phoenix_sh:text
     ["Fire Ward also wraps you in a phoenix shield absorbing @value@50%@value@ @range@[10%-50%]@range@ of its amount from all schools. When the phoenix shield breaks, it burns enemies within 8 yd (Does not stack)"] = "Fire Ward also wraps you in a phoenix shield absorbing @value@50%@value@ @range@[10%-50%]@range@ of its amount from all schools. When the phoenix shield breaks, it burns enemies within 8 yd (Does not stack)",
+    -- addon:core.fire_strength:text
+    ["Fire strength"] = "Intensité des feux",
     -- addon:data.boss.firemaw:text
     ["Firemaw"] = "Gueule-de-feu",
     -- addon:data.affix_family.firemaw_s_buffet:text
@@ -2897,6 +3383,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["First designed as a booster for a much larger rocket, the X-51 was determined to give the perfect thrust capacity for a single rider payload."] = "Conçue à l'origine comme propulseur d'une fusée bien plus grande, la X-51 s'est révélée offrir la poussée idéale pour une charge utile d'un seul cavalier.",
     -- addon:dungeonFinder.first_run_of_the_day:text
     ["First run of the day"] = "Première expédition du jour",
+    -- addon:core.first_run_of_the_week:text
+    ["First run of the week"] = "Première expédition de la semaine",
     -- addon:data.other.fishing:text
     ["Fishing"] = "Pêche",
     -- addon:collections.cat_fishing_poles:text
@@ -2935,6 +3423,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Flying"] = "Volante",
     -- addon:editMode.focus_frame:text
     ["Focus Frame"] = "Cadre de focalisation",
+    -- addon:core.fog:text
+    ["Fog"] = "Brouillard",
+    -- addon:core.fog_banks_0_even_layers_at_your_own_heig:text
+    ["Fog banks: 0 = even layers at your own height, as before; 1 = the fog gathers everywhere and at every hour into separate banks, as big as the drifting patches, that lie on the ground under them, fill valleys and leave clear air between them; 2 = the same only in valleys and over lakes at dawn and dusk, even layers otherwise"] = "Bancs de brouillard : 0 = couches uniformes à votre propre hauteur, comme avant ; 1 = le brouillard se rassemble partout et à toute heure en bancs distincts, aussi grands que les nappes dérivantes, qui reposent sur le sol en dessous, remplissent les vallées et laissent de l'air clair entre eux ; 2 = la même chose uniquement dans les vallées et sur les lacs à l'aube et au crépuscule, couches uniformes sinon",
+    -- addon:core.fog_ceiling:text
+    ["Fog ceiling"] = "Plafond de brouillard",
+    -- addon:core.fog_ceiling_while_you_fly_or_stand_well:text
+    ["Fog ceiling: while you fly or stand well above the ground, the fog keeps to the lowest yards over the ground, so it lies in valleys and among the trees and the air above it is clear; the sunlit air still shows the shafts. In yards over the ground, fading over half as much again; it comes in as the camera rises from 1.5 to 3 times that height over the ground under it, so nothing changes on foot (0-300, 0 = off)"] = "Plafond de brouillard : quand vous volez ou vous tenez bien au-dessus du sol, le brouillard reste dans les premiers mètres au-dessus du sol, si bien qu'il s'étend dans les vallées et parmi les arbres et que l'air au-dessus est clair ; l'air ensoleillé montre toujours les rayons. En mètres au-dessus du sol, s'estompant sur la moitié de cette distance en plus ; il apparaît quand la caméra monte de 1,5 à 3 fois cette hauteur au-dessus du sol en dessous d'elle, si bien que rien ne change à pied (0-300, 0 = désactivé)",
+    -- addon:core.fog_quality:text
+    ["Fog quality"] = "Qualité du brouillard",
+    -- addon:core.fog_range_in_yards_how_far_sky_rays_are:text
+    ["Fog range in yards: how far sky rays are integrated and the scale of the Classic distance curves"] = "Portée du brouillard en mètres : distance sur laquelle les rayons du ciel sont intégrés, et échelle des courbes de distance Classic",
     -- addon:journal.follow_build_s_this_run:text
     ["Follow build \"%s\" this run?\n\nIts echoes will be |cffffd700highlighted|r in your draws (and auto-picked if that option is enabled). They are not guaranteed to appear.%s"] = "Suivre le build « %s » pendant cette expédition ?\n\nSes Echos seront |cffffd700mis en évidence|r dans vos tirages (et choisis automatiquement si cette option est activée). Leur apparition n'est pas garantie.%s",
     -- addon:options.font_rendering:text
@@ -2959,6 +3459,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Forget"] = "Oublier",
     -- addon:perks.orb_tip_forget:text
     ["Forget one stack of an Echo, and draw a new choice in its place."] = "Oubliez un cumul d'un Echo et tirez un nouveau choix à sa place.",
+    -- addon:core.forget_one_stack_of_cffffd100_d_echoes_r:text
+    ["Forget one stack of |cffFFD100%d Echoes|r?\n\nEach one is removed and a new Echo choice is offered in its place. You can banish or freeze its cards; your run's reroll does not apply, one more Orb redraws them.\n\nThis spends |cffFFD100%d Orbs of Lost Memories|r."] = "Oublier un cumul de |cffFFD100%d Echos|r ?\n\nChacun est retiré et un nouveau choix d'Echo est proposé à sa place. Vous pouvez bannir ou geler ses cartes ; la relance de votre expédition ne s'applique pas, un Orbe de plus les tire à nouveau.\n\nCela dépense |cffFFD100%d Orbes des souvenirs perdus|r.",
     -- addon:perks.orb_popup_multi:text
     ["Forget one stack of |cffFFD100%d Echoes|r?\n\nEach one is removed and a new Echo choice is offered in its place. Your run's reroll, freeze and banish do not apply to those draws; one more Orb redraws them.\n\nThis spends |cffFFD100%d Orbs of Lost Memories|r."] = "Oublier un cumul de chacun des |cffFFD100%d Echos|r ?\n\nChacun est retiré et un nouveau choix d'Echo est proposé à sa place. La relance, le gel et le bannissement de votre expédition ne s'appliquent pas à ces tirages ; un orbe de plus les relance.\n\nCette action dépensera |cffFFD100%d Orbes des souvenirs perdus|r.",
     -- addon:core.forget_the_tree_saved_before_your_last_p:text
@@ -3005,6 +3507,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["From dungeon and raid clears. Banked when your run ends. Turned into Soul Essence at Prestige."] = "Gagnés en terminant des donjons et des raids. Mis en banque à la fin de votre expédition. Convertis en Essence d'âme au Prestige.",
     -- addon:core.from_experience_banked_when_your_run_end:text
     ["From experience. Banked when your run ends. Lost at Prestige."] = "Gagnées par l'expérience. Mises en banque à la fin de votre expédition. Perdues au Prestige.",
+    -- addon:core.from_rank_rank_each_rank_adds_pct_stat_i:text
+    ["From rank {rank}, each rank adds {pct} {stat} instead of a flat bonus."] = "À partir du rang {rank}, chaque rang ajoute {pct} à votre {stat} au lieu d'un bonus fixe.",
     -- addon:journal.from_your_active_build_not:text
     ["From your active build: not obtained yet (0/%d)"] = "Issu de votre build actif : pas encore obtenu (0/%d)",
     -- addon:data.echo_family.frost:text
@@ -3035,6 +3539,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Fulfilled"] = "Accompli",
     -- addon:core.fulfilled_this_run:text
     ["Fulfilled this run"] = "Accomplis pendant cette expédition",
+    -- addon:core.full_tree_sent_to_the_server_its_answer:text
+    ["Full tree sent to the server; its answer follows like an Apply."] = "Arbre complet envoyé au serveur ; sa réponse suit comme pour « Appliquer ».",
     -- addon:core.full_view:text
     ["Full view"] = "Vue complète",
     -- addon:data.prestige.furious_gladiator_s_battlegear_warrior:text
@@ -3157,6 +3663,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Gladiator's Vestments (Rogue)"] = "Habits de gladiateur (Voleur)",
     -- addon:data.prestige.gladiator_s_vindication_paladin:text
     ["Gladiator's Vindication (Paladin)"] = "Justification de gladiateur (Paladin)",
+    -- addon:core.global_density_multiplier_then_the_layer:text
+    ["Global density multiplier, then the layers used where no Classic data exists: distance haze, low ground mist, and the distance fog that replaces the stock fog (FarFog)"] = "Multiplicateur de densité global, puis les couches utilisées là où il n'existe aucune donnée Classic : brume lointaine, brume basse au sol, et le brouillard de distance qui remplace le brouillard d'origine (FarFog)",
+    -- addon:core.glow_compensation:text
+    ["Glow compensation"] = "Compensation de l'éclat",
+    -- addon:core.glow_threshold:text
+    ["Glow threshold"] = "Seuil d'éclat",
     -- addon:data.boss.gluth:text
     ["Gluth"] = "Gluth",
     -- addon:data.boss.glutton:text
@@ -3171,6 +3683,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Go to an inn or a capital city to change your Torment."] = "Rendez-vous dans une auberge ou une capitale pour changer votre Tourment.",
     -- addon:affixToast.go_to_the_enchanted_anvil:text
     ["Go to the |cffffd700Enchanted Anvil in Dalaran|r (Northrend), or open it anywhere with the |cffffd700Portable Affix-Anvil|r of your Toolbelt once unlocked. Extract the item there to learn its affix for good, on all your characters. Extraction |cffff4040destroys the item|r: the anvil shows its cost first."] = "Rendez-vous à l'|cffffd700Enclume enchantée de Dalaran|r (Norfendre), ou ouvrez-la n'importe où avec l'|cffffd700Enclume à affixes portable|r de votre Trousse à outils une fois débloquée. Extrayez-y l'objet pour apprendre définitivement son affixe, sur tous vos personnages. L'extraction |cffff4040détruit l'objet|r : l'enclume en affiche d'abord le coût.",
+    -- addon:core.god_rays:text
+    ["God rays"] = "Rayons divins",
     -- addon:torment.gold:text
     ["Gold"] = "Or",
     -- addon:data.prestige.golden_ashes_of_al_ar:text
@@ -3205,8 +3719,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Grand Widow Faerlina"] = "Grande veuve Faerlina",
     -- addon:data.boss.grandmaster_vorpil:text
     ["Grandmaster Vorpil"] = "Grand Maître Vorpil",
+    -- addon:core.grass_moss_fallen_leaves_and_crops_on_th:text
+    ["Grass, moss, fallen leaves and crops on the ground"] = "Herbe, mousse, feuilles mortes et cultures au sol",
     -- addon:graveyards.graveyard:text
     ["Graveyard"] = "Cimetière",
+    -- addon:core.green_zones:text
+    ["Green zones"] = "Zones verdoyantes",
     -- addon:editMode.grid_spacing_v:text
     ["Grid Spacing: {v}"] = "Espacement de la grille : {v}",
     -- addon:data.boss.grimlok:text
@@ -3235,6 +3753,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Grom'gol Base Camp, Stranglethorn"] = "Campement Grom'gol, Strangleronce",
     -- addon:collections.gs_mount_journal_filter_ground:text
     ["Ground"] = "Terrestre",
+    -- addon:core.ground_fog:text
+    ["Ground fog"] = "Brouillard au sol",
+    -- addon:core.ground_relief_cobbles_rocks_roads_and_di:text
+    ["Ground relief: cobbles, rocks, roads and dirt on the terrain get depth from a height map per texture (reliefdata.bin next to this file): stones stand up, hide what lies behind them, catch the sun on one side and cast small shadows. Only with the game's shadows at extShadowQuality 3 or more. ReliefKey switches it on or off and saves Relief here (the key needs Overlay=1)"] = "Relief du sol : les pavés, les rochers, les routes et la terre du terrain prennent de la profondeur grâce à une carte de hauteur par texture (reliefdata.bin à côté de ce fichier) : les pierres se dressent, cachent ce qui se trouve derrière, captent le soleil d'un côté et projettent de petites ombres. Seulement avec les ombres du jeu à extShadowQuality 3 ou plus. ReliefKey l'active ou la désactive et enregistre Relief ici (la touche nécessite Overlay=1)",
     -- addon:data.boss.grubbis:text
     ["Grubbis"] = "Grubbis",
     -- addon:data.boss.gruul_the_dragonkiller:text
@@ -3271,6 +3793,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Halazzi's Frenzy"] = "Frénésie d'Halazzi",
     -- addon:data.boss.halion:text
     ["Halion"] = "Halion",
+    -- addon:data.instance.halls_of_lightning:text
+    ["Halls of Lightning"] = "Les salles de Foudre",
+    -- addon:data.instance.halls_of_reflection:text
+    ["Halls of Reflection"] = "Salles des Reflets",
+    -- addon:data.instance.halls_of_stone:text
+    ["Halls of Stone"] = "Les salles de Pierre",
     -- addon:data.boss.halycon:text
     ["Halycon"] = "Halycon",
     -- addon:data.boss.hamhock:text
@@ -3291,6 +3819,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Haste"] = "Hâte",
     -- addon:data.waystone.hatchet_hills_ghostlands:text
     ["Hatchet Hills, Ghostlands"] = "Collines de la Cognée, Les Terres fantômes",
+    -- addon:core.haze:text
+    ["Haze"] = "Brume",
+    -- addon:core.haze_from_sky:text
+    ["Haze from sky"] = "Brume du ciel",
+    -- addon:core.haze_saturation:text
+    ["Haze saturation"] = "Saturation de la brume",
+    -- addon:core.haze_sky_level:text
+    ["Haze sky level"] = "Niveau de ciel de la brume",
     -- addon:data.boss.hazza_rah_the_edge_of_madness:text
     ["Hazza'rah, the Edge of Madness"] = "Hazza'rah, Frontière de la folie",
     -- addon:data.boss.hazzas:text
@@ -3347,6 +3883,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Held In Off-hand"] = "Tenu(e) en main gauche",
     -- addon:torment.held_to_the_end_a_cache_appears_every_me:text
     ["Held to the end, a cache appears. Every member of your group who stood in the circle opens it once, for himself: 1 reward, sometimes 3 or 5. In Torment a reward can be an Orb of Lost Memories charge, otherwise it is Soul Ashes."] = "Tenu jusqu'au bout, l'étendard fait apparaître une cache. Chaque membre de votre groupe qui s'est tenu dans le cercle l'ouvre une fois, pour lui-même : 1 récompense, parfois 3 ou 5. En Tourment, une récompense peut être une charge d'Orbe des souvenirs perdus ; sinon, ce sont des Cendres d'âme.",
+    -- addon:data.instance.hellfire_citadel_ramparts:text
+    ["Hellfire Citadel: Ramparts"] = "Citadelle des Flammes infernales : les Remparts",
+    -- addon:data.instance.hellfire_citadel_the_blood_furnace:text
+    ["Hellfire Citadel: The Blood Furnace"] = "Citadelle des Flammes infernales : la Fournaise du sang",
+    -- addon:data.instance.hellfire_citadel_the_shattered_halls:text
+    ["Hellfire Citadel: The Shattered Halls"] = "Citadelle des Flammes infernales : les Salles brisées",
     -- addon:data.graveyard.hellfire_peninsula_falcon_watch:text
     ["Hellfire Peninsula, Falcon Watch"] = "Péninsule des Flammes infernales, Guet de l'épervier",
     -- addon:data.graveyard.hellfire_peninsula_force_camps_alliance:text
@@ -3361,6 +3903,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Hellfire Peninsula, Thrallmar"] = "Péninsule des Flammes infernales, Thrallmar",
     -- addon:data.graveyard.hellfire_peninsula_throne_of_kil_jaedan:text
     ["Hellfire Peninsula, Throne of Kil'Jaedan"] = "Péninsule des Flammes infernales, Trône de Kil'jaeden",
+    -- addon:core.helmets_shoulders_weapons_and_shields:text
+    ["Helmets, shoulders, weapons and shields"] = "Casques, épaulières, armes et boucliers",
     -- addon:knowledgeBase.help_support:text
     ["Help & Support"] = "Aide et assistance",
     -- addon:data.affix_family.hemorrhage:text
@@ -3397,6 +3941,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Hide all"] = "Tout masquer",
     -- addon:options.hide_others:text
     ["Hide others"] = "Masquer les autres",
+    -- addon:core.high:text
+    ["High"] = "Élevée",
     -- addon:data.boss.high_astromancer_solarian:text
     ["High Astromancer Solarian"] = "Grande astromancienne Solarian",
     -- addon:data.boss.high_botanist_freywinn:text
@@ -3423,6 +3969,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["High Priestess Mar'li"] = "Grande prêtresse Mar'li",
     -- addon:data.boss.high_warlord_naj_entus:text
     ["High Warlord Naj'entus"] = "Grand seigneur de guerre Naj'entus",
+    -- addon:core.higher_torment_bracket:text
+    ["Higher Torment bracket"] = "Palier de Tourment supérieur",
     -- addon:skillTree.highest_attribute:text
     ["Highest Attribute"] = "Caractéristique la plus élevée",
     -- addon:callboard.highest_item_level_reached:text
@@ -3447,6 +3995,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["His skin more hard than brass was found, that sword nor spear could pierce nor wound."] = "Sa peau était plus dure que l'airain : ni épée ni lance ne pouvaient la percer ni la blesser.",
     -- addon:data.mountdesc.42777:text
     ["Historians claim that these incorporeal beasts were created when Draenor exploded, unleashing energies that warped the world's flora and fauna."] = "Selon les historiens, ces bêtes immatérielles seraient apparues lors de l'explosion de Draenor, qui libéra des énergies déformant la faune et la flore du monde.",
+    -- addon:core.history_weight_of_the_temporal_filter_0:text
+    ["History weight of the temporal filter, 0 = off"] = "Poids de l'historique du filtre temporel, 0 = désactivé",
     -- addon:perks.stat_hit:text
     ["Hit"] = "Toucher",
     -- addon:data.boss.hodir:text
@@ -3481,12 +4031,44 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Hopes that someday it can grow up to destroy villages, just like mommy."] = "Rêve de grandir un jour pour détruire des villages, comme maman.",
     -- addon:collections.gs_item_req_horde:text
     ["Horde Only"] = "Horde uniquement",
+    -- addon:core.horizon_fog:text
+    ["Horizon fog"] = "Brouillard d'horizon",
     -- addon:data.boss.houndmaster_grebmar:text
     ["Houndmaster Grebmar"] = "Maître-chien Grebmar",
     -- addon:data.boss.houndmaster_loksey:text
     ["Houndmaster Loksey"] = "Maître-chien Loksey",
+    -- addon:core.hover_a_setting_to_see_what_it_does_type:text
+    ["Hover a setting to see what it does. Type an exact value in a box and press Enter."] = "Survolez un réglage pour voir son effet. Saisissez une valeur exacte dans une case et appuyez sur Entrée.",
+    -- addon:core.how_bright_the_shafts_light_grows_before:text
+    ["How bright the shafts' light grows before it grows only as its square root: keeps the glow around a low sun small, while beams through trees and gaps, which are dimmer, keep their strength (0.02-4, 4 = almost none)"] = "Luminosité que la lumière des rayons peut atteindre avant de ne plus croître que selon sa racine carrée : limite le halo autour d'un soleil bas, tandis que les rayons à travers les arbres et les ouvertures, plus faibles, gardent leur intensité (0.02-4, 4 = presque aucun effet)",
+    -- addon:core.how_deep_trees_and_buildings_are_taken_t:text
+    ["How deep trees and buildings are taken to be behind their visible face, per yard of their distance (0.1-4); used only with ShaftMemory=0"] = "Profondeur supposée des arbres et des bâtiments derrière leur face visible, par mètre de distance (0.1-4) ; utilisé seulement avec ShaftMemory=0",
+    -- addon:core.how_far_from_the_camera_shafts_are_trace:text
+    ["How far from the camera shafts are traced, in yards (30-600)"] = "Distance à la caméra jusqu'à laquelle les rayons sont tracés, en mètres (30-600)",
+    -- addon:core.how_far_the_large_patches_twist_and_stre:text
+    ["How far the large patches twist and stretch the smoke (0-3). 0 = straight wisps"] = "À quel point les grandes nappes tordent et étirent la fumée (0-3). 0 = volutes droites",
+    -- addon:core.how_far_the_view_can_reach_on_the_old_co:text
+    ["How far the view can reach on the old continents. 0 = the game's own limit. A long view uses much more memory: lower it if the game runs out of memory. Turning it on when it was 0 at start needs a restart."] = "Jusqu'où la vue peut porter sur les anciens continents. 0 = la limite propre au jeu. Une vue lointaine utilise beaucoup plus de mémoire : baissez-la si le jeu manque de mémoire. L'activer alors qu'elle était à 0 au démarrage nécessite un redémarrage.",
+    -- addon:core.how_far_toward_the_sun_each_point_looks:text
+    ["How far toward the sun each point looks for trees and buildings that shade it, in yards (10-300)"] = "Jusqu'où vers le soleil chaque point cherche les arbres et les bâtiments qui lui font de l'ombre, en mètres (10-300)",
+    -- addon:core.how_high_the_banks_reach_above_the_groun:text
+    ["How high the banks reach above the ground under them, in yards (5-300)"] = "Hauteur que les bancs atteignent au-dessus du sol en dessous d'eux, en mètres (5-300)",
     -- addon:core.how_many_times_you_have_prestiged_a_pres:text
     ["How many times you have prestiged. A Prestige trades your Skill Tree for a currency you keep forever."] = "Le nombre de prestiges que vous avez faits. Un Prestige échange votre Arbre des Cendres contre une monnaie que vous gardez pour toujours.",
+    -- addon:core.how_much_a_bank_shades_its_own_inside_fr:text
+    ["How much a bank shades its own inside from the sun or moon, so it has a lit side and a dark one (0-3)"] = "Intensité avec laquelle un banc ombrage son propre intérieur face au soleil ou à la lune, pour qu'il ait un côté éclairé et un côté sombre (0-3)",
+    -- addon:core.how_much_darker_nights_are_outdoors_lit:text
+    ["How much darker nights are outdoors. Lit places and indoors are left alone. 0 = the game's own night."] = "Assombrissement des nuits en extérieur. Les lieux éclairés et les intérieurs ne sont pas touchés. 0 = la nuit propre au jeu.",
+    -- addon:core.how_much_fog_everywhere_on_top_of_each_z:text
+    ["How much fog everywhere, on top of each zone's own look. 0 = no fog."] = "Quantité de brouillard partout, en plus de l'aspect propre à chaque zone. 0 = aucun brouillard.",
+    -- addon:core.how_much_of_the_flat_open_ground_pools_i:text
+    ["How much of the flat open ground pools into puddles in steady rain: still mirrors of the sky, the land and the lamps that fill over a minute or two and outlast the wet ground. Water stands on stone, soil and ice, hardly on sand, never on grass or snow. 0-2, 0 = no puddles"] = "Part du sol plat et dégagé qui forme des flaques sous une pluie continue : miroirs immobiles du ciel, du paysage et des lampes, qui se remplissent en une minute ou deux et durent plus longtemps que le sol mouillé. L'eau stagne sur la pierre, la terre et la glace, à peine sur le sable, jamais sur l'herbe ou la neige. 0-2, 0 = aucune flaque",
+    -- addon:core.how_much_the_fog_gathers_in_valleys_and:text
+    ["How much the fog gathers in valleys and over lakes and leaves ridges and hilltops clear (0-3)"] = "À quel point le brouillard se rassemble dans les vallées et sur les lacs et laisse dégagés les crêtes et les sommets (0-3)",
+    -- addon:core.how_strongly_lamps_torches_and_fires_lig:text
+    ["How strongly lamps, torches and fires light their surroundings."] = "Intensité avec laquelle les lampes, torches et feux éclairent leurs environs.",
+    -- addon:core.how_strongly_raindrops_ring_out_on_the_w:text
+    ["How strongly raindrops ring out on the water while it rains; how many follows the rain. None in snow or sand. Far away the rings roughen the water instead. 0-2, 0 = off"] = "Intensité des ronds que forment les gouttes de pluie sur l'eau quand il pleut ; leur nombre suit la pluie. Aucun sous la neige ou dans le sable. Au loin, les ronds rident plutôt l'eau. 0-2, 0 = désactivé",
     -- addon:data.affix_text.howling_blast_traps_non_boss_enemies_it:text
     ["Howling Blast traps non-boss enemies it hits in an Ice Tomb for 3 sec. When a tomb breaks it shatters for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Frost damage to enemies around it (Does not stack)"] = "Howling Blast traps non-boss enemies it hits in an Ice Tomb for 3 sec. When a tomb breaks it shatters for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Frost damage to enemies around it (Does not stack)",
     -- addon:data.graveyard.howling_fjord_central_gy:text
@@ -3515,6 +4097,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Human nobles have long favored this majestic breed for its beautiful golden coat and flowing white mane."] = "Les nobles humains apprécient depuis longtemps cette race majestueuse pour sa magnifique robe dorée et sa crinière blanche ondoyante.",
     -- addon:collections.gs_battle_pet_name_1:text
     ["Humanoid"] = "Humanoïde",
+    -- addon:core.humid_haze:text
+    ["Humid haze"] = "Brume humide",
     -- addon:data.boss.hungarfen:text
     ["Hungarfen"] = "Hungarfen",
     -- addon:data.talent.hunter:text
@@ -3585,6 +4169,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Icy Chill"] = "Froid glacial",
     -- addon:torment.if_nobody_of_your_group_is_alive_inside:text
     ["If nobody of your group is alive inside the circle for {empty} seconds, the standard falls and stands again {retry} seconds later. Group members who walk in late join the hold."] = "Si aucun membre de votre groupe n'est en vie dans le cercle pendant {empty} secondes, l'étendard tombe et se redresse {retry} secondes plus tard. Les membres du groupe qui arrivent en retard rejoignent la défense.",
+    -- addon:core.if_nobody_of_your_group_is_left_alive_in:text
+    ["If nobody of your group is left alive in the fight, the portal closes and can be opened again {retry} seconds later. Group members who walk up late join the fight."] = "Si plus personne de votre groupe n'est en vie dans le combat, le portail se ferme et peut être rouvert {retry} secondes plus tard. Les membres du groupe qui arrivent en retard rejoignent le combat.",
     -- addon:knowledgeBase.if_you_are_experiencing_any:text
     ["If you are experiencing any issue in-game, such as bugs, problems with classes or spells, or items not working properly, please visit our website and report it through the bug tracker.\n\nOnly use the button below if you specifically need to speak with a GM."] = "Si vous rencontrez un problème en jeu, comme des bugs, des soucis avec les classes ou les sorts, ou des objets qui ne fonctionnent pas correctement, rendez-vous sur notre site web et signalez-le via le suivi de bugs.\n\nN'utilisez le bouton ci-dessous que si vous avez spécifiquement besoin de parler à un MJ.",
     -- addon:core.if_you_die_you_lose_this_bonus_and_the_c:text
@@ -3597,6 +4183,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["If you perform this role, you will receive bonus rewards!"] = "Si vous remplissez ce rôle, vous recevrez des récompenses supplémentaires !",
     -- addon:contracts.if_you_die_while_holding:text
     ["If you |cffff4040die|r while holding contracts, they are lost. Fulfilled ones are safe: their bonus is already in the bar, and it stays until you offer your soul or accept death."] = "Si vous |cffff4040mourez|r avec des contrats en cours, ils sont perdus. Ceux accomplis sont saufs : leur bonus est déjà dans la barre et y reste jusqu'à ce que vous offriez votre âme ou choisissiez « Accepter la mort ».",
+    -- addon:core.if_you_cffff4040die_r_the_contract_you_h:text
+    ["If you |cffff4040die|r, the contract you hold is lost and the bonus in the bar drops to zero. Fulfilled contracts stay fulfilled: you cannot take them again this run. Win the Wintergrasp siege to get the |cffffd700Reaper's Reprieve|r: for 2 hours, dying keeps your bonus."] = "Si vous |cffff4040mourez|r, le contrat que vous détenez est perdu et le bonus de la barre tombe à zéro. Les contrats accomplis le restent : vous ne pouvez pas les reprendre pendant cette expédition. Remportez le siège du Joug-d'hiver pour obtenir le |cffffd700Répit du faucheur|r : pendant 2 heures, vous conservez votre bonus si vous mourez.",
     -- addon:contracts.if_you_cffff4040die_r_the_contracts_you:text
     ["If you |cffff4040die|r, the contracts you hold are lost and the bonus in the bar drops to zero, unless you hold the Reaper's Pact. Fulfilled contracts stay fulfilled: you cannot take them again this run."] = "Si vous |cffff4040mourez|r, les contrats en cours sont perdus et le bonus de la barre retombe à zéro, sauf si vous possédez le Pacte du Faucheur. Les contrats accomplis le restent : vous ne pouvez pas les reprendre lors de cette expédition.",
     -- addon:core.if_you_die_you_lose_the_contract_you_hol:text
@@ -3633,12 +4221,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["In life, it could not be tamed, but necromancy and esoteric binding rituals have now combined to bend this indomitable creature to its rider's will."] = "De son vivant, elle ne pouvait être apprivoisée, mais la nécromancie et des rituels de liaison ésotériques se sont conjugués pour plier cette créature indomptable à la volonté de son cavalier.",
     -- addon:raidFinder.in_queue_for_time:text
     ["In queue for {time}."] = "En file d'attente depuis {time}.",
+    -- addon:core.in_the_dark:text
+    ["In the dark"] = "Dans l'obscurité",
     -- addon:data.mountdesc.42776:text
     ["In true goblin fashion, Landro Longshot has put a stranglehold on the distribution of these mysterious incorporeal mounts."] = "Fidèle à la tradition gobeline, Landro Tirauloin a fait main basse sur la distribution de ces mystérieuses montures immatérielles.",
     -- addon:extraction.menu_bags:text
     ["In your bags"] = "Dans vos sacs",
     -- addon:collections.gs_battle_pet_source_10:text
     ["In-Game Shop"] = "Boutique en jeu",
+    -- addon:core.in_game_settings_window_shown_and_hidden:text
+    ["In-game settings window, shown and hidden with OverlayKey. It changes the settings below live; its Save button writes the changed ones back to this file and keeps the comments. 0 = off (turning it on again needs a client restart; with 0 at start-up the game window is left untouched)"] = "Fenêtre de réglages en jeu, affichée et masquée avec OverlayKey. Elle modifie en direct les réglages ci-dessous ; son bouton Enregistrer réécrit ceux qui ont changé dans ce fichier et conserve les commentaires. 0 = désactivée (la réactiver nécessite un redémarrage du client ; avec 0 au démarrage, la fenêtre du jeu n'est pas touchée)",
+    -- addon:core.in_scattered_sun_or_moon_light_halo_and:text
+    ["In-scattered sun or moon light (halo and shafts) and ambient fog brightness"] = "Lumière du soleil ou de la lune diffusée (halo et rayons) et luminosité ambiante du brouillard",
     -- addon:data.affix_family.incineration:text
     ["Incineration"] = "Incinération",
     -- addon:playerRun.increased_difficulty_and_rewards:text
@@ -3977,6 +4571,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Items below this quality stay on the corpse. Quest items are always picked up."] = "Les objets d'une qualité inférieure à celle-ci restent sur le cadavre. Les objets de quête sont toujours ramassés.",
     -- addon:toolbelt.tip_sell_type:text
     ["Items of this type are sold when their quality is ticked above."] = "Les objets de ce type sont vendus lorsque leur qualité est cochée ci-dessus.",
+    -- addon:core.its_brightness_against_that_sky_as_displ:text
+    ["Its brightness against that sky as displayed (0.85 = a bit darker, 1 = as bright, 0.25-1.5); land seen through the haze keeps some of its own light, so snow can still stand out brighter than the sky"] = "Sa luminosité par rapport à ce ciel tel qu'affiché (0.85 = un peu plus sombre, 1 = aussi lumineux, 0.25-1.5) ; le terrain vu à travers la brume garde une partie de sa propre lumière, si bien que la neige peut encore paraître plus claire que le ciel",
     -- addon:data.mountdesc.472:text
     ["Its calm temperament makes it ideal to train young children in horseback riding."] = "Son tempérament calme en fait un animal idéal pour apprendre l'équitation aux jeunes enfants.",
     -- addon:journal.its_echoes_are_highlighted_in:text
@@ -4043,6 +4639,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Keep Name"] = "Garder le nom",
     -- addon:contracts.keep_it:text
     ["Keep it"] = "Le garder",
+    -- addon:core.keep_the_effect_while_the_camera_is_unde:text
+    ["Keep the effect while the camera is under water"] = "Conserve l'effet quand la caméra est sous l'eau",
     -- addon:data.affix_family.keeper_s_sting:text
     ["Keeper's Sting"] = "Piqûre du gardien",
     -- addon:journal.keeps_one_echo_between_runs:text
@@ -4163,10 +4761,48 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Lakeshire, Redridge"] = "Comté-du-lac, les Carmines",
     -- addon:data.waystone.lakeside_landing_sholazar_basin:text
     ["Lakeside Landing, Sholazar Basin"] = "Terrain d'atterrissage de Rive-du-lac, Bassin de Sholazar",
+    -- addon:core.lamp_count:text
+    ["Lamp count"] = "Nombre de lampes",
+    -- addon:core.lamp_day_light:text
+    ["Lamp day light"] = "Lumière des lampes le jour",
+    -- addon:core.lamp_flicker:text
+    ["Lamp flicker"] = "Vacillement des lampes",
+    -- addon:core.lamp_fog:text
+    ["Lamp fog"] = "Brouillard des lampes",
+    -- addon:core.lamp_halos_torches_candles_braziers_camp:text
+    ["Lamp halos: torches, candles, braziers, campfires, lanterns and street lamps placed in the world glow in the air, from the lamp list lampdata.bin next to the DLL (tools/lamp_extract). By day the LampDayLight share, more in rain, snow or sand and in thicker fog or morning mist, none in the ghost world (0-4, 0 = off). LampCount is how many of the lamps in view are used, those giving the most light at the camera first (0-128), LampFlicker how much flames flicker (0-2, 0 = steady; lanterns behind glass never flicker), FireStrength the strength of open fires (braziers, bonfires, campfires, hearths), their light and halos, against the other lamps (0-2, 1 = the same), LampIndoors the strength of lamps inside rooms, and of every lamp while the player stands indoors, their light and halos (0-2, 1 = as outdoors). FarLights: at night the outdoor lamps from 60 yd out also show as small points of light, even where their halos are too faint to see, so a town across a valley isn't dark (0-4, 0 = off)"] = "Halos des lampes : les torches, bougies, braseros, feux de camp, lanternes et réverbères placés dans le monde rayonnent dans l'air, d'après la liste de lampes lampdata.bin à côté de la DLL (tools/lamp_extract). Le jour, la part LampDayLight, davantage sous la pluie, la neige ou le sable et dans un brouillard plus épais ou la brume matinale, aucune dans le monde des esprits (0-4, 0 = désactivé). LampCount est le nombre de lampes visibles utilisées, celles qui donnent le plus de lumière à la caméra d'abord (0-128), LampFlicker le vacillement des flammes (0-2, 0 = stables ; les lanternes derrière une vitre ne vacillent jamais), FireStrength l'intensité des feux à l'air libre (braseros, bûchers, feux de camp, âtres), de leur lumière et de leurs halos, par rapport aux autres lampes (0-2, 1 = la même), LampIndoors l'intensité des lampes à l'intérieur des pièces, et de toutes les lampes quand le joueur est en intérieur, de leur lumière et de leurs halos (0-2, 1 = comme en extérieur). FarLights : la nuit, les lampes extérieures au-delà de 60 mètres apparaissent aussi comme de petits points lumineux, même là où leurs halos sont trop faibles pour être vus, pour qu'une ville de l'autre côté d'une vallée ne soit pas plongée dans le noir (0-4, 0 = désactivé)",
+    -- addon:core.lamp_indoors:text
+    ["Lamp indoors"] = "Lampes en intérieur",
+    -- addon:core.lamp_light:text
+    ["Lamp light"] = "Lumière des lampes",
+    -- addon:core.lamp_light_the_same_lamps_light_the_grou:text
+    ["Lamp light: the same lamps light the ground, walls, plants and characters around them in their own colour, falling off like the game's own point lights, by night and by day, not in the ghost world (0-4, 0 = off). LampDayLight: the share of their light and halos by day, when the sun outshines them (0-1, 0 = none by day, 1 = as at night). LampShadows: things on screen between a lamp and a surface block its light (0-1, 0 = no lamp shadows)"] = "Lumière des lampes : ces mêmes lampes éclairent le sol, les murs, les plantes et les personnages autour d'elles de leur propre couleur, avec une atténuation semblable à celle des lumières ponctuelles du jeu, de nuit comme de jour, pas dans le monde des esprits (0-4, 0 = désactivé). LampDayLight : la part de leur lumière et de leurs halos le jour, quand le soleil les éclipse (0-1, 0 = aucune le jour, 1 = comme la nuit). LampShadows : ce qui se trouve à l'écran entre une lampe et une surface bloque sa lumière (0-1, 0 = aucune ombre de lampe)",
+    -- addon:core.lamp_shadows:text
+    ["Lamp shadows"] = "Ombres des lampes",
+    -- addon:core.lamps_and_night:text
+    ["Lamps and night"] = "Lampes et nuit",
+    -- addon:core.lamps_windows_and_fires_glow_into_the_fo:text
+    ["Lamps, windows and fires glow into the fog at night; the thicker the fog, the larger the halo (0-8, 0 = off). GlowThreshold is how bright a pixel must be to glow (0.2-0.95; lower = more things glow)"] = "Les lampes, les fenêtres et les feux rayonnent dans le brouillard la nuit ; plus le brouillard est épais, plus le halo est grand (0-8, 0 = désactivé). GlowThreshold est la luminosité qu'un pixel doit avoir pour rayonner (0.2-0.95 ; plus bas = plus de choses rayonnent)",
+    -- addon:core.land_brightness:text
+    ["Land brightness"] = "Luminosité du terrain",
     -- addon:data.boss.landslide:text
     ["Landslide"] = "Glissement de terrain",
+    -- addon:core.lantern:text
+    ["Lantern"] = "Lanterne",
+    -- addon:core.lantern_halo:text
+    ["Lantern halo"] = "Halo de la lanterne",
+    -- addon:core.lantern_key:text
+    ["Lantern key"] = "Touche de la lanterne",
+    -- addon:core.lantern_light:text
+    ["Lantern light"] = "Lumière de la lanterne",
+    -- addon:core.lantern_light_how_brightly_it_lights_thi:text
+    ["Lantern light: how brightly it lights things around the player, in the colour of the game's torches and fires (0-4, 0 = no lantern). Lantern halo: how strongly it glows in the fog around it, times LampFog (0-2, 0 = no glow). Lantern swing: how much it swings on its hook when the player walks, runs, turns and stops (0-2, 0 = it hangs still)"] = "Lumière de la lanterne : intensité avec laquelle elle éclaire ce qui entoure le joueur, dans la couleur des torches et des feux du jeu (0-4, 0 = pas de lanterne). Halo de la lanterne : intensité de sa lueur dans le brouillard alentour, multipliée par LampFog (0-2, 0 = aucune lueur). Balancement de la lanterne : à quel point elle se balance à son crochet quand le joueur marche, court, tourne et s'arrête (0-2, 0 = elle pend immobile)",
+    -- addon:core.lantern_swing:text
+    ["Lantern swing"] = "Balancement de la lanterne",
     -- addon:data.petdesc.67418:text
     ["Larger than other raptor infants, these hatchlings grow into towering reptilian beasts capable of massive devastation."] = "Plus grands que les autres petits raptors, ces bébés deviennent d'imposantes bêtes reptiliennes capables de ravages considérables.",
+    -- addon:core.last_change_not_saved_try_again_in_a_mom:text
+    ["Last change not saved. Try again in a moment."] = "Dernière modification non enregistrée. Réessayez dans un instant.",
     -- addon:questTracker.later:text
     ["Later"] = "Plus tard",
     -- addon:playerRun.lava:text
@@ -4195,6 +4831,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Learned only"] = "Appris uniquement",
     -- addon:data.other.leatherworking:text
     ["Leatherworking"] = "Travail du cuir",
+    -- addon:core.leave:text
+    ["Leave"] = "Laisser",
     -- addon:raidFinder.leave_queue:text
     ["Leave Queue"] = "Quitter la file",
     -- addon:core.leave_that_raid_before_renewing_it:text
@@ -4207,8 +4845,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Leave the queue before changing the difficulty."] = "Quittez la file avant de changer la difficulté.",
     -- addon:raidFinder.leave_the_queue_before_changing_your_rol:text
     ["Leave the queue before changing your roles."] = "Quittez la file avant de changer vos rôles.",
+    -- addon:core.leave_your_group_before_asking_to_join_a:text
+    ["Leave your group before asking to join another one."] = "Quittez votre groupe avant de demander à en rejoindre un autre.",
     -- addon:perks.orb_dlg_leaves:text
     ["Leaves you |cffFFD100{count}|r"] = "Il vous en restera |cffFFD100{count}|r",
+    -- addon:core.leaves_bushes_plants_and_flowers_on_mode:text
+    ["Leaves, bushes, plants and flowers on models"] = "Feuilles, buissons, plantes et fleurs sur les modèles",
+    -- addon:core.left_on_the_corpse_for_you_to_loot_by_ha:text
+    ["Left on the corpse, for you to loot by hand."] = "Laissé sur le cadavre, à ramasser à la main.",
     -- addon:collections.gs_rotate_tooltip:text
     ["Left-click on character and drag to rotate."] = "Faites un clic gauche sur le personnage et faites-le glisser pour le faire pivoter.",
     -- addon:talents.left_click_to_preview_it:text
@@ -4227,6 +4871,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Leotheras the Blind"] = "Leotheras l'Aveugle",
     -- addon:data.affix_family.leotheras_s_inner_demon:text
     ["Leotheras's Inner Demon"] = "Démon intérieur de Leotheras",
+    -- addon:core.let_water_surfaces_write_depth_so_water:text
+    ["Let water surfaces write depth so water is fogged by its own distance"] = "Laisse les surfaces d'eau écrire la profondeur afin que l'eau soit voilée par sa propre distance",
     -- addon:data.boss.lethtendris:text
     ["Lethtendris"] = "Lethtendris",
     -- addon:collections.gs_transmog_required_level:text
@@ -4247,8 +4893,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Lifestealing"] = "Vol de vie",
     -- addon:collections.illusion_lifeward:text
     ["Lifeward"] = "Gardevie",
+    -- addon:core.light_balance:text
+    ["Light balance"] = "Équilibre de la lumière",
+    -- addon:core.light_cast_by_spells_enchants_and_glowin:text
+    ["Light cast by spells, enchants and glowing projectiles."] = "Lumière émise par les sorts, les enchantements et les projectiles lumineux.",
+    -- addon:core.light_glow:text
+    ["Light glow"] = "Halo lumineux",
     -- addon:data.affix_family.light_of_the_naaru:text
     ["Light of the Naaru"] = "Lumière des naaru",
+    -- addon:core.light_saturation:text
+    ["Light saturation"] = "Saturation de la lumière",
+    -- addon:core.light_shafts:text
+    ["Light shafts"] = "Rayons de lumière",
     -- addon:data.waystone.light_s_breach_zul_drak:text
     ["Light's Breach, Zul'Drak"] = "La Brèche de Lumière, Zul'Drak",
     -- addon:data.waystone.light_s_hope_chapel_eastern_plaguelands:text
@@ -4265,6 +4921,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Limited Time Set"] = "Ensemble à durée limitée",
     -- addon:collections.gs_link_transmog_outfit:text
     ["Link Outfit"] = "Lier la tenue",
+    -- addon:core.liquid_depth:text
+    ["Liquid depth"] = "Profondeur des liquides",
     -- addon:data.affix_family.living_tide:text
     ["Living Tide"] = "Marée vivante",
     -- addon:voidStorage.loaded:text
@@ -4333,8 +4991,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Looking for players..."] = "Recherche de joueurs...",
     -- addon:raidFinder.looking_for_players_n_total:text
     ["Looking for players... ({n} / {total})"] = "Recherche de joueurs... ({n} / {total})",
+    -- addon:core.loot:text
+    ["Loot"] = "Ramasser",
+    -- addon:core.loot_choice:text
+    ["Loot Choice"] = "Choix du butin",
+    -- addon:core.loot_specialization:text
+    ["Loot Specialization"] = "Spécialisation du butin",
     -- addon:core.loot_cards:text
     ["Loot cards"] = "Cartes de butin",
+    -- addon:core.loot_sparkle_corpses_you_can_loot_give_a:text
+    ["Loot sparkle: corpses you can loot give a small golden twinkle of light (the nearest 4 within 40 yd), taken from the client's list of objects, not from the screen. They share the spell light's 6 places, spells first. By day the LampDayLight share, not in the ghost world (0-2, 0 = off)"] = "Scintillement du butin : les cadavres que vous pouvez fouiller émettent un petit scintillement doré (les 4 plus proches à moins de 40 mètres), d'après la liste d'objets du client, pas d'après l'écran. Ils partagent les 6 emplacements de la lumière des sorts, les sorts d'abord. Le jour, la part LampDayLight, pas dans le monde des esprits (0-2, 0 = désactivé)",
     -- addon:torment.looted_gold:text
     ["Looted gold"] = "Or ramassé",
     -- addon:data.boss.lord_alexei_barov:text
@@ -4365,12 +5031,26 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Lost if you die or if the hourglass runs out"] = "Perdu si vous mourez ou si le sablier se vide",
     -- addon:data.mountdesc.59569:text
     ["Lost time is never found again. Oh, never mind I found it. -Chronormu"] = "Le temps perdu ne se rattrape jamais. Ah, non, laissez tomber, je l'ai retrouvé. - Chronormu",
+    -- addon:core.low:text
+    ["Low"] = "Faible",
+    -- addon:core.low_sun_light:text
+    ["Low sun light"] = "Lumière du soleil bas",
+    -- addon:core.low_sun_light_while_the_sun_is_low_full:text
+    ["Low sun light: while the sun is low (full from sunrise to about 15 degrees up, gone by 30), slopes and walls facing it, where the height map says it reaches, get a warm lift in the sun's colour, so the light lands on the far mountains at dawn and dusk (1 = 35% brighter facing the sun; 0 = off; 0-2)"] = "Lumière du soleil bas : quand le soleil est bas (maximale du lever jusqu'à environ 15 degrés de hauteur, disparue à 30), les pentes et les parois qui lui font face, là où la carte de hauteur indique qu'il les atteint, reçoivent un rehaut chaud de la couleur du soleil, si bien que la lumière se pose sur les montagnes lointaines à l'aube et au crépuscule (1 = 35% plus lumineux face au soleil ; 0 = désactivé ; 0-2)",
+    -- addon:core.low_sun_shafts:text
+    ["Low sun shafts"] = "Rayons du soleil bas",
+    -- addon:core.lower_torment_bracket:text
+    ["Lower Torment bracket"] = "Palier de Tourment inférieur",
     -- addon:data.boss.lucifron:text
     ["Lucifron"] = "Lucifron",
     -- addon:data.affix_family.lucky_freeze:text
     ["Lucky Freeze"] = "Gel chanceux",
     -- addon:data.petdesc.40405:text
     ["Lucky squeals when he's angry or when he's eating. Either way, you don't want to bother him."] = "Verni couine quand il est en colère ou quand il mange. Dans les deux cas, mieux vaut ne pas le déranger.",
+    -- addon:core.lumenveil:text
+    ["Lumenveil"] = "Lumenveil",
+    -- addon:core.lumenveil_is_not_installed:text
+    ["Lumenveil is not installed."] = "Lumenveil n'est pas installé.",
     -- addon:data.affix_family.lurker_s_reload:text
     ["Lurker's Reload"] = "Rechargement du Rôdeur",
     -- addon:data.petdesc.24988:text
@@ -4403,6 +5083,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Magical"] = "Magique",
     -- addon:data.boss.magister_kalendris:text
     ["Magister Kalendris"] = "Magistère Kalendris",
+    -- addon:data.instance.magister_s_terrace:text
+    ["Magister's Terrace"] = "Terrasse des magistères",
     -- addon:data.waystone.magisters_terrace:text
     ["Magisters' Terrace"] = "Terrasse des Magistères",
     -- addon:data.boss.magistrate_barthilas:text
@@ -4517,14 +5199,20 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Max Health"] = "Vie maximale",
     -- addon:perks.stat_maxmana:text
     ["Max Mana"] = "Mana maximal",
+    -- addon:core.max_distance:text
+    ["Max distance"] = "Distance max.",
     -- addon:core.max_count:text
     ["Max {count}"] = "Max {count}",
+    -- addon:core.maximize:text
+    ["Maximize"] = "Agrandir",
     -- addon:data.boss.meathook:text
     ["Meathook"] = "Grancrochet",
     -- addon:collections.gs_battle_pet_name_10:text
     ["Mechanical"] = "Mécanique",
     -- addon:data.boss.mechano_lord_capacitus:text
     ["Mechano-Lord Capacitus"] = "Mécanoseigneur Capacitus",
+    -- addon:core.medium:text
+    ["Medium"] = "Moyenne",
     -- addon:data.boss.mekgineer_steamrigger:text
     ["Mekgineer Steamrigger"] = "Mekgénieur Montevapeur",
     -- addon:data.boss.mekgineer_thermaplugg:text
@@ -4567,8 +5255,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Merciless Gladiator's Vestments (Rogue)"] = "Habits de gladiateur impitoyable (Voleur)",
     -- addon:data.prestige.merciless_gladiator_s_vindication_paladi:text
     ["Merciless Gladiator's Vindication (Paladin)"] = "Justification de gladiateur impitoyable (Paladin)",
+    -- addon:core.merges_partial_stacks_then_orders_the_it:text
+    ["Merges partial stacks, then orders the items of every bag by type, quality and name."] = "Fusionne les piles incomplètes, puis trie les objets de chaque sac par type, qualité et nom.",
     -- addon:combinedBags.merges_your_stacks_and_orders_your_bags:text
     ["Merges your stacks and orders your bags by type, quality and name, one item at a time. Special bags are sorted on their own."] = "Fusionne vos piles et trie vos sacs par type, qualité et nom, un objet à la fois. Les sacs spéciaux sont triés séparément.",
+    -- addon:core.metal_and_iron_chains_pipes_and_machines:text
+    ["Metal and iron, chains, pipes and machines"] = "Métal et fer, chaînes, tuyaux et machines",
+    -- addon:core.metal_frame_of_the_wow_forever_interface:text
+    ["Metal frame of the WoW Forever interface, gold title and flat bars."] = "Cadre métallique de l'interface WoW Forever, titre doré et barres plates.",
     -- addon:data.affix_family.meteor_slash:text
     ["Meteor Slash"] = "Attaque météorique",
     -- addon:data.affix_family.meteor_strike:text
@@ -4597,6 +5291,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Mirrored Soul"] = "Ame réfléchie",
     -- addon:toolbelt.type_misc:text
     ["Miscellaneous"] = "Divers",
+    -- addon:core.mist_height:text
+    ["Mist height"] = "Hauteur de la brume",
     -- addon:data.waystone.moa_ki_harbor_dragonblight:text
     ["Moa'ki Harbor, Dragonblight"] = "Port-Moa'ki, Désolation des dragons",
     -- addon:data.boss.moam:text
@@ -4617,6 +5313,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Momentum"] = "Élan",
     -- addon:collections.illusion_mongoose:text
     ["Mongoose"] = "Mangouste",
+    -- addon:core.moon_shaft_focus:text
+    ["Moon shaft focus"] = "Concentration des rayons de lune",
+    -- addon:core.moon_shafts:text
+    ["Moon shafts"] = "Rayons de lune",
     -- addon:data.affix_text.moonfire_opens_an_eye_of_c_thun_above_th:text
     ["Moonfire opens an Eye of C'Thun above the target. Each Moonfire tick fires a beam that jumps to another enemy for @value@100%@value@ @range@[20%-100%]@range@ of your Spell Power as Shadow damage. When two of your Eyes are open, the beam between them burns every enemy it crosses (Does not stack)"] = "Moonfire opens an Eye of C'Thun above the target. Each Moonfire tick fires a beam that jumps to another enemy for @value@100%@value@ @range@[20%-100%]@range@ of your Spell Power as Shadow damage. When two of your Eyes are open, the beam between them burns every enemy it crosses (Does not stack)",
     -- addon:data.graveyard.moonglade:text
@@ -4633,6 +5333,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["More from the |cffFFD100Hero's Call Board|r and the |cffFFD100Dungeon Finder|r."] = "Obtenez-en davantage via le |cffFFD100Tableau des Appels des Héros|r et la |cffFFD100Recherche de donjon|r.",
     -- addon:data.waystone.morgan_s_vigil_burning_steppes:text
     ["Morgan's Vigil, Burning Steppes"] = "Veille de Morgan, Steppes ardentes",
+    -- addon:core.morning_mist:text
+    ["Morning mist"] = "Brume matinale",
+    -- addon:core.morning_mist_in_low_ground_extra_fog_nea:text
+    ["Morning mist in low ground: extra fog near and below your ground level at dawn (full 05:00 to 07:30, gone by 10:00). 2 = three times the fog near the ground (0-8); a zone with little fog of its own near the ground gets up to eight times more, so the mist shows there too. MistHeight is how far above your ground level it reaches, in yards (2-60)"] = "Brume matinale dans les creux : brouillard supplémentaire près du niveau du sol où vous vous trouvez et en dessous à l'aube (maximal de 5 h à 7 h 30, disparu à 10 h). 2 = trois fois plus de brouillard près du sol (0-8) ; une zone qui a elle-même peu de brouillard près du sol en reçoit jusqu'à huit fois plus, pour que la brume y apparaisse aussi. MistHeight est la hauteur qu'elle atteint au-dessus de ce niveau, en mètres (2-60)",
     -- addon:data.boss.moroes:text
     ["Moroes"] = "Moroes",
     -- addon:data.affix_family.moroes_s_evasion:text
@@ -4771,6 +5475,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Neck"] = "Cou",
     -- addon:extraction.needs_color_held_needed_r_token:text
     ["Needs {color}{held}/{needed}|r {token}"] = "Nécessite {color}{held}/{needed}|r {token}",
+    -- addon:core.needs_color_held_needed_r_token_or_highe:text
+    ["Needs {color}{held}/{needed}|r {token} or higher"] = "Nécessite {color}{held}/{needed}|r {token} ou supérieur",
     -- addon:data.boss.nefarian:text
     ["Nefarian"] = "Nefarian",
     -- addon:data.boss.nekrum_gutchewer:text
@@ -4803,6 +5509,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Never taken: this build refuses this echo"] = "Jamais pris : ce build refuse cet Echo",
     -- addon:collections.gs_new:text
     ["New"] = "Nouveau",
+    -- addon:core.new_dragonui:text
+    ["New (DragonUI)"] = "Nouveau (DragonUI)",
     -- addon:data.waystone.new_agamand_howling_fjord:text
     ["New Agamand, Howling Fjord"] = "Nouvelle-Agamand, fjord Hurlant",
     -- addon:levelup.new_feature_unlocked:text
@@ -4835,6 +5543,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Next: {reward} at {ashes} Soul Ashes."] = "Prochaine : {reward} à {ashes} Cendres d'âme.",
     -- addon:data.boss.nexus_prince_shaffar:text
     ["Nexus-Prince Shaffar"] = "Prince-nexus Shaffar",
+    -- addon:core.night_darkness:text
+    ["Night darkness"] = "Obscurité nocturne",
+    -- addon:core.night_darkness_darkens_the_moonlit_scene:text
+    ["Night darkness: darkens the moonlit scene at night outdoors, but not flames, lit windows, lit rooms or what the lamps light, and not while the player is indoors (0-0.9 of the light taken away, 0 = the game's own night)"] = "Obscurité nocturne : assombrit la scène éclairée par la lune la nuit en extérieur, mais pas les flammes, les fenêtres éclairées, les pièces éclairées ni ce qu'éclairent les lampes, et pas quand le joueur est en intérieur (0-0.9 de la lumière retirée, 0 = la nuit propre au jeu)",
     -- addon:data.petdesc.10707:text
     ["Night elf children are given an owl feather on their first birthday as a token of good luck."] = "Les enfants elfes de la nuit reçoivent une plume de chouette pour leur premier anniversaire, en gage de bonne fortune.",
     -- addon:data.mountdesc.66847:text
@@ -4887,12 +5599,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["No discovered waystone matches."] = "Aucune pierre de passage découverte ne correspond.",
     -- addon:dungeonFinder.no_dungeon_is_open_to:text
     ["No dungeon is open to you right now. Try again in a moment."] = "Aucun donjon ne vous est accessible pour le moment. Réessayez dans un instant.",
+    -- addon:core.no_echo_banished_on_this_loadout_yet:text
+    ["No echo banished on this loadout yet."] = "Aucun Echo banni sur cette configuration pour l'instant.",
     -- addon:journal.no_free_build_slot_delete:text
     ["No free build slot. Delete a build or unlock another slot first."] = "Aucun emplacement de build libre. Supprimez d'abord un build ou débloquez un autre emplacement.",
     -- addon:journal.no_loadouts_match_the_current:text
     ["No loadouts match the current filters."] = "Aucune configuration ne correspond aux filtres actuels.",
     -- addon:questTracker.no_location_data_in_this:text
     ["No location data in this zone"] = "Aucune donnée de position dans cette zone",
+    -- addon:core.no_one_waiting:text
+    ["No one waiting"] = "Personne en attente",
     -- addon:shop.chat_no_preview:text
     ["No preview available for this item."] = "Aucun aperçu disponible pour cet objet.",
     -- addon:core.no_quality_bonus:text
@@ -4909,10 +5625,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["No {catName} contracts posted for your level right now."] = "Aucun contrat {catName} disponible pour votre niveau pour le moment.",
     -- addon:callboard.no_contracts_posted_for_your:text
     ["No {category} contracts posted for your level right now."] = "Aucun contrat de la catégorie {category} n'est proposé à votre niveau pour le moment.",
+    -- addon:core.nobody_can_join_or_leave_a_group_during:text
+    ["Nobody can join or leave a group during the Trials."] = "Personne ne peut rejoindre ou quitter un groupe pendant les Epreuves.",
     -- addon:skillTree.nodes_owned:text
     ["Nodes owned"] = "Nœuds possédés",
     -- addon:extraction.none:text
     ["None"] = "Aucune",
+    -- addon:core.none_in_the_last_hour:text
+    ["None in the last hour."] = "Aucun durant la dernière heure.",
     -- addon:journal.none_of_your_echoes_match:text
     ["None of your echoes match this search."] = "Aucun de vos Echos ne correspond à cette recherche.",
     -- addon:extraction.menu_none:text
@@ -4921,6 +5641,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["None of your items can go on the anvil"] = "Aucun de vos objets ne peut aller sur l'enclume",
     -- addon:contracts.none_yet_talk_to_a:text
     ["None yet. Talk to a Spirit Healer at any graveyard to take one."] = "Aucun pour l'instant. Parlez à un Gardien des âmes dans n'importe quel cimetière pour en prendre un.",
+    -- addon:core.none_every_dungeon_starts_fresh:text
+    ["None: every dungeon starts fresh."] = "Aucun : chaque donjon repart de zéro.",
     -- addon:data.other.normal:text
     ["Normal"] = "Normal",
     -- addon:playerRun.normal_mode:text
@@ -4957,6 +5679,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Not now"] = "Pas maintenant",
     -- addon:journal.not_obtained_this_run_yet:text
     ["Not obtained this run yet"] = "Pas encore obtenu pendant cette expédition",
+    -- addon:core.not_saved_the_previous_value_is_back:text
+    ["Not saved, the previous value is back."] = "Non enregistré, la valeur précédente est rétablie.",
     -- addon:data.petdesc.12243:text
     ["Not to worry; the combat mechanisms and homing logic have been disabled on this unit, I think. --Oglethorpe Obnoticus"] = "Pas d'inquiétude : les mécanismes de combat et le système de guidage ont été désactivés sur cette unité, je crois. --Orguignard Odipnoticus",
     -- addon:toolbelt.tip_locked:text
@@ -5017,6 +5741,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Off Hand"] = "Main gauche",
     -- addon:extraction.cat_offensive:text
     ["Offensive"] = "Offensif",
+    -- addon:core.offer:text
+    ["Offer"] = "Offrir",
     -- addon:contracts.offer_your_soul:text
     ["Offer your soul"] = "Offrir votre âme",
     -- addon:contracts.offer_your_soul_2:text
@@ -5031,6 +5757,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Often caught by fishermen at a young age, these mounts are much more comfortable in the water than they are on land."] = "Souvent capturées par les pêcheurs dès leur plus jeune âge, ces montures sont bien plus à l'aise dans l'eau que sur terre.",
     -- addon:data.boss.oggleflint:text
     ["Oggleflint"] = "Lorgnesilex",
+    -- addon:core.old_blizzard:text
+    ["Old (Blizzard)"] = "Ancienne (Blizzard)",
     -- addon:data.petdesc.10675:text
     ["Old Alterac saying: 'A cat has nine lives, but needs only one.'"] = "Vieux dicton d'Alterac : « Un chat a neuf vies, mais une seule lui suffit. »",
     -- addon:data.boss.old_serra_kis:text
@@ -5065,6 +5793,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["One of Ash'alah's litter, entrusted to you by the Dreamweavers."] = "Un des petits de la portée d'Ash'alah, confié à vos soins par les Tisseurs de rêves.",
     -- addon:collections.gs_transmog_outfit_some_invalid_appearances:text
     ["One or more item appearances won't be saved in this outfit because they can't be transmogrified by your character."] = "Une ou plusieurs apparences d'objet ne seront pas enregistrées dans cette tenue, car votre personnage ne peut pas les transmogrifier.",
+    -- addon:core.one_per_torment_level_with_the_cache_of:text
+    ["One per Torment level, with the cache of the week."] = "Un par niveau de Tourment, avec la cache de la semaine.",
+    -- addon:core.one_piece_of_equipment_for_your_class_it:text
+    ["One piece of equipment for your class, item level {ilvl}, on your first dungeon of the week."] = "Une pièce d'équipement pour votre classe, niveau d'objet {ilvl}, lors de votre premier donjon de la semaine.",
     -- addon:dungeonFinder.one_piece_of_equipment_for:text
     ["One piece of equipment for your class, item level {ilvl}."] = "Une pièce d'équipement pour votre classe, niveau d'objet {ilvl}.",
     -- addon:collections.cat_one_handed_axes:text
@@ -5107,12 +5839,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Open World"] = "Monde ouvert",
     -- addon:dungeonFinder.open_group:text
     ["Open group"] = "Groupe ouvert",
+    -- addon:core.open_land_dry_zones_the_barrens_desolace:text
+    ["Open land: dry zones (the Barrens, Desolace, Tanaris, ...) get a warm dust haze in the air, thickest in the afternoon and in wind; green open land (Mulgore, Elwynn, ...) a soft humid haze, thickest in the morning (0-3 each, 0 = off). Horizon fog: there, far land fades gradually into the colour of the sky at the horizon (0-1, 0 = the zone's own distance fog)"] = "Terres ouvertes : les zones arides (les Tarides, Désolace, Tanaris, ...) ont une brume de poussière chaude dans l'air, plus épaisse l'après-midi et par grand vent ; les terres ouvertes verdoyantes (Mulgore, Elwynn, ...) une douce brume humide, plus épaisse le matin (0-3 chacune, 0 = désactivé). Brouillard d'horizon : là, les terres lointaines se fondent peu à peu dans la couleur du ciel à l'horizon (0-1, 0 = le brouillard de distance propre à la zone)",
     -- addon:torment.open_world:text
     ["Open world"] = "Monde extérieur",
     -- addon:torment.open_world_capped_at_torment:text
     ["Open world (capped at Torment X)"] = "Monde extérieur (plafonné au Tourment X)",
     -- addon:torment.open_world_you_and_your_group_enter_a_pr:text
     ["Open world: you and your group enter a private phase - nobody else sees your fight. A portal takes you back once it is held ({min} minutes, then you are sent back anyway). If you die, you are out of the hold at once: back to the world, no reward, no way back - the others hold on. Leaving the map also takes you out."] = "Monde ouvert : vous et votre groupe entrez dans une phase privée - personne d'autre ne voit votre combat. Un portail vous ramène une fois l'étendard tenu ({min} minutes, après quoi vous êtes renvoyé de toute façon). Si vous mourez, vous êtes aussitôt exclu de la défense : retour dans le monde, aucune récompense, aucun moyen de revenir - les autres tiennent bon. Quitter la carte vous exclut aussi de la défense.",
+    -- addon:core.open_world_your_whole_group_on_the_map_i:text
+    ["Open world: your whole group on the map is pulled to the portal, into a private phase - nobody else sees your fight. A portal takes you back once you survive ({min} minutes, then you are sent back anyway). If you die, you are out of the fight at once: back to the world, no reward, no way back - the others fight on. Leaving the map also takes you out."] = "Monde ouvert : tout votre groupe présent sur la carte est attiré vers le portail, dans une phase privée : personne d'autre ne voit votre combat. Un portail vous ramène une fois que vous avez survécu ({min} minutes, après quoi vous êtes renvoyé de toute façon). Si vous mourez, vous êtes aussitôt exclu du combat : retour dans le monde, sans récompense, sans moyen de revenir ; les autres continuent à se battre. Quitter la carte vous fait aussi sortir du combat.",
     -- addon:skillTree.open_your_skill_tree:text
     ["Open your Skill Tree."] = "Ouvrez votre Arbre des Cendres.",
     -- addon:checkpoint.open_your_world_map_to:text
@@ -5121,6 +5857,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Opened by a member of your group."] = "Ouverte par un membre de votre groupe.",
     -- addon:data.affix_family.opening_assault:text
     ["Opening Assault"] = "Assaut initial",
+    -- addon:data.instance.opening_of_the_dark_portal:text
+    ["Opening of the Dark Portal"] = "Ouverture de la Porte des ténèbres",
     -- addon:toolbelt.opens_a_merchant_window_right_here_buy_t:text
     ["Opens a merchant window right here. Buy trade goods, sell any item by hand, buy back, repair."] = "Ouvre une fenêtre de marchand ici même. Achetez des fournitures d'artisanat, vendez manuellement n'importe quel objet, rachetez et réparez.",
     -- addon:toolbelt.menu_anvil_tip:text
@@ -5139,6 +5877,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Opera Event"] = "Évènement de l'opéra",
     -- addon:dungeonFinder.orb:text
     ["Orb"] = "Orbe",
+    -- addon:core.orb_bonus:text
+    ["Orb bonus"] = "Bonus d'orbes",
     -- addon:perks.orb_title:text
     ["Orb of Lost Memories"] = "Orbe des souvenirs perdus",
     -- addon:perks.orb_tip_orbs:text
@@ -5183,6 +5923,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Overkill: {amount}"] = "Outrance meurtrière : {amount}",
     -- addon:options.overlapping:text
     ["Overlapping"] = "Chevauchement",
+    -- addon:core.overlay:text
+    ["Overlay"] = "Surcouche",
+    -- addon:core.overlay_key:text
+    ["Overlay key"] = "Touche de surcouche",
     -- addon:data.boss.overlord_ramtusk:text
     ["Overlord Ramtusk"] = "Seigneur Brusquebroche",
     -- addon:data.boss.overlord_tyrannus:text
@@ -5247,6 +5991,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Party & Raid Frames"] = "Cadres de groupe et de raid",
     -- addon:core.pass:text
     ["Pass"] = "Passer",
+    -- addon:core.pass_on_this_cache_none_of_its_pieces_wi:text
+    ["Pass on this cache? None of its pieces will be yours, and this cannot be undone."] = "Renoncer à cette cache ? Aucune de ses pièces ne sera à vous, et c'est irréversible.",
     -- addon:journal.paste_a_loadout_string_or2:text
     ["Paste a loadout string or a website build link to import into build slot %d:"] = "Collez une chaîne de configuration ou un lien de build du site web à importer dans l'emplacement de build %d :",
     -- addon:journal.paste_a_loadout_string_or:text
@@ -5329,6 +6075,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Pick up {label}"] = "Ramasser {label}",
     -- addon:perks.hint_family:text
     ["Picking an echo from a family boosts chances of more from that same family."] = "Choisir un Echo d'une famille augmente les chances d'en obtenir d'autres de cette même famille.",
+    -- addon:data.instance.pit_of_saron:text
+    ["Pit of Saron"] = "Fosse de Saron",
     -- addon:extraction.item_placeholder:text
     ["Place an item on the anvil"] = "Placez un objet sur l'enclume",
     -- addon:itemPurchase.plague_blessing:text
@@ -5337,6 +6085,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Plague of Heigan"] = "Peste de Heigan",
     -- addon:data.prestige.plagueheart_raiment_warlock:text
     ["Plagueheart Raiment (Warlock)"] = "Grande tenue du Pestecoeur (Démoniste)",
+    -- addon:core.planks_beams_wooden_walls_and_floors_fen:text
+    ["Planks, beams, wooden walls and floors, fences, crates and barrels"] = "Planches, poutres, murs et sols en bois, clôtures, caisses et tonneaux",
     -- addon:journal.play_with_s_its_echoes:text
     ["Play with \"%s\"?\n\nIts echoes will be |cffffd700highlighted|r whenever you pick a new echo."] = "Jouer avec « %s » ?\n\nSes Echos seront |cffffd700mis en évidence|r chaque fois que vous choisirez un nouvel Echo.",
     -- addon:editMode.player_frame:text
@@ -5365,8 +6115,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Portable Affix-Anvil"] = "Enclume à affixes portable",
     -- addon:toolbelt.menu_forge:text
     ["Portable Forge"] = "Forge portable",
+    -- addon:core.portal_cache:text
+    ["Portal cache"] = "Cache du portail",
     -- addon:data.affix_family.portal_of_madness:text
     ["Portal of Madness"] = "Portail vers la folie",
+    -- addon:core.portals:text
+    ["Portals"] = "Portails",
     -- addon:editMode.possess_bar:text
     ["Possess Bar"] = "Barre de possession",
     -- addon:data.petdesc.15048:text
@@ -5453,10 +6207,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Promotion"] = "Promotion",
     -- addon:data.affix_family.prophet_s_images:text
     ["Prophet's Images"] = "Images du prophète",
+    -- addon:core.props_cloth_banners_lamps_signs_and_ever:text
+    ["Props: cloth, banners, lamps, signs and everything else"] = "Décors : tissu, bannières, lampes, panneaux et tout le reste",
     -- addon:scrap.protected_never_sold_as_junk:text
     ["Protected: never sold as junk (Alt-click to unmark)"] = "Protégé : jamais vendu comme camelote (Alt-clic pour retirer la marque)",
     -- addon:data.echo_family.protection:text
     ["Protection"] = "Protection",
+    -- addon:core.puddles:text
+    ["Puddles"] = "Flaques",
     -- addon:extBank.purchase:text
     ["Purchase"] = "Acheter",
     -- addon:skillTree.purchase_refused:text
@@ -5465,6 +6223,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Pureblood Fire Hawk"] = "Faucon de feu pur-sang",
     -- addon:extBank.put_down_the_item_on:text
     ["Put down the item on your cursor first."] = "Posez d'abord l'objet qui se trouve sur votre curseur.",
+    -- addon:core.put_in_your_bags:text
+    ["Put in your bags."] = "Placé dans vos sacs.",
     -- addon:data.affix_family.putricide_s_volatile_trap:text
     ["Putricide's Volatile Trap"] = "Piège volatil de Putricide",
     -- addon:collections.gs_transmog_set_pve:text
@@ -5507,6 +6267,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Queued"] = "En attente",
     -- addon:toolbelt.type_quiver:text
     ["Quiver"] = "Carquois",
+    -- addon:core.radial_god_rays_from_the_bright_sky_arou:text
+    ["Radial god rays from the bright sky around the sun, 0 = off (the client's glow already brightens the sun)"] = "Rayons crépusculaires radiaux partant du ciel lumineux autour du soleil, 0 = désactivé (l'éclat du client éclaire déjà le soleil)",
     -- addon:data.boss.rage_winterchill:text
     ["Rage Winterchill"] = "Rage Froidhiver",
     -- addon:data.waystone.ragefire_chasm:text
@@ -5521,6 +6283,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Raid"] = "Raid",
     -- addon:raidFinder.raid_finder:text
     ["Raid Finder"] = "Recherche de raid",
+    -- addon:core.raid_frames:text
+    ["Raid Frames"] = "Cadres de raid",
+    -- addon:core.raid_info:text
+    ["Raid Info"] = "Infos raid",
     -- addon:editMode.raid_manager:text
     ["Raid Manager"] = "Gestion du raid",
     -- addon:torment.raid_adds:text
@@ -5535,6 +6301,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Raids"] = "Raids",
     -- addon:collections.gs_wardrobe_tooltip_raids:text
     ["Raids in %s"] = "Raids de %s",
+    -- addon:core.rain_in_front:text
+    ["Rain in front"] = "Pluie au premier plan",
+    -- addon:core.rain_wets_what_stands_under_the_open_sky:text
+    ["Rain wets what stands under the open sky within about a minute, each ground as its material takes water: stone gets a glossy film at once, soil and sand darken first and gloss only once soaked, grass beads into droplets that glint but never mirror, snow does not darken. Wet surfaces reflect the sky, what is on screen and the lamps. It dries over minutes once the rain stops, slower at night. Nothing under roofs. 0-2, 0 = surfaces never get wet"] = "La pluie mouille ce qui se trouve à ciel ouvert en une minute environ, chaque sol selon la façon dont sa matière absorbe l'eau : la pierre prend aussitôt un film luisant, la terre et le sable s'assombrissent d'abord et ne luisent qu'une fois détrempés, sur l'herbe, l'eau perle en gouttelettes qui scintillent sans jamais faire miroir, la neige ne s'assombrit pas. Les surfaces mouillées reflètent le ciel, ce qui est à l'écran et les lampes. Tout sèche en quelques minutes après la fin de la pluie, plus lentement la nuit. Rien sous les toits. 0-2, 0 = les surfaces ne sont jamais mouillées",
+    -- addon:core.rain_snow_and_sand_drawn_by_the_client_s:text
+    ["Rain, snow and sand drawn by the client stay in front of the fog and the overcast sky (1 = fogged as if 25 yd away, 0 = as if as far as what is behind them, 0-1)"] = "La pluie, la neige et le sable dessinés par le client restent devant le brouillard et le ciel couvert (1 = embrumés comme s'ils étaient à 25 mètres, 0 = comme s'ils étaient aussi loin que ce qui se trouve derrière eux, 0-1)",
     -- addon:options.raise_occluded_combat_only:text
     ["Raise Occluded (Combat Only)"] = "Plaques masquées au premier plan (combat uniquement)",
     -- addon:extraction.popup_upgrade_text:text
@@ -5571,6 +6343,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Rank of the affix - same odds on every Torment"] = "Rang de l'affixe - mêmes chances à chaque Tourment",
     -- addon:torment.rank:text
     ["Rank {r}"] = "Rang {r}",
+    -- addon:core.rank_total_bought_bought_free_from_links:text
+    ["Rank {total}: {bought} bought, {free} from links."] = "Rang {total} : {bought} achetés, {free} grâce aux liens.",
+    -- addon:core.ranks_above_cap_add_nothing_more:text
+    ["Ranks above {cap} add nothing more."] = "Les rangs au-delà de {cap} n'apportent plus rien.",
     -- addon:data.other.rare:text
     ["Rare"] = "Rare",
     -- addon:scrap.rare_items_are_sold_when:text
@@ -5679,10 +6455,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Reduces the cost of your spells and abilities by @value@10%@value@ @range@[2%-10%]@range@ (Does not stack)"] = "Reduces the cost of your spells and abilities by @value@10%@value@ @range@[2%-10%]@range@ (Does not stack)",
     -- addon:data.affix_text.reduces_the_duration_of_slows_roots_and:text
     ["Reduces the duration of slows, roots and stuns on you by @value@60%@value@ @range@[15%-60%]@range@ (Does not stack)"] = "Reduces the duration of slows, roots and stuns on you by @value@60%@value@ @range@[15%-60%]@range@ (Does not stack)",
+    -- addon:core.reflections_of_the_sky_shores_and_buildi:text
+    ["Reflections of the sky, shores and buildings on water."] = "Reflets du ciel, des rivages et des bâtiments sur l'eau.",
+    -- addon:core.reflections_of_what_left_the_screen_come:text
+    ["Reflections of what left the screen come from a panorama of everything seen from here, so turning the camera does not make them pop or vanish. 0 = only what is on screen"] = "Les reflets de ce qui a quitté l'écran proviennent d'un panorama de tout ce qui est visible d'ici, si bien que tourner la caméra ne les fait ni apparaître ni disparaître brusquement. 0 = seulement ce qui est à l'écran",
     -- addon:data.waystone.refuge_pointe_arathi:text
     ["Refuge Pointe, Arathi"] = "Refuge de l'Ornière, Arathi",
     -- addon:talents.refunds_every_talent_point_of:text
     ["Refunds every talent point of the active specialization."] = "Rembourse tous les points de talent de la spécialisation active.",
+    -- addon:core.region_key:text
+    ["Region key"] = "Touche de région",
+    -- addon:core.region_key_opens_the_region_panel_where:text
+    ["Region key: opens the region panel, where the settings above can be set per zone, time of day and weather (saved in CoAVolFog-regions.ini next to this file, never here), with the time of day and the weather as only you see them, and a checklist of zones (the key needs Overlay=1)"] = "Touche de région : ouvre le panneau des régions, où les réglages ci-dessus peuvent être définis par zone, moment de la journée et météo (enregistrés dans CoAVolFog-regions.ini à côté de ce fichier, jamais ici), avec le moment de la journée et la météo tels que vous seul les voyez, et une liste de zones à cocher (la touche nécessite Overlay=1)",
     -- addon:data.affix_family.regrowth:text
     ["Regrowth"] = "Rétablissement",
     -- addon:trials.reins_of_the_ashen_charger:text
@@ -5713,6 +6497,64 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Relentless Gladiator's Vestments (Rogue)"] = "Habits de gladiateur implacable (Voleur)",
     -- addon:data.prestige.relentless_gladiator_s_vindication_palad:text
     ["Relentless Gladiator's Vindication (Paladin)"] = "Justification de gladiateur implacable (Paladin)",
+    -- addon:core.relief:text
+    ["Relief"] = "Relief",
+    -- addon:core.relief_armour:text
+    ["Relief armour"] = "Relief des armures",
+    -- addon:core.relief_bark:text
+    ["Relief bark"] = "Relief de l'écorce",
+    -- addon:core.relief_by_texture_type_each_type_s_share:text
+    ["Relief by texture type: each type's share of the relief depth (0-3; 0 = flat, 1 = the full depth). A texture that is smooth in itself, such as plain snow or a solid colour, gets less whatever its type. The ground, buildings and, with ReliefModels=1, models have relief Roads, paving, cobbles and paved floors, outdoors and in buildings"] = "Relief par type de texture : la part de la profondeur de relief accordée à chaque type (0-3 ; 0 = plat, 1 = toute la profondeur). Une texture lisse en elle-même, comme une neige unie ou une couleur pleine, en reçoit moins quel que soit son type. Le sol, les bâtiments et, avec ReliefModels=1, les modèles ont du relief Routes, pavages, pavés et sols dallés, en extérieur comme dans les bâtiments",
+    -- addon:core.relief_characters:text
+    ["Relief characters"] = "Relief des personnages",
+    -- addon:core.relief_creatures:text
+    ["Relief creatures"] = "Relief des créatures",
+    -- addon:core.relief_depth:text
+    ["Relief depth"] = "Profondeur du relief",
+    -- addon:core.relief_depth_how_deep_the_deepest_cracks:text
+    ["Relief depth: how deep the deepest cracks are, in yards, for cobbles and rocks; every other type of texture gets its own share of it below (0-0.75, 0 = flat)"] = "Profondeur du relief : la profondeur des fissures les plus creuses, en mètres, pour les pavés et les rochers ; tous les autres types de texture en reçoivent leur part ci-dessous (0-0,75, 0 = plat)",
+    -- addon:core.relief_dirt:text
+    ["Relief dirt"] = "Relief de la terre",
+    -- addon:core.relief_distance:text
+    ["Relief distance"] = "Distance du relief",
+    -- addon:core.relief_distance_how_far_from_the_camera:text
+    ["Relief distance: how far from the camera the ground keeps its relief, in yards; it fades out over the last quarter of it (5-1500)"] = "Distance du relief : jusqu'à quelle distance de la caméra le sol garde son relief, en mètres ; il s'estompe sur le dernier quart de cette distance (5-1500)",
+    -- addon:core.relief_grass:text
+    ["Relief grass"] = "Relief de l'herbe",
+    -- addon:core.relief_key:text
+    ["Relief key"] = "Touche de relief",
+    -- addon:core.relief_leaves:text
+    ["Relief leaves"] = "Relief des feuilles",
+    -- addon:core.relief_light:text
+    ["Relief light"] = "Lumière du relief",
+    -- addon:core.relief_light_how_much_the_relief_s_own_s:text
+    ["Relief light: how much the relief's own slopes brighten and darken in the sun (0-2, 0 = the ground's own light). Relief shadows: how dark the small shadows inside the relief are (0-1, 0 = none)"] = "Lumière du relief : à quel point les pentes propres au relief s'éclaircissent et s'assombrissent au soleil (0-2, 0 = la lumière propre au sol). Ombres du relief : l'intensité des petites ombres à l'intérieur du relief (0-1, 0 = aucune)",
+    -- addon:core.relief_metal:text
+    ["Relief metal"] = "Relief du métal",
+    -- addon:core.relief_models:text
+    ["Relief models"] = "Relief des modèles",
+    -- addon:core.relief_on_models:text
+    ["Relief on models"] = "Relief sur les modèles",
+    -- addon:core.relief_on_models_trees_creatures_charact:text
+    ["Relief on models: trees, creatures, characters, armour and props get relief too. Their height maps are made while the game runs, on a thread of their own, the first time each texture is drawn (0 = buildings and ground only)"] = "Relief sur les modèles : les arbres, créatures, personnages, armures et décors reçoivent aussi du relief. Leurs cartes de hauteur sont créées pendant le jeu, sur un fil d'exécution dédié, la première fois que chaque texture est dessinée (0 = bâtiments et sol uniquement)",
+    -- addon:core.relief_props:text
+    ["Relief props"] = "Relief des décors",
+    -- addon:core.relief_roads:text
+    ["Relief roads"] = "Relief des routes",
+    -- addon:core.relief_rock:text
+    ["Relief rock"] = "Relief de la roche",
+    -- addon:core.relief_roofs:text
+    ["Relief roofs"] = "Relief des toits",
+    -- addon:core.relief_sand:text
+    ["Relief sand"] = "Relief du sable",
+    -- addon:core.relief_shadows:text
+    ["Relief shadows"] = "Ombres du relief",
+    -- addon:core.relief_snow:text
+    ["Relief snow"] = "Relief de la neige",
+    -- addon:core.relief_walls:text
+    ["Relief walls"] = "Relief des murs",
+    -- addon:core.relief_wood:text
+    ["Relief wood"] = "Relief du bois",
     -- addon:data.boss.reliquary_of_souls:text
     ["Reliquary of Souls"] = "Reliquaire des âmes",
     -- addon:questTracker.reload_now:text
@@ -5727,6 +6569,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Remove Favorite"] = "Retirer des favoris",
     -- addon:collections.gs_transmog_sets_unfavorite_with_description:text
     ["Remove Favorite (%s)"] = "Retirer des favoris (%s)",
+    -- addon:core.removed_from_the_corpse_without_ever_ent:text
+    ["Removed from the corpse without ever entering your bags. Never quest items, bind-on-pickup items or items that cannot be destroyed: those go to your bags. Poor and common items you loot by hand are destroyed too."] = "Retiré du cadavre sans jamais entrer dans vos sacs. Jamais les objets de quête, les objets liés quand ramassés ni les objets indestructibles : ils vont dans vos sacs. Les objets de qualité médiocre et commune que vous ramassez à la main sont aussi détruits.",
     -- addon:voidStorage.removed_item_from_tab:text
     ["Removed item from tab"] = "Objet retiré de l'onglet",
     -- addon:journal.rename:text
@@ -5751,6 +6595,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Repairs everything you carry at full price."] = "Répare tous les objets que vous transportez, au plein tarif.",
     -- addon:toolbelt.chat_refused:text
     ["Request refused ({reason})"] = "Requête refusée ({reason})",
+    -- addon:core.request_to_join:text
+    ["Request to Join"] = "Demander à rejoindre",
     -- addon:journal.requesting_community_loadouts_from_the:text
     ["Requesting community loadouts from the server..."] = "Demande des configurations de la communauté au serveur...",
     -- addon:voidStorage.requesting_tab:text
@@ -5811,10 +6657,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Resilience"] = "Résilience",
     -- addon:core.resisted:text
     ["Resisted: {amount}"] = "Résisté : {amount}",
+    -- addon:core.resolution_and_steps_of_the_fog_lower_it:text
+    ["Resolution and steps of the fog. Lower it if the frame rate drops."] = "Résolution et nombre de paliers du brouillard. Réduisez-la si le nombre d'images par seconde chute.",
     -- addon:extraction.cat_resource:text
     ["Resource"] = "Ressource",
+    -- addon:core.restart_the_game_to_turn_lumenveil_on:text
+    ["Restart the game to turn Lumenveil on."] = "Redémarrez le jeu pour activer Lumenveil.",
     -- addon:data.echo_family.restoration:text
     ["Restoration"] = "Restauration",
+    -- addon:core.restore_size:text
+    ["Restore size"] = "Restaurer la taille",
     -- addon:data.affix_text.restores_value_0_5_value_range_0_5_2_5_r:text
     ["Restores @value@0,5%@value@ @range@[0,5%-2,5%]@range@ of your maximum mana every 5 sec (Does not stack)"] = "Restores @value@0,5%@value@ @range@[0,5%-2,5%]@range@ of your maximum mana every 5 sec (Does not stack)",
     -- addon:data.affix_text.restores_value_0_8_value_range_0_5_2_5_r:text
@@ -5865,10 +6717,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Reward Preview"] = "Aperçu des récompenses",
     -- addon:instanceTracker.reward_cache:text
     ["Reward cache"] = "Cache de récompense",
+    -- addon:core.reward_per_dungeon:text
+    ["Reward per dungeon"] = "Récompense par donjon",
     -- addon:dungeonFinder.reward_per_run:text
     ["Reward per run"] = "Récompense par expédition",
     -- addon:callboard.rewards:text
     ["Rewards"] = "Récompenses",
+    -- addon:core.rewards_follow_the_zone_s_level_the_port:text
+    ["Rewards follow the zone's level (the portal's level), whatever your own level."] = "Les récompenses suivent le niveau de la zone (celui du portail), quel que soit votre niveau.",
     -- addon:torment.rewards_follow_the_zone_s_level_the_stan:text
     ["Rewards follow the zone's level (the standard's level), whatever your own level."] = "Les récompenses suivent le niveau de la zone (celui de l'étendard), quel que soit votre niveau.",
     -- addon:prestige.rewards_to_be_announced_2:text
@@ -5931,6 +6787,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Rings"] = "Anneaux",
     -- addon:data.affix_text.riptide_sends_a_tidal_wave_around_the_al:text
     ["Riptide sends a tidal wave around the ally: every ally within 10 yd of it is healed for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power (Does not stack)"] = "Riptide sends a tidal wave around the ally: every ally within 10 yd of it is healed for @value@200%@value@ @range@[40%-200%]@range@ of your Spell Power (Does not stack)",
+    -- addon:core.rock_cliffs_gravel_boulders_and_caves:text
+    ["Rock, cliffs, gravel, boulders and caves"] = "Roche, falaises, gravier, rochers et grottes",
     -- addon:data.talent.rogue:text
     ["Rogue"] = "Voleur",
     -- addon:data.echo_family.rogue_assassination:text
@@ -5941,6 +6799,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Rogue - Subtlety"] = "Voleur - Finesse",
     -- addon:data.boss.rokmar_the_crackler:text
     ["Rokmar the Crackler"] = "Rokmar le Crépitant",
+    -- addon:core.roofs_shingles_tiles_and_thatch:text
+    ["Roofs: shingles, tiles and thatch"] = "Toits : bardeaux, tuiles et chaume",
     -- addon:data.boss.roogug:text
     ["Roogug"] = "Roogug",
     -- addon:collections.gs_rotate_left:text
@@ -5989,6 +6849,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Sanctum of the Stars, Shadowmoon Valley"] = "Sanctum des étoiles, vallée d'Ombrelune",
     -- addon:data.affix_family.sand_vortex:text
     ["Sand Vortex"] = "Vortex de sable",
+    -- addon:core.sand_dunes_and_beaches:text
+    ["Sand, dunes and beaches"] = "Sable, dunes et plages",
     -- addon:data.boss.sapphiron:text
     ["Sapphiron"] = "Saphiron",
     -- addon:data.affix_family.sapphiron_s_chill:text
@@ -5999,14 +6861,20 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Sartura's Whirl"] = "Tourbillon de Sartura",
     -- addon:data.boss.sathrovarr_the_corruptor:text
     ["Sathrovarr the Corruptor"] = "Sathrovarr le Corrupteur",
+    -- addon:core.saturation:text
+    ["Saturation"] = "Saturation",
     -- addon:journal.save:text
     ["Save"] = "Enregistrer",
     -- addon:journal.save_this_community_build_to:text
     ["Save this community build to your own builds first, then activate it from My Builds."] = "Enregistrez d'abord ce build de la communauté dans vos propres builds, puis activez-le depuis Mes builds.",
     -- addon:journal.save_to_my_builds:text
     ["Save to my builds"] = "Enregistrer dans mes builds",
+    -- addon:core.saved:text
+    ["Saved"] = "Enregistré",
     -- addon:journal.saved_as_a_locked_echo:text
     ["Saved as a locked echo in this build."] = "Enregistré comme Echo verrouillé dans ce build.",
+    -- addon:core.saved_dungeons_this_character:text
+    ["Saved dungeons (this character)"] = "Donjons sauvegardés (ce personnage)",
     -- addon:data.boss.saviana_ragefire:text
     ["Saviana Ragefire"] = "Saviana Ragefeu",
     -- addon:data.affix_family.saviana_s_conflagration:text
@@ -6061,6 +6929,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Secondary"] = "Secondaire",
     -- addon:professionBook.secondary_skills:text
     ["Secondary Skills"] = "Compétences secondaires",
+    -- addon:core.see_the_bottom_through_shallow_water_and:text
+    ["See the bottom through shallow water, and a deeper teal where the water gets deep. 0-1, 0 = the game's own water colour"] = "Voir le fond à travers l'eau peu profonde, et un bleu-vert plus soutenu là où l'eau devient profonde. 0-1, 0 = la couleur de l'eau propre au jeu",
     -- addon:data.petdesc.68767:text
     ["Seeing these kites soaring above Northrend's shores is a clear sign that tuskarr are nearby."] = "Voir ces cerfs-volants planer au-dessus des côtes du Norfendre est un signe certain que des rohart sont tout proches.",
     -- addon:perks.btn_select:text
@@ -6147,6 +7017,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Shadow Ward also grants a fire shield absorbing @value@100%@value@ @range@[20%-100%]@range@ of its amount against Fire damage (Does not stack)"] = "Shadow Ward also grants a fire shield absorbing @value@100%@value@ @range@[20%-100%]@range@ of its amount against Fire damage (Does not stack)",
     -- addon:data.affix_family.shadow_of_veras:text
     ["Shadow of Veras"] = "Ombre de Veras",
+    -- addon:core.shadowed_in_scattering_light_shafts_thro:text
+    ["Shadowed in-scattering (light shafts through trees, buildings and terrain)"] = "Diffusion ombrée (rayons de lumière à travers les arbres, les bâtiments et le terrain)",
     -- addon:data.waystone.shadowfang_keep:text
     ["Shadowfang Keep"] = "Donjon d'Ombrecroc",
     -- addon:data.affix_family.shadowflame_cut:text
@@ -6173,6 +7045,22 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Shadowstep leaves a shadow at your starting point: enemies near it and enemies near your target are slowed by @value@60%@value@ @range@[20%-60%]@range@ for 6 sec (Does not stack)"] = "Shadowstep leaves a shadow at your starting point: enemies near it and enemies near your target are slowed by @value@60%@value@ @range@[20%-60%]@range@ for 6 sec (Does not stack)",
     -- addon:data.boss.shadron:text
     ["Shadron"] = "Obscuron",
+    -- addon:core.shaft_depth:text
+    ["Shaft depth"] = "Profondeur des rayons",
+    -- addon:core.shaft_focus:text
+    ["Shaft focus"] = "Concentration des rayons",
+    -- addon:core.shaft_glare:text
+    ["Shaft glare"] = "Éblouissement des rayons",
+    -- addon:core.shaft_haze:text
+    ["Shaft haze"] = "Brume des rayons",
+    -- addon:core.shaft_length:text
+    ["Shaft length"] = "Longueur des rayons",
+    -- addon:core.shaft_memory:text
+    ["Shaft memory"] = "Mémoire des rayons",
+    -- addon:core.shaft_range:text
+    ["Shaft range"] = "Portée des rayons",
+    -- addon:core.shafts:text
+    ["Shafts"] = "Rayons",
     -- addon:data.talent.shaman:text
     ["Shaman"] = "Chaman",
     -- addon:data.echo_family.shaman_elemental:text
@@ -6185,6 +7073,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Share"] = "Partager",
     -- addon:journal.share_s_with_the_community:text
     ["Share \"%s\" with the community?"] = "Partager « %s » avec la communauté ?",
+    -- addon:core.share_of_fine_wispy_smoke_in_the_drift_0:text
+    ["Share of fine, wispy smoke in the drift (0-1), a tenth of the patch size and smaller. 0 = only the large patches"] = "Part de fumée fine et vaporeuse dans la dérive (0-1), d'un dixième de la taille des nappes ou moins. 0 = seulement les grandes nappes",
+    -- addon:core.share_of_the_clear_sky_behind_a_haze_in:text
+    ["Share of the clear sky behind a haze in the horizon's colour (0 = the client's sky, 1 = all haze), and the sun's disc and halo in that haze (0-4); SkyHazeZenith is the haze's brightness straight overhead against the horizon (1 = even, 0.02-1); SkyHazeGlowGrade is how much of the sky's own colour keys the sun's glow takes (1 = all, 0 = it keeps the sun's colour)"] = "Part du ciel dégagé derrière une brume de la couleur de l'horizon (0 = le ciel du client, 1 = tout en brume), et le disque et le halo du soleil dans cette brume (0-4) ; SkyHazeZenith est la luminosité de la brume à la verticale par rapport à l'horizon (1 = uniforme, 0,02-1) ; SkyHazeGlowGrade est la part des teintes propres au ciel que prend l'éclat du soleil (1 = toutes, 0 = il garde la couleur du soleil)",
+    -- addon:core.share_of_the_ground_under_a_bank_0_1_the:text
+    ["Share of the ground under a bank (0-1); the banks are denser where they are fewer, so the fog keeps its amount. 1 = one even blanket that follows the ground"] = "Part du sol sous un banc (0-1) ; les bancs sont plus denses là où ils sont moins nombreux, si bien que le brouillard garde sa quantité. 1 = une seule nappe uniforme qui épouse le sol",
     -- addon:collections.gs_link_transmog_outfit_helptip:text
     ["Share this outfit by linking it in chat or online"] = "Partagez cette tenue en la liant dans la discussion ou en ligne",
     -- addon:extBank.shared_by_every_character_of:text
@@ -6307,6 +7201,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Sindragosa"] = "Sindragosa",
     -- addon:data.affix_family.sindragosa_s_frost_aura:text
     ["Sindragosa's Frost Aura"] = "Aura de givre de Sindragosa",
+    -- addon:core.size_of_the_drifting_patches_in_yards_10:text
+    ["Size of the drifting patches in yards (10-300)"] = "Taille des nappes dérivantes en mètres (10-300)",
     -- addon:data.boss.sjonnir_the_ironshaper:text
     ["Sjonnir the Ironshaper"] = "Sjonnir le Sculptefer",
     -- addon:data.boss.skadi_the_ruthless:text
@@ -6333,6 +7229,24 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Skip the \"will bind it to you\" loot confirmation"] = "Ignorer la confirmation de butin « Cet objet vous sera lié »",
     -- addon:data.boss.skum:text
     ["Skum"] = "Skum",
+    -- addon:core.sky_brightness:text
+    ["Sky brightness"] = "Luminosité du ciel",
+    -- addon:core.sky_haze:text
+    ["Sky haze"] = "Brume du ciel",
+    -- addon:core.sky_haze_glow:text
+    ["Sky haze glow"] = "Lueur de la brume du ciel",
+    -- addon:core.sky_haze_glow_grade:text
+    ["Sky haze glow grade"] = "Gradation de la lueur de la brume du ciel",
+    -- addon:core.sky_haze_zenith:text
+    ["Sky haze zenith"] = "Zénith de la brume du ciel",
+    -- addon:core.sky_saturation:text
+    ["Sky saturation"] = "Saturation du ciel",
+    -- addon:core.sky_temperature:text
+    ["Sky temperature"] = "Température du ciel",
+    -- addon:core.sky_tint:text
+    ["Sky tint"] = "Teinte du ciel",
+    -- addon:core.skybox_moons:text
+    ["Skybox moons"] = "Lunes de la skybox",
     -- addon:data.boss.slad_ran:text
     ["Slad'ran"] = "Slad'ran",
     -- addon:data.petdesc.10678:text
@@ -6347,6 +7261,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Slow and steady might not always win you the race but it'll get you there... eventually."] = "Lentement mais sûrement, on ne gagne pas toujours la course, mais on finit par arriver... un jour.",
     -- addon:data.petdesc.28738:text
     ["Slow and steady wins the race."] = "Rien ne sert de courir, il faut partir à point.",
+    -- addon:core.small_waves_that_break_up_the_reflection:text
+    ["Small waves that break up the reflections and the glitter, higher in rain, snow or sand, and the ripples around your feet while you wade or swim. 0-2, 0 = a still mirror"] = "Petites vagues qui brisent les reflets et les scintillements, plus hautes sous la pluie, la neige ou le sable, et les ondulations autour de vos pieds quand vous pataugez ou nagez. 0-2, 0 = un miroir immobile",
     -- addon:options.smart_stacking_all:text
     ["Smart Stacking (All)"] = "Empilement intelligent (tous)",
     -- addon:options.smart_stacking_enemies:text
@@ -6357,6 +7273,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Snap to Grid"] = "Aligner sur la grille",
     -- addon:data.boss.sneed:text
     ["Sneed"] = "Sneed",
+    -- addon:core.snow_and_ice:text
+    ["Snow and ice"] = "Neige et glace",
     -- addon:data.mountdesc.63642:text
     ["So I says I feel like chicken tonight. Next thing, I am flat out and that thing is trying to see what my eyes taste like. -Bozzle Blastbolt"] = "Alors je me dis que j'ai envie de poulet ce soir. Et l'instant d'après, je suis à terre et cette chose essaie de savoir quel goût ont mes yeux. -Gaspu Boumboulon",
     -- addon:data.boss.solakar_flamewreath:text
@@ -6407,12 +7325,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Soul Ashes"] = "Cendres d'âme",
     -- addon:torment.soul_ashes_soul_shards_paid_to_every_hol:text
     ["Soul Ashes / Soul Shards paid to every holder of a level-80 standard, on top of the cache. A lower zone pays less (it follows the standard's level); it grows with the Torment."] = "Cendres d'âme / Eclats d'Âme versés à chaque défenseur d'un étendard de niveau 80, en plus de la cache. Une zone de plus bas niveau rapporte moins (selon le niveau de l'étendard) ; le gain augmente avec le Tourment.",
+    -- addon:core.soul_ashes_soul_shards_paid_to_every_sur:text
+    ["Soul Ashes / Soul Shards paid to every survivor of a level-80 portal, on top of the cache. A lower zone pays less (it follows the portal's level); it grows with the Torment."] = "Cendres d'âme / Eclats d'Âme versés à chaque survivant d'un portail de niveau 80, en plus de la cache. Une zone de niveau inférieur en verse moins (elle suit le niveau du portail) ; la quantité augmente avec le Tourment.",
     -- addon:skillTree.soul_ashes_progression:text
     ["Soul Ashes Progression"] = "Progression des Cendres d'âme",
     -- addon:core.soul_ashes_resurrection:text
     ["Soul Ashes Resurrection"] = "Résurrection par Cendres d'âme",
     -- addon:core.soul_ashes_and_soul_shards:text
     ["Soul Ashes and Soul Shards"] = "Cendres d'âme et Eclats d'Âme",
+    -- addon:core.soul_ashes_banked:text
+    ["Soul Ashes banked"] = "Cendres d'âme versées",
     -- addon:core.soul_ashes_can_be_spent:text
     ["Soul Ashes can be spent in the Skill Tree to unlock powerful abilities."] = "Les Cendres d'âme peuvent être dépensées dans l'Arbre des Cendres pour débloquer de puissantes capacités.",
     -- addon:prestige.soul_ashes_destroyed:text
@@ -6483,6 +7405,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Souvenir of this loadout's finished build: not reclaimed yet (x%d)"] = "Souvenir du build terminé de cette configuration : pas encore récupéré (x%d)",
     -- addon:journal.souvenir_stacks_still_to_reclaim:text
     ["Souvenir stacks still to reclaim"] = "Cumuls de souvenir restant à récupérer",
+    -- addon:core.sparkling_path_of_the_sun_and_of_the_moo:text
+    ["Sparkling path of the sun, and of the moon at night, on the waves (less under clouds), and the glints of lamps and lit windows on the water; none in the ghost world. 0-4, 0 = off"] = "Traînée scintillante du soleil, et de la lune la nuit, sur les vagues (moins sous les nuages), et reflets des lampes et des fenêtres éclairées sur l'eau ; aucun dans le monde des esprits. 0-4, 0 = désactivé",
     -- addon:data.petdesc.69002:text
     ["Spawn of Onyxia, this young dragon has decided that it doesn't want to follow in its grandfathers' cataclysmic footsteps."] = "Rejeton d'Onyxia, ce jeune dragon a décidé de ne pas suivre les traces cataclysmiques de ses aïeux.",
     -- addon:perks.spec_echoes:text
@@ -6501,6 +7425,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Spell effects of class spells and procs. Hide others: only other players' spells. Hide all: yours too (your cast bar and casting animation stay). Boss telegraphs always stay."] = "Effets visuels des sorts de classe et des déclenchements. Masquer les autres : seulement les sorts des autres joueurs. Tout masquer : les vôtres aussi (votre barre d'incantation et votre animation d'incantation restent). Les marquages au sol des boss restent toujours.",
     -- addon:options.spell_effects_of_echoes_hide:text
     ["Spell effects of echoes. Hide others: only other players' echoes. Hide all: yours too. Boss telegraphs always stay."] = "Effets visuels des Echos. Masquer les autres : seulement les Echos des autres joueurs. Tout masquer : les vôtres aussi. Les marquages au sol des boss restent toujours.",
+    -- addon:core.spell_light:text
+    ["Spell light"] = "Lumière des sorts",
+    -- addon:core.spell_light_glowing_spells_projectiles_e:text
+    ["Spell light: glowing spells, projectiles, enchants and other bright effects the client draws over the world light the ground, walls and characters around them in their own colour, up to 6 at a time, with lamp shadows. Only what is on screen counts; the flames of the lamps in lampdata.bin are left to the lamps. In rain or snow only coloured glows count. By day the LampDayLight share, not in the ghost world (0-4, 0 = off)"] = "Lumière des sorts : les sorts lumineux, projectiles, enchantements et autres effets brillants que le client dessine par-dessus le monde éclairent le sol, les murs et les personnages autour d'eux de leur propre couleur, jusqu'à 6 à la fois, avec les ombres des lampes. Seul ce qui est à l'écran compte ; les flammes des lampes de lampdata.bin sont laissées aux lampes. Sous la pluie ou la neige, seules les lueurs colorées comptent. De jour, la part LampDayLight, pas dans le monde des esprits (0-4, 0 = désactivé)",
     -- addon:echoTome.spell:text
     ["Spell {echoId}"] = "Sort {echoId}",
     -- addon:perks.spell_n:text
@@ -6533,6 +7461,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Splintertree Post, Ashenvale"] = "Poste de Bois-brisé, Orneval",
     -- addon:data.mountdesc.60424:text
     ["Sporting superb engineering craftsmanship, this chopper is one of the few personal vehicles on Azeroth built for two."] = "Fruit d'un savoir-faire d'ingénierie remarquable, cette bécane est l'un des rares véhicules personnels d'Azeroth conçus pour deux.",
+    -- addon:core.spot_key:text
+    ["Spot key"] = "Touche de repère",
+    -- addon:core.spot_key_saves_the_place_camera_game_tim:text
+    ["Spot key: saves the place, camera, game time, weather and these settings as a numbered spot in CoAVolFog-spots.txt next to this file, with a copy of the settings in CoAVolFog-spots\\spot-NNN.ini, and shows \"Spot N saved\" for 3 s (the key needs Overlay=1)"] = "Touche de repère : enregistre le lieu, la caméra, l'heure du jeu, la météo et ces réglages sous forme de repère numéroté dans CoAVolFog-spots.txt à côté de ce fichier, avec une copie des réglages dans CoAVolFog-spots\\spot-NNN.ini, et affiche « Repère N enregistré » pendant 3 sec. (la touche nécessite Overlay=1)",
     -- addon:data.petdesc.61725:text
     ["Spring rabbits symbolize fertility, and they love to demonstrate why."] = "Les lapins du printemps symbolisent la fertilité, et ils adorent montrer pourquoi.",
     -- addon:data.affix_family.sprinter:text
@@ -6591,6 +7523,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Starting zone: {reason}"] = "Zone de départ : {reason}",
     -- addon:data.affix_family.static_overload:text
     ["Static Overload"] = "Surcharge statique",
+    -- addon:core.status:text
+    ["Status"] = "État",
     -- addon:collections.cat_staves:text
     ["Staves"] = "Bâtons",
     -- addon:data.affix_text.steady_shot_heals_you_for_value_20_value:text
@@ -6609,6 +7543,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Still missing from your last tree: {nodes} nodes"] = "Encore manquant de votre dernier arbre : {nodes} nœuds",
     -- addon:data.petdesc.40990:text
     ["Stinker uses his aroma to repel predators and attract cats. He's much more successful with the former than the latter."] = "Schlingo se sert de son odeur pour repousser les prédateurs et attirer les chats. Il a bien plus de succès avec les premiers qu'avec les seconds.",
+    -- addon:core.stock_fog:text
+    ["Stock fog"] = "Brouillard d'origine",
     -- addon:data.boss.stomper_kreeg:text
     ["Stomper Kreeg"] = "Kreeg le Marteleur",
     -- addon:data.waystone.stonard_swamp_of_sorrows:text
@@ -6657,10 +7593,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Storm Peaks, Valkyrion GY"] = "Pics Foudroyés, CI Valkyrion",
     -- addon:data.affix_family.storm_rune:text
     ["Storm Rune"] = "Rune de tempête",
+    -- addon:core.storm_wind:text
+    ["Storm wind"] = "Vent de tempête",
     -- addon:data.affix_family.stormchain:text
     ["Stormchain"] = "Chaîne d'orage",
     -- addon:data.affix_text.stormstrike_may_raise_a_sand_tornado_tha:text
     ["Stormstrike may raise a sand tornado that roams around the target for 8 sec, dealing @value@50%@value@ @range@[10%-50%]@range@ of your Attack Power as Nature damage every second to enemies it touches (Does not stack)"] = "Stormstrike may raise a sand tornado that roams around the target for 8 sec, dealing @value@50%@value@ @range@[10%-50%]@range@ of your Attack Power as Nature damage every second to enemies it touches (Does not stack)",
+    -- addon:data.instance.stormwind_stockade:text
+    ["Stormwind Stockade"] = "Prison de Hurlevent",
     -- addon:data.waystone.stormwind_elwynn:text
     ["Stormwind, Elwynn"] = "Hurlevent, Elwynn",
     -- addon:data.graveyard.stranglethorn_vale_booty_bay:text
@@ -6677,10 +7617,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Stratholme"] = "Stratholme",
     -- addon:perks.stat_strength:text
     ["Strength"] = "Force",
+    -- addon:core.stronger_shafts_while_the_sun_is_low_on:text
+    ["Stronger shafts while the sun is low, on the same curve as LowSunLight: 1 = twice as strong at dawn and dusk, 0 = the same all day (0-3)"] = "Rayons plus forts quand le soleil est bas, sur la même courbe que LowSunLight : 1 = deux fois plus forts à l'aube et au crépuscule, 0 = identiques toute la journée (0-3)",
     -- addon:data.mountdesc.6648:text
     ["Sturdy and steady; \"the horse that built Stormwind.\""] = "Robuste et posé ; « le cheval qui a bâti Hurlevent ».",
     -- addon:data.echo_family.subtlety:text
     ["Subtlety"] = "Finesse",
+    -- addon:core.suggest_invite:text
+    ["Suggest Invite"] = "Suggérer une invitation",
     -- addon:data.boss.sulfuron_harbinger:text
     ["Sulfuron Harbinger"] = "Messager de Sulfuron",
     -- addon:collections.gs_battle_pet_summon:text
@@ -6691,10 +7635,22 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Summon Random\nFavorite Pet"] = "Invoquer une mascotte\nfavorite au hasard",
     -- addon:data.waystone.sun_rock_retreat_stonetalon_mountains:text
     ["Sun Rock Retreat, Stonetalon Mountains"] = "Retraite de Roche-Soleil, Serres-Rocheuses",
+    -- addon:core.sun_and_moon:text
+    ["Sun and moon"] = "Soleil et lune",
+    -- addon:core.sun_and_moon_shafts:text
+    ["Sun and moon shafts"] = "Rayons du soleil et de la lune",
+    -- addon:core.sun_and_shafts:text
+    ["Sun and shafts"] = "Soleil et rayons",
+    -- addon:core.sun_scatter:text
+    ["Sun scatter"] = "Diffusion du soleil",
+    -- addon:core.sun_shafts_extra_sunlight_scattered_in_t:text
+    ["Sun shafts: extra sunlight scattered in the fog and in clear air wherever the sun reaches, traced through trees, buildings and terrain whether or not the sun is on screen. 0 = only the fog's own shadowed light"] = "Rayons du soleil : lumière solaire supplémentaire diffusée dans le brouillard et dans l'air dégagé partout où le soleil parvient, tracée à travers les arbres, les bâtiments et le terrain, que le soleil soit à l'écran ou non. 0 = uniquement la lumière ombrée propre au brouillard",
     -- addon:data.waystone.sun_s_reach_harbor_isle_of_quel_danas:text
     ["Sun's Reach Harbor, Isle of Quel'Danas"] = "Port des Confins du soleil, Île de Quel'Danas",
     -- addon:collections.illusion_sunfire:text
     ["Sunfire"] = "Feu solaire",
+    -- addon:data.instance.sunken_temple:text
+    ["Sunken Temple"] = "Temple englouti",
     -- addon:data.waystone.sunreaver_s_command_crystalsong_forest:text
     ["Sunreaver's Command, Crystalsong Forest"] = "Quartier général de Saccage-soleil, forêt du Chant de cristal",
     -- addon:data.zone.sunstrider_isle:text
@@ -6713,12 +7669,30 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Sure extra items"] = "Objets supplémentaires garantis",
     -- addon:data.mountdesc.59788:text
     ["Sure-footed and unflappable, these dark-furred mammoths are prized for their steady temperament going into battle."] = "Au pied sûr et imperturbables, ces mammouths à fourrure sombre sont appréciés pour leur tempérament stable au moment de partir au combat.",
+    -- addon:core.surface_shadows:text
+    ["Surface shadows"] = "Ombres de surface",
+    -- addon:core.surface_shadows_the_same_height_map_dark:text
+    ["Surface shadows: the same height map darkens the ground, walls and characters in the shadow of mountains and buildings, toward the zone's ambient light (1 = the sun's whole share of the light taken away, 0 = off; 0-1). Roofed and underground places are left alone"] = "Ombres de surface : la même carte de hauteur assombrit le sol, les murs et les personnages dans l'ombre des montagnes et des bâtiments, vers la lumière ambiante de la zone (1 = toute la part de lumière du soleil retirée, 0 = désactivé ; 0-1). Les lieux couverts et souterrains ne sont pas touchés",
+    -- addon:core.surface_sheen:text
+    ["Surface sheen"] = "Brillance des surfaces",
+    -- addon:core.surfaces_and_relief:text
+    ["Surfaces and relief"] = "Surfaces et relief",
     -- addon:data.echo_family.survivability:text
     ["Survivability"] = "Survie",
     -- addon:data.echo_family.survival:text
     ["Survival"] = "Survie",
     -- addon:data.affix_text.survival_instincts_also_makes_you_take_v:text
     ["Survival Instincts also makes you take @value@30%@value@ @range@[6%-30%]@range@ less damage while it lasts (Does not stack)"] = "Survival Instincts also makes you take @value@30%@value@ @range@[6%-30%]@range@ less damage while it lasts (Does not stack)",
+    -- addon:core.survive:text
+    ["Survive"] = "Survivre",
+    -- addon:core.survive_to_the_end_and_a_cache_appears_e:text
+    ["Survive to the end and a cache appears. Every member of your group who fought opens it once, for himself: 1 reward, sometimes 3 or 5. In Torment a reward can be an Orb of Lost Memories charge, otherwise it is Soul Ashes."] = "Survivez jusqu'à la fin et une cache apparaît. Chaque membre de votre groupe qui a combattu l'ouvre une fois, pour lui-même : 1 récompense, parfois 3 ou 5. En Tourment, une récompense peut être une charge d'Orbe des souvenirs perdus, sinon ce sont des Cendres d'âme.",
+    -- addon:core.survive_s_seconds_while_the_horde_comes:text
+    ["Survive {s} seconds while the horde comes in waves from every side, faster and faster. Each horde kill gives Massacre (+1% damage, up to 50)."] = "Survivez {s} secondes pendant que la horde arrive par vagues de tous côtés, de plus en plus vite. Chaque monstre de la horde tué donne Massacre (+1% de dégâts, jusqu'à 50).",
+    -- addon:core.survivor_reward:text
+    ["Survivor reward"] = "Récompense de survivant",
+    -- addon:core.survivor_reward_torment:text
+    ["Survivor reward (Torment)"] = "Récompense de survivant (Tourment)",
     -- addon:data.boss.svala_sorrowgrave:text
     ["Svala Sorrowgrave"] = "Svala Tristetombe",
     -- addon:data.graveyard.swamp_of_sorrows_pool_of_tears:text
@@ -6735,10 +7709,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Swift Rider"] = "Cavalier rapide",
     -- addon:journal.switch:text
     ["Switch"] = "Changer",
+    -- addon:core.switch_to_new_dragonui:text
+    ["Switch to New (DragonUI)"] = "Passer à la nouvelle (DragonUI)",
     -- addon:journal.switch_to_another_loadout_to:text
     ["Switch to another loadout to swap."] = "Passez à une autre configuration pour échanger.",
     -- addon:journal.switch_to_loadout_s_your:text
     ["Switch to loadout \"%s\"?\n\nYour current echoes are set aside with their loadout and this one takes over: its own echoes, locked echoes, banishes, rerolls and freezes.%s"] = "Passer à la configuration « %s » ?\n\nVos Echos actuels sont mis de côté avec leur configuration et celle-ci prend le relais : ses propres Echos, Echos verrouillés, bannissements, relances et gels.%s",
+    -- addon:core.switches_the_whole_mod_off_and_on_while:text
+    ["Switches the whole mod off and on while you play, to compare with the plain game: no fog, lights, water, relief or lifted view distance. The mod is on at every start; the key is never saved. Works while the game window was hooked at start-up (Overlay=1), whether or not the settings window is open"] = "Désactive et réactive tout le mod en cours de jeu, pour comparer avec le jeu de base : ni brouillard, ni lumières, ni eau, ni relief, ni distance de vue étendue. Le mod est activé à chaque démarrage ; la touche n'est jamais enregistrée. Fonctionne si la fenêtre du jeu a été interceptée au démarrage (Overlay=1), que la fenêtre des réglages soit ouverte ou non",
     -- addon:journal.switching_to_it_grants_d:text
     ["Switching to it grants |cffffd700%d echo draw%s|r it is still owed."] = "Y passer vous accorde |cffffd700%d tirage%s d'Echo|r encore en attente.",
     -- addon:data.waystone.sylvanaar_blade_s_edge_mountains:text
@@ -6857,20 +7835,34 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Teleport out of Raid"] = "Se téléporter hors du raid",
     -- addon:core.teleport_to_raid:text
     ["Teleport to Raid"] = "Se téléporter au raid",
+    -- addon:core.tell_what_a_surface_is_made_of_from_its:text
+    ["Tell what a surface is made of from its texture, so rain wets each the way it should (only with the game's shadows at extShadowQuality 3 or more): the ground from materialdata.bin next to this file (grass, soil, stone, sand, snow, ice, wood or lava), buildings and models from their relief type (stone, wood, metal, fabric, ...; models need ReliefModels=1). 0 = judge every surface by its colour"] = "Déterminer la matière d'une surface d'après sa texture, pour que la pluie mouille chacune comme il se doit (uniquement avec les ombres du jeu à extShadowQuality 3 ou plus) : le sol d'après materialdata.bin à côté de ce fichier (herbe, terre, pierre, sable, neige, glace, bois ou lave), les bâtiments et les modèles d'après leur type de relief (pierre, bois, métal, tissu... ; les modèles nécessitent ReliefModels=1). 0 = juger chaque surface d'après sa couleur",
     -- addon:data.waystone.telredor_zangarmarsh:text
     ["Telredor, Zangarmarsh"] = "Telredor, marécage de Zangar",
+    -- addon:core.temperature:text
+    ["Temperature"] = "Température",
     -- addon:data.instance.tempest_keep:text
     ["Tempest Keep"] = "Donjon de la Tempête",
     -- addon:data.waystone.tempest_keep_netherstorm:text
     ["Tempest Keep (Netherstorm)"] = "Donjon de la Tempête (Raz-de-Néant)",
+    -- addon:data.instance.tempest_keep_the_arcatraz:text
+    ["Tempest Keep: The Arcatraz"] = "Donjon de la Tempête : l'Arcatraz",
+    -- addon:data.instance.tempest_keep_the_botanica:text
+    ["Tempest Keep: The Botanica"] = "Donjon de la Tempête : la Botanica",
+    -- addon:data.instance.tempest_keep_the_mechanar:text
+    ["Tempest Keep: The Mechanar"] = "Donjon de la Tempête : le Méchanar",
     -- addon:data.instance.temple_of_ahn_qiraj:text
     ["Temple of Ahn'Qiraj"] = "Temple d'Ahn'Qiraj",
     -- addon:data.waystone.temple_of_telhamat_hellfire_peninsula:text
     ["Temple of Telhamat, Hellfire Peninsula"] = "Temple de Telhamat, péninsule des Flammes infernales",
+    -- addon:core.temporal:text
+    ["Temporal"] = "Temporel",
     -- addon:data.boss.temporus:text
     ["Temporus"] = "Temporus",
     -- addon:toolbelt.menu_waystones_tip:text
     ["Ten shortcuts to waystones you already discovered. Click one to travel there."] = "Dix raccourcis vers des pierres de passage que vous avez déjà découvertes. Cliquez sur l'un d'eux pour vous y rendre.",
+    -- addon:core.ten_times_the_orbs_on_your_first_dungeon:text
+    ["Ten times the orbs on your first dungeon of the day."] = "Dix fois plus d'orbes lors de votre premier donjon de la journée.",
     -- addon:data.boss.tendris_warpwood:text
     ["Tendris Warpwood"] = "Tendris Crochebois",
     -- addon:data.boss.tenebron:text
@@ -6895,6 +7887,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Terokkar Forest, Wilderness GY"] = "Forêt de Terokkar, CI dans la nature",
     -- addon:data.boss.teron_gorefiend:text
     ["Teron Gorefiend"] = "Teron Fielsang",
+    -- addon:core.terrain_materials:text
+    ["Terrain materials"] = "Matériaux du terrain",
+    -- addon:core.terrain_shadows:text
+    ["Terrain shadows"] = "Ombres du terrain",
+    -- addon:core.terrain_shadows_mountains_and_buildings:text
+    ["Terrain shadows: mountains and buildings within about 1000 yards keep the sun and moon out of the fog in their shadow, whether or not they are on screen (a height map from the game's own collision test)"] = "Ombres du terrain : les montagnes et les bâtiments à moins d'environ 1000 mètres empêchent le soleil et la lune d'atteindre le brouillard dans leur ombre, qu'ils soient à l'écran ou non (une carte de hauteur tirée du test de collision du jeu)",
     -- addon:data.boss.thaddius:text
     ["Thaddius"] = "Thaddius",
     -- addon:data.affix_family.thaddius_s_polarity:text
@@ -6907,6 +7905,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["That contract is not on the board."] = "Ce contrat n'est pas sur le tableau.",
     -- addon:callboard.that_contract_is_not_posted:text
     ["That contract is not posted for you right now."] = "Ce contrat ne vous est pas proposé pour le moment.",
+    -- addon:core.that_group_is_full:text
+    ["That group is full."] = "Ce groupe est complet.",
     -- addon:core.that_version_is_already_at_its_maximum_s:text
     ["That version is already at its maximum stacks."] = "Cette version a déjà atteint son cumul maximum.",
     -- addon:core.that_version_is_one_of_your_permanent_ec:text
@@ -6957,6 +7957,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The Burning Crusade"] = "The Burning Crusade",
     -- addon:data.waystone.the_crossroads_the_barrens:text
     ["The Crossroads, The Barrens"] = "La Croisée, Les Tarides",
+    -- addon:data.instance.the_culling_of_stratholme:text
+    ["The Culling of Stratholme"] = "L'Épuration de Stratholme",
     -- addon:data.boss.the_curator:text
     ["The Curator"] = "Le conservateur",
     -- addon:data.waystone.the_deadmines:text
@@ -6965,12 +7967,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The Dungeon Finder opens at level {FINDERMINLEVEL}."] = "La Recherche de donjon s'ouvre au niveau {FINDERMINLEVEL}.",
     -- addon:data.prestige.the_earthshatterer_shaman:text
     ["The Earthshatterer (Shaman)"] = "Le Briseur de terre (Chaman)",
+    -- addon:data.instance.the_escape_from_durnholde:text
+    ["The Escape From Durnholde"] = "L'évasion de Fort-de-Durn",
     -- addon:data.waystone.the_exodar:text
     ["The Exodar"] = "L'Exodar",
     -- addon:extBank.the_extended_bank_is_not:text
     ["The Extended Bank is not available right now."] = "La banque étendue n'est pas disponible pour le moment.",
     -- addon:data.instance.the_eye_of_eternity:text
     ["The Eye of Eternity"] = "L'Œil de l'éternité",
+    -- addon:data.instance.the_forge_of_souls:text
+    ["The Forge of Souls"] = "La Forge des âmes",
     -- addon:data.mountdesc.17462:text
     ["The Forsaken believe that without a purpose, even beasts of burden suffer in undeath."] = "Les Réprouvés pensent que sans but, même les bêtes de somme souffrent dans la non-mort.",
     -- addon:data.boss.the_four_horsemen:text
@@ -7007,6 +8013,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The Nexus"] = "Le Nexus",
     -- addon:data.instance.the_obsidian_sanctum:text
     ["The Obsidian Sanctum"] = "Le sanctum Obsidien",
+    -- addon:data.instance.the_oculus:text
+    ["The Oculus"] = "L'Oculus",
     -- addon:shop.featured_title:text
     ["The Panda Pet"] = "La mascotte panda",
     -- addon:skillTree.the_prestige_sector_of_the:text
@@ -7107,12 +8115,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The famous steed of Arthas Menethil, who serves its master in life and in death.  Riding him is truly a feat of strength."] = "Le célèbre destrier d'Arthas Menethil, qui sert son maître dans la vie comme dans la mort.  Le monter relève véritablement du tour de force.",
     -- addon:data.affix_text.the_fifth_frostbolt_on_the_same_target_f:text
     ["The fifth Frostbolt on the same target finishes the cooldown of Frost Nova and reduces the cooldown of Deep Freeze by @value@6@value@ @range@[2-6]@range@ sec (Does not stack)"] = "The fifth Frostbolt on the same target finishes the cooldown of Frost Nova and reduces the cooldown of Deep Freeze by @value@6@value@ @range@[2-6]@range@ sec (Does not stack)",
+    -- addon:core.the_fight:text
+    ["The fight"] = "Le combat",
     -- addon:trials.the_first_wave_approaches:text
     ["The first wave approaches"] = "La première vague approche",
     -- addon:data.mountdesc.54753:text
     ["The frost vrykul believe that wearing a necklace of polar bear claws will grant them otherworldly strength."] = "Les vrykuls du givre croient que porter un collier de griffes d'ours polaire leur confère une force surnaturelle.",
+    -- addon:core.the_game_s_own_sun_and_moon_drawn_over_t:text
+    ["The game's own sun and moon drawn over the sky last, so an HD skybox or the sky haze cannot hide them; land in front still does (1 = as the client draws them, dimmer in thick fog and rain; 0 = left to the client; needs ColorSpace=1)"] = "Le soleil et la lune du jeu sont dessinés par-dessus le ciel en dernier, de sorte qu'une skybox HD ou la brume du ciel ne peut les cacher ; les terres au premier plan les cachent toujours (1 = comme les dessine le client, plus ternes dans le brouillard épais et sous la pluie ; 0 = laissé au client ; nécessite ColorSpace=1)",
     -- addon:raidFinder.the_group:text
     ["The group"] = "Le groupe",
+    -- addon:core.the_haze_s_sky_lit_light_in_front_of_the:text
+    ["The haze's sky-lit light in front of the land takes the colour of the sky at the horizon as drawn, so a bright sky gives bright distant hills and a dark one dark hills (1 = all the way, 0 = the haze's own colour; the sky and the sun's light in the haze are unchanged)"] = "La lumière de la brume éclairée par le ciel, devant les terres, prend la couleur du ciel à l'horizon telle qu'elle est dessinée, si bien qu'un ciel clair donne des collines lointaines claires et un ciel sombre des collines sombres (1 = entièrement, 0 = la couleur propre à la brume ; le ciel et la lumière du soleil dans la brume restent inchangés)",
     -- addon:callboard.the_higher_the_item_level:text
     ["The higher the item level you have ever worn, the more contracts a cache asks for."] = "Plus le niveau d'objet maximal que vous avez porté est élevé, plus une cache demande de contrats.",
     -- addon:torment.the_hold:text
@@ -7129,6 +8143,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The last person who tried to housebreak this cat quickly learned that a soiled rug is better than a shredded everything-else."] = "Le dernier qui a voulu apprendre la propreté à ce chat a vite compris qu'un tapis souillé vaut mieux que tout le reste en lambeaux.",
     -- addon:data.affix_text.the_last_tick_of_explosive_shot_scatters:text
     ["The last tick of Explosive Shot scatters 3 explosive orbs around the target. Each explodes after 2 sec for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Fire damage to enemies within 4 yd (Does not stack)"] = "The last tick of Explosive Shot scatters 3 explosive orbs around the target. Each explodes after 2 sec for @value@150%@value@ @range@[30%-150%]@range@ of your Attack Power as Fire damage to enemies within 4 yd (Does not stack)",
+    -- addon:core.the_leader_of_that_group_is_offline:text
+    ["The leader of that group is offline."] = "Le chef de ce groupe est hors ligne.",
     -- addon:data.petdesc.23811:text
     ["The legendary ale frog was believed to be extinct until the strange brews at the Darkmoon Faire brought them out of hiding."] = "On croyait la légendaire grenouille de bière éteinte, jusqu'à ce que les étranges breuvages de la Foire de Sombrelune la fassent sortir de sa cachette.",
     -- addon:data.petdesc.62562:text
@@ -7145,6 +8161,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The mirror's not so you can look back, but so your foes can see something besides your tailpipes. -Rillie Spindlenut"] = "Le rétroviseur n'est pas là pour regarder en arrière, mais pour que vos ennemis voient autre chose que vos pots d'échappement. -Rillie Fuseboulon",
     -- addon:data.mountdesc.28828:text
     ["The moods of these tempestuous mounts are known to shift as unpredictably and as violently as their physical forms."] = "L'humeur de ces montures tempétueuses est réputée changer de façon aussi imprévisible et violente que leur forme physique.",
+    -- addon:core.the_moons_the_hd_skyboxes_paint_on_their:text
+    ["The moons the HD skyboxes paint on their sky (Arathi, Feralas, Kalimdor's tundra skies and more): 0 = left out, so only the game's own moon shows, the one the moonlight, the moon shafts and the glitter on the water come from; 1 = drawn as well"] = "Les lunes que les skybox HD peignent sur leur ciel (Arathi, Féralas, les ciels de toundra de Kalimdor et d'autres) : 0 = omises, de sorte que seule la lune du jeu apparaît, celle d'où viennent le clair de lune, les rayons de lune et le scintillement sur l'eau ; 1 = dessinées aussi",
     -- addon:data.mountdesc.37015:text
     ["The most aggressive nether drakes were awarded those heroes who showed significant prowess and commitment in the gladiatorial arena."] = "Les drakes du Néant les plus agressifs étaient décernés aux héros ayant fait preuve d'un talent et d'un engagement remarquables dans l'arène des gladiateurs.",
     -- addon:data.mountdesc.61229:text
@@ -7169,6 +8187,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The rare albino tickbird is revered amongst the Oracles. It is seen as a sign of heavy rainstorms, good grub harvests, and hibernating wolvar."] = "Le rare pique-bœuf albinos est vénéré par les Oracles. On y voit le présage de fortes pluies, de bonnes récoltes de larves et de wolvar en hibernation.",
     -- addon:data.mountdesc.41252:text
     ["The rest be forgotten to walk upon the ground, clipped wings and shame. -Word of the Raven"] = "Les autres seront oubliés, condamnés à marcher sur la terre, les ailes rognées, dans la honte. - Parole du Corbeau",
+    -- addon:core.the_same_beams_from_the_moon_at_night_fr:text
+    ["The same beams from the moon at night (from moonrise after sunset, at the latest 22:10, to 04:50). Moonlight is dim and the moon stands high, so they need more strength and a lower focus than the sun's (0-8, 0-0.95)"] = "Les mêmes rayons issus de la lune la nuit (du lever de la lune après le coucher du soleil, au plus tard à 22h10, jusqu'à 04h50). Le clair de lune est faible et la lune est haute, ils demandent donc plus de force et une concentration plus basse que ceux du soleil (0-8, 0-0,95)",
     -- addon:trials.the_season_being_played:text
     ["The season being played."] = "La saison en cours.",
     -- addon:trials.the_season_mount_traded_for:text
@@ -7177,6 +8197,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The server did not answer: nothing was changed."] = "Le serveur n'a pas répondu : rien n'a été modifié.",
     -- addon:data.petdesc.40614:text
     ["The sin'dorei use hawkstriders as mounts, but this little one was deemed unfit after being diagnosed with numerous anxiety disorders."] = "Les sin'dorei montent des faucons-pérégrins, mais ce petit a été jugé inapte après qu'on lui a diagnostiqué de nombreux troubles anxieux.",
+    -- addon:core.the_sky_lit_part_of_the_fog_and_the_haze:text
+    ["The sky-lit part of the fog and the haze, the zone's fog colour (1 = the client's, 0 = grey at the same brightness, 0-2)"] = "La partie du brouillard et de la brume éclairée par le ciel, la couleur de brouillard de la zone (1 = celle du client, 0 = gris à la même luminosité, 0-2)",
+    -- addon:core.the_specialization_your_gear_caches_hero:text
+    ["The specialization your gear caches (Hero's Call Board, Dungeon Finder) roll their pieces for."] = "La spécialisation pour laquelle vos caches d'équipement (Tableau des Appels des Héros, Recherche de donjon) tirent leurs pièces.",
     -- addon:contracts.the_spirit_offers_contracts_on:text
     ["The spirit offers contracts on zones and dungeons a few levels above yours. Gain a level or two and come back."] = "L'esprit propose des contrats sur des zones et des donjons de quelques niveaux au-dessus du vôtre. Gagnez un niveau ou deux et revenez.",
     -- addon:data.petdesc.62561:text
@@ -7197,6 +8221,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The well is full: the infinite nodes around it are open."] = "Le puits est plein : les nœuds infinis qui l'entourent sont ouverts.",
     -- addon:data.mountdesc.23250:text
     ["The wolves of the Horde are befriended, not domesticated."] = "On se lie d'amitié avec les loups de la Horde, on ne les domestique pas.",
+    -- addon:core.the_zones_that_count_as_dry_and_as_green:text
+    ["The zones that count as dry and as green, by the client's zone id, comma-separated, or none. CoAVolFog.log names the zone you enter, and the settings window's \"Open land\" section moves the zone you stand in between the lists"] = "Les zones considérées comme arides et comme verdoyantes, par identifiants de zone du client séparés par des virgules, ou none. CoAVolFog.log nomme la zone dans laquelle vous entrez, et la section « Terres ouvertes » de la fenêtre des réglages déplace la zone où vous vous trouvez d'une liste à l'autre",
     -- addon:data.mountdesc.35025:text
     ["Their plumage is more beautiful than any other. Subtlety is for the birds! I mean... other birds. -Viera Sunwhisper"] = "Leur plumage est plus beau que tous les autres. La discrétion, c'est bon pour les oiseaux ! Enfin... les autres oiseaux. - Viera Murmesoleil",
     -- addon:data.boss.theka_the_martyr:text
@@ -7421,6 +8447,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Timmy the Cruel"] = "Timmy le Cruel",
     -- addon:data.boss.tinkerer_gizlock:text
     ["Tinkerer Gizlock"] = "Bricoleur Kadenaz",
+    -- addon:core.tint:text
+    ["Tint"] = "Teinte",
     -- addon:collections.gs_toybox_mousewheel_paging_help:text
     ["Tip: You can use your mouse wheel to quickly page through the Toy Box."] = "Astuce : utilisez la molette de la souris pour parcourir rapidement les pages du coffre à jouets.",
     -- addon:data.zone.tirisfal_glades:text
@@ -7441,6 +8469,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["To be transmogrified to:"] = "Sera transmogrifié en :",
     -- addon:data.petdesc.61472:text
     ["To prevent apprentices from secretly using the familiar to complete their chores, the archmagi placed the ritual required to summon the creature across the pages of several spellbooks hidden throughout Dalaran."] = "Pour empêcher les apprentis d'utiliser en secret le familier pour accomplir leurs corvées, les archimages ont dispersé le rituel nécessaire à son invocation sur les pages de plusieurs grimoires cachés dans tout Dalaran.",
+    -- addon:core.to_redo_a_cleared_dungeon_right_click_yo:text
+    ["To redo a cleared dungeon: right-click your portrait, Reset all instances."] = "Pour refaire un donjon terminé : clic droit sur votre portrait, Réinitialiser toutes les instances.",
+    -- addon:core.to_run_a_cleared_dungeon_again_right_cli:text
+    ["To run a cleared dungeon again: right-click your portrait, Reset all instances."] = "Pour refaire un donjon terminé : clic droit sur votre portrait, Réinitialiser toutes les instances.",
     -- addon:core.to_unlock_tier_on_below_or_higher:text
     ["To unlock {tier}, on {below} or higher:"] = "Pour débloquer {tier}, en {below} ou plus :",
     -- addon:callboard.today:text
@@ -7461,6 +8493,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Toggle Toy Box"] = "Ouvrir/fermer le coffre à jouets",
     -- addon:collections.gs_binding_name_toggletransmogrify:text
     ["Toggle Transmogrify"] = "Ouvrir/fermer la transmogrification",
+    -- addon:core.toggle_key:text
+    ["Toggle key"] = "Touche d'activation",
     -- addon:journal.tome_learned_enabled:text
     ["Tome learned (|cff40ff40enabled|r)"] = "Tome appris (|cff40ff40activé|r)",
     -- addon:journal.tome_learned_disabled:text
@@ -7503,6 +8537,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment IV"] = "Tourment IV",
     -- addon:data.other.torment_ix:text
     ["Torment IX"] = "Tourment IX",
+    -- addon:core.torment_l:text
+    ["Torment L"] = "Tourment L",
     -- addon:data.other.torment_v:text
     ["Torment V"] = "Tourment V",
     -- addon:data.other.torment_vi:text
@@ -7517,6 +8553,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment XI"] = "Tourment XI",
     -- addon:core.torment_xi_ccliv_instance_only_up_to_tor:text
     ["Torment XI-CCLIV: instance-only. Up to Torment XXX, each Torment pays 15% more Soul Shards per clear and monsters hit harder; above it, health and damage only. Torment XXXI-CCLIV open with Master of Torment XXX. Step through them with the arrows or the mouse wheel, shift-click the arrow to jump to the highest."] = "Tourment XI-CCLIV : en instance seulement. Jusqu'au Tourment XXX, chaque Tourment rapporte 15 % d'Eclats d'Âme en plus par instance terminée, et les monstres frappent plus fort ; au-delà, santé et dégâts uniquement. Les Tourments XXXI-CCLIV s'ouvrent avec Maître du Tourment XXX. Parcourez-les avec les flèches ou la molette de la souris, Maj-clic sur la flèche pour aller au plus haut.",
+    -- addon:core.torment_xi_l_health_and_damage_only_inst:text
+    ["Torment XI-L: health and damage only, instance-only. Torment XXXI-L open with Master of Torment XXX. Step through them with the arrows or the mouse wheel."] = "Tourment XI-L : points de vie et dégâts uniquement, en instance uniquement. Les niveaux de Tourment XXXI-L se débloquent avec Maître du Tourment XXX. Parcourez-les avec les flèches ou la molette de la souris.",
     -- addon:torment.torment_xi_xxx_health_and:text
     ["Torment XI-XXX: health and damage only, instance-only. Step through them with the arrows or the mouse wheel."] = "Tourment XI-XXX : santé et dégâts uniquement, en instance seulement. Parcourez-les avec les flèches ou la molette de la souris.",
     -- addon:data.other.torment_xii:text
@@ -7527,6 +8565,26 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment XIV"] = "Tourment XIV",
     -- addon:data.other.torment_xix:text
     ["Torment XIX"] = "Tourment XIX",
+    -- addon:core.torment_xl:text
+    ["Torment XL"] = "Tourment XL",
+    -- addon:core.torment_xli:text
+    ["Torment XLI"] = "Tourment XLI",
+    -- addon:core.torment_xlii:text
+    ["Torment XLII"] = "Tourment XLII",
+    -- addon:core.torment_xliii:text
+    ["Torment XLIII"] = "Tourment XLIII",
+    -- addon:core.torment_xliv:text
+    ["Torment XLIV"] = "Tourment XLIV",
+    -- addon:core.torment_xlix:text
+    ["Torment XLIX"] = "Tourment XLIX",
+    -- addon:core.torment_xlv:text
+    ["Torment XLV"] = "Tourment XLV",
+    -- addon:core.torment_xlvi:text
+    ["Torment XLVI"] = "Tourment XLVI",
+    -- addon:core.torment_xlvii:text
+    ["Torment XLVII"] = "Tourment XLVII",
+    -- addon:core.torment_xlviii:text
+    ["Torment XLVIII"] = "Tourment XLVIII",
     -- addon:data.other.torment_xv:text
     ["Torment XV"] = "Tourment XV",
     -- addon:data.other.torment_xvi:text
@@ -7557,6 +8615,24 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment XXVIII"] = "Tourment XXVIII",
     -- addon:data.other.torment_xxx:text
     ["Torment XXX"] = "Tourment XXX",
+    -- addon:core.torment_xxxi:text
+    ["Torment XXXI"] = "Tourment XXXI",
+    -- addon:core.torment_xxxii:text
+    ["Torment XXXII"] = "Tourment XXXII",
+    -- addon:core.torment_xxxiii:text
+    ["Torment XXXIII"] = "Tourment XXXIII",
+    -- addon:core.torment_xxxiv:text
+    ["Torment XXXIV"] = "Tourment XXXIV",
+    -- addon:core.torment_xxxix:text
+    ["Torment XXXIX"] = "Tourment XXXIX",
+    -- addon:core.torment_xxxv:text
+    ["Torment XXXV"] = "Tourment XXXV",
+    -- addon:core.torment_xxxvi:text
+    ["Torment XXXVI"] = "Tourment XXXVI",
+    -- addon:core.torment_xxxvii:text
+    ["Torment XXXVII"] = "Tourment XXXVII",
+    -- addon:core.torment_xxxviii:text
+    ["Torment XXXVIII"] = "Tourment XXXVIII",
     -- addon:playerRun.torment_is_open_to_you:text
     ["Torment is open to you. This is your difficulty: click it to open the Torment panel. A higher Torment makes monsters stronger and rewards better, and the Spirit Healer offers its Death contracts at your Torment."] = "Le Tourment vous est désormais accessible. C'est votre difficulté : cliquez dessus pour ouvrir le panneau du Tourment. Un Tourment plus élevé rend les monstres plus forts et les récompenses meilleures, et le Gardien des âmes propose ses contrats de mort à votre niveau de Tourment.",
     -- addon:core.torment_is_open_click_here_to_choose_you:text
@@ -7629,6 +8705,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Travel to Waystone"] = "Aller à la pierre de passage",
     -- addon:callboard.travel_to_the_waystone_nearest:text
     ["Travel to the waystone nearest to this contract."] = "Voyagez jusqu'à la pierre de passage la plus proche de ce contrat.",
+    -- addon:core.tree_trunks_branches_roots_and_logs:text
+    ["Tree trunks, branches, roots and logs"] = "Troncs d'arbres, branches, racines et rondins",
+    -- addon:core.trees_creatures_and_armor_get_relief_too:text
+    ["Trees, creatures and armor get relief too. Costs frame rate."] = "Les arbres, les créatures et les armures reçoivent aussi du relief. Coûte des images par seconde.",
     -- addon:trials.trial:text
     ["Trial"] = "Epreuve",
     -- addon:editMode.trial_tracker:text
@@ -7651,16 +8731,26 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Trollgore"] = "Trollétripe",
     -- addon:trials.try_again:text
     ["Try again"] = "Réessayer",
+    -- addon:core.turn_dragonui_back_on_with_the_settings:text
+    ["Turn DragonUI back on, with the settings you had? The interface reloads; unsaved Edit Mode changes are lost."] = "Réactiver DragonUI, avec vos réglages précédents ? L'interface se recharge ; les modifications non enregistrées du mode Édition sont perdues.",
+    -- addon:core.turn_dragonui_off_and_use_blizzard_s_int:text
+    ["Turn DragonUI off and use Blizzard's interface everywhere? Your DragonUI settings are kept for when you switch back. The interface reloads; unsaved Edit Mode changes are lost."] = "Désactiver DragonUI et utiliser l'interface de Blizzard partout ? Vos réglages DragonUI sont conservés pour le jour où vous y reviendrez. L'interface se recharge ; les modifications non enregistrées du mode Édition sont perdues.",
     -- addon:options.turn_them_off_to_level:text
     ["Turn them off to level at the same pace as a friend. Your normal experience does not change."] = "Désactivez-les pour monter de niveau au même rythme qu'un ami. Votre expérience normale ne change pas.",
+    -- addon:core.turned_into_enchanting_materials_in_your:text
+    ["Turned into enchanting materials in your bags: weapons and armour you can disenchant (needs Enchanting) that are no upgrade for you, the same rule as the Card Loot Setting. Anything else goes to your bags."] = "Transformé en composants d'enchantement dans vos sacs : les armes et armures que vous pouvez désenchanter (Enchantement requis) et qui ne sont pas une amélioration pour vous, la même règle que le Réglage du butin en cartes. Tout le reste va dans vos sacs.",
     -- addon:options.turning_experience_bonuses_back_on:text
     ["Turning experience bonuses back on resets your contract bonus (%s) to zero.\n\nTurn them on?"] = "Réactiver les bonus d'expérience remet votre bonus de contrat (%s) à zéro.\n\nLes réactiver ?",
+    -- addon:core.turning_it_off_applies_at_once_turning_i:text
+    ["Turning it off applies at once. Turning it on needs a restart of the game if it started with Lumenveil off. While Lumenveil runs, the game's anti-aliasing is off: use your graphics driver's instead. Turned off, the game's own anti-aliasing comes back after a restart."] = "La désactivation s'applique aussitôt. L'activation nécessite de redémarrer le jeu s'il a démarré avec Lumenveil désactivé. Tant que Lumenveil fonctionne, l'anticrénelage du jeu est désactivé : utilisez celui de votre pilote graphique. Une fois Lumenveil désactivé, l'anticrénelage du jeu revient après un redémarrage.",
     -- addon:options.turning_them_back_on_resets:text
     ["Turning them back on resets your contract bonus to zero."] = "Les réactiver remet votre bonus de contrat à zéro.",
     -- addon:core.turns_one_stack_of_this_echo_into_one_st:text
     ["Turns one stack of this Echo into one stack of its next quality. No new choice is offered."] = "Transforme un cumul de cet Echo en un cumul de sa qualité supérieure. Aucun nouveau choix n'est proposé.",
     -- addon:data.boss.tuten_kash:text
     ["Tuten'kash"] = "Tuten'kash",
+    -- addon:core.twilight:text
+    ["Twilight"] = "Crépuscule",
     -- addon:data.affix_family.twilight_chain:text
     ["Twilight Chain"] = "Chaîne du crépuscule",
     -- addon:data.affix_family.twilight_focus:text
@@ -7735,6 +8825,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Undercity - Alliance - Wrath Gate"] = "Fossoyeuse - Alliance - Portail du courroux",
     -- addon:data.waystone.undercity_tirisfal:text
     ["Undercity, Tirisfal"] = "Fossoyeuse, Tirisfal",
+    -- addon:core.underwater:text
+    ["Underwater"] = "Sous l'eau",
     -- addon:callboard.undiscovered_walk_onto_this_waystone:text
     ["Undiscovered. Walk onto this waystone to discover it."] = "Non découverte. Marchez sur cette pierre de passage pour la découvrir.",
     -- addon:skillTree.undo_all_changes_since_last:text
@@ -7815,6 +8907,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Unstuck"] = "Débloquer",
     -- addon:toolbelt.tip_untick:text
     ["Untick to leave this type on the corpse for manual looting."] = "Décochez pour laisser ce type sur le cadavre et le ramasser à la main.",
+    -- addon:core.unticked_types_stay_on_the_corpse_destro:text
+    ["Unticked types stay on the corpse; Destroy still applies to them. Quest items and gold are always picked up."] = "Les types décochés restent sur le cadavre ; Détruire s'applique quand même à eux. Les objets de quête et l'or sont toujours ramassés.",
     -- addon:dungeonFinder.unticked_you_go_in_as:text
     ["Unticked: you go in as you are, alone or with your own party only. The invitation comes at once."] = "Décoché : vous entrez tel que vous êtes, seul ou avec votre propre groupe uniquement. L'invitation arrive immédiatement.",
     -- addon:core.unticked_you_go_in_at_once_alone_or_with:text
@@ -7977,10 +9071,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["View and apply your completed appearance sets here."] = "Consultez et appliquez ici vos ensembles d'apparences complets.",
     -- addon:knowledgeBase.view_and_recover_up_to:text
     ["View and recover up to 100 items you've previously deleted or sold. Use the search box to filter items by name."] = "Consultez et récupérez jusqu'à 100 objets que vous avez précédemment détruits ou vendus. Utilisez le champ de recherche pour filtrer les objets par nom.",
+    -- addon:core.view_and_water:text
+    ["View and water"] = "Vue et eau",
+    -- addon:core.view_distance_yards:text
+    ["View distance (yards)"] = "Distance de vue (mètres)",
+    -- addon:core.view_distance_in_yards_on_the_continents:text
+    ["View distance in yards on the continents (Eastern Kingdoms, Kalimdor, Outland, Northrend), which the client caps at 791. Up to 1583 (the engine's limit, used in instances), within the client's own farclip setting. 0 = leave the client's cap. Turning it on when it was 0 at start-up needs a client restart; other changes, including 0, apply at the next farclip change, map load or zone change (e.g. \"/console farclip 1583\"), and raising it shows a loading screen at that moment. Costs about four times the loaded terrain."] = "Distance de vue en mètres sur les continents (Royaumes de l'est, Kalimdor, Outreterre, Norfendre), que le client plafonne à 791. Jusqu'à 1583 (la limite du moteur, utilisée en instance), dans le cadre du réglage farclip propre au client. 0 = conserver le plafond du client. L'activer alors qu'elle valait 0 au démarrage nécessite de redémarrer le client ; les autres changements, y compris 0, s'appliquent au prochain changement de farclip, chargement de carte ou changement de zone (par ex. « /console farclip 1583 »), et l'augmenter affiche un écran de chargement à ce moment-là. Coûte environ quatre fois le terrain chargé.",
     -- addon:collections.gs_view_in_dressup_frame:text
     ["View in Dressing Room"] = "Voir dans la cabine d'essayage",
     -- addon:data.prestige.vigfus_sword:text
     ["Vigfus Sword"] = "Épée de Vigfus",
+    -- addon:data.instance.violet_hold:text
+    ["Violet Hold"] = "Le fort Pourpre",
     -- addon:data.boss.viscidus:text
     ["Viscidus"] = "Viscidus",
     -- addon:data.boss.viscous_fallout:text
@@ -8005,6 +9107,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Volkhan"] = "Volkhan",
     -- addon:data.affix_family.volkhan_s_anvil:text
     ["Volkhan's Anvil"] = "Enclume de Volkhan",
+    -- addon:core.volumetric_fog_light_shafts_lamp_and_spe:text
+    ["Volumetric fog, light shafts, lamp and spell light, and water. Changes apply at once; every setting is in the pages under Lumenveil. Ctrl+F12 compares with the plain game."] = "Brouillard volumétrique, rayons de lumière, lumière des lampes et des sorts, et eau. Les changements s'appliquent aussitôt ; chaque réglage se trouve dans les pages sous Lumenveil. Ctrl+F12 compare avec le jeu de base.",
     -- addon:data.affix_family.vulnerability:text
     ["Vulnerability"] = "Vulnérabilité",
     -- addon:data.mountdesc.23161:text
@@ -8013,8 +9117,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Wailing Caverns"] = "Cavernes des lamentations",
     -- addon:extraction.slot_waist:text
     ["Waist"] = "Taille",
+    -- addon:core.wait_a_few_seconds_before_sending_anothe:text
+    ["Wait a few seconds before sending another request."] = "Patientez quelques secondes avant d'envoyer une autre demande.",
+    -- addon:core.waiting_to_be_banked:text
+    ["Waiting to be banked"] = "En attente de versement",
     -- addon:raidFinder.waiting:text
     ["Waiting..."] = "En attente...",
+    -- addon:core.walls_of_stone_brick_and_plaster_trim_pi:text
+    ["Walls of stone, brick and plaster, trim, pillars, ceilings and window frames"] = "Murs de pierre, de brique et de plâtre, moulures, piliers, plafonds et encadrements de fenêtres",
     -- addon:collections.cat_wand:text
     ["Wand"] = "Baguette",
     -- addon:perks.tip_wanted:text
@@ -8081,8 +9191,24 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Watchkeeper Gargolmar"] = "Gardien des guetteurs Gargolmar",
     -- addon:collections.pet_type_water:text
     ["Water"] = "Aquatique",
+    -- addon:core.water_needs_liquiddepth_1_lava_and_slime:text
+    ["Water (needs LiquidDepth=1; lava and slime stay as the game draws them). Reflections of the sky, shores, trees and buildings on screen: strong when you look across the water, weak when you look down into it. 0-2, 0 = off"] = "Eau (nécessite LiquidDepth=1 ; la lave et la vase restent telles que le jeu les dessine). Reflets du ciel, des rivages, des arbres et des bâtiments à l'écran : forts quand vous regardez au loin sur l'eau, faibles quand vous regardez vers le fond. 0-2, 0 = désactivé",
     -- addon:data.affix_family.water_globules:text
     ["Water Globules"] = "Globules d'eau",
+    -- addon:core.water_clarity:text
+    ["Water clarity"] = "Clarté de l'eau",
+    -- addon:core.water_glitter:text
+    ["Water glitter"] = "Scintillement de l'eau",
+    -- addon:core.water_memory:text
+    ["Water memory"] = "Mémoire de l'eau",
+    -- addon:core.water_rain:text
+    ["Water rain"] = "Pluie sur l'eau",
+    -- addon:core.water_reflect:text
+    ["Water reflect"] = "Reflet de l'eau",
+    -- addon:core.water_reflections:text
+    ["Water reflections"] = "Reflets de l'eau",
+    -- addon:core.water_waves:text
+    ["Water waves"] = "Vagues sur l'eau",
     -- addon:trials.wave_not_cleared:text
     ["Wave {startWave} not cleared"] = "Vague {startWave} non terminée",
     -- addon:trials.wave_approaches:text
@@ -8091,6 +9217,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Wave {wave}{r}"] = "Vague {wave}{r}",
     -- addon:trials.waves_cleared:text
     ["Waves cleared"] = "Vagues terminées",
+    -- addon:core.waves_on_water_higher_in_rain_and_snow_0:text
+    ["Waves on water, higher in rain and snow. 0 = a still mirror."] = "Vagues sur l'eau, plus hautes sous la pluie et la neige. 0 = un miroir immobile.",
     -- addon:trials.waves_to_cleared:text
     ["Waves {startWave} to {wavesCleared} cleared"] = "Vagues {startWave} à {wavesCleared} terminées",
     -- addon:checkpoint.waystone:text
@@ -8117,6 +9245,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Weapon Illusion"] = "Illusion d'arme",
     -- addon:extraction.slot_weapons:text
     ["Weapons"] = "Armes",
+    -- addon:core.weather_fog:text
+    ["Weather fog"] = "Brouillard météo",
+    -- addon:core.weather_shafts:text
+    ["Weather shafts"] = "Rayons météo",
+    -- addon:core.weather_sky:text
+    ["Weather sky"] = "Ciel météo",
+    -- addon:core.weather_tint:text
+    ["Weather tint"] = "Teinte météo",
+    -- addon:core.weather_extra_fog_in_full_rain_snow_or_s:text
+    ["Weather: extra fog in full rain, snow or sandstorm (1 = twice the fog, 0-4), the share of the shafts left as clouds hide the sun (0-1), how far the fog turns grey in rain, white in snow and sandy in a sandstorm (0-1), and how far the sky and its clouds turn the colour of that fog, an overcast sky (0-1, 1 = 85% in full weather)"] = "Météo : brouillard supplémentaire en pleine pluie, neige ou tempête de sable (1 = deux fois plus de brouillard, 0-4), la part des rayons qui subsiste quand les nuages cachent le soleil (0-1), la mesure dans laquelle le brouillard devient gris sous la pluie, blanc sous la neige et sableux dans une tempête de sable (0-1), et la mesure dans laquelle le ciel et ses nuages prennent la couleur de ce brouillard, un ciel couvert (0-1, 1 = 85% en pleine intempérie)",
     -- addon:data.boss.weaver:text
     ["Weaver"] = "Tisserand",
     -- addon:perks.website_build:text
@@ -8147,6 +9285,14 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Westfall, Sentinel Hill"] = "Marche de l'Ouest, Colline des sentinelles",
     -- addon:data.waystone.westguard_keep_howling_fjord:text
     ["Westguard Keep, Howling Fjord"] = "Donjon de la Garde de l'ouest, fjord Hurlant",
+    -- addon:core.wet_and_shiny_surfaces_only_with_colorsp:text
+    ["Wet and shiny surfaces (only with ColorSpace=1; none in the ghost world or indoors). Stone, cobbles, rock, ice and other smooth surfaces catch the sun, the moon and the lamps when you look along them toward the light, most of all under a low sun; snow sparkles; grass, dirt and sand stay matt. 0-2, 0 = off"] = "Surfaces mouillées et brillantes (uniquement avec ColorSpace=1 ; aucune dans le monde des esprits ni en intérieur). La pierre, les pavés, la roche, la glace et les autres surfaces lisses captent le soleil, la lune et les lampes quand votre regard les rase en direction de la lumière, surtout sous un soleil bas ; la neige scintille ; l'herbe, la terre et le sable restent mats. 0-2, 0 = désactivé",
+    -- addon:core.wet_stone_and_soil_and_puddles_while_it:text
+    ["Wet stone and soil, and puddles, while it rains."] = "Pierre et terre mouillées, et flaques, quand il pleut.",
+    -- addon:core.wet_surfaces:text
+    ["Wet surfaces"] = "Surfaces mouillées",
+    -- addon:core.wet_surfaces_in_rain:text
+    ["Wet surfaces in rain"] = "Surfaces mouillées sous la pluie",
     -- addon:data.graveyard.wetlands_baradin_bay:text
     ["Wetlands, Baradin Bay"] = "Les Paluns, Baie de Baradin",
     -- addon:data.graveyard.wetlands_crossroads:text
@@ -8161,6 +9307,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["What Gets Picked Up"] = "Ce qui est ramassé",
     -- addon:toolbelt.hdr_what_sold:text
     ["What Gets Sold"] = "Ce qui est vendu",
+    -- addon:core.what_happens_to_each_quality:text
+    ["What Happens to Each Quality"] = "Que faire de chaque qualité",
     -- addon:data.mountdesc.65639:text
     ["What do you mean is it dyed? Oh, the bird. We did touch up the red just a little. -Trellis Morningsun"] = "Comment ça, s'il est teint ? Ah, l'oiseau. On a juste un tout petit peu retouché le rouge. -Trellis Solmatin",
     -- addon:prestige.what_it_costs:text
@@ -8231,16 +9379,332 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["When your Rejuvenation expires or jumps to another ally, it leaves an Emerald flower for 6 sec that heals allies within 5 yd for @value@50%@value@ @range@[10%-50%]@range@ of your Spell Power every second (Does not stack)"] = "When your Rejuvenation expires or jumps to another ally, it leaves an Emerald flower for 6 sec that heals allies within 5 yd for @value@50%@value@ @range@[10%-50%]@range@ of your Spell Power every second (Does not stack)",
     -- addon:data.mountdesc.58983:text
     ["Whenever you ride this mount, you feel the urge to shout, \"Cry havoc and let slip the murlocs of war!\""] = "Chaque fois que vous chevauchez cette monture, vous ressentez l'envie de crier : « Hurlez au carnage et lâchez les murlocs de guerre ! »",
+    -- addon:core.where_the_wind_blows_to_in_degrees_0_nor:text
+    ["Where the wind blows to, in degrees: 0 north, 90 east, 180 south, 270 west"] = "Direction vers laquelle souffle le vent, en degrés : 0 nord, 90 est, 180 sud, 270 ouest",
+    -- addon:data.talent.branch_spells_32142:text
+    ["While Affliction is your main talent tree, increases the damage of Corruption by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts de Corruption de %s%%.",
+    -- addon:data.talent.branch_spells_32145:text
+    ["While Affliction is your main talent tree, increases the damage of Curse of Agony by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts de Malédiction d'agonie de %s%%.",
+    -- addon:data.talent.branch_spells_32146:text
+    ["While Affliction is your main talent tree, increases the damage of Haunt by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts de Hanter de %s%%.",
+    -- addon:data.talent.branch_spells_32147:text
+    ["While Affliction is your main talent tree, increases the damage of Seed of Corruption by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts de Graine de Corruption de %s%%.",
+    -- addon:data.talent.class_node_spells_32034:text
+    ["While Affliction is your main talent tree, increases the damage of Shadow Bolt by %s%%, Corruption by %s%%, Unstable Affliction by %s%%, Curse of Agony by %s%%, Haunt by %s%% and Seed of Corruption by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts de Trait de l'ombre de %s%%, de Corruption de %s%%, d'Affliction instable de %s%%, de Malédiction d'agonie de %s%%, de Hanter de %s%% et de Graine de Corruption de %s%%.",
+    -- addon:data.talent.branch_spells_32143:text
+    ["While Affliction is your main talent tree, increases the damage of Shadow Bolt by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts de Trait de l'ombre de %s%%.",
+    -- addon:data.talent.branch_spells_32144:text
+    ["While Affliction is your main talent tree, increases the damage of Unstable Affliction by %s%%."] = "Tant que votre arbre de talents principal est Affliction, augmente les dégâts d'Affliction instable de %s%%.",
+    -- addon:data.talent.branch_spells_32130:text
+    ["While Arcane is your main talent tree, increases the damage of Arcane Barrage by %s%%."] = "Tant que votre arbre de talents principal est Arcanes, augmente les dégâts de Barrage des arcanes de %s%%.",
+    -- addon:data.talent.class_node_spells_32031:text
+    ["While Arcane is your main talent tree, increases the damage of Arcane Blast by %s%%, Arcane Missiles by %s%%, Arcane Barrage by %s%% and Arcane Explosion by %s%%."] = "Tant que votre arbre de talents principal est Arcanes, augmente les dégâts de Déflagration des arcanes de %s%%, de Projectiles des arcanes de %s%%, de Barrage des arcanes de %s%% et d'Explosion des arcanes de %s%%.",
+    -- addon:data.talent.branch_spells_32128:text
+    ["While Arcane is your main talent tree, increases the damage of Arcane Blast by %s%%."] = "Tant que votre arbre de talents principal est Arcanes, augmente les dégâts de Déflagration des arcanes de %s%%.",
+    -- addon:data.talent.branch_spells_32131:text
+    ["While Arcane is your main talent tree, increases the damage of Arcane Explosion by %s%%."] = "Tant que votre arbre de talents principal est Arcanes, augmente les dégâts d'Explosion des arcanes de %s%%.",
+    -- addon:data.talent.branch_spells_32129:text
+    ["While Arcane is your main talent tree, increases the damage of Arcane Missiles by %s%%."] = "Tant que votre arbre de talents principal est Arcanes, augmente les dégâts de Projectiles des arcanes de %s%%.",
+    -- addon:data.talent.branch_spells_32044:text
+    ["While Arms is your main talent tree, increases the damage of Bladestorm by %s%%."] = "Tant que votre arbre de talents principal est Armes, augmente les dégâts de Tempête de lames de %s%%.",
+    -- addon:data.talent.branch_spells_32042:text
+    ["While Arms is your main talent tree, increases the damage of Execute by %s%%."] = "Tant que votre arbre de talents principal est Armes, augmente les dégâts d'Exécution de %s%%.",
+    -- addon:data.talent.class_node_spells_32010:text
+    ["While Arms is your main talent tree, increases the damage of Mortal Strike by %s%%, Overpower by %s%%, Execute by %s%%, Slam by %s%% and Bladestorm by %s%%."] = "Tant que votre arbre de talents principal est Armes, augmente les dégâts de Frappe mortelle de %s%%, de Fulgurance de %s%%, d'Exécution de %s%%, de Heurtoir de %s%% et de Tempête de lames de %s%%.",
+    -- addon:data.talent.branch_spells_32040:text
+    ["While Arms is your main talent tree, increases the damage of Mortal Strike by %s%%."] = "Tant que votre arbre de talents principal est Armes, augmente les dégâts de Frappe mortelle de %s%%.",
+    -- addon:data.talent.branch_spells_32043:text
+    ["While Arms is your main talent tree, increases the damage of Overpower by %s%%."] = "Tant que votre arbre de talents principal est Armes, augmente les dégâts de Fulgurance de %s%%.",
+    -- addon:data.talent.branch_spells_32041:text
+    ["While Arms is your main talent tree, increases the damage of Slam by %s%%."] = "Tant que votre arbre de talents principal est Armes, augmente les dégâts de Heurtoir de %s%%.",
+    -- addon:data.talent.branch_spells_32082:text
+    ["While Assassination is your main talent tree, increases the damage of Envenom by %s%%."] = "Tant que votre arbre de talents principal est Assassinat, augmente les dégâts d'Envenimer de %s%%.",
+    -- addon:data.talent.branch_spells_32085:text
+    ["While Assassination is your main talent tree, increases the damage of Fan of Knives by %s%%."] = "Tant que votre arbre de talents principal est Assassinat, augmente les dégâts d'Eventail de couteaux de %s%%.",
+    -- addon:data.talent.class_node_spells_32019:text
+    ["While Assassination is your main talent tree, increases the damage of Mutilate by %s%%, Envenom by %s%%, Rupture by %s%%, Fan of Knives by %s%% and your poisons by %s%%."] = "Tant que votre arbre de talents principal est Assassinat, augmente les dégâts d'Estropier de %s%%, d'Envenimer de %s%%, de Rupture de %s%%, d'Eventail de couteaux de %s%% et de vos poisons de %s%%.",
+    -- addon:data.talent.branch_spells_32081:text
+    ["While Assassination is your main talent tree, increases the damage of Mutilate by %s%%."] = "Tant que votre arbre de talents principal est Assassinat, augmente les dégâts d'Estropier de %s%%.",
+    -- addon:data.talent.branch_spells_32083:text
+    ["While Assassination is your main talent tree, increases the damage of Rupture by %s%%."] = "Tant que votre arbre de talents principal est Assassinat, augmente les dégâts de Rupture de %s%%.",
+    -- addon:data.talent.branch_spells_32084:text
+    ["While Assassination is your main talent tree, increases the damage of your poisons by %s%%."] = "Tant que votre arbre de talents principal est Assassinat, augmente les dégâts de vos poisons de %s%%.",
+    -- addon:data.talent.branch_spells_32161:text
+    ["While Balance is your main talent tree, increases the damage of Insect Swarm by %s%%."] = "Tant que votre arbre de talents principal est Equilibre, augmente les dégâts d'Essaim d'insectes de %s%%.",
+    -- addon:data.talent.branch_spells_32159:text
+    ["While Balance is your main talent tree, increases the damage of Moonfire by %s%%."] = "Tant que votre arbre de talents principal est Equilibre, augmente les dégâts d'Eclat lunaire de %s%%.",
+    -- addon:data.talent.branch_spells_32163:text
+    ["While Balance is your main talent tree, increases the damage of Starfall by %s%%."] = "Tant que votre arbre de talents principal est Equilibre, augmente les dégâts de Météores de %s%%.",
+    -- addon:data.talent.branch_spells_32160:text
+    ["While Balance is your main talent tree, increases the damage of Starfire by %s%%."] = "Tant que votre arbre de talents principal est Equilibre, augmente les dégâts de Feu stellaire de %s%%.",
+    -- addon:data.talent.class_node_spells_32037:text
+    ["While Balance is your main talent tree, increases the damage of Wrath by %s%%, Starfire by %s%%, Moonfire by %s%%, Insect Swarm by %s%% and Starfall by %s%%."] = "Tant que votre arbre de talents principal est Equilibre, augmente les dégâts de Colère de %s%%, de Feu stellaire de %s%%, d'Eclat lunaire de %s%%, d'Essaim d'insectes de %s%% et de Météores de %s%%.",
+    -- addon:data.talent.branch_spells_32162:text
+    ["While Balance is your main talent tree, increases the damage of Wrath by %s%%."] = "Tant que votre arbre de talents principal est Equilibre, augmente les dégâts de Colère de %s%%.",
+    -- addon:data.talent.branch_spells_32067:text
+    ["While Beast Mastery is your main talent tree, increases the damage of Arcane Shot by %s%%."] = "Tant que votre arbre de talents principal est Maîtrise des bêtes, augmente les dégâts de Tir des arcanes de %s%%.",
+    -- addon:data.talent.branch_spells_32068:text
+    ["While Beast Mastery is your main talent tree, increases the damage of Kill Shot by %s%%."] = "Tant que votre arbre de talents principal est Maîtrise des bêtes, augmente les dégâts de Tir mortel de %s%%.",
+    -- addon:data.talent.branch_spells_32070:text
+    ["While Beast Mastery is your main talent tree, increases the damage of Serpent Sting by %s%%."] = "Tant que votre arbre de talents principal est Maîtrise des bêtes, augmente les dégâts de Morsure de serpent de %s%%.",
+    -- addon:data.talent.branch_spells_32069:text
+    ["While Beast Mastery is your main talent tree, increases the damage of Steady Shot by %s%%."] = "Tant que votre arbre de talents principal est Maîtrise des bêtes, augmente les dégâts de Tir assuré de %s%%.",
+    -- addon:data.talent.class_node_spells_32016:text
+    ["While Beast Mastery is your main talent tree, increases the damage of your pet by %s%%, Steady Shot by %s%%, Arcane Shot by %s%%, Kill Shot by %s%% and Serpent Sting by %s%%."] = "Tant que votre arbre de talents principal est Maîtrise des bêtes, augmente les dégâts de votre familier de %s%%, de Tir assuré de %s%%, de Tir des arcanes de %s%%, de Tir mortel de %s%% et de Morsure de serpent de %s%%.",
+    -- addon:data.talent.branch_spells_32066:text
+    ["While Beast Mastery is your main talent tree, increases the damage of your pet by %s%%."] = "Tant que votre arbre de talents principal est Maîtrise des bêtes, augmente les dégâts de votre familier de %s%%.",
     -- addon:data.affix_text.while_bestial_wrath_is_active_each_kill:text
     ["While Bestial Wrath is active, each Kill Command reduces the cooldown of Bestial Wrath by @value@8@value@ @range@[3-8]@range@ sec (Does not stack)"] = "While Bestial Wrath is active, each Kill Command reduces the cooldown of Bestial Wrath by @value@8@value@ @range@[3-8]@range@ sec (Does not stack)",
     -- addon:data.affix_text.while_blade_flurry_is_active_your_hits_d:text
     ["While Blade Flurry is active, your hits daze enemies: they deal @value@30%@value@ @range@[6%-30%]@range@ less damage for 4 sec (Does not stack)"] = "While Blade Flurry is active, your hits daze enemies: they deal @value@30%@value@ @range@[6%-30%]@range@ less damage for 4 sec (Does not stack)",
+    -- addon:data.talent.branch_spells_32104:text
+    ["While Blood is your main talent tree, increases the damage of Blood Boil by %s%%."] = "Tant que votre arbre de talents principal est Sang, augmente les dégâts de Furoncle sanglant de %s%%.",
+    -- addon:data.talent.branch_spells_32103:text
+    ["While Blood is your main talent tree, increases the damage of Death Strike by %s%%."] = "Tant que votre arbre de talents principal est Sang, augmente les dégâts de Frappe de mort de %s%%.",
+    -- addon:data.talent.branch_spells_32106:text
+    ["While Blood is your main talent tree, increases the damage of Death and Decay by %s%%."] = "Tant que votre arbre de talents principal est Sang, augmente les dégâts de Mort et décomposition de %s%%.",
+    -- addon:data.talent.class_node_spells_32025:text
+    ["While Blood is your main talent tree, increases the damage of Heart Strike by %s%%, Death Strike by %s%%, Blood Boil by %s%%, Death and Decay by %s%% and your Dancing Rune Weapon by %s%%."] = "Tant que votre arbre de talents principal est Sang, augmente les dégâts de Frappe au coeur de %s%%, de Frappe de mort de %s%%, de Furoncle sanglant de %s%%, de Mort et décomposition de %s%% et de votre Arme runique dansante de %s%%.",
+    -- addon:data.talent.branch_spells_32102:text
+    ["While Blood is your main talent tree, increases the damage of Heart Strike by %s%%."] = "Tant que votre arbre de talents principal est Sang, augmente les dégâts de Frappe au coeur de %s%%.",
+    -- addon:data.talent.branch_spells_32105:text
+    ["While Blood is your main talent tree, increases the damage of your Dancing Rune Weapon by %s%%."] = "Tant que votre arbre de talents principal est Sang, augmente les dégâts de votre Arme runique dansante de %s%%.",
+    -- addon:data.talent.branch_spells_32087:text
+    ["While Combat is your main talent tree, increases the damage of Eviscerate by %s%%."] = "Tant que votre arbre de talents principal est Combat, augmente les dégâts d'Eviscération de %s%%.",
+    -- addon:data.talent.branch_spells_32090:text
+    ["While Combat is your main talent tree, increases the damage of Fan of Knives by %s%%."] = "Tant que votre arbre de talents principal est Combat, augmente les dégâts d'Eventail de couteaux de %s%%.",
+    -- addon:data.talent.branch_spells_32089:text
+    ["While Combat is your main talent tree, increases the damage of Killing Spree by %s%%."] = "Tant que votre arbre de talents principal est Combat, augmente les dégâts de Série meurtrière de %s%%.",
+    -- addon:data.talent.branch_spells_32088:text
+    ["While Combat is your main talent tree, increases the damage of Rupture by %s%%."] = "Tant que votre arbre de talents principal est Combat, augmente les dégâts de Rupture de %s%%.",
+    -- addon:data.talent.class_node_spells_32020:text
+    ["While Combat is your main talent tree, increases the damage of Sinister Strike by %s%%, Eviscerate by %s%%, Rupture by %s%%, Fan of Knives by %s%% and Killing Spree by %s%%."] = "Tant que votre arbre de talents principal est Combat, augmente les dégâts d'Attaque pernicieuse de %s%%, d'Eviscération de %s%%, de Rupture de %s%%, d'Eventail de couteaux de %s%% et de Série meurtrière de %s%%.",
+    -- addon:data.talent.branch_spells_32086:text
+    ["While Combat is your main talent tree, increases the damage of Sinister Strike by %s%%."] = "Tant que votre arbre de talents principal est Combat, augmente les dégâts d'Attaque pernicieuse de %s%%.",
+    -- addon:data.talent.branch_spells_32148:text
+    ["While Demonology is your main talent tree, increases the damage of Corruption by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts de Corruption de %s%%.",
+    -- addon:data.talent.branch_spells_32150:text
+    ["While Demonology is your main talent tree, increases the damage of Immolate by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts d'Immolation de %s%%.",
+    -- addon:data.talent.branch_spells_32149:text
+    ["While Demonology is your main talent tree, increases the damage of Incinerate by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts d'Incinérer de %s%%.",
+    -- addon:data.talent.class_node_spells_32035:text
+    ["While Demonology is your main talent tree, increases the damage of Shadow Bolt by %s%%, Incinerate by %s%%, Immolate by %s%%, Corruption by %s%%, Soul Fire by %s%% and your Felguard by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts de Trait de l'ombre de %s%%, d'Incinérer de %s%%, d'Immolation de %s%%, de Corruption de %s%%, de Feu de l'âme de %s%% et de votre gangregarde de %s%%.",
+    -- addon:data.talent.branch_spells_32152:text
+    ["While Demonology is your main talent tree, increases the damage of Shadow Bolt by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts de Trait de l'ombre de %s%%.",
+    -- addon:data.talent.branch_spells_32151:text
+    ["While Demonology is your main talent tree, increases the damage of Soul Fire by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts de Feu de l'âme de %s%%.",
+    -- addon:data.talent.branch_spells_32153:text
+    ["While Demonology is your main talent tree, increases the damage of your Felguard by %s%%."] = "Tant que votre arbre de talents principal est Démonologie, augmente les dégâts de votre gangregarde de %s%%.",
+    -- addon:data.talent.class_node_spells_32036:text
+    ["While Destruction is your main talent tree, increases the damage of Chaos Bolt by %s%%, Immolate by %s%%, Incinerate by %s%%, Conflagrate by %s%% and Rain of Fire by %s%%."] = "Tant que votre arbre de talents principal est Destruction, augmente les dégâts de Trait du chaos de %s%%, d'Immolation de %s%%, d'Incinérer de %s%%, de Conflagration de %s%% et de Pluie de feu de %s%%.",
+    -- addon:data.talent.branch_spells_32158:text
+    ["While Destruction is your main talent tree, increases the damage of Chaos Bolt by %s%%."] = "Tant que votre arbre de talents principal est Destruction, augmente les dégâts de Trait du chaos de %s%%.",
+    -- addon:data.talent.branch_spells_32155:text
+    ["While Destruction is your main talent tree, increases the damage of Conflagrate by %s%%."] = "Tant que votre arbre de talents principal est Destruction, augmente les dégâts de Conflagration de %s%%.",
+    -- addon:data.talent.branch_spells_32154:text
+    ["While Destruction is your main talent tree, increases the damage of Immolate by %s%%."] = "Tant que votre arbre de talents principal est Destruction, augmente les dégâts d'Immolation de %s%%.",
+    -- addon:data.talent.branch_spells_32156:text
+    ["While Destruction is your main talent tree, increases the damage of Incinerate by %s%%."] = "Tant que votre arbre de talents principal est Destruction, augmente les dégâts d'Incinérer de %s%%.",
+    -- addon:data.talent.branch_spells_32157:text
+    ["While Destruction is your main talent tree, increases the damage of Rain of Fire by %s%%."] = "Tant que votre arbre de talents principal est Destruction, augmente les dégâts de Pluie de feu de %s%%.",
     -- addon:data.affix_text.while_dispersion_is_active_a_barrier_gro:text
     ["While Dispersion is active, a barrier grows on you: it absorbs @value@600%@value@ @range@[120%-600%]@range@ of your Spell Power for 10 sec after Dispersion ends (Does not stack)"] = "While Dispersion is active, a barrier grows on you: it absorbs @value@600%@value@ @range@[120%-600%]@range@ of your Spell Power for 10 sec after Dispersion ends (Does not stack)",
+    -- addon:data.talent.branch_spells_32120:text
+    ["While Elemental is your main talent tree, increases the damage of Chain Lightning by %s%%."] = "Tant que votre arbre de talents principal est Elémentaire, augmente les dégâts de Chaîne d'éclairs de %s%%.",
+    -- addon:data.talent.class_node_spells_32028:text
+    ["While Elemental is your main talent tree, increases the damage of Flame Shock by %s%%, Lava Burst by %s%%, Lightning Bolt by %s%%, Chain Lightning by %s%% and Thunderstorm by %s%%."] = "Tant que votre arbre de talents principal est Elémentaire, augmente les dégâts de Horion de flammes de %s%%, d'Explosion de lave de %s%%, d'Eclair de %s%%, de Chaîne d'éclairs de %s%% et d'Orage de %s%%.",
+    -- addon:data.talent.branch_spells_32117:text
+    ["While Elemental is your main talent tree, increases the damage of Flame Shock by %s%%."] = "Tant que votre arbre de talents principal est Elémentaire, augmente les dégâts de Horion de flammes de %s%%.",
+    -- addon:data.talent.branch_spells_32118:text
+    ["While Elemental is your main talent tree, increases the damage of Lava Burst by %s%%."] = "Tant que votre arbre de talents principal est Elémentaire, augmente les dégâts d'Explosion de lave de %s%%.",
+    -- addon:data.talent.branch_spells_32119:text
+    ["While Elemental is your main talent tree, increases the damage of Lightning Bolt by %s%%."] = "Tant que votre arbre de talents principal est Elémentaire, augmente les dégâts d'Eclair de %s%%.",
+    -- addon:data.talent.branch_spells_32121:text
+    ["While Elemental is your main talent tree, increases the damage of Thunderstorm by %s%%."] = "Tant que votre arbre de talents principal est Elémentaire, augmente les dégâts d'Orage de %s%%.",
+    -- addon:data.talent.branch_spells_32124:text
+    ["While Enhancement is your main talent tree, increases the damage of Earth Shock by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts de Horion de terre de %s%%.",
+    -- addon:data.talent.branch_spells_32122:text
+    ["While Enhancement is your main talent tree, increases the damage of Flame Shock by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts de Horion de flammes de %s%%.",
+    -- addon:data.talent.branch_spells_32123:text
+    ["While Enhancement is your main talent tree, increases the damage of Lava Lash by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts de Fouet de lave de %s%%.",
+    -- addon:data.talent.branch_spells_32127:text
+    ["While Enhancement is your main talent tree, increases the damage of Lightning Bolt by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts d'Eclair de %s%%.",
+    -- addon:data.talent.class_node_spells_32029:text
+    ["While Enhancement is your main talent tree, increases the damage of Stormstrike by %s%%, Lava Lash by %s%%, Flame Shock by %s%%, Earth Shock by %s%%, Lightning Bolt by %s%% and your Spirit Wolves by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts de Frappe-tempête de %s%%, de Fouet de lave de %s%%, de Horion de flammes de %s%%, de Horion de terre de %s%%, d'Eclair de %s%% et de vos Loups esprits de %s%%.",
+    -- addon:data.talent.branch_spells_32125:text
+    ["While Enhancement is your main talent tree, increases the damage of Stormstrike by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts de Frappe-tempête de %s%%.",
+    -- addon:data.talent.branch_spells_32126:text
+    ["While Enhancement is your main talent tree, increases the damage of your Spirit Wolves by %s%%."] = "Tant que votre arbre de talents principal est Amélioration, augmente les dégâts de vos Loups esprits de %s%%.",
     -- addon:data.affix_text.while_evasion_is_active_each_dodge_heals:text
     ["While Evasion is active, each dodge heals you for @value@6%@value@ @range@[2%-6%]@range@ of your health (Does not stack)"] = "While Evasion is active, each dodge heals you for @value@6%@value@ @range@[2%-6%]@range@ of your health (Does not stack)",
+    -- addon:data.talent.class_node_spells_32038:text
+    ["While Feral Combat is your main talent tree, increases the damage of Mangle by %s%%, Shred by %s%%, Rake by %s%%, Rip by %s%% and Swipe by %s%% in Cat Form, and of Mangle by %s%%, Maul by %s%% and Swipe by %s%% in Bear Form."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Mutilation de %s%%, de Lambeau de %s%%, de Griffure de %s%%, de Déchirure de %s%% et de Balayage de %s%% en forme de félin, et ceux de Mutilation de %s%%, de Mutiler de %s%% et de Balayage de %s%% en forme d'ours.",
+    -- addon:data.talent.branch_spells_32169:text
+    ["While Feral Combat is your main talent tree, increases the damage of Mangle in Bear Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Mutilation en forme d'ours de %s%%.",
+    -- addon:data.talent.branch_spells_32164:text
+    ["While Feral Combat is your main talent tree, increases the damage of Mangle in Cat Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Mutilation en forme de félin de %s%%.",
+    -- addon:data.talent.branch_spells_32170:text
+    ["While Feral Combat is your main talent tree, increases the damage of Maul in Bear Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Mutiler en forme d'ours de %s%%.",
+    -- addon:data.talent.branch_spells_32166:text
+    ["While Feral Combat is your main talent tree, increases the damage of Rake in Cat Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Griffure en forme de félin de %s%%.",
+    -- addon:data.talent.branch_spells_32168:text
+    ["While Feral Combat is your main talent tree, increases the damage of Rip in Cat Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Déchirure en forme de félin de %s%%.",
+    -- addon:data.talent.branch_spells_32165:text
+    ["While Feral Combat is your main talent tree, increases the damage of Shred in Cat Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Lambeau en forme de félin de %s%%.",
+    -- addon:data.talent.branch_spells_32171:text
+    ["While Feral Combat is your main talent tree, increases the damage of Swipe in Bear Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Balayage en forme d'ours de %s%%.",
+    -- addon:data.talent.branch_spells_32167:text
+    ["While Feral Combat is your main talent tree, increases the damage of Swipe in Cat Form by %s%%."] = "Tant que votre arbre de talents principal est Combat farouche, augmente les dégâts de Balayage en forme de félin de %s%%.",
+    -- addon:data.talent.branch_spells_32135:text
+    ["While Fire is your main talent tree, increases the damage of Fire Blast by %s%%."] = "Tant que votre arbre de talents principal est Feu, augmente les dégâts de Trait de feu de %s%%.",
+    -- addon:data.talent.class_node_spells_32032:text
+    ["While Fire is your main talent tree, increases the damage of Fireball by %s%%, Pyroblast by %s%%, Living Bomb by %s%%, Fire Blast by %s%% and Flamestrike by %s%%."] = "Tant que votre arbre de talents principal est Feu, augmente les dégâts de Boule de feu de %s%%, d'Explosion pyrotechnique de %s%%, de Bombe vivante de %s%%, de Trait de feu de %s%% et de Choc de flammes de %s%%.",
+    -- addon:data.talent.branch_spells_32132:text
+    ["While Fire is your main talent tree, increases the damage of Fireball by %s%%."] = "Tant que votre arbre de talents principal est Feu, augmente les dégâts de Boule de feu de %s%%.",
+    -- addon:data.talent.branch_spells_32136:text
+    ["While Fire is your main talent tree, increases the damage of Flamestrike by %s%%."] = "Tant que votre arbre de talents principal est Feu, augmente les dégâts de Choc de flammes de %s%%.",
+    -- addon:data.talent.branch_spells_32134:text
+    ["While Fire is your main talent tree, increases the damage of Living Bomb by %s%%."] = "Tant que votre arbre de talents principal est Feu, augmente les dégâts de Bombe vivante de %s%%.",
+    -- addon:data.talent.branch_spells_32133:text
+    ["While Fire is your main talent tree, increases the damage of Pyroblast by %s%%."] = "Tant que votre arbre de talents principal est Feu, augmente les dégâts d'Explosion pyrotechnique de %s%%.",
+    -- addon:data.talent.branch_spells_32139:text
+    ["While Frost is your main talent tree, increases the damage of Blizzard by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Blizzard de %s%%.",
+    -- addon:data.talent.branch_spells_32141:text
+    ["While Frost is your main talent tree, increases the damage of Cone of Cold by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Cône de froid de %s%%.",
+    -- addon:data.talent.branch_spells_32111:text
+    ["While Frost is your main talent tree, increases the damage of Death and Decay by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Mort et décomposition de %s%%.",
+    -- addon:data.talent.branch_spells_32140:text
+    ["While Frost is your main talent tree, increases the damage of Deep Freeze by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Congélation de %s%%.",
+    -- addon:data.talent.branch_spells_32109:text
+    ["While Frost is your main talent tree, increases the damage of Frost Fever by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Fièvre de givre de %s%%.",
+    -- addon:data.talent.branch_spells_32108:text
+    ["While Frost is your main talent tree, increases the damage of Frost Strike by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Frappe de givre de %s%%.",
+    -- addon:data.talent.class_node_spells_32033:text
+    ["While Frost is your main talent tree, increases the damage of Frostbolt by %s%%, Ice Lance by %s%%, Deep Freeze by %s%%, Cone of Cold by %s%% and Blizzard by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts d'Eclair de givre de %s%%, de Javelot de glace de %s%%, de Congélation de %s%%, de Cône de froid de %s%% et de Blizzard de %s%%.",
+    -- addon:data.talent.branch_spells_32137:text
+    ["While Frost is your main talent tree, increases the damage of Frostbolt by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts d'Eclair de givre de %s%%.",
+    -- addon:data.talent.branch_spells_32110:text
+    ["While Frost is your main talent tree, increases the damage of Howling Blast by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Rafale hurlante de %s%%.",
+    -- addon:data.talent.branch_spells_32138:text
+    ["While Frost is your main talent tree, increases the damage of Ice Lance by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts de Javelot de glace de %s%%.",
+    -- addon:data.talent.class_node_spells_32026:text
+    ["While Frost is your main talent tree, increases the damage of Obliterate by %s%%, Frost Strike by %s%%, Howling Blast by %s%%, Frost Fever by %s%% and Death and Decay by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts d'Anéantissement de %s%%, de Frappe de givre de %s%%, de Rafale hurlante de %s%%, de Fièvre de givre de %s%% et de Mort et décomposition de %s%%.",
+    -- addon:data.talent.branch_spells_32107:text
+    ["While Frost is your main talent tree, increases the damage of Obliterate by %s%%."] = "Tant que votre arbre de talents principal est Givre, augmente les dégâts d'Anéantissement de %s%%.",
+    -- addon:data.talent.class_node_spells_32011:text
+    ["While Fury is your main talent tree, increases the damage of Bloodthirst by %s%%, Whirlwind by %s%%, Execute by %s%%, Slam by %s%% and Heroic Strike and Cleave by %s%%."] = "Tant que votre arbre de talents principal est Fureur, augmente les dégâts de Sanguinaire de %s%%, de Tourbillon de %s%%, d'Exécution de %s%%, de Heurtoir de %s%% et de Frappe héroïque et Enchaînement de %s%%.",
+    -- addon:data.talent.branch_spells_32045:text
+    ["While Fury is your main talent tree, increases the damage of Bloodthirst by %s%%."] = "Tant que votre arbre de talents principal est Fureur, augmente les dégâts de Sanguinaire de %s%%.",
+    -- addon:data.talent.branch_spells_32048:text
+    ["While Fury is your main talent tree, increases the damage of Execute by %s%%."] = "Tant que votre arbre de talents principal est Fureur, augmente les dégâts d'Exécution de %s%%.",
+    -- addon:data.talent.branch_spells_32049:text
+    ["While Fury is your main talent tree, increases the damage of Heroic Strike and Cleave by %s%%."] = "Tant que votre arbre de talents principal est Fureur, augmente les dégâts de Frappe héroïque et Enchaînement de %s%%.",
+    -- addon:data.talent.branch_spells_32047:text
+    ["While Fury is your main talent tree, increases the damage of Slam by %s%%."] = "Tant que votre arbre de talents principal est Fureur, augmente les dégâts de Heurtoir de %s%%.",
+    -- addon:data.talent.branch_spells_32046:text
+    ["While Fury is your main talent tree, increases the damage of Whirlwind by %s%%."] = "Tant que votre arbre de talents principal est Fureur, augmente les dégâts de Tourbillon de %s%%.",
     -- addon:data.affix_text.while_holy_shield_is_active_you_take_val:text
     ["While Holy Shield is active, you take @value@15%@value@ @range@[3%-15%]@range@ less spell damage and each block heals you for 0,5 % of your health (Does not stack)"] = "While Holy Shield is active, you take @value@15%@value@ @range@[3%-15%]@range@ less spell damage and each block heals you for 0,5 % of your health (Does not stack)",
+    -- addon:data.talent.branch_spells_32075:text
+    ["While Marksmanship is your main talent tree, increases the damage of Arcane Shot by %s%%."] = "Tant que votre arbre de talents principal est Précision, augmente les dégâts de Tir des arcanes de %s%%.",
+    -- addon:data.talent.class_node_spells_32017:text
+    ["While Marksmanship is your main talent tree, increases the damage of Chimera Shot by %s%%, Steady Shot by %s%%, Arcane Shot by %s%%, Kill Shot by %s%% and Serpent Sting by %s%%."] = "Tant que votre arbre de talents principal est Précision, augmente les dégâts de Tir de la chimère de %s%%, de Tir assuré de %s%%, de Tir des arcanes de %s%%, de Tir mortel de %s%% et de Morsure de serpent de %s%%.",
+    -- addon:data.talent.branch_spells_32071:text
+    ["While Marksmanship is your main talent tree, increases the damage of Chimera Shot by %s%%."] = "Tant que votre arbre de talents principal est Précision, augmente les dégâts de Tir de la chimère de %s%%.",
+    -- addon:data.talent.branch_spells_32074:text
+    ["While Marksmanship is your main talent tree, increases the damage of Kill Shot by %s%%."] = "Tant que votre arbre de talents principal est Précision, augmente les dégâts de Tir mortel de %s%%.",
+    -- addon:data.talent.branch_spells_32072:text
+    ["While Marksmanship is your main talent tree, increases the damage of Serpent Sting by %s%%."] = "Tant que votre arbre de talents principal est Précision, augmente les dégâts de Morsure de serpent de %s%%.",
+    -- addon:data.talent.branch_spells_32073:text
+    ["While Marksmanship is your main talent tree, increases the damage of Steady Shot by %s%%."] = "Tant que votre arbre de talents principal est Précision, augmente les dégâts de Tir assuré de %s%%.",
+    -- addon:data.talent.branch_spells_32060:text
+    ["While Protection is your main talent tree, increases the damage of Avenger's Shield by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Bouclier du vengeur de %s%%.",
+    -- addon:data.talent.branch_spells_32055:text
+    ["While Protection is your main talent tree, increases the damage of Concussion Blow by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Coup traumatisant de %s%%.",
+    -- addon:data.talent.branch_spells_32059:text
+    ["While Protection is your main talent tree, increases the damage of Consecration by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Consécration de %s%%.",
+    -- addon:data.talent.branch_spells_32052:text
+    ["While Protection is your main talent tree, increases the damage of Devastate by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Dévaster de %s%%.",
+    -- addon:data.talent.branch_spells_32057:text
+    ["While Protection is your main talent tree, increases the damage of Hammer of the Righteous by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Marteau du vertueux de %s%%.",
+    -- addon:data.talent.branch_spells_32058:text
+    ["While Protection is your main talent tree, increases the damage of Judgement by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Jugement de %s%%.",
+    -- addon:data.talent.branch_spells_32051:text
+    ["While Protection is your main talent tree, increases the damage of Revenge by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Vengeance de %s%%.",
+    -- addon:data.talent.class_node_spells_32012:text
+    ["While Protection is your main talent tree, increases the damage of Shield Slam by %s%%, Revenge by %s%%, Devastate by %s%%, Thunder Clap by %s%%, Shockwave by %s%% and Concussion Blow by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Heurt de bouclier de %s%%, de Vengeance de %s%%, de Dévaster de %s%%, de Coup de tonnerre de %s%%, d'Onde de choc de %s%% et de Coup traumatisant de %s%%.",
+    -- addon:data.talent.branch_spells_32050:text
+    ["While Protection is your main talent tree, increases the damage of Shield Slam by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Heurt de bouclier de %s%%.",
+    -- addon:data.talent.class_node_spells_32014:text
+    ["While Protection is your main talent tree, increases the damage of Shield of Righteousness by %s%%, Avenger's Shield by %s%%, Hammer of the Righteous by %s%%, Consecration by %s%% and Judgement by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Bouclier de piété de %s%%, de Bouclier du vengeur de %s%%, de Marteau du vertueux de %s%%, de Consécration de %s%% et de Jugement de %s%%.",
+    -- addon:data.talent.branch_spells_32056:text
+    ["While Protection is your main talent tree, increases the damage of Shield of Righteousness by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Bouclier de piété de %s%%.",
+    -- addon:data.talent.branch_spells_32054:text
+    ["While Protection is your main talent tree, increases the damage of Shockwave by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts d'Onde de choc de %s%%.",
+    -- addon:data.talent.branch_spells_32053:text
+    ["While Protection is your main talent tree, increases the damage of Thunder Clap by %s%%."] = "Tant que votre arbre de talents principal est Protection, augmente les dégâts de Coup de tonnerre de %s%%.",
+    -- addon:data.talent.class_node_spells_32015:text
+    ["While Retribution is your main talent tree, increases the damage of Crusader Strike by %s%%, Divine Storm by %s%%, Judgement by %s%%, Hammer of Wrath by %s%% and Exorcism by %s%%."] = "Tant que votre arbre de talents principal est Vindicte, augmente les dégâts d'Inquisition de %s%%, de Tempête divine de %s%%, de Jugement de %s%%, de Marteau de courroux de %s%% et d'Exorcisme de %s%%.",
+    -- addon:data.talent.branch_spells_32061:text
+    ["While Retribution is your main talent tree, increases the damage of Crusader Strike by %s%%."] = "Tant que votre arbre de talents principal est Vindicte, augmente les dégâts d'Inquisition de %s%%.",
+    -- addon:data.talent.branch_spells_32062:text
+    ["While Retribution is your main talent tree, increases the damage of Divine Storm by %s%%."] = "Tant que votre arbre de talents principal est Vindicte, augmente les dégâts de Tempête divine de %s%%.",
+    -- addon:data.talent.branch_spells_32064:text
+    ["While Retribution is your main talent tree, increases the damage of Exorcism by %s%%."] = "Tant que votre arbre de talents principal est Vindicte, augmente les dégâts d'Exorcisme de %s%%.",
+    -- addon:data.talent.branch_spells_32065:text
+    ["While Retribution is your main talent tree, increases the damage of Hammer of Wrath by %s%%."] = "Tant que votre arbre de talents principal est Vindicte, augmente les dégâts de Marteau de courroux de %s%%.",
+    -- addon:data.talent.branch_spells_32063:text
+    ["While Retribution is your main talent tree, increases the damage of Judgement by %s%%."] = "Tant que votre arbre de talents principal est Vindicte, augmente les dégâts de Jugement de %s%%.",
+    -- addon:data.talent.branch_spells_32101:text
+    ["While Shadow is your main talent tree, increases the damage of Devouring Plague by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts de Peste dévorante de %s%%.",
+    -- addon:data.talent.branch_spells_32098:text
+    ["While Shadow is your main talent tree, increases the damage of Mind Blast by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts d'Attaque mentale de %s%%.",
+    -- addon:data.talent.class_node_spells_32024:text
+    ["While Shadow is your main talent tree, increases the damage of Mind Flay by %s%%, Mind Blast by %s%%, Shadow Word: Pain by %s%%, Vampiric Touch by %s%%, Devouring Plague by %s%% and Mind Sear by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts de Fouet mental de %s%%, d'Attaque mentale de %s%%, de Mot de l'ombre : Douleur de %s%%, de Toucher vampirique de %s%%, de Peste dévorante de %s%% et d'Incandescence mentale de %s%%.",
+    -- addon:data.talent.branch_spells_32096:text
+    ["While Shadow is your main talent tree, increases the damage of Mind Flay by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts de Fouet mental de %s%%.",
+    -- addon:data.talent.branch_spells_32099:text
+    ["While Shadow is your main talent tree, increases the damage of Mind Sear by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts d'Incandescence mentale de %s%%.",
+    -- addon:data.talent.branch_spells_32097:text
+    ["While Shadow is your main talent tree, increases the damage of Shadow Word: Pain by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts de Mot de l'ombre : Douleur de %s%%.",
+    -- addon:data.talent.branch_spells_32100:text
+    ["While Shadow is your main talent tree, increases the damage of Vampiric Touch by %s%%."] = "Tant que votre arbre de talents principal est Ombre, augmente les dégâts de Toucher vampirique de %s%%.",
+    -- addon:data.talent.class_node_spells_32021:text
+    ["While Subtlety is your main talent tree, increases the damage of Ambush by %s%%, Backstab by %s%%, Hemorrhage by %s%%, Eviscerate by %s%% and Rupture by %s%%."] = "Tant que votre arbre de talents principal est Finesse, augmente les dégâts d'Embuscade de %s%%, d'Attaque sournoise de %s%%, d'Hémorragie de %s%%, d'Eviscération de %s%% et de Rupture de %s%%.",
+    -- addon:data.talent.branch_spells_32091:text
+    ["While Subtlety is your main talent tree, increases the damage of Ambush by %s%%."] = "Tant que votre arbre de talents principal est Finesse, augmente les dégâts d'Embuscade de %s%%.",
+    -- addon:data.talent.branch_spells_32092:text
+    ["While Subtlety is your main talent tree, increases the damage of Backstab by %s%%."] = "Tant que votre arbre de talents principal est Finesse, augmente les dégâts d'Attaque sournoise de %s%%.",
+    -- addon:data.talent.branch_spells_32093:text
+    ["While Subtlety is your main talent tree, increases the damage of Eviscerate by %s%%."] = "Tant que votre arbre de talents principal est Finesse, augmente les dégâts d'Eviscération de %s%%.",
+    -- addon:data.talent.branch_spells_32094:text
+    ["While Subtlety is your main talent tree, increases the damage of Hemorrhage by %s%%."] = "Tant que votre arbre de talents principal est Finesse, augmente les dégâts d'Hémorragie de %s%%.",
+    -- addon:data.talent.branch_spells_32095:text
+    ["While Subtlety is your main talent tree, increases the damage of Rupture by %s%%."] = "Tant que votre arbre de talents principal est Finesse, augmente les dégâts de Rupture de %s%%.",
+    -- addon:data.talent.branch_spells_32077:text
+    ["While Survival is your main talent tree, increases the damage of Black Arrow by %s%%."] = "Tant que votre arbre de talents principal est Survie, augmente les dégâts de Flèche noire de %s%%.",
+    -- addon:data.talent.class_node_spells_32018:text
+    ["While Survival is your main talent tree, increases the damage of Explosive Shot by %s%%, Black Arrow by %s%%, Steady Shot by %s%%, Serpent Sting by %s%% and your traps by %s%%."] = "Tant que votre arbre de talents principal est Survie, augmente les dégâts de Tir explosif de %s%%, de Flèche noire de %s%%, de Tir assuré de %s%%, de Morsure de serpent de %s%% et de vos pièges de %s%%.",
+    -- addon:data.talent.branch_spells_32076:text
+    ["While Survival is your main talent tree, increases the damage of Explosive Shot by %s%%."] = "Tant que votre arbre de talents principal est Survie, augmente les dégâts de Tir explosif de %s%%.",
+    -- addon:data.talent.branch_spells_32080:text
+    ["While Survival is your main talent tree, increases the damage of Serpent Sting by %s%%."] = "Tant que votre arbre de talents principal est Survie, augmente les dégâts de Morsure de serpent de %s%%.",
+    -- addon:data.talent.branch_spells_32079:text
+    ["While Survival is your main talent tree, increases the damage of Steady Shot by %s%%."] = "Tant que votre arbre de talents principal est Survie, augmente les dégâts de Tir assuré de %s%%.",
+    -- addon:data.talent.branch_spells_32078:text
+    ["While Survival is your main talent tree, increases the damage of your traps by %s%%."] = "Tant que votre arbre de talents principal est Survie, augmente les dégâts de vos pièges de %s%%.",
+    -- addon:data.talent.branch_spells_32113:text
+    ["While Unholy is your main talent tree, increases the damage of Blood Plague by %s%%."] = "Tant que votre arbre de talents principal est Impie, augmente les dégâts de Peste de sang de %s%%.",
+    -- addon:data.talent.branch_spells_32114:text
+    ["While Unholy is your main talent tree, increases the damage of Death Coil by %s%%."] = "Tant que votre arbre de talents principal est Impie, augmente les dégâts de Voile mortel de %s%%.",
+    -- addon:data.talent.class_node_spells_32027:text
+    ["While Unholy is your main talent tree, increases the damage of Scourge Strike by %s%%, Death Coil by %s%%, Blood Plague by %s%%, your ghoul by %s%% and your Ebon Gargoyle by %s%%."] = "Tant que votre arbre de talents principal est Impie, augmente les dégâts de Frappe du Fléau de %s%%, de Voile mortel de %s%%, de Peste de sang de %s%%, de votre goule de %s%% et de votre Gargouille d'ébène de %s%%.",
+    -- addon:data.talent.branch_spells_32112:text
+    ["While Unholy is your main talent tree, increases the damage of Scourge Strike by %s%%."] = "Tant que votre arbre de talents principal est Impie, augmente les dégâts de Frappe du Fléau de %s%%.",
+    -- addon:data.talent.branch_spells_32116:text
+    ["While Unholy is your main talent tree, increases the damage of your Ebon Gargoyle by %s%%."] = "Tant que votre arbre de talents principal est Impie, augmente les dégâts de votre Gargouille d'ébène de %s%%.",
+    -- addon:data.talent.branch_spells_32115:text
+    ["While Unholy is your main talent tree, increases the damage of your ghoul by %s%%."] = "Tant que votre arbre de talents principal est Impie, augmente les dégâts de votre goule de %s%%.",
     -- addon:data.affix_text.while_below_35_health_absorbs_value_12_v:text
     ["While below 35% health, absorbs @value@12%@value@ @range@[5%-25%]@range@ of damage taken (Does not stack)"] = "While below 35% health, absorbs @value@12%@value@ @range@[5%-25%]@range@ of damage taken (Does not stack)",
     -- addon:data.affix_text.while_below_35_health_absorbs_value_17_v:text
@@ -8259,6 +9723,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Whirlwind also hurls a spinning blade that hits up to 3 more enemies within 15 yd for @value@75%@value@ @range@[30%-75%]@range@ of its damage (Does not stack)"] = "Whirlwind also hurls a spinning blade that hits up to 3 more enemies within 15 yd for @value@75%@value@ @range@[30%-75%]@range@ of its damage (Does not stack)",
     -- addon:data.affix_family.whispered_ward:text
     ["Whispered Ward"] = "Protection murmurée",
+    -- addon:core.white_balance_of_the_land_against_the_cl:text
+    ["White balance of the land against the client's sun and ambient light (0 = the client's colour, 1 = neutral at the same brightness, up to 2; not the sky, not indoors; needs ColorSpace=1)"] = "Balance des blancs des terres par rapport à la lumière du soleil et à la lumière ambiante du client (0 = la couleur du client, 1 = neutre à la même luminosité, jusqu'à 2 ; pas le ciel, pas en intérieur ; exige ColorSpace=1)",
+    -- addon:core.white_balance_of_the_whole_picture_at_th:text
+    ["White balance of the whole picture at the same brightness, -1 to 1 (Temperature above 0 warmer, below 0 cooler; Tint above 0 toward magenta, below 0 toward green), and of the sky on top of it; 0 = unchanged; needs ColorSpace=1"] = "Balance des blancs de toute l'image à même luminosité, de -1 à 1 (Température au-dessus de 0 plus chaude, en dessous plus froide ; Teinte au-dessus de 0 vers le magenta, en dessous vers le vert), et du ciel par-dessus ; 0 = inchangé ; nécessite ColorSpace=1",
+    -- addon:core.whole_interface:text
+    ["Whole Interface"] = "Toute l'interface",
     -- addon:data.affix_text.wild_growth_leaves_sunwell_light_on_ever:text
     ["Wild Growth leaves Sunwell light on every ally it heals: when it fades, it heals them for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power (Does not stack)"] = "Wild Growth leaves Sunwell light on every ally it heals: when it fades, it heals them for @value@150%@value@ @range@[30%-150%]@range@ of your Spell Power (Does not stack)",
     -- addon:data.petdesc.45082:text
@@ -8269,8 +9739,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Wildhammer Stronghold, Shadowmoon Valley"] = "Bastion Marteau-hardi, vallée d'Ombrelune",
     -- addon:data.affix_family.wilds:text
     ["Wilds"] = "Nature sauvage",
+    -- addon:core.wind_and_weather:text
+    ["Wind and weather"] = "Vent et météo",
+    -- addon:core.wind_direction:text
+    ["Wind direction"] = "Direction du vent",
     -- addon:data.affix_family.wind_of_akil_zon:text
     ["Wind of Akil'zon"] = "Vent d'Akil'zon",
+    -- addon:core.wind_speed:text
+    ["Wind speed"] = "Vitesse du vent",
+    -- addon:core.window_light:text
+    ["Window light"] = "Lumière des fenêtres",
+    -- addon:core.window_light_lit_windows_cast_their_ligh:text
+    ["Window light: lit windows cast their light onto the street, walls and characters in front of them (up to 8 windows in view, from lampdata.bin), at night only and not in the ghost world (0-4, 0 = off)"] = "Lumière des fenêtres : les fenêtres éclairées projettent leur lumière sur la rue, les murs et les personnages devant elles (jusqu'à 8 fenêtres en vue, d'après lampdata.bin), la nuit uniquement et pas dans le monde des esprits (0-4, 0 = désactivé)",
     -- addon:data.waystone.windrunner_s_overlook_crystalsong_forest:text
     ["Windrunner's Overlook, Crystalsong Forest"] = "Surplomb de Coursevent, forêt du Chant de cristal",
     -- addon:data.waystone.wintergarde_keep_dragonblight:text
@@ -8299,6 +9779,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Wishlists"] = "Listes de souhaits",
     -- addon:data.boss.witch_doctor_zum_rah:text
     ["Witch Doctor Zum'rah"] = "Féticheur Zum'rah",
+    -- addon:core.with_the_view_distance_lifted_past_the_c:text
+    ["With the view distance lifted past the client's cap (FarClipMax): 1 = the distance fog reaches as much further as the view does, so land past the zone's fog end is not drawn as a flat fog-coloured shape; 0 = it ends at the zone's fog distance in yards (0-1)"] = "Avec la distance de vue étendue au-delà du plafond du client (FarClipMax) : 1 = le brouillard de distance s'étend d'autant plus loin que la vue, si bien que les terres au-delà de la fin du brouillard de la zone ne sont pas dessinées comme une forme plate couleur de brouillard ; 0 = il s'arrête à la distance de brouillard de la zone en mètres (0-1)",
     -- addon:extBank.withdraw:text
     ["Withdraw"] = "Retirer",
     -- addon:extBank.withdraw_how_much_gold_from:text
@@ -8405,6 +9887,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You are now spectating."] = "Vous êtes maintenant spectateur.",
     -- addon:contracts.you_are_past_its_level:text
     ["You are past its level: nothing counts any more"] = "Vous avez dépassé son niveau : plus rien ne compte",
+    -- addon:core.you_asked_to_join_name_s_group_waiting_f:text
+    ["You asked to join {name}'s group. Waiting for {leader}..."] = "Vous avez demandé à rejoindre le groupe de {name}. En attente de {leader}...",
     -- addon:core.you_can_prestige_open_the_prestige_tab:text
     ["You can Prestige! Open the Prestige tab."] = "Vous pouvez faire un Prestige ! Ouvrez l'onglet Prestige.",
     -- addon:worldChannel.you_can_always_join_later:text
@@ -8455,6 +9939,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You cannot do that while in combat."] = "Vous ne pouvez pas faire cela en combat.",
     -- addon:core.you_cannot_drink_the_elixir_of_renewal_i:text
     ["You cannot drink the Elixir of Renewal in combat."] = "Vous ne pouvez pas boire l'Élixir de renouveau en combat.",
+    -- addon:core.you_cannot_group_with_name:text
+    ["You cannot group with {name}."] = "Vous ne pouvez pas former de groupe avec {name}.",
     -- addon:toolbelt.chat_no_button_combat:text
     ["You cannot make an action bar button in combat."] = "Vous ne pouvez pas créer de bouton de barre d'action en combat.",
     -- addon:prestige.you_cannot_prestige_while_dead:text
@@ -8577,6 +10063,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You receive {item}{count}."] = "Vous recevez {item}{count}.",
     -- addon:data.mountdesc.59570:text
     ["You should never listen to minstrels' fancies. A dragon would never hurt a soul, unless they tried to hurt him first."] = "Il ne faut jamais écouter les fantaisies des ménestrels. Un dragon ne ferait jamais de mal à personne, à moins qu'on ne tente de lui en faire d'abord.",
+    -- addon:core.you_suggested_inviting_name_waiting_for:text
+    ["You suggested inviting {name}. Waiting for {leader}..."] = "Vous avez suggéré d'inviter {name}. En attente de {leader}...",
     -- addon:skillTree.you_tried_to_import_a:text
     ["You tried to import a build without enough Soul Ashes (Required: {totalPointsRequired}, Available: {TALENTPOINTSTOTAL})"] = "Vous avez tenté d'importer une configuration sans assez de Cendres d'âme (requis : {totalPointsRequired}, disponible : {TALENTPOINTSTOTAL})",
     -- addon:journal.you_unlocked_a_new_tome:text
@@ -8705,6 +10193,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your echoes, skill tree, transmogrify, mounts and companions."] = "Vos Echos, l'Arbre des Cendres, la transmogrification, les montures et les compagnons.",
     -- addon:callboard.your_first_contract_claimed_today_gives:text
     ["Your first contract claimed today gives you one Elixir of Ashes and one Elixir of Shards."] = "Le premier contrat que vous réclamez aujourd'hui vous rapporte un Élixir de cendres et un Élixir d'éclats.",
+    -- addon:core.your_game_client_is_out_of_date_restart:text
+    ["Your game client is out of date: restart the launcher to update it."] = "Votre client de jeu n'est pas à jour : redémarrez le lanceur pour le mettre à jour.",
     -- addon:data.affix_text.your_heals_may_grant_you_sanctified_ward:text
     ["Your heals may grant you Sanctified Ward for 15 sec, during which your heals also shield the target for @value@25%@value@ @range@[5%-25%]@range@ of the amount healed (Does not stack)"] = "Your heals may grant you Sanctified Ward for 15 sec, during which your heals also shield the target for @value@25%@value@ @range@[5%-25%]@range@ of the amount healed (Does not stack)",
     -- addon:extraction.your_item:text
@@ -8745,6 +10235,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your quest log is full."] = "Votre journal de quêtes est plein.",
     -- addon:raidFinder.your_raid_is_ready_2:text
     ["Your raid is ready!"] = "Votre raid est prêt !",
+    -- addon:core.your_request_could_not_be_sent_reason:text
+    ["Your request could not be sent ({reason})."] = "Votre demande n'a pas pu être envoyée ({reason}).",
     -- addon:playerRun.your_run:text
     ["Your run"] = "Votre expédition",
     -- addon:core.your_run_does_not_hold:text
@@ -8821,6 +10313,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Zhevras are rarely used as mounts in Azeroth due to their stubborn nature and tendency to bite."] = "Les zhevras sont rarement utilisés comme montures en Azeroth à cause de leur entêtement et de leur tendance à mordre.",
     -- addon:data.waystone.zim_torga_zul_drak:text
     ["Zim'Torga, Zul'Drak"] = "Zim'Torga, Zul'Drak",
+    -- addon:core.zone_density:text
+    ["Zone density"] = "Densité de zone",
     -- addon:skillTree.zoom:text
     ["Zoom: {zoomLevel}%"] = "Zoom : {zoomLevel}%",
     -- addon:data.waystone.zoram_gar_outpost_ashenvale:text
@@ -8865,6 +10359,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["choose an option on the way first"] = "choisissez d'abord une option sur le chemin",
     -- addon:dungeonFinder.claimed:text
     ["claimed"] = "récupérée",
+    -- addon:core.claimed_today:text
+    ["claimed today"] = "récupéré aujourd'hui",
+    -- addon:core.claimed_time:text
+    ["claimed · {time}"] = "récupéré · {time}",
     -- addon:editMode.closed_for_combat_your_unsaved_changes_a:text
     ["closed for combat. Your unsaved changes are kept until you save or revert them."] = "fermé pour cause de combat. Vos modifications non enregistrées sont conservées jusqu'à ce que vous les enregistriez ou les annuliez.",
     -- addon:dungeonFinder.daily_claimed:text
@@ -8881,6 +10379,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["earned this week"] = "obtenu cette semaine",
     -- addon:torment.every_difficulty:text
     ["every difficulty"] = "toutes les difficultés",
+    -- addon:core.first_run_of_the_day:text
+    ["first run of the day"] = "première expédition du jour",
+    -- addon:core.first_run_of_the_week_lower:text
+    ["first run of the week"] = "première expédition de la semaine",
     -- addon:utils.fixed:text
     ["fixed"] = "fixe",
     -- addon:raidFinder.found:text
@@ -8933,6 +10435,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["no reward"] = "aucune récompense",
     -- addon:skillTree.not_an_ash_node:text
     ["not an ash node"] = "pas un nœud de cendres",
+    -- addon:core.nothing:text
+    ["nothing"] = "rien",
     -- addon:skillTree.nothing_to_take_back_since:text
     ["nothing to take back since the last Apply"] = "rien à reprendre depuis la dernière application",
     -- addon:contracts.offered_now:text
@@ -8941,6 +10445,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["open"] = "ouvert",
     -- addon:core.or:text
     ["or"] = "ou",
+    -- addon:core.per_dungeon:text
+    ["per dungeon"] = "par donjon",
     -- addon:dungeonFinder.per_run:text
     ["per run"] = "par expédition",
     -- addon:achievementBonus.permanent_soul_ashes_multiplier_for:text
@@ -8967,6 +10473,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["scroll: h=%.0f v=%.0f range h=%.0f v=%.0f"] = "scroll : h=%.0f v=%.0f range h=%.0f v=%.0f",
     -- addon:skillTree.slot_available:text
     ["slot available"] = "emplacement disponible",
+    -- addon:core.slot_back_in_minutes:text
+    ["slot back in {minutes}"] = "place libre dans {minutes}",
     -- addon:skillTree.start_d_ox_0f_oy:text
     ["start %d ox=%.0f oy=%.0f"] = "start %d ox=%.0f oy=%.0f",
     -- addon:questTracker.supertrack_ebonholdworldtoscreen_missing_pin_disabled:text
@@ -9039,6 +10547,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{artisan} Artisan Soul{s} {CHATARTISAN}"] = "{artisan} unité{s} d'Ame d'artisan {CHATARTISAN}",
     -- addon:callboard.soul_ashes_2:text
     ["{ashes} Soul Ashes {CHATASH}"] = "{ashes} Cendres d'âme {CHATASH}",
+    -- addon:core.cache_ilvl_ilvl:text
+    ["{cache} (ilvl {ilvl})"] = "{cache} (niveau d'objet {ilvl})",
     -- addon:skillTree.class_level:text
     ["{classId} class level {needed}"] = "{classId}, niveau de classe {needed}",
     -- addon:skillTree.constellation:text
@@ -9057,14 +10567,22 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{count} more"] = "{count} de plus",
     -- addon:core.count_more_choice_s_waiting:text
     ["{count} more choice(s) waiting"] = "{count} autre(s) choix en attente",
+    -- addon:core.count_players_waiting:text
+    ["{count} players waiting"] = "{count} joueurs en attente",
     -- addon:collections.count_slot_s:text
     ["{count} slot{s}"] = "{count} emplacement{s}",
+    -- addon:core.count_token_or_higher_marks_the_lowest:text
+    ["{count} {token} or higher Marks, the lowest first"] = "{count} Marques {token} ou supérieures, les plus basses d'abord",
     -- addon:contracts.from_your_first_kill:text
     ["{c} from your first kill"] = "{c} dès votre première mise à mort",
+    -- addon:core.dead_total_bosses:text
+    ["{dead}/{total} bosses"] = "{dead}/{total} boss",
     -- addon:graveyards.yards_away:text
     ["{distance} yards away"] = "à {distance} mètres",
     -- addon:contracts.min:text
     ["{duration} min"] = "{duration} min",
+    -- addon:core.d_d_h_h:text
+    ["{d}d {h}h"] = "{d} j {h} h",
     -- addon:guildBank.search_result_that_way:text
     ["{found} search result{s} that way."] = "{found} résultat{s} de recherche par là.",
     -- addon:core.and_soul_shards:text
@@ -9073,6 +10591,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{head} - invitation on its way"] = "{head} - invitation en route",
     -- addon:dungeonFinder.invitation_sent:text
     ["{head} - invitation sent"] = "{head} - invitation envoyée",
+    -- addon:core.h_h_m_m:text
+    ["{h}h {m}m"] = "{h} h {m} min",
     -- addon:collections.item_kept:text
     ["{item} (kept)"] = "{item} (conservé)",
     -- addon:extraction.st_upgraded:text
@@ -9083,6 +10603,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{item}: {old} -> {new}."] = "{item} : {old} -> {new}.",
     -- addon:toolbelt.chat_locked:text
     ["{label} is not unlocked on this character. It is sold in the shop."] = "{label} n'est pas débloqué sur ce personnage. Il est vendu dans la boutique.",
+    -- addon:core.leader_declined_to_invite_name:text
+    ["{leader} declined to invite {name}."] = "{leader} a refusé d'inviter {name}.",
+    -- addon:core.leader_declined_your_request_to_join_th:text
+    ["{leader} declined your request to join the group."] = "{leader} a refusé votre demande de rejoindre le groupe.",
+    -- addon:core.leader_did_not_answer_your_request_to_j:text
+    ["{leader} did not answer your request to join the group."] = "{leader} n'a pas répondu à votre demande de rejoindre le groupe.",
+    -- addon:core.leader_did_not_answer_your_suggestion_t:text
+    ["{leader} did not answer your suggestion to invite {name}."] = "{leader} n'a pas répondu à votre suggestion d'inviter {name}.",
+    -- addon:core.leader_invited_name:text
+    ["{leader} invited {name}."] = "{leader} a invité {name}.",
     -- addon:raidLockout.hours:text
     ["{left} Hours"] = "{left} heures",
     -- addon:core.left_more_contracts_this_week:text
@@ -9097,18 +10627,36 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{list} contract{s} posted"] = "{list} contrat{s} au tableau",
     -- addon:core.looted_total_looted:text
     ["{looted} / {total} looted"] = "{looted} / {total} pillés",
+    -- addon:core.maxed_nodes_at_max_rank_ranks_ranks_inf:text
+    ["{maxed} nodes at max rank (+{ranks} ranks), {inf} infinite nodes left as applied. Cost shown by the add-on: {cost}."] = "{maxed} nœuds au rang maximal (+{ranks} rangs), {inf} nœuds infinis laissés tels qu'appliqués. Coût affiché par l'add-on : {cost}.",
+    -- addon:core.member_suggests_inviting_who:text
+    ["{member} suggests inviting {who}."] = "{member} suggère d'inviter {who}.",
     -- addon:callboard.one_character_of_your_account:text
     ["{meta}  -  one character of your account"] = "{meta}  -  un personnage de votre compte",
+    -- addon:core.minutes_min:text
+    ["{minutes} min"] = "{minutes} min",
     -- addon:raidFinder.m_min_s_s:text
     ["{m} min {s} s"] = "{m} min {s} sec.",
+    -- addon:core.m_m:text
+    ["{m}m"] = "{m} min",
     -- addon:perks.orb_name_quality:text
     ["{name}  {quality}"] = "{name}  {quality}",
+    -- addon:core.name_in_progress:text
+    ["{name} (in progress)"] = "{name} (en cours)",
+    -- addon:core.name_level_level_class:text
+    ["{name} (level {level} {class})"] = "{name} ({class} de niveau {level})",
     -- addon:affixToast.already_known:text
     ["{name} - already known"] = "{name} - déjà connu",
     -- addon:affixToast.rank_known:text
     ["{name} - rank {rank} known"] = "{name} - rang {rank} connu",
     -- addon:contracts.at_level_80:text
     ["{name} at level 80"] = "{name} au niveau 80",
+    -- addon:core.name_could_not_be_found:text
+    ["{name} could not be found."] = "{name} est introuvable.",
+    -- addon:core.name_is_not_in_a_group:text
+    ["{name} is not in a group."] = "{name} n'est pas dans un groupe.",
+    -- addon:core.name_plays_at_another_torment_level:text
+    ["{name} plays at another Torment level."] = "{name} joue à un autre niveau de Tourment.",
     -- addon:affixToast.you_know_rank:text
     ["{name} |cff9d9d9d(you know rank {rank})|r"] = "{name} |cff9d9d9d(vous connaissez le rang {rank})|r",
     -- addon:torment.normal_to:text
@@ -9197,6 +10745,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{waves} cleared"] = "Terminé : {waves}",
     -- addon:trials.waves:text
     ["{waves} waves"] = "{waves} vagues",
+    -- addon:core.who_asks_to_join_your_group:text
+    ["{who} asks to join your group."] = "{who} demande à rejoindre votre groupe.",
     -- addon:callboard.xp:text
     ["{xp} XP"] = "{xp} XP",
     -- addon:questTracker.yd:text
@@ -9821,6 +11371,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cff1eff00A raid under way needs you.|r Answer the invitation."] = "|cff1eff00Un raid en cours a besoin de vous.|r Répondez à l'invitation.",
     -- addon:raidLockout.available:text
     ["|cff1eff00Available|r"] = "|cff1eff00Disponible|r",
+    -- addon:core.cff1eff00no_hourly_limit_below_level_80_r:text
+    ["|cff1eff00No hourly limit below level 80:|r this character can start a new dungeon."] = "|cff1eff00Pas de limite horaire sous le niveau 80 :|r ce personnage peut lancer un nouveau donjon.",
     -- addon:raidFinder.cff1eff00raid_found_players_players_r_i:text
     ["|cff1eff00Raid found ({players} players).|r Invitations in {time}; more DPS can still join, up to 10."] = "|cff1eff00Raid trouvé ({players} joueurs).|r Invitations dans {time} ; d'autres DPS peuvent encore rejoindre le raid, jusqu'à 10.",
     -- addon:callboard.ready_to_claim_2:text
@@ -9829,12 +11381,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cff1eff00Ready to claim|r  -  "] = "|cff1eff00À réclamer|r  -  ",
     -- addon:scrap.uncommon:text
     ["|cff1eff00Uncommon|r"] = "|cff1eff00Inhabituel|r",
+    -- addon:core.cff1eff00you_can_start_a_new_dungeon_r:text
+    ["|cff1eff00You can start a new dungeon:|r {left} of {cap} left this hour."] = "|cff1eff00Vous pouvez lancer un nouveau donjon :|r {left} sur {cap} restants cette heure-ci.",
     -- addon:raidFinder.cff1eff00your_raid_is_ready_r_answer_th:text
     ["|cff1eff00Your raid is ready.|r Answer the invitation."] = "|cff1eff00Votre raid est prêt.|r Répondez à l'invitation.",
     -- addon:journal.new_wishlist:text
     ["|cff20ff20New Wishlist|r"] = "|cff20ff20Nouvelle liste de souhaits|r",
     -- addon:utils.ppm:text
     ["|cff2cfe32{ppm} PPM|r"] = "|cff2cfe32{ppm} PPM|r",
+    -- addon:core.cff33ff33reward_r_rewards:text
+    ["|cff33FF33Reward:|r {rewards}"] = "|cff33FF33Récompense :|r {rewards}",
     -- addon:editMode.cff33bbffedit_mode_r:text
     ["|cff33bbffEdit Mode:|r "] = "|cff33bbffMode Édition :|r ",
     -- addon:editMode.cff33ff33new_layout_r:text
@@ -9931,6 +11487,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffFF2020Dungeon: {dungeonTier}|r"] = "|cffFF2020Donjon : {dungeonTier}|r",
     -- addon:playerRun.torment_2:text
     ["|cffFF2020Torment {tier}|r"] = "|cffFF2020Tourment {tier}|r",
+    -- addon:core.cffff4444_ashes_r_soul_ashes:text
+    ["|cffFF4444-{ashes}|r Soul Ashes"] = "|cffFF4444-{ashes}|r Cendres d'âme",
+    -- addon:core.cffff4444_ashes_r_soul_ashes_cffff4444:text
+    ["|cffFF4444-{ashes}|r Soul Ashes   |cffFF4444-{shards}|r Soul Shards   |cff33FF33+{essence}|r Soul Essence"] = "|cffFF4444-{ashes}|r Cendres d'âme   |cffFF4444-{shards}|r Eclats d'Âme   |cff33FF33+{essence}|r Essence d'âme",
     -- addon:playerRun.torment_3:text
     ["|cffFF4444Torment {diff}|r"] = "|cffFF4444Tourment {diff}|r",
     -- addon:spellUnlearn.unlearn:text
@@ -9969,6 +11529,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffFFCC00Soul Essence|r buys the Prestige branch, and no prestige takes it back."] = "L'|cffFFCC00Essence d'âme|r permet d'acheter la branche Prestige, et aucun prestige ne la reprend.",
     -- addon:journal.left_click_to_forget_one:text
     ["|cffFFD100Left-click to forget one stack now|r"] = "|cffFFD100Clic gauche pour oublier un cumul maintenant|r",
+    -- addon:core.cffffd100orb_of_lost_memories_r_cffffd1:text
+    ["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several to forget them together, one Orb each.\n\nEach draws a new Echo choice. You can |cffFFD100banish|r or |cffFFD100freeze|r its cards; your |cffFF8080reroll|r does not apply, |cffFFD100another Orb|r redraws them."] = "|cffFFD100Orbe des souvenirs perdus|r\n\n|cffFFD100Clic gauche|r sur un Echo pour en oublier un cumul, ou |cffFFD100clic droit|r sur plusieurs pour les oublier ensemble, un Orbe chacun.\n\nChacun ouvre un nouveau choix d'Echo. Vous pouvez |cffFFD100bannir|r ou |cffFFD100geler|r ses cartes ; votre |cffFF8080relance|r ne s'applique pas, |cffFFD100un autre Orbe|r les tire à nouveau.",
     -- addon:perks.orb_help:text
     ["|cffFFD100Orb of Lost Memories|r\n\n|cffFFD100Left-click|r an Echo to forget a stack, or |cffFFD100right-click|r several to forget them together, one Orb each.\n\nEach draws a new Echo choice. Your |cffFF8080reroll, freeze and banish|r do not apply to those draws; |cffFFD100another Orb|r redraws them."] = "|cffFFD100Orbe des souvenirs perdus|r\n\n|cffFFD100Clic gauche|r sur un Echo pour en oublier un cumul, ou |cffFFD100clic droit|r sur plusieurs pour les oublier ensemble, à raison d'un orbe par Echo.\n\nChacun tire un nouveau choix d'Echo. Votre |cffFF8080relance, votre gel et votre bannissement|r ne s'appliquent pas à ces tirages ; |cffFFD100un autre orbe|r les relance.",
     -- addon:core.orb_of_lost_memories_left_click_an_echo:text
@@ -10049,8 +11611,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffff2020You need {item} in your bags to unlock this appearance.|r"] = "|cffff2020Vous devez avoir {item} dans vos sacs pour débloquer cette apparence.|r",
     -- addon:scrap.sell_everything:text
     ["|cffff3333Sell EVERYTHING|r"] = "|cffff3333Vendre TOUT|r",
+    -- addon:core.cffff4040cleared_r:text
+    ["|cffff4040Cleared|r"] = "|cffff4040Terminé|r",
     -- addon:journal.delete2:text
     ["|cffff4040Delete|r"] = "|cffff4040Supprimer|r",
+    -- addon:core.cffff4040hourly_limit_reached_cap_dunge:text
+    ["|cffff4040Hourly limit reached ({cap} dungeons).|r Next dungeon in {minutes}."] = "|cffff4040Limite horaire atteinte ({cap} donjons).|r Prochain donjon dans {minutes}.",
     -- addon:raidLockout.looted:text
     ["|cffff4040Looted|r"] = "|cffff4040Pillé|r",
     -- addon:extraction.tip_no_gold:text
@@ -10137,14 +11703,20 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffffd700=== All Bosses Defeated! ===|r"] = "|cffffd700=== Tous les boss sont vaincus ! ===|r",
     -- addon:contracts.cancel_this_contract:text
     ["|cffffd700Cancel this contract?|r\n\n{c}\n{c2}{progress}"] = "|cffffd700Annuler ce contrat ?|r\n\n{c}\n{c2}{progress}",
+    -- addon:core.cffffd700offer_your_soul_r_ashicon_ashe:text
+    ["|cffffd700Offer your soul?|r\n\n{ASHICON} {ashes}   {SHARDICON} {shards}\ngo to your account.\n\nYour run goes on: your level, gear and Echoes stay. Your contract bonus starts over at 0%.\n\n|cffa0a0a0Uses 1 of your {left} offerings left this week ({price}).|r"] = "|cffffd700Offrir votre âme ?|r\n\n{ASHICON} {ashes}   {SHARDICON} {shards}\nsont versés sur votre compte.\n\nVotre expédition continue : votre niveau, votre équipement et vos Echos sont conservés. Votre bonus de contrat repart à 0%.\n\n|cffa0a0a0Utilise 1 des {left} offrandes qu'il vous reste cette semaine ({price}).|r",
     -- addon:core.reroll_swaps_every_card_for_new_ones_the:text
     ["|cffffd700Reroll|r swaps every card for new ones. The number is how many you have left this run."] = "|cffffd700Relancer|r remplace toutes les cartes par de nouvelles. Le nombre indique combien il vous en reste pour cette expédition.",
     -- addon:contracts.take_this_contract:text
     ["|cffffd700Take this contract?|r\n\n{c}\n{c2}\n\n|cffffd100+{bonus}%|r{time}"] = "|cffffd700Prendre ce contrat ?|r\n\n{c}\n{c2}\n\n|cffffd100+{bonus}%|r{time}",
     -- addon:contracts.the_cull_kill_50_creatures:text
     ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. A contract pays for the time it asks: the longer its hourglass, the bigger its bonus, and the newest raids pay best. At level 80 the spirit offers them at the highest Torment you have unlocked: a contract only counts at that Torment or higher, once per run."] = "|cffffd700La Purge|r : tuez 50 créatures dans une zone. |cffffd700L'Exécution|r : tuez tous les boss d'un donjon ou d'un raid. Un contrat paie le temps qu'il demande : plus son sablier est long, plus son bonus est grand, et les raids les plus récents paient le mieux. Au niveau 80, l'esprit les propose au Tourment le plus élevé que vous ayez débloqué : un contrat ne compte qu'à ce Tourment ou à un Tourment supérieur, une fois par expédition.",
+    -- addon:core.cffffd700the_cull_r_kill_50_creatures_i:text
+    ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. A contract pays for the time it asks: the longer its hourglass, the bigger its bonus, and the newest raids pay best. At level 80 the spirit picks their Torment from your gear: the higher your best item level against the open raid phase, the higher the Torment, never above what you have unlocked. A contract only counts at that Torment or higher, once per run."] = "|cffffd700La Purge|r : tuez 50 créatures dans une zone. |cffffd700L'Exécution|r : tuez tous les boss d'un donjon ou d'un raid. Un contrat paie le temps qu'il demande : plus son sablier est long, plus son bonus est grand, et les raids les plus récents paient le mieux. Au niveau 80, l'esprit choisit leur Tourment d'après votre équipement : plus votre meilleur niveau d'objet est élevé par rapport à la phase de raid ouverte, plus le Tourment est élevé, sans jamais dépasser ce que vous avez débloqué. Un contrat ne compte qu'à ce Tourment ou à un Tourment supérieur, une fois par expédition.",
     -- addon:core.the_cull_kill_50_creatures_in_a_zone_the:text
     ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. The longer the hourglass, the bigger the bonus. At level 80, a contract counts only at its Torment or higher."] = "|cffffd700La Purge|r : tuer 50 créatures dans une zone. |cffffd700L'Exécution|r : tuer tous les boss d'un donjon ou d'un raid. Plus le sablier est long, plus le bonus est grand. Au niveau 80, un contrat ne compte qu'à son niveau de Tourment ou plus haut.",
+    -- addon:core.cffffd700your_first_prestige_r_your_ski:text
+    ["|cffffd700Your first Prestige.|r Your Skill Tree starts over: only the nodes that stay are kept. You buy the rest again with new Soul Ashes."] = "|cffffd700Votre premier Prestige.|r Votre Arbre des Cendres repart de zéro : seuls les nœuds qui restent sont conservés. Vous rachetez le reste avec de nouvelles Cendres d'âme.",
     -- addon:journal.d_echo_es_d_d:text
     ["|cffffffff%d|r echo(es), |cffffffff%d/%d|r stacks"] = "|cffffffff%d|r Echo(s), |cffffffff%d/%d|r cumuls",
     -- addon:scrap.common:text
@@ -10161,6 +11733,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• The rest of your Skill Tree nodes"] = "• TOUTES les Cendres d'âme, en banque ou dépensées,\n   sur CHAQUE personnage\n• Vos Eclats d'Âme en banque\n   (convertis en Essence d'âme)\n• Le reste de vos nœuds de l'Arbre des Cendres",
     -- addon:core.all_soul_ashes_banked_or_spent_on_every:text
     ["• ALL Soul Ashes, banked or spent,\n   on EVERY character\n• Your banked Soul Shards\n   (turned into Soul Essence)\n• {nodes} of your Skill Tree nodes"] = "• TOUTES les Cendres d'âme, en banque ou dépensées,\n   sur CHAQUE personnage\n• Vos Eclats d'Âme en banque\n   (convertis en Essence d'âme)\n• {nodes} de vos nœuds de l'Arbre des Cendres",
+    -- addon:core.all_soul_ashes_every_character_soul_sha_2:text
+    ["• All Soul Ashes, every character\n• Soul Shards (into Soul Essence)\n• The rest of your Skill Tree"] = "• Toutes les Cendres d'âme, de chaque personnage\n• Eclats d'Âme (convertis en Essence d'âme)\n• Le reste de votre Arbre des Cendres",
+    -- addon:core.all_soul_ashes_every_character_soul_sha:text
+    ["• All Soul Ashes, every character\n• Soul Shards (into Soul Essence)\n• {nodes} Skill Tree nodes"] = "• Toutes les Cendres d'âme, de chaque personnage\n• Eclats d'Âme (convertis en Essence d'âme)\n• {nodes} nœuds de l'Arbre des Cendres",
+    -- addon:core.level_run_gear_professions_echoes_tomes:text
+    ["• Level, run, gear, professions\n• Echoes, Tomes and Echo builds\n• Nodes that stay, Endless nodes\n• Soul Essence, Artisan Souls\n• Milestone rewards"] = "• Niveau, expédition, équipement, métiers\n• Echos, Tomes et configurations d'Echos\n• Nœuds conservés, nœuds infinis\n• Essence d'âme, Ames d'artisan\n• Récompenses de palier",
     -- addon:prestige.your_level_and_your_current:text
     ["• Your level and your current run\n• Your gear, talents and professions\n• ALL your Echoes,\n   permanent or not\n• Your learned Tomes of Echo\n• Carry over Prestige nodes,\n   kept and permanently free\n• Endless nodes and all their ranks\n• Your Echo builds, untouched\n• Your Soul Essence and Artisan Souls\n• Milestone rewards earned"] = "• Votre niveau et votre expédition en cours\n• Votre équipement, vos talents et vos métiers\n• TOUS vos Echos,\n   permanents ou non\n• Vos Tomes d'Echo appris\n• Les nœuds Report de Prestige,\n   conservés et définitivement gratuits\n• Les nœuds Sans fin et tous leurs rangs\n• Vos builds d'Echos, intacts\n• Votre Essence d'âme et vos Ames d'artisan\n• Les récompenses de jalon gagnées",
     -- addon:core.your_level_and_your_current_run_your_ge:text
