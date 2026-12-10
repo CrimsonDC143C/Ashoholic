@@ -15,10 +15,13 @@ local PREFIX = "ASHO_SYNC2"
 local CONTROL_PREFIX = "ASHO_SYNCCTL"
 -- Older clients ignore this separate prefix rather than rejecting new control messages.
 local LIVENESS_PREFIX = "ASHO_SYNCLIVE"
+local BATCH_PREFIX = "ASHO_SYNCB"
+local LARGE_PREFIX = "ASHO_SYNC4"
+local COMPRESS_PREFIX = "ASHO_SYNCC"
 local PROTOCOL_VERSION = 2
--- Full exchanges retain protocol 2. Protocol 3 explicitly negotiates a
+-- Full exchanges retain protocol 2. Protocol 4 explicitly negotiates a
 -- bounded category mask; an older peer must never turn Custom into Full.
-local SELECTIVE_PROTOCOL = 3
+local SELECTIVE_PROTOCOL = 4
 local PROBE_WAIT = 10
 local CANCEL_WAIT = 8
 -- An addon message holds 254 characters including the prefix. A data header
@@ -26,6 +29,9 @@ local CANCEL_WAIT = 8
 local PART_SIZE = 200
 local MAX_ENCODED = Codec.MAX_WIRE_BYTES
 local MAX_PARTS = math.ceil(MAX_ENCODED / (PART_SIZE - 2))
+local MAX_BATCH_ENCODED = Codec.MAX_BATCH_WIRE_BYTES
+local MAX_BATCH_PARTS = math.ceil(MAX_BATCH_ENCODED / (PART_SIZE - 2))
+local BATCH_PARTS = 1000
 local SEND_INTERVAL = 0.30
 local TIMEOUT = 900
 local RECEIVE_STALL = 30
@@ -49,7 +55,8 @@ local outgoing, incoming, lastRequest, warned = {}, {}, {}, {}
 local discardedIncoming = {}
 local awaiting, requests = {}, {}
 local peers, exchanges, blocked = {}, {}, {}
-local ready, controlReady, liveReady, elapsed = false, true, true, 0
+local ready, controlReady, liveReady, batchReady, largeReady, compressReady, elapsed =
+    false, true, true, true, true, true, 0
 local lastMessage
 local nextTransferId = 0
 local nextControlId = 0
@@ -242,14 +249,36 @@ local function SplitWire(wire)
     return parts
 end
 
+local BeginFallback
+
 local function EnqueueData(target, selection)
     if #outgoing >= 32 then error("Too many account transfers are already queued.") end
-    local parts = SplitWire(Codec.EncodeWire(Data.ExportCurrentAccount(selection)))
-    if #parts > MAX_PARTS then error("This account snapshot is too large to send.") end
+    local wire, batched, large, raw = Codec.EncodeTransferWire(Data.ExportCurrentAccount(selection))
+    local queuedBytes = #wire
+    for _, queued in ipairs(outgoing) do queuedBytes = queuedBytes + (queued.bytes or 0) end
+    if queuedBytes > MAX_BATCH_ENCODED * 2 then error("Too much account data is already queued for sync.") end
+    local parts = SplitWire(wire)
+    if #parts > (batched and MAX_BATCH_PARTS or MAX_PARTS) then
+        error("This account snapshot is too large to send.")
+    end
+    local tryCompression = compressReady and #raw >= 4096
+    if not tryCompression and batched
+        and ((large and not largeReady) or (not large and not batchReady)) then
+        error("The required large sync prefix could not be registered.")
+    end
+    if (batched or tryCompression) and #outgoing >= 31 then error("Too many sync messages are already queued.") end
     nextTransferId = nextTransferId + 1
     local id = tostring(time()) .. string.format("%08x", nextTransferId)
-    local job = { target = target, parts = parts, id = id, total = #parts, index = 1, selection = selection }
+    local job = { target = target, parts = parts, id = id, total = #parts, index = 1, selection = selection,
+        batched = batched, batchPrefix = large and LARGE_PREFIX or BATCH_PREFIX, bytes = #wire }
     outgoing[#outgoing + 1] = job
+    if tryCompression then
+        job.raw, job.checkingCompression = raw, true
+        QueueControl(target, "H:" .. id, nil, COMPRESS_PREFIX)
+        outgoing[1].compressionProbe = job
+    else
+        BeginFallback(job)
+    end
     WakeUpdater()
     return job
 end
@@ -664,25 +693,105 @@ local function LiveProbeDue(job, now)
     return not live.lastProbeAt or now - live.lastProbeAt >= LIVE_INTERVAL
 end
 
+local function RemoveUntrustedBatch(job)
+    local key = NormalizePeer(job.target)
+    ClearPeer(key)
+    local exchange = exchanges[key]
+    if exchange then
+        exchange.send, exchange.receive = "Trust removed", "Not started"
+        exchange.error, exchange.canRetry = "Trust was removed during the large sync check.", nil
+    end
+end
+
+local function FailBatchCheck(job, reason)
+    for index = #outgoing, 1, -1 do
+        if outgoing[index] == job or outgoing[index].batchProbe == job
+            or outgoing[index].compressionProbe == job then
+            table.remove(outgoing, index)
+        end
+    end
+    local exchange = Exchange(NormalizePeer(job.target), job.target)
+    exchange.send, exchange.error, exchange.canRetry = "Could not prepare transfer", reason, true
+    if job.requestFirst then
+        exchange.receive = "Not started"
+    else
+        -- The requester must not wait silently when our reply cannot start.
+        local ok, problem = pcall(QueueControl, job.target, "F:1", nil, PREFIX)
+        if not ok then
+            exchange.error = reason .. " Could not notify the requester: " .. tostring(problem)
+        end
+    end
+    Say("Could not prepare sync with " .. Sync.DisplayPeer(job.target) .. ": " .. reason)
+end
+
+-- Older peers ignore the compression probe. Keep the existing batch
+-- negotiation and never send a new format without an explicit reply.
+BeginFallback = function(job)
+    job.raw, job.compressionState, job.checkingCompression = nil, nil, nil
+    job.compressionProbeSentAt = nil
+    if job.batched then
+        if (job.batchPrefix == BATCH_PREFIX and not batchReady)
+            or (job.batchPrefix == LARGE_PREFIX and not largeReady) then
+            FailBatchCheck(job, "The required large sync prefix could not be registered.")
+            return
+        end
+        job.checkingBatch = true
+        local ok, problem = pcall(QueueControl, job.target, "H:" .. job.id, nil, job.batchPrefix)
+        if ok then
+            outgoing[1].batchProbe = job
+        else
+            FailBatchCheck(job, "Could not queue the large sync check: " .. tostring(problem))
+        end
+    end
+end
+
+local function ProcessCompression()
+    for _, job in ipairs(outgoing) do
+        if job.compressionState then
+            if not Data.GetTrustedPeers()[NormalizePeer(job.target)] then
+                RemoveUntrustedBatch(job)
+                return
+            end
+            local ok, done, wire = pcall(Codec.CompressStep, job.compressionState)
+            if not ok then
+                FailBatchCheck(job, "Compression failed: " .. tostring(done))
+            elseif done then
+                job.compressionState = nil
+                if #wire < job.bytes then
+                    job.parts, job.bytes = SplitWire(wire), #wire
+                    job.total, job.batched, job.compressed = #job.parts, true, true
+                    job.batchPrefix = COMPRESS_PREFIX
+                else
+                    BeginFallback(job)
+                end
+            end
+            return
+        end
+    end
+end
+
 local function SendNext()
     local now = GetTime()
     local job, jobIndex
     -- Skip paused data jobs so unrelated peers and control replies still run.
     for index, candidate in ipairs(outgoing) do
-        if not (candidate.live and candidate.live.pausedAt) or LiveProbeDue(candidate, now) then
+        if not candidate.checkingBatch and not candidate.checkingCompression and not candidate.compressionState
+            and (not (candidate.live and candidate.live.pausedAt) or LiveProbeDue(candidate, now)) then
             job, jobIndex = candidate, index
             break
         end
     end
     if not job then return end
     if not Data.GetTrustedPeers()[NormalizePeer(job.target)] then
-        if job.probeToken then
+        if job.batchProbe or job.compressionProbe then
+            RemoveUntrustedBatch(job.batchProbe or job.compressionProbe)
+        elseif job.probeToken then
             local key = NormalizePeer(job.target)
             ClearPeer(key)
             NoProbeReply(key, job.target, "Trust was removed before the version check was sent.")
         end
         Say("Cancelled queued transfer to " .. Sync.DisplayPeer(job.target) .. ": trust was removed.")
-        if not job.probeToken then table.remove(outgoing, jobIndex) end
+        if not job.probeToken and not job.batchProbe and not job.compressionProbe then table.remove(outgoing, jobIndex) end
         return
     end
     if job.parts and not job.requestFirst and liveReady and not job.live then
@@ -710,10 +819,17 @@ local function SendNext()
         message = job.message
     elseif job.request or job.requestFirst then
         message = job.requestMessage or "Q:1"
+    elseif job.batched then
+        local batch = math.floor((job.index - 1) / BATCH_PARTS) + 1
+        local batchCount = math.ceil(job.total / BATCH_PARTS)
+        local part = (job.index - 1) % BATCH_PARTS + 1
+        message = (job.compressed and "C:" or "B:") .. job.id .. ":" .. batch .. ":" .. batchCount .. ":" .. part .. ":" .. job.total
+            .. ":" .. job.parts[job.index]
     else
         message = "D:" .. job.id .. ":" .. job.index .. ":" .. job.total .. ":" .. job.parts[job.index]
     end
-    local ok, result = pcall(SendAddonMessage, job.prefix or PREFIX, message, "WHISPER", job.target)
+    local prefix = job.prefix or (job.batched and not job.requestFirst and job.batchPrefix or PREFIX)
+    local ok, result = pcall(SendAddonMessage, prefix, message, "WHISPER", job.target)
     if not ok or result == false then
         local key = NormalizePeer(job.target)
         local exchange = exchanges[key]
@@ -723,6 +839,12 @@ local function SendNext()
             job.liveOwner.live.lastProbeAt = now
         end
         table.remove(outgoing, jobIndex)
+        if job.batchProbe then
+            FailBatchCheck(job.batchProbe, "Could not check whether the peer supports large sync: " .. tostring(result))
+        end
+        if job.compressionProbe then
+            BeginFallback(job.compressionProbe)
+        end
         if job.probeToken then
             NoProbeReply(key, job.target, "The version check could not be sent.")
         end
@@ -737,6 +859,8 @@ local function SendNext()
         -- keeps the reply timeout working even if that ever changes.
         WakeUpdater()
     elseif job.message then
+        if job.batchProbe then job.batchProbe.batchProbeSentAt = now end
+        if job.compressionProbe then job.compressionProbe.compressionProbeSentAt = now end
         if job.liveOwner then
             local live = job.liveOwner.live
             live.queued, live.lastProbeAt = nil, now
@@ -768,11 +892,72 @@ local function SendNext()
     end
 end
 
-local function ReceiveData(senderKey, sender, message)
-    local id, rawIndex, rawTotal, part = string.match(message, "^D:(%x+):(%d+):(%d+):(.+)$")
+local function FinishIncoming(record, packet)
+    if packet.selection ~= record.selection then
+        error("The received snapshot does not match the agreed sync categories.")
+    end
+    if packet.accountId == Data.GetLocalAccountId() then
+        error("The other client has the same saved account ID. Copied SavedVariables cannot identify two separate accounts; keep separate account identities before syncing.")
+    end
+    return Data.ImportAccount(packet)
+end
+
+local function CompleteIncoming(record, ok, result)
+    incoming[record.key .. ":" .. record.id] = nil
+    table.insert(outgoing, 1, { target = record.sender, message = (ok and "A:" or "E:") .. record.id })
+    WakeUpdater()
+    local exchange = Exchange(record.key, record.sender)
+    if not ok then
+        exchange.receive, exchange.error = "Import failed", tostring(result)
+        Say("Transfer rejected: Could not import " .. Sync.DisplayPeer(record.sender) .. "'s account: " .. tostring(result))
+        return
+    end
+    exchange.receive = "Imported"
+    Say("Received " .. Sync.DisplayPeer(record.sender) .. "'s account" .. (result and "." or "; it was already up to date."))
+end
+
+local function ProcessDecompression()
+    for _, record in pairs(incoming) do
+        if record.decompressionState then
+            if not Data.GetTrustedPeers()[record.key] then
+                RemoveUntrustedBatch({ target = record.sender })
+                return
+            end
+            local ok, done, packet = pcall(Codec.DecompressStep, record.decompressionState)
+            record.lastProgressAt = GetTime()
+            if not ok then
+                CompleteIncoming(record, false, done)
+            elseif done then
+                local imported, result = pcall(FinishIncoming, record, packet)
+                CompleteIncoming(record, imported, result)
+            end
+            return
+        end
+    end
+end
+
+local function ReceiveData(senderKey, sender, message, batched, compressed)
+    local id, rawIndex, rawTotal, part
+    if batched then
+        local batch, batchCount, batchIndex
+        id, batch, batchCount, batchIndex, rawTotal, part =
+            string.match(message, compressed and "^C:(%x+):(%d+):(%d+):(%d+):(%d+):(.+)$"
+                or "^B:(%x+):(%d+):(%d+):(%d+):(%d+):(.+)$")
+        batch, batchCount, batchIndex = tonumber(batch), tonumber(batchCount), tonumber(batchIndex)
+        local total = tonumber(rawTotal)
+        if not batch or not batchCount or not batchIndex or not total
+            or batchCount ~= math.ceil(total / BATCH_PARTS) or batch < 1 or batch > batchCount
+            or batchIndex < 1 or batchIndex > BATCH_PARTS then
+            error("Invalid sync batch.")
+        end
+        rawIndex = (batch - 1) * BATCH_PARTS + batchIndex
+    else
+        id, rawIndex, rawTotal, part = string.match(message, "^D:(%x+):(%d+):(%d+):(.+)$")
+    end
     if not id or #id > 24 or #part > PART_SIZE then error("Invalid sync chunk.") end
     local index, total = tonumber(rawIndex), tonumber(rawTotal)
-    if not index or not total or total < 1 or total > MAX_PARTS or index < 1 or index > total then
+    if not index or not total or total < 1 or total > (batched and MAX_BATCH_PARTS or MAX_PARTS)
+        or index < 1 or index > total then
         error("Invalid sync chunk count.")
     end
     local key = senderKey .. ":" .. id
@@ -791,15 +976,17 @@ local function ReceiveData(senderKey, sender, message)
             error("Custom data arrived before a category request was agreed.")
         end
         record = { key = senderKey, id = id, sender = sender, total = total, parts = {}, count = 0, bytes = 0,
+            batched = batched, compressed = compressed,
             startedAt = GetTime(), lastProgressAt = GetTime(), selection = exchange and exchange.selection }
         incoming[key] = record
         -- Wake the updater so this transfer times out if it never completes.
         WakeUpdater()
         Say("Receiving " .. total .. " chunks from " .. Sync.DisplayPeer(sender) .. ".")
-    elseif record.total ~= total then
+    elseif record.total ~= total or record.batched ~= batched or record.compressed ~= compressed then
         incoming[key] = nil
         error("Conflicting sync chunk counts.")
     end
+    if record.decompressionState then return end
     if record.parts[index] and record.parts[index] ~= part then
         incoming[key] = nil
         error("Conflicting copies of a sync chunk.")
@@ -808,7 +995,9 @@ local function ReceiveData(senderKey, sender, message)
         record.parts[index] = part
         record.count = record.count + 1
         record.bytes = record.bytes + #part
-        if record.bytes > MAX_ENCODED then
+        local totalBytes = 0
+        for _, transfer in pairs(incoming) do totalBytes = totalBytes + transfer.bytes end
+        if record.bytes > (batched and MAX_BATCH_ENCODED or MAX_ENCODED) or totalBytes > MAX_BATCH_ENCODED then
             incoming[key] = nil
             error("Incoming account snapshot is too large.")
         end
@@ -822,25 +1011,22 @@ local function ReceiveData(senderKey, sender, message)
         exchange.receiveId = id
     end
     if record.count == record.total then
-        incoming[key] = nil
-        local ok, changed = pcall(function()
-            local packet = Codec.DecodeWire(table.concat(record.parts, "", 1, record.total))
-            if packet.selection ~= record.selection then
-                error("The received snapshot does not match the agreed sync categories.")
+        local wire = table.concat(record.parts, "", 1, record.total)
+        record.parts = nil
+        if compressed then
+            local ok, state = pcall(Codec.StartDecompression, wire)
+            if ok then
+                record.decompressionState = state
+            else
+                CompleteIncoming(record, false, state)
             end
-            if packet.accountId == Data.GetLocalAccountId() then
-                error("The other client has the same saved account ID. Copied SavedVariables cannot identify two separate accounts; keep separate account identities before syncing.")
-            end
-            return Data.ImportAccount(packet)
-        end)
-        table.insert(outgoing, 1, { target = sender, message = (ok and "A:" or "E:") .. id })
-        WakeUpdater()
-        if not ok then
-            Exchange(senderKey, sender).receive = "Import failed"
-            error("Could not import " .. Sync.DisplayPeer(sender) .. "'s account: " .. tostring(changed))
+        else
+            local ok, changed = pcall(function()
+                local packet = batched and Codec.DecodeTransferWire(wire) or Codec.DecodeWire(wire)
+                return FinishIncoming(record, packet)
+            end)
+            CompleteIncoming(record, ok, changed)
         end
-        Exchange(senderKey, sender).receive = "Imported"
-        Say("Received " .. Sync.DisplayPeer(sender) .. "'s account" .. (changed and "." or "; it was already up to date."))
     end
 end
 
@@ -1007,7 +1193,8 @@ local function ReceiveLiveness(key, sender, message)
 end
 
 local function Receive(prefix, message, distribution, sender)
-    if not ready or (prefix ~= PREFIX and prefix ~= CONTROL_PREFIX and prefix ~= LIVENESS_PREFIX)
+    if not ready or (prefix ~= PREFIX and prefix ~= CONTROL_PREFIX and prefix ~= LIVENESS_PREFIX
+        and prefix ~= BATCH_PREFIX and prefix ~= LARGE_PREFIX and prefix ~= COMPRESS_PREFIX)
         or distribution ~= "WHISPER"
         or type(message) ~= "string" or type(sender) ~= "string" then return end
     local key = NormalizePeer(sender)
@@ -1040,6 +1227,41 @@ local function Receive(prefix, message, distribution, sender)
     end
     if blocked[key] and GetTime() >= blocked[key].untilTime then blocked[key] = nil end
     if blocked[key] then return end
+    if prefix == BATCH_PREFIX or prefix == LARGE_PREFIX or prefix == COMPRESS_PREFIX then
+        if (prefix == BATCH_PREFIX and not batchReady) or (prefix == LARGE_PREFIX and not largeReady)
+            or (prefix == COMPRESS_PREFIX and not compressReady) then return end
+        local kind, token = string.match(message, "^([HV]):(%x+)$")
+        if kind and #token <= 24 then
+            if kind == "H" then
+                QueueControl(sender, "V:" .. token, nil, prefix)
+            else
+                for _, job in ipairs(outgoing) do
+                    if prefix == COMPRESS_PREFIX and job.checkingCompression and job.id == token
+                        and job.compressionProbeSentAt and NormalizePeer(job.target) == key
+                        and GetTime() - job.compressionProbeSentAt < PROBE_WAIT then
+                        job.checkingCompression, job.compressionProbeSentAt = nil, nil
+                        local ok, state = pcall(Codec.StartCompression, job.raw)
+                        job.raw = nil
+                        if ok then job.compressionState = state
+                        else FailBatchCheck(job, "Compression could not start: " .. tostring(state)) end
+                        break
+                    elseif job.checkingBatch and job.batchPrefix == prefix and job.id == token and job.batchProbeSentAt
+                        and NormalizePeer(job.target) == key and GetTime() - job.batchProbeSentAt < PROBE_WAIT then
+                        job.checkingBatch, job.batchProbeSentAt = false, nil
+                        Exchange(key, sender).send = "Queued"
+                        break
+                    end
+                end
+            end
+        elseif prefix ~= COMPRESS_PREFIX and string.sub(message, 1, 2) == "B:" then
+            ReceiveData(key, sender, message, true)
+        elseif prefix == COMPRESS_PREFIX and string.sub(message, 1, 2) == "C:" then
+            ReceiveData(key, sender, message, true, true)
+        else
+            error("Invalid large sync message.")
+        end
+        return
+    end
     if message == "Q:1" or string.sub(message, 1, 4) == "Q:2:" then
         local exchange = Exchange(key, sender)
         local selection
@@ -1083,6 +1305,7 @@ local function Receive(prefix, message, distribution, sender)
             -- silently until its request times out.
             local built, problem = pcall(EnqueueData, sender, selection)
             if not built then
+                exchange.send, exchange.canRetry = "Could not prepare transfer", true
                 table.insert(outgoing, 1, { target = sender, message = "F:1" })
                 WakeUpdater()
                 error("Could not prepare this account for " .. Sync.DisplayPeer(sender) .. ": " .. tostring(problem))
@@ -1094,11 +1317,11 @@ local function Receive(prefix, message, distribution, sender)
     elseif message == "F:1" then
         requests[key] = nil
         local exchange = Exchange(key, sender)
-        exchange.receive = "Peer could not prepare its snapshot"
+        exchange.receive, exchange.canRetry = "Peer could not prepare its snapshot", true
         exchange.error = "Check the other character's sync error for the reason."
         Say(Sync.DisplayPeer(sender) .. " could not prepare its account snapshot. The reason is shown in that character's chat.")
     elseif string.sub(message, 1, 2) == "D:" then
-        ReceiveData(key, sender, message)
+        ReceiveData(key, sender, message, false)
     else
         local status, id = string.match(message, "^([AE]):(%x+)$")
         local transfer = id and awaiting[id]
@@ -1134,6 +1357,18 @@ frame:SetScript("OnEvent", function(_, event, ...)
             liveReady = false
             Say("Peer response checks are unavailable: the sync liveness prefix could not be registered.")
         end
+        if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(BATCH_PREFIX) == false then
+            batchReady = false
+            Say("Large sync is unavailable: the batch prefix could not be registered.")
+        end
+        if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(LARGE_PREFIX) == false then
+            largeReady = false
+            Say("Sync above 2 MiB is unavailable: the 4 MiB prefix could not be registered.")
+        end
+        if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(COMPRESS_PREFIX) == false then
+            compressReady = false
+            Say("Compression is unavailable: the compressed sync prefix could not be registered.")
+        end
         ready = true
         frame:UnregisterEvent("PLAYER_LOGIN")
         return
@@ -1143,7 +1378,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     local prefix, message, distribution, sender = ...
     local ok, problem = pcall(Receive, prefix, message, distribution, sender)
     if not ok then
-        if type(sender) == "string" and (prefix == PREFIX or prefix == CONTROL_PREFIX or prefix == LIVENESS_PREFIX)
+        if type(sender) == "string" and (prefix == PREFIX or prefix == CONTROL_PREFIX
+            or prefix == LIVENESS_PREFIX or prefix == BATCH_PREFIX or prefix == LARGE_PREFIX
+            or prefix == COMPRESS_PREFIX)
             and distribution == "WHISPER" then
             local valid, key = pcall(NormalizePeer, sender)
             if valid and Data.GetTrustedPeers()[key] then Exchange(key, sender).error = tostring(problem) end
@@ -1153,12 +1390,29 @@ frame:SetScript("OnEvent", function(_, event, ...)
     RefreshExchangeClocks()
 end)
 frame:SetScript("OnUpdate", function(_, delta)
+    if ready then
+        ProcessCompression()
+        ProcessDecompression()
+    end
     elapsed = elapsed + delta
     if elapsed < SEND_INTERVAL then return end
     elapsed = 0
     local now = GetTime()
     UpdateLiveness(now)
     if ready then SendNext() end
+    for index = #outgoing, 1, -1 do
+        local job = outgoing[index]
+        if job and (job.checkingBatch or job.checkingCompression) then
+            if not Data.GetTrustedPeers()[NormalizePeer(job.target)] then
+                RemoveUntrustedBatch(job)
+            elseif job.checkingCompression and job.compressionProbeSentAt
+                and now - job.compressionProbeSentAt >= PROBE_WAIT then
+                BeginFallback(job)
+            elseif job.batchProbeSentAt and now - job.batchProbeSentAt >= PROBE_WAIT then
+                FailBatchCheck(job, "The peer did not confirm support for large sync. Update both addons and retry.")
+            end
+        end
+    end
     for key, record in pairs(incoming) do
         if now - record.lastProgressAt >= RECEIVE_TIMEOUT then
             incoming[key] = nil

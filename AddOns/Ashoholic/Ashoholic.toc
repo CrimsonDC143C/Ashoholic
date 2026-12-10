@@ -24,6 +24,7 @@ Collectors\Currencies.lua
 Collectors\Ebonhold.lua
 Collectors\Raids.lua
 Collectors\Activities.lua
+Libraries\LibDeflateBounded.lua
 Sync\Codec.lua
 Sync\Transport.lua
 Integrations\Diagnostics.lua
