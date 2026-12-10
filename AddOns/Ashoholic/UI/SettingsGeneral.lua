@@ -478,29 +478,49 @@ local function BuildAccounts(body)
 end
 
 local function BuildAlerts(body)
-    UI.Label(body, "REMIND ME ABOUT", 0, 0, 400, 11, GOLD)
-    for index, option in ipairs(UI.ALERT_OPTIONS) do
-        local key = option.key
-        Settings.Toggle(body, option.label, 0, 22 + (index - 1) * 34, 420,
-            function() return state.alerts[key] end,
-            function(value) state.alerts[key] = value; UI.Refresh() end)
+    local y, positions = 0, {}
+    for _, tab in ipairs(UI.TAB_NAMES) do
+        local hasOptions = false
+        for _, option in ipairs(UI.ALERT_OPTIONS) do
+            if option.tab == tab then
+                if not hasOptions then
+                    local title = tab == "Raids" and "Raids & Dungeons" or tab
+                    UI.Label(body, string.upper(title), 0, y, 400, 11, GOLD)
+                    y = y + 20
+                    hasOptions = true
+                end
+                local key = option.key
+                positions[option.label] = y
+                Settings.Toggle(body, option.label, 0, y, 500,
+                    function() return state.alerts[key] end,
+                    function(value) state.alerts[key] = value; UI.Refresh() end)
+                y = y + 34
+            end
+        end
+        if hasOptions then
+            if tab == "Raids" then
+                UI.Label(body, "Raid reminders do not show a sidebar badge.", 0, y, 650, 10, MUTED)
+                y = y + 20
+            end
+            y = y + 6
+        end
     end
-    UI.Label(body, "SHOW ALERTS AS", 0, 202, 400, 11, GOLD)
+    local styleY, testY = y, y + 64
+    UI.Label(body, "SHOW ALERTS AS", 0, styleY, 400, 11, GOLD)
     Settings.Choices(body, { { "chat", "Chat message" }, { "center", "Center of screen" },
-        { "silent", "Silent (badge only)" } }, 0, 224, 210, 3,
+        { "silent", "Silent (badge only)" } }, 0, styleY + 22, 210, 3,
         function() return state.alertStyle end, function(value) state.alertStyle = value end)
-    UI.Button(body, "Send test alert", 0, 274, 210, 30, function()
+    UI.Button(body, "Send test alert", 0, testY, 210, 30, function()
         UI.TestAlert()
         UI.Refresh()
         Settings.Say("Test reminder sent.")
     end)
-    UI.Label(body, "Raid reminders do not show a sidebar badge.", 0, 318, 650, 10, MUTED)
+    UI.Label(body, "The test badge clears after /reload.", 0, testY + 38, 650, 10, MUTED)
     body.SearchTarget = function(label)
-        if label == "Show alerts as" then return Settings.SearchArea(body, 0, 202, 630, 50) end
-        if label == "Send test alert" then return Settings.SearchArea(body, 0, 274, 210, 30) end
-        for index, option in ipairs(UI.ALERT_OPTIONS) do
-            if label == option.label then return Settings.SearchArea(body, 0, 22 + (index - 1) * 34, 420, 28) end
-        end
+        if label == "Show alerts as" then return Settings.SearchArea(body, 0, styleY, 630, 50) end
+        if label == "Send test alert" then return Settings.SearchArea(body, 0, testY, 210, 30) end
+        local optionY = positions[label]
+        if optionY then return Settings.SearchArea(body, 0, optionY, 500, 28) end
     end
 end
 
@@ -692,7 +712,7 @@ local function BuildSync(body)
     pageScroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local categories = Data.Schema.SYNC_CATEGORIES
     local full, expanded, recipientsExpanded = true, false, false
-    local selected, categoryButtons = {}, {}
+    local selected, categoryButtons, categoryDescriptions = {}, {}, {}
     local recipients = {}
     local RefreshSummary
     for index = 1, #categories do selected[index] = true end
@@ -829,6 +849,7 @@ local function BuildSync(body)
         categoryButtons[index] = button
         local description = UI.Label(custom, category.description, x + 8, y + 28, 290, 9, MUTED)
         description:SetHeight(18)
+        categoryDescriptions[index] = description
     end
     local identityHelp = UI.Label(custom, "Character exchanges include identity and removal/restore records. "
         .. "Identity changes can discard obsolete character data.", 12, 298, 616, 10, MUTED)
@@ -884,7 +905,7 @@ local function BuildSync(body)
         for _, name in ipairs(targets) do
             local ok, problem = pcall(Sync.Start, name, selection)
             if not ok then
-                failures[#failures + 1] = name .. ": " .. Settings.CleanError(problem)
+                failures[#failures + 1] = Sync.DisplayPeer(name) .. ": " .. Settings.CleanError(problem)
             end
         end
         if #failures > 0 then error("Could not start sync for " .. table.concat(failures, "; ")) end
@@ -1431,6 +1452,22 @@ local function BuildSync(body)
                     RefreshPicker()
                 end)
                 UI.AddCheckbox(row)
+                row.text:SetWidth(460)
+                -- A dark, self-contained badge keeps green status legible even
+                -- when the surrounding theme also uses green.
+                local badge = CreateFrame("Frame", nil, row)
+                badge:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+                badge:SetSize(74, 22)
+                badge:SetBackdrop(UI.Backdrop(1))
+                badge:SetBackdropColor(0.02, 0.11, 0.055, 1)
+                badge:SetBackdropBorderColor(0.25, 0.75, 0.4, 1)
+                badge:SetFrameLevel(row:GetFrameLevel() + 1)
+                local badgeText = UI.Label(badge, "Online", 0, 0, 64, 10, { 0.72, 1, 0.77, 1 }, "hint")
+                badgeText:ClearAllPoints()
+                badgeText:SetPoint("CENTER", badge, "CENTER", 0, 0)
+                badgeText:SetJustifyH("CENTER")
+                badgeText:SetJustifyV("MIDDLE")
+                row.onlineBadge, row.onlineText = badge, badgeText
                 row:EnableMouseWheel(true)
                 row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
                 UI.TipProvider(row, function()
@@ -1469,10 +1506,12 @@ local function BuildSync(body)
                                     local row = rows[rowCount] or NewRow()
                                     rows[rowCount] = row
                                     row.peerKey, row.pickerTop = entry.key, y
-                                    row.peerTarget = entry.target:gsub("|", "||")
+                                    row.peerTarget = entry.display:gsub("|", "||")
                                     row.peerAccount = group.name:gsub("|", "||")
-                                    row.text:SetText(entry.target:gsub("|", "||"))
+                                    row.text:SetText(entry.display:gsub("|", "||"))
                                     UI.SetCheckbox(row, draftRecipients[entry.key])
+                                    UI.SetVisible(row.onlineBadge, Data.IsSyncPeerOnline(entry.key))
+                                    UI.FitFooter(row.onlineText, 16)
                                     Position(row, 0, y)
                                     row:Show()
                                     UI.RefreshTip(row)
@@ -1552,7 +1591,9 @@ local function BuildSync(body)
         end
         toggleAll.text:SetText(all and "Clear selection" or "Select all")
         local targets, displayTargets = SelectedTargets(), {}
-        for _, name in ipairs(targets) do displayTargets[#displayTargets + 1] = name:gsub("|", "||") end
+        for _, name in ipairs(targets) do
+            displayTargets[#displayTargets + 1] = Sync.DisplayPeer(name):gsub("|", "||")
+        end
         local manyRecipients = #targets > 3
         recipientCount:SetText(#targets == 0 and "No characters selected"
             or (#targets .. (#targets == 1 and " character selected" or " characters selected")))
@@ -1588,9 +1629,38 @@ local function BuildSync(body)
         if #titles == 0 or #targets == 0 then startButton:Disable() else startButton:Enable() end
         startButton:SetAlpha((#titles == 0 or #targets == 0) and 0.45 or 1)
 
+        -- Size each category row before positioning the identity explanation,
+        -- so additional categories or larger fonts cannot cover that text.
+        local categoryY = 44
+        for index = 1, #categories, 2 do
+            local descriptionHeight = 18
+            for column = 0, 1 do
+                local description = categoryDescriptions[index + column]
+                if description then
+                    description:SetHeight(0)
+                    descriptionHeight = math.max(descriptionHeight, description:GetStringHeight())
+                end
+            end
+            for column = 0, 1 do
+                local button, description = categoryButtons[index + column], categoryDescriptions[index + column]
+                if button then
+                    local x = 12 + column * 310
+                    Position(button, x, categoryY)
+                    Position(description, x + 8, categoryY + 28)
+                    description:SetHeight(descriptionHeight)
+                end
+            end
+            categoryY = categoryY + math.max(48, 28 + descriptionHeight + 4)
+        end
+        Position(identityHelp, 12, categoryY + 6)
+        identityHelp:SetHeight(0)
+        local identityHeight = math.max(42, identityHelp:GetStringHeight())
+        identityHelp:SetHeight(identityHeight)
+        custom:SetHeight(math.max(354, categoryY + 6 + identityHeight + 12))
+
         -- Reflow only this page inside the existing Settings viewport. Font
         -- changes, long alias lists and Custom must not overlap later rows.
-        local y = full and 420 or 784
+        local y = full and 420 or 410 + custom:GetHeight() + 20
         Position(reviewHeading, 0, y)
         y = y + 24
         Position(summary, 0, y)
@@ -1851,6 +1921,49 @@ local function BuildHelp(body)
     end
 end
 
+local function BuildInventory(body)
+    UI.Label(body, "INVENTORY", 0, 0, 650, 11, GOLD)
+    Settings.Toggle(body, "Show keyring items", 0, 32, 350,
+        function() return state.showKeyringItems end, function(value)
+            state.showKeyringItems = value
+            if UI.RefreshItems then UI.RefreshItems() end
+        end)
+    UI.Label(body, "Applies to Inventory and Search All, not collection or ownership totals.", 0, 70, 650, 10, MUTED)
+    local collector = addon.Collectors.Items
+    Settings.Toggle(body, "Load new bank item details until logout", 0, 108, 420,
+        collector.IsBankDetailSessionEnabled, function(value)
+            collector.SetBankDetailSessionEnabled(value)
+            if UI.RefreshItems then UI.RefreshItems() end
+        end)
+    UI.Label(body, "Load details also enables this session option. Requests are paced and retries are limited.",
+        0, 146, 650, 10, MUTED)
+    Settings.Toggle(body, "Ashoholic tooltip counts", 0, 182, 350,
+        function() return state.itemTooltipOwnership end, function(value)
+            state.itemTooltipOwnership = value
+            if UI.Refresh then UI.Refresh() end
+        end)
+    Settings.Toggle(body, "Game tooltip counts", 0, 218, 350,
+        function() return state.gameTooltipOwnership end, function(value)
+            state.gameTooltipOwnership = value
+            if UI.Refresh then UI.Refresh() end
+        end)
+    body.SearchTarget = function(label)
+        local positions = { ["Show keyring items"] = 32, ["Load new bank item details until logout"] = 108,
+            ["Ashoholic tooltip counts"] = 182, ["Game tooltip counts"] = 218 }
+        local y = positions[label]
+        if y then return Settings.SearchArea(body, 0, y, label == "Load new bank item details until logout" and 420 or 350, 28) end
+    end
+end
+
+Settings.sections.Inventory = { build = BuildInventory, reset = function()
+    state.showKeyringItems = true
+    state.itemTooltipOwnership = UI.STATE_DEFAULTS.itemTooltipOwnership
+    state.gameTooltipOwnership = UI.STATE_DEFAULTS.gameTooltipOwnership
+    addon.Collectors.Items.SetBankDetailSessionEnabled(false)
+    if UI.RefreshItems then UI.RefreshItems() end
+end, search = { "Show keyring items", "Load new bank item details until logout",
+    "Ashoholic tooltip counts", "Game tooltip counts" } }
+
 Settings.sections["Roster Columns"] = { build = BuildColumns, reset = function()
     UI.SetColumnOrder(UI.DEFAULT_COLUMN_ORDER)
     state.columnWidths, state.rosterSort, state.rosterOffset = {}, {}, 0
@@ -1920,7 +2033,7 @@ Settings.sections.Alerts.search = {
 }
 for _, option in ipairs(UI.ALERT_OPTIONS) do
     local options = Settings.sections.Alerts.search
-    options[#options + 1] = option.label
+    options[#options + 1] = { option.label, option.tab }
 end
 Settings.sections["Profiles & Sharing"].search = {
     "Choose profile", "Profile applies to this character or account", "New profile", "Copy from profile",

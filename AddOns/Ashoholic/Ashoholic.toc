@@ -38,6 +38,7 @@ UI\Theme.lua
 UI\Model.lua
 UI\Alerts.lua
 UI\Roster.lua
+UI\Items.lua
 UI\Progression.lua
 UI\Raids.lua
 UI\Activities.lua
@@ -45,6 +46,7 @@ UI\Trials.lua
 UI\Settings.lua
 UI\SettingsAppearance.lua
 UI\SettingsGeneral.lua
+UI\SettingsItemGroups.lua
 UI\Window.lua
 Integrations\Nexus.lua
 UI\Minimap.lua

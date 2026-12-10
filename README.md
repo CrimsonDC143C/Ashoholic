@@ -82,8 +82,9 @@ Use `/ash` or `/ashoholic` to open the live window.
 - **Navigation:** use the sidebar to switch pages. Its bottom button toggles
   icon-only mode; **Settings > Tabs & Views** moves it left or right. Both
   choices are remembered locally across profiles. Hover an icon for its name
-  and, except on Raids & Dungeons, alert count. Currency cards resize with
-  the available page width. The account filter sits beside Settings.
+  and, except on Raids & Dungeons, alert count, a short explanation, and where
+  to look. Currency cards resize with the available page width. The account
+  filter sits beside Settings.
 - **Roster:** saved character basics, run Ash/Shards, and account currency
   cards. The Soul Ash card adds the current account's known spendable Ash
   and its characters' last-observed Run Ash; unknown amounts are omitted
@@ -93,6 +94,11 @@ Use `/ash` or `/ashoholic` to open the live window.
   Equipped item level updates from the logged-in character's gear and also
   uses newer Call Board observations; offline characters retain their last
   observation. Hover a character name for observation ages and exact values.
+  When the old-information reminder is enabled, `*` beside **Last seen**
+  marks characters whose saved information is at least seven days old.
+  Hover that value for an explanation; log in to the character to refresh.
+  Time-based roster information and reminders are checked every 30 seconds,
+  including while the dashboard is closed, without recopying unchanged items.
   **Settings > Tabs & Views** can indent character rows beneath account headers.
   **Settings > Roster Columns** lists selected columns in display order; use
   the up/down arrows to reorder them. Unselected columns follow alphabetically.
@@ -106,9 +112,10 @@ Use `/ash` or `/ashoholic` to open the live window.
   offerings remaining this run, Soul Anchor, active live Echo loadout, and
   selected/highest unlocked Torment. Hover a detail row for its source and age.
 - **Numbers & Currency:** choose full or compact display for each currency,
-  and letters or coin icons for gold. Optionally hide silver and copper in
-  the Roster; balances under one gold then show zero gold. Hover a value for
-  its exact amount; formatting does not change saved balances or sorting.
+  and letters or coin icons for gold. The default is compact display with
+  three decimal places, coin icons, and silver and copper hidden in the Roster.
+  Balances under one gold then show zero gold. Hover a value for its exact
+  amount; formatting does not change saved balances or sorting.
 - **Icons:** show or hide currency-card and class icons independently and
   choose their sizes (10-24 pixels). Defaults are 24 pixels for currency
   cards and 22 pixels for class icons across character displays. Currency
@@ -182,6 +189,126 @@ Schema migrations preserve existing data, including previous window options.
 Warband bank gold is account-wide and remains Unknown
 until an extended-bank update reports it. Torment access accumulates observed
 unlocks without inventing lower tiers.
+Open the Warband Bank to observe its items. Inventory and Search All show the
+last observed contents once per account; Inventory sync shares that snapshot.
+One bag and Categories show one quantity total per item ID across the selected
+locations, including Extended and Warband Bank. These totals do not imply
+matching item variants; mixed or incomplete variants cannot provide an exact
+link or preview. Search All combines quantities per item ID, character and
+location, while equipped slots remain separate.
+Inventory offers category, combined, and physical-container layouts. Bags shows
+the backpack and carried bags; All bags includes the keyring and observed bank
+locations. The physical-container layout displays occupied items and reports
+free slots per container without showing empty-slot icons. Its initially expanded,
+collapsible sections are Carried bags, Personal Bank, Extended Bank and
+Warband Bank, with used/total slot counts. The keyring follows the carried
+containers without a separate location button. Settings > Inventory can hide
+keyring items from Inventory and Search All without changing saved data or
+ownership totals. Container icons show compact free counts; hover them for names and
+capacity, or section headings for observation times. In the category
+layout, create custom groups and drag saved icons or an item already
+on the game cursor onto a group; real items are not moved. Right-click a custom
+heading to rename or delete it, or an assigned item to restore its automatic
+category. Empty custom categories and folders appear only in Settings until
+they contain matching items. These choices are local to UI profiles, not
+character-data sync.
+Settings > Item Groups provides a two-pane editor, also accessible through
+Manage groups in Inventory's Categories view. Use Insert to create an item
+category or a parent-only folder. Custom names carry a `(*)` marker in the
+collapsible category tree. Click a move icon, then click the new position;
+Shift-click a parent to nest inside it, or press Escape to cancel. The Parent
+group dropdown also changes nesting. Built-ins can be moved and nested, but
+their names and automatic expressions remain protected.
+Each row has an eye toggle for hiding/showing that category in Inventory's
+Categories layout. Hidden names are dimmed and marked Hidden; descendants of a
+hidden parent are marked Parent hidden. They remain editable in Settings.
+This does not change assignments, observations, slot totals, One bag, By bag
+or Search All. Visibility belongs to the local profile and group exports.
+The Items grid contains only manually assigned item IDs, with native-style
+icons, hover highlighting and modified clicks, never automatic rule matches
+or stack quantities. Holding a real item shows a large plus; drop or click
+in Items to assign it; the game cursor is cleared and the real item returns
+to its original location.
+Right-click an icon to remove its assignment, or use the Items clear button.
+An item ID/link can also be entered below the grid. New parent folders have no
+Items or Search section; existing mixed groups retain their items and rules.
+Deleting a custom group requires confirmation, moves
+its subgroups up one level, and returns its manual assignments to automatic
+grouping. Built-in item categories can receive manual assignments; parent-only
+folders cannot.
+
+Manual assignments always win. Otherwise, the first matching custom group
+wins: siblings follow your order and subgroups are checked before their parent.
+Each group can have several independently enabled alternative rules. Within
+a rule, all populated criteria must match; comma-separated values within a
+criterion are alternatives. Rules support name contains, class/subclass,
+quality, item-level bounds and item IDs. Unknown required details do not match;
+the editor does not request item details automatically. Built-in expressions
+include Reagents, Trade Goods, Recipes, Bag, Quiver, Keys, Junk and
+Miscellaneous (`NOT gear`). More specific automatic categories precede this
+broad Miscellaneous fallback, regardless of visual placement. Hearthstone
+requires its name to contain "hearthstone" and observed unique and soulbound
+flags to both be true. Carried, personal-bank and equipment slot tooltips can
+establish binding; generic bank links cannot. Older or unresolved observations
+keep missing flags unknown. Unique metadata may be reused for a matching link;
+instance binding is never copied between matching links or item IDs.
+Other contains items that do not match any category, including items whose
+details are still unknown.
+
+Export a single group, a branch with its subgroups, or all groups using an
+ASHG1 copy-and-paste code. Imports preview the hierarchy, rules and item IDs;
+review conflicts individually or use Keep all / Replace all. Clicking a group
+conflict cycles Keep, Replace and Rename; item conflicts offer Keep or Replace.
+Nothing is changed until Apply import, and cancellation leaves settings intact.
+These codes retain folder types and category placement, but contain only
+configuration, never character inventories. Existing
+flat groups and profiles remain compatible. Limits are 64 custom groups,
+eight nesting levels, 16 rules per group and 1000 manual assignments; export
+codes also use the existing bounded data-only codec. The Settings section list
+scrolls when needed so every section remains accessible at minimum size.
+Search All includes equipped items and offers auction-style item classes,
+item-level range and minimum-quality filters. Expandable item classes have
+disclosure markers and indented subclasses. Ctrl-click classes or subclasses to
+combine filters; a normal click selects only that class.
+Inventory and Equipment use the same account-grouped character picker and select
+one character at a time; Search All has an independent,
+account-grouped character checklist and a multi-location filter. Long dropdowns
+can be scrolled with the mouse wheel or their scrollbar. Warband Bank
+is included once per selected account. All characters also includes any
+account-only bank snapshot; selecting no characters, locations or item classes
+shows no results and explains which selection is needed. The All characters
+and All locations choices toggle their complete selections. Clear filters restores
+all selections, while opening a result and returning preserves them for the
+session. Expanded search-result details close when leaving Search All.
+Use Tab or Shift+Tab to move between Search All's name and item-level fields.
+Items missing filter information
+appear separately as unresolved. Ownership tooltip counts use saved observations
+and can be enabled independently inside Ashoholic or on game-wide item tooltips
+from the Items page or Settings > Inventory.
+Shift-click and Control-click use complete item links when available; bank
+snapshots with incomplete variants cannot provide an exact link or preview.
+Bank refreshes preserve resolved metadata for matching links, including
+removal/re-addition through a bounded session-only metadata cache. Load details also
+authorizes paced loading of newly observed bank items until logout, with bounded
+retries and a 1000-link session limit. Stop this session in Settings > Inventory;
+unresolved items can still be retried manually. Inventory/Search All provide
+an Equipment button, maximize/restore and dropdown choices for layouts, sorting
+and search filters. Equipment opened from Inventory shows its selected character.
+Equipment provides an Inventory button, follows the Character Pane slot order,
+and shows a faded class icon rather than an inaccurate offline character model.
+Bottom equipment affixes use separate columns; hover an item to see its full
+affix if the available space truncates its label.
+Observed empty slots use the game's native slot artwork; unobserved equipment
+uses question marks. Clicking an equipped item with missing details requests
+the same bounded item-cache lookup used by Inventory.
+Character stats are last-observed values and can include temporary effects.
+The Defenses section uses Ebonhold's Versatility and Mastery ratings; older
+observations show these as unknown until refreshed or synced from updated addons.
+Custom sync requires matching data schema versions on both installations.
+For Full sync, an updated installation can import older snapshots, but an older
+installation cannot import the newer schema; update both for two-way sharing.
+All four Inventory and Equipment resize corners provide drag/reset tooltips and
+right-click size reset. Unequipped zero-slot bag positions are hidden in By bag.
 Optional Call Board, Trial and sync data fill only after their sources are
 observed or imported.
 
@@ -219,9 +346,11 @@ remain saved if a character is removed and return for the same character
 identity. Hover a roster row to read its full note; the **Notes** column
 shows a short preview and can be hidden in **Settings > Roster Columns**.
 
-In **Customize Theme**, the font dropdowns preview each font by name. Scroll
-the list with the mouse wheel or its scrollbar; enable SharedMedia for its
-additional fonts. Role fonts can also inherit the global font. Themes do not
+In **Customize Theme**, colors are grouped into Windows & Panels, Buttons,
+Text & Accents, Roster, Tabs and Alerts. The font dropdowns preview each font
+by name. Scroll the list with the mouse wheel or its scrollbar; enable
+SharedMedia for its additional fonts. Role fonts can also inherit the global
+font. Themes do not
 change icon, roster column, or number and currency preferences; profiles can
 save those preferences as part of a complete setup. Choosing a built-in theme
 restores its colors and the default font, opacity, scale and roster layout.
@@ -244,9 +373,10 @@ strings; older saved positions remain in use until a new geometry is saved.
 
 In Settings, drag any corner to adjust width and
 height without enlarging its text; right-click a corner to reset to the
-900 x 600 default size while keeping its placement and normal scale. That
-default is also the minimum for this first pass. The window stays within the
+default size while keeping its placement and normal scale. The default height
+fits the Settings sidebar; the minimum remains 900 x 600. The window stays within the
 available screen space using its existing automatic screen-fit scale.
+Sidebar buttons and search make room for the scrollbar only when needed.
 Settings maximize fills the available screen at that same scale, and Restore
 returns to the previous custom size and position. Corners are inactive while
 maximized. Normal Settings geometry is saved locally, separately from
@@ -269,11 +399,14 @@ hexadecimal RGB or RGBA. Copy and Paste share colors between Ashoholic pickers
 for the current session; Class uses the current character's class color.
 
 **Tabs & Views** also controls login opening, combat hiding, position locking
-and Escape behavior. **Alerts** supports chat, center-screen or silent tab
-badges from saved cache/Prestige readiness and snapshots at least seven days
-old. Watched raid loot and server-reported lock expiry can still announce
+and Escape behavior. **Alerts** groups reminder toggles under their destination
+tabs, with notification style and the test button below. It supports chat,
+center-screen or silent tab badges from saved cache/Prestige readiness and
+snapshots at least seven days old. Watched raid loot and server-reported lock expiry can still announce
 reminders, but do not show a sidebar badge. These are reminders from saved
 evidence, not live guarantees about offline characters.
+The test alert is identified separately in the Roster sidebar tooltip and its
+badge clears after `/reload`.
 
 **Profiles & Sharing** creates, selects, copies and deletes local profiles,
 assigned to this character or this account. Changes save automatically.
@@ -289,7 +422,9 @@ The larger theme export window keeps the complete string selected for Ctrl+C.
 Drag its title bar to move it; use the text area's scrollbar or mouse wheel
 to review the string.
 
-The minimap icon opens the roster; right-drag it to move it. **Swap** is shown
+Left-click the minimap icon to toggle the roster, right-click for Settings, or
+Shift-left-click for Search All. Shift-right-click toggles Equipment, and
+Alt-left-drag moves the icon. **Swap** is shown
 only for characters on the current account and calls the separate FastSwap addon
 only for another character on the current realm. **Settings > Tabs & Views**
 can hide the Swap buttons without disabling FastSwap. FastSwap's own
@@ -315,6 +450,10 @@ means the current realm. Same-realm whispers use bare names, including peers
 previously saved with a realm suffix. Use **Choose characters** to select one,
 several, or all trusted characters, then review the summary and click **Start
 sync**. You can also start a single exchange from **Manage sync characters**.
+The picker marks characters **Online** when the client's friend or guild
+roster reports them online. An unmarked character may still be online, and
+the badge does not confirm mutual trust or sync compatibility. Presence is
+session-only; Ashoholic does not request roster updates or share this status.
 Keep both characters online until receiving has finished and sending has been
 confirmed.
 
@@ -442,12 +581,22 @@ can spread between installations. Older local aliases
 must be renamed again to share them; automatically detected login names are
 never sent. Restoring a default sends a reset, not the local default name.
 Transfers are chunked and throttled and use a compact text
-format (Full uses sync protocol 2; Custom negotiates selective protocol 3
-and requires matching current schema versions). Use the same updated addon on both installations. Large
-accounts with many Call Board activities can still take a few minutes. An
-account snapshot over 256 KiB is rejected rather than partially imported. If
-one side cannot prepare its snapshot, it tells the requesting character instead
-of letting it wait silently. Each group retains its
+format (Full uses sync protocol 2; Custom negotiates selective protocol 4
+and requires matching current schema versions). Snapshots over 256 KiB or
+50,000 entries use negotiated batches and require updated addons on both accounts.
+Snapshots above 2 MiB require both addons to support the newer 4 MiB limit. Updated
+peers also negotiate compressed transfers for larger snapshots, processing small
+blocks across frames. If compression is unsupported or does not reduce the wire
+size, the existing uncompressed transfer is used instead; for an older peer,
+fallback waits 10 seconds after the compression check is sent. The complete
+snapshot is validated before import; an incomplete or invalid transfer never
+partially imports. The total limit is 4 MiB of raw data and 400,000 entries,
+with additional bounds on queued and incoming wire data. Larger snapshots are
+rejected explicitly. Compression can reduce the number of chunks but does not
+increase the sending rate, and its real-world benefit and frame-time impact
+depend on the data and client. If one side cannot prepare
+its snapshot, it tells the requesting character instead of letting it wait
+silently. Each group retains its
 original observation time, and an older group never overwrites a newer one.
 Keep the computers' clocks reasonably synchronized, since freshness comparisons
 use their wall-clock times.

@@ -60,8 +60,10 @@ local maximizeButton
 local closePrompt        -- the "Unsaved theme changes" window
 local closing = false    -- true while FinishClose hides the windows itself
 local closeWindow = false -- also close the main window once Settings closes
-local DEFAULT_WIDTH = Data.Schema.SETTINGS_WINDOW_WIDTH
-local DEFAULT_HEIGHT = Data.Schema.SETTINGS_WINDOW_HEIGHT
+local MIN_WIDTH = Data.Schema.SETTINGS_WINDOW_WIDTH
+local MIN_HEIGHT = Data.Schema.SETTINGS_WINDOW_HEIGHT
+local DEFAULT_WIDTH = MIN_WIDTH
+local DEFAULT_HEIGHT = math.max(MIN_HEIGHT, #UI.SECTIONS * 38 + 180)
 local searchHighlight
 local searchGeneration = 0
 
@@ -140,6 +142,24 @@ function Settings.Layout()
     if not frame or not frame.navigation then return end
     local width, height = Settings.BodySize()
     frame.navigation:SetHeight(frame:GetHeight() - 124)
+    frame.navScroll:SetHeight(frame.navigation:GetHeight() - 56)
+    -- Reserve the scrollbar lane only when the navigation needs to scroll.
+    local navWidth = frame.navigation:GetWidth() - 16
+    if frame.navList:GetHeight() > frame.navScroll:GetHeight() then
+        local bar = _G[frame.navScroll:GetName() .. "ScrollBar"]
+        navWidth = navWidth - 6 - bar:GetWidth()
+    end
+    frame.navScroll:SetWidth(navWidth)
+    frame.navList:SetWidth(navWidth)
+    frame.searchBackground:SetWidth(navWidth)
+    frame.search:SetWidth(navWidth - 38)
+    frame.searchHint:SetWidth(frame.search:GetWidth())
+    for _, button in pairs(frame.nav) do
+        button:SetWidth(navWidth)
+        button.text:SetWidth(navWidth - 18)
+    end
+    UI.ClampScroll(frame.navScroll, frame.navList:GetHeight(), frame.navScroll:GetHeight())
+    frame.ClipNavigation()
     frame.dragHandle:SetWidth(frame:GetWidth() - 100)
     frame.sectionTitle:SetWidth(width)
     frame.sectionText:SetWidth(width)
@@ -175,8 +195,8 @@ local function SaveWindowGeometry()
         error("Ashoholic Settings must be positioned relative to UIParent.")
     end
     Data.SaveSettingsWindow({
-        width = SavedDimension(frame:GetWidth(), DEFAULT_WIDTH),
-        height = SavedDimension(frame:GetHeight(), DEFAULT_HEIGHT),
+        width = SavedDimension(frame:GetWidth(), MIN_WIDTH),
+        height = SavedDimension(frame:GetHeight(), MIN_HEIGHT),
         point = point, relativePoint = relativePoint or point, x = x or 0, y = y or 0,
     })
 end
@@ -184,12 +204,12 @@ end
 local function FitWindow()
     maximizeButton.ApplyScale()
     local scale = frame:GetScale()
-    local width = math.max(DEFAULT_WIDTH, (UIParent:GetWidth() - 32) / scale)
-    local height = math.max(DEFAULT_HEIGHT, (UIParent:GetHeight() - 32) / scale)
+    local width = math.max(MIN_WIDTH, (UIParent:GetWidth() - 32) / scale)
+    local height = math.max(MIN_HEIGHT, (UIParent:GetHeight() - 32) / scale)
     frame:SetMaxResize(width, height)
     if not maximizeButton.IsMaximized() then
-        frame:SetSize(math.max(DEFAULT_WIDTH, math.min(width, frame:GetWidth())),
-            math.max(DEFAULT_HEIGHT, math.min(height, frame:GetHeight())))
+        frame:SetSize(math.max(MIN_WIDTH, math.min(width, frame:GetWidth())),
+            math.max(MIN_HEIGHT, math.min(height, frame:GetHeight())))
     end
 end
 
@@ -265,7 +285,8 @@ function Settings.SliderRow(parent, title, x, y, low, high, step, get, set, form
     slider:SetSize(400, 14)
     slider:SetOrientation("HORIZONTAL")
     slider:SetBackdrop(UI.Backdrop(1))
-    slider:SetBackdropColor(0.10, 0.11, 0.14, 1)
+    slider:SetBackdropColor(unpack(UI.BUTTON_BG))
+    UI.surfaces[slider] = UI.BUTTON_BG
     slider:SetThumbTexture(UI.WHITE)
     local thumb = slider:GetThumbTexture()
     thumb:SetSize(14, 14)
@@ -720,7 +741,7 @@ local function BuildWindow()
     frame:SetFrameLevel(40)
     UI.settingsFrame = frame
     frame:SetResizable(true)
-    frame:SetMinResize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+    frame:SetMinResize(MIN_WIDTH, MIN_HEIGHT)
     frame.resizeHandles = {}
     local saved = Data.GetSettingsWindow()
     if saved then
@@ -774,7 +795,7 @@ local function BuildWindow()
     -- Search stays above the navigation; results use the normal page area.
     local nav = UI.Surface(frame, 16, 70, 186, 476)
     frame.navigation = nav
-    UI.Surface(nav, 8, 8, 170, 28)
+    frame.searchBackground = UI.Surface(nav, 8, 8, 170, 28)
     frame.search = CreateFrame("EditBox", nil, nav)
     frame.search:SetPoint("TOPLEFT", 14, -9)
     frame.search:SetSize(132, 26)
@@ -795,9 +816,24 @@ local function BuildWindow()
         self:ClearFocus()
     end)
     frame.nav = {}
+    frame.navScroll, frame.navList = UI.Scroll(nav, "AshoholicSettingsNavigation", 8, 44, 170, 410)
+    frame.searchBackground:SetWidth(frame.navList:GetWidth())
+    frame.search:SetWidth(frame.searchBackground:GetWidth() - 38)
+    frame.searchHint:SetWidth(frame.search:GetWidth())
+    frame.searchClear:ClearAllPoints()
+    frame.searchClear:SetPoint("TOPRIGHT", frame.searchBackground, "TOPRIGHT", -1, -1)
+    frame.navList:SetHeight(#UI.SECTIONS * 38)
+    frame.ClipNavigation = function()
+        local top = frame.navScroll:GetVerticalScroll()
+        for index, entry in ipairs(UI.SECTIONS) do
+            UI.ClipScrollMouse(frame.nav[entry.name], (index - 1) * 38, 34,
+                top, top + frame.navScroll:GetHeight())
+        end
+    end
+    frame.navScroll:HookScript("OnVerticalScroll", frame.ClipNavigation)
     for index, entry in ipairs(UI.SECTIONS) do
         local name = entry.name
-        frame.nav[name] = UI.Button(nav, name, 8, 44 + (index - 1) * 38, 170, 34, function()
+        frame.nav[name] = UI.Button(frame.navList, name, 0, (index - 1) * 38, frame.navList:GetWidth(), 34, function()
             frame.search:ClearFocus()
             Settings.Say("")
             Settings.ShowSection(name)

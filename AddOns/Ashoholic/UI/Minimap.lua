@@ -35,8 +35,8 @@ local function CreateButton()
     button:SetSize(33, 33)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(10)
-    button:RegisterForClicks("LeftButtonUp")
-    button:RegisterForDrag("RightButton")
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForDrag("LeftButton")
     local icon = button:CreateTexture(nil, "BACKGROUND")
     button.icon = icon
     -- The dashboard sets the chosen logo one frame after login. Until then,
@@ -51,16 +51,37 @@ local function CreateButton()
     border:SetSize(54, 54)
     border:SetPoint("TOPLEFT", 0, 0)
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-    button:SetScript("OnClick", function() addon:ToggleRosterUI() end)
+    button:SetScript("OnMouseDown", function(self) self.dragged = nil end)
+    button:SetScript("OnClick", function(self, mouseButton)
+        if self.dragged then return end
+        if mouseButton == "RightButton" then
+            if IsShiftKeyDown() then
+                addon.UI.ToggleItemsWindow("equipment")
+            else
+                addon.UI.ToggleSettings()
+            end
+        elseif mouseButton == "LeftButton" and not IsAltKeyDown() then
+            if IsShiftKeyDown() then
+                addon.UI.ToggleSearchWindow()
+            else
+                addon:ToggleRosterUI()
+            end
+        end
+    end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Ashoholic", 1, 0.79, 0.39)
         GameTooltip:AddLine("Left-click: open roster", 1, 1, 1)
-        GameTooltip:AddLine("Right-drag: move icon", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right-click: toggle settings", 1, 1, 1)
+        GameTooltip:AddLine("Shift-left-click: toggle Search All", 1, 1, 1)
+        GameTooltip:AddLine("Shift-right-click: open Equipment", 1, 1, 1)
+        GameTooltip:AddLine("Alt-left-drag: move icon", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:SetScript("OnDragStart", function(self)
+        if not IsAltKeyDown() then return end
+        self.dragged, self.dragging = true, true
         self:SetScript("OnUpdate", function()
             local x, y = GetCursorPosition()
             local centerX, centerY = Minimap:GetCenter()
@@ -72,6 +93,8 @@ local function CreateButton()
         end)
     end)
     button:SetScript("OnDragStop", function(self)
+        if not self.dragging then return end
+        self.dragging = nil
         self:SetScript("OnUpdate", nil)
         local settings = Data.GetMinimapSettings()
         Data.SaveMinimapSettings(angle, settings.hidden)

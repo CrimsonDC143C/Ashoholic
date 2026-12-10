@@ -108,6 +108,9 @@ local function RowTip(row)
     local source = character.source
     UI.TipTitle(character.name .. " / observation ages")
     UI.TipLine("Character basics", UI.FormatLastSeen(source.lastSeen))
+    if state.alerts.stale and character.stale then
+        UI.TipLine("Saved character information is at least 7 days old.")
+    end
     UI.TipLine("Equipped item level", UI.FormatLastSeen(source.itemLevelUpdatedAt))
     UI.TipLine("Run currencies", UI.FormatLastSeen(source.runUpdatedAt))
     UI.TipLine("Run Soul Ash", UI.FormatNumber(source.runAsh))
@@ -424,6 +427,7 @@ local function BuildRoster(parent)
                 if key == "note" then width = math.min(width, 200) end
                 minimum = math.max(minimum, width)
             end
+            if key == "seen" then minimum = minimum + 14 end
             minimums[key] = minimum
         end
         return minimum
@@ -610,6 +614,16 @@ local function BuildRoster(parent)
         row.nameHit = CreateFrame("Button", nil, row)
         row.nameHit:SetScript("OnClick", function() RowClick(row) end)
         UI.TipProvider(row.nameHit, function() RowTip(row) end, "ANCHOR_BOTTOM")
+        row.seenAlert = UI.Label(row, "*", 0, 0, 12, 11, GOLD, "character")
+        row.seenHit = CreateFrame("Button", nil, row)
+        row.seenHit:SetScript("OnClick", function() RowClick(row) end)
+        UI.TipProvider(row.seenHit, function()
+            local character = row.character
+            if not character then return end
+            UI.TipTitle(character.name .. " / saved information")
+            UI.TipLine("Last seen", character.seen)
+            UI.TipLine("Saved character information is at least 7 days old.")
+        end, "ANCHOR_BOTTOM")
         row.noteHit = CreateFrame("Button", nil, row)
         row.noteHit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row.noteHit:SetScript("OnClick", function(_, button)
@@ -676,12 +690,17 @@ local function BuildRoster(parent)
         detail.tips[index] = tip
     end
     detail.note = UI.Label(detail, "", 16, detail:GetHeight() - 76, 300, 11, TEAL)
-    detail.swap = UI.Button(detail, "Swap", 16, detail:GetHeight() - 37, 130, 25, function()
+    detail.inventory = UI.Button(detail, "Inventory", 16, detail:GetHeight() - 37, 90, 25, function()
+        local selected = UI.SelectedCharacter()
+        if selected then UI.ToggleItemsWindow("inventory", selected.source, selected.account.id) end
+    end)
+    detail.equipment = UI.Button(detail, "Equipment", 112, detail:GetHeight() - 37, 90, 25, function()
+        local selected = UI.SelectedCharacter()
+        if selected then UI.ToggleItemsWindow("equipment", selected.source, selected.account.id) end
+    end)
+    detail.swap = UI.Button(detail, "Swap", 208, detail:GetHeight() - 37, 108, 25, function()
         Swap(UI.SelectedCharacter())
     end)
-
-    -- Reused layout tables: one per cell position.
-    local sorted = {}
 
     local function PositionCell(fontString, cell, y, offset, widthReduction)
         fontString:ClearAllPoints()
@@ -694,6 +713,8 @@ local function BuildRoster(parent)
     -- after data changes, sorting, resizing and selection.
     ---------------------------------------------------------------------------
     page.Refresh = function()
+        -- A nested redraw must not overwrite the character list this redraw is iterating.
+        local sorted = {}
         if dismiss:IsShown() then RefreshColumnMenu() end
         local model = UI.model
         local focus = state.rosterFocus
@@ -716,9 +737,15 @@ local function BuildRoster(parent)
         detail:SetHeight(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM - 56)
         detail.note:ClearAllPoints()
         detail.note:SetPoint("BOTTOMLEFT", 16, 65)
+        detail.inventory:ClearAllPoints()
+        detail.equipment:ClearAllPoints()
         detail.swap:ClearAllPoints()
-        detail.swap:SetPoint("BOTTOMLEFT", 16, 12)
+        detail.inventory:SetPoint("BOTTOMLEFT", 16, 12)
+        detail.equipment:SetPoint("BOTTOMLEFT", 112, 12)
+        detail.swap:SetPoint("BOTTOMLEFT", 208, 12)
         UI.SetVisible(detail, state.detail and selected ~= nil)
+        UI.SetVisible(detail.inventory, selected ~= nil)
+        UI.SetVisible(detail.equipment, selected ~= nil)
         UI.SetVisible(detail.swap,
             state.showSwap and selected ~= nil and selected.account.isCurrent and not selected.isPlayer)
 
@@ -847,6 +874,8 @@ local function BuildRoster(parent)
                             selectedAccountY = accountY
                         end
                         row.noteHit:Hide()
+                        row.seenAlert:Hide()
+                        row.seenHit:Hide()
                         for index, cellLabel in ipairs(row.cells) do
                             local cell = layout[index]
                             UI.SetVisible(cellLabel, cell.used)
@@ -855,6 +884,20 @@ local function BuildRoster(parent)
                                     index == 1 and indent or 0)
                                 cellLabel:SetHeight(cellHeight)
                                 cellLabel:SetText(index == 1 and UI.ClassName(character) or character.values[cell.key])
+                                if cell.key == "seen" and state.alerts.stale and character.stale then
+                                    -- Reserve the marker inside this column, including in compact rows.
+                                    PositionCell(row.seenAlert, cell, cellY, indent)
+                                    row.seenAlert:SetWidth(12)
+                                    row.seenAlert:SetHeight(cellHeight)
+                                    row.seenAlert:SetJustifyV("MIDDLE")
+                                    row.seenAlert:Show()
+                                    PositionCell(cellLabel, cell, cellY, indent - 14, 14)
+                                    row.seenHit:ClearAllPoints()
+                                    row.seenHit:SetPoint("TOPLEFT", cell.x + 10 - indent, -cellY)
+                                    row.seenHit:SetSize(cell.width - 16, cellHeight)
+                                    row.seenHit:Show()
+                                    UI.RefreshTip(row.seenHit)
+                                end
                             end
                             if index == 1 then
                                 row.nameHit:ClearAllPoints()

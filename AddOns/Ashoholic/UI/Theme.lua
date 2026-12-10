@@ -94,6 +94,8 @@ UI.SECTIONS = {
     { name = "Roster Columns", text = "Choose which character details become columns, and in which order." },
     { name = "Numbers & Currency", text = "Choose full or compact currency values and gold denominations." },
     { name = "Tabs & Views", text = "Hide tabs you never use and choose what opens first." },
+    { name = "Inventory", text = "Keyring visibility and bank item details." },
+    { name = "Item Groups", text = "Organize items with manual assignments, nested groups and automatic rules." },
     { name = "Accounts", text = "Optional aliases, account colors and default grouping." },
     { name = "Alerts", text = "Reminders for resets, caches, Prestige and watched bosses." },
     { name = "Profiles & Sharing", text = "Keep different setups and share themes with friends." },
@@ -121,8 +123,10 @@ UI.THEME_OPTIONS = {
 local THEME_OPTIONS = UI.THEME_OPTIONS
 
 -- Tabs and the values they may take in saved preferences.
-UI.TAB_NAMES = { "Roster", "Raids", "Activities", "Progression", "Trials" }
-local KNOWN_TABS = { Roster = true, Raids = true, Activities = true, Progression = true, Trials = true }
+UI.TAB_NAMES = { "Roster", "Raids", "Activities", "Progression", "Trials", "Items" }
+local KNOWN_TABS = {
+    Roster = true, Raids = true, Activities = true, Progression = true, Trials = true, Items = true,
+}
 local FONT_ROLES = { title = true, header = true, character = true, account = true, button = true, hint = true, body = true }
 
 -- Saved custom themes: { id = number, name = string, appearance = table, starred = true|nil }
@@ -354,6 +358,9 @@ function UI.ApplyAppearance()
     for fill in pairs(UI.progressFills) do
         fill:SetVertexColor(unpack(TEAL))
     end
+    for texture, color in pairs(UI.themeTextures) do
+        texture:SetVertexColor(unpack(color))
+    end
     for popup in pairs(UI.popups) do
         UI.PaintPopup(popup)
     end
@@ -370,6 +377,9 @@ function UI.ApplyAppearance()
     end
     if UI.RefreshSettings then
         UI.RefreshSettings()
+    end
+    if UI.RefreshItems then
+        UI.RefreshItems()
     end
 end
 
@@ -558,6 +568,44 @@ local function CleanStateValue(key, value)
             end
         end
         return result
+    elseif key == "itemCollapsedCategories" then
+        if type(value) ~= "table" then
+            return nil
+        end
+        local result = {}
+        for category, collapsed in pairs(value) do
+            if type(category) == "string" and category ~= "" and #category <= 64
+                and collapsed == true then
+                result[category] = true
+            end
+        end
+        return result
+    elseif key == "itemGroupConfig" then
+        return value ~= nil and UI.ItemGroups.CleanConfig(value) or nil
+    elseif key == "itemCustomGroups" then
+        if type(value) ~= "table" then return nil end
+        local result, count = {}, 0
+        for name, enabled in pairs(value) do
+            if type(name) == "string" and name ~= "" and #name <= 64
+                and not string.find(name, "[%c|]") and enabled == true then
+                count = count + 1
+                if count <= 64 then result[name] = true end
+            end
+        end
+        return result
+    elseif key == "itemCategoryOverrides" then
+        if type(value) ~= "table" then return nil end
+        local result, count = {}, 0
+        for itemId, category in pairs(value) do
+            if type(itemId) == "number" and itemId > 0 and itemId <= 2147483647
+                and itemId == math.floor(itemId)
+                and type(category) == "string" and category ~= "" and #category <= 64
+                and not string.find(category, "[%c|]") then
+                count = count + 1
+                if count <= 1000 then result[itemId] = category end
+            end
+        end
+        return result
     elseif key == "columnWidths" then
         if type(value) ~= "table" then
             return nil
@@ -723,6 +771,9 @@ local PROFILE_OPTIONS = {
     "hiddenTabs", "openTab", "detail", "showSwap", "indentRoster", "columnWidths", "rosterSort",
     "window", "alerts", "alertStyle", "numberFormats", "goldDenominations", "rosterGoldDenominations",
     "currencyIcons", "currencyIconSize", "classIcons", "classIconSize", "statusStyle", "logo",
+    "includeKeyring", "itemCollapsedCategories", "itemOneBag", "itemBagByBag", "combineEquipmentCategories",
+    "itemTooltipOwnership", "gameTooltipOwnership", "itemCustomGroups", "itemCategoryOverrides", "showKeyringItems",
+    "itemGroupConfig",
 }
 
 -- Older profiles kept these preferences inside their appearance.
@@ -762,8 +813,14 @@ function Profiles.Use(name)
         error("Unknown Ashoholic profile " .. tostring(name) .. ".")
     end
     local appearance = UI.ValidAppearance(profile.appearance, not profile.customTheme and profile.theme or nil)
-    UseAppearance(appearance)
     local options = type(profile.options) == "table" and profile.options or {}
+    UI.ItemGroups.Read({
+        itemCustomGroups = CleanStateValue("itemCustomGroups", options.itemCustomGroups) or {},
+        itemCategoryOverrides = CleanStateValue("itemCategoryOverrides", options.itemCategoryOverrides) or {},
+        itemGroupConfig = CleanStateValue("itemGroupConfig", options.itemGroupConfig)
+            or { order = {}, parents = {}, rules = {} },
+    })
+    UseAppearance(appearance)
     -- Profiles from before version 22 may still carry the old choice inside
     -- their appearance (or be supplied by an older local profile).
     local oldStyle = options.iconStyle or profile.appearance.options.iconStyle

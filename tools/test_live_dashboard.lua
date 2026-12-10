@@ -4,10 +4,17 @@ env._G = env
 local objects, methods = {}, {}
 local function Noop() end
 local function NewObject(kind, name, parent)
+    local index = methods
+    if kind == "FontString" and arg[1] == "--items-search" then
+        index = function(_, key)
+            if key == "EnableMouse" or key == "SetScript" or key == "HookScript" then return nil end
+            return methods[key]
+        end
+    end
     local object = setmetatable({
         kind = kind, name = name, parent = parent, shown = true, scripts = {},
         width = 100, height = 100, value = 0, scale = 1, font = { "font", 12 },
-    }, { __index = methods })
+    }, { __index = index })
     objects[#objects + 1] = object
     if name then env[name] = object end
     return object
@@ -23,9 +30,13 @@ function methods:UnregisterEvent(event) if self.events then self.events[event] =
 function methods:GetName() return self.name end
 function methods:GetParent() return self.parent end
 function methods:SetParent(parent) self.parent = parent end
-function methods:SetPoint(...) self.points = { ... } end
+function methods:SetPoint(...)
+    self.points = { ... }
+    self.anchors = self.anchors or {}
+    self.anchors[self.points[1]] = true
+end
 function methods:GetPoint() return unpack(self.points or { "CENTER", env.UIParent, "CENTER", 0, 0 }) end
-function methods:ClearAllPoints() self.points = {} end
+function methods:ClearAllPoints() self.points, self.anchors = {}, {} end
 function methods:SetWidth(value) self:SetSize(value, self.height) end
 function methods:SetHeight(value) self:SetSize(self.width, value) end
 function methods:SetSize(width, height)
@@ -51,6 +62,7 @@ function methods:GetHeight()
     return self.height
 end
 function methods:GetLeft() return 0 end
+function methods:GetRight() return self:GetWidth() end
 function methods:GetBottom() return 0 end
 function methods:GetTop()
     local point = self.points
@@ -69,7 +81,10 @@ end
 function methods:SetScale(value) self.scale = value end
 function methods:GetScale() return self.scale end
 function methods:GetEffectiveScale() return self.scale end
-function methods:GetFrameLevel() return 1 end
+function methods:GetFrameLevel() return self.frameLevel or 1 end
+function methods:SetFrameLevel(value) self.frameLevel = value end
+function methods:SetToplevel(value) self.toplevel = value end
+function methods:Raise() self.raiseCount = (self.raiseCount or 0) + 1 end
 function methods:Show()
     local changed = not self.shown
     self.shown = true
@@ -82,7 +97,11 @@ function methods:Hide()
 end
 function methods:IsShown() return self.shown end
 function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
-function methods:CreateTexture(name) return NewObject("Texture", name, self) end
+function methods:CreateTexture(name, layer)
+    local texture = NewObject("Texture", name, self)
+    texture.layer = layer
+    return texture
+end
 function methods:CreateFontString(name) return NewObject("FontString", name, self) end
 function methods:SetHighlightTexture() self.highlight = NewObject("Texture", nil, self) end
 function methods:GetHighlightTexture() return self.highlight end
@@ -121,6 +140,11 @@ function methods:SetOwner(owner) self.owner, self.lines = owner, {} end
 function methods:IsOwned(owner) return self.owner == owner end
 function methods:AddLine(text) self.lines = self.lines or {}; self.lines[#self.lines + 1] = text end
 function methods:AddDoubleLine(left, right) self:AddLine(left .. ": " .. right) end
+function methods:GetItem() return "Item", self.itemLink end
+function methods:SetHyperlink(link)
+    self.itemLink = link
+    if self.scripts.OnTooltipSetItem then self.scripts.OnTooltipSetItem(self) end
+end
 function methods:NumLines() return #(self.lines or {}) end
 function methods:SetFocus() self.focused = true end
 function methods:ClearFocus() self.focused = false end
@@ -128,6 +152,8 @@ function methods:HasFocus() return self.focused end
 function methods:SetMultiLine(value) self.multiline = value end
 function methods:HighlightText() self.highlighted = true end
 function methods:EnableMouse(value) self.mouseEnabled = value end
+function methods:RegisterForClicks(...) self.registeredClicks = { ... } end
+function methods:RegisterForDrag(...) self.registeredDrag = { ... } end
 function methods:SetAlpha(value) self.alpha = value end
 function methods:SetHitRectInsets(...) self.hitInsets = { ... } end
 function methods:SetAllPoints(target) self.allPoints = target or self.parent end
@@ -135,11 +161,11 @@ function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 for _, name in ipairs({
-    "SetBackdrop", "SetJustifyH",
-    "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetFrameLevel", "SetClampedToScreen",
-    "EnableMouseWheel", "SetMovable", "RegisterForDrag", "RegisterForClicks",
-    "SetOrientation", "SetValueStep", "StartMoving", "SetToplevel",
-    "Raise", "SetAutoFocus", "SetMaxLetters",
+    "SetBackdrop", "SetJustifyH", "SetShadowColor", "SetShadowOffset",
+    "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetClampedToScreen",
+    "EnableMouseWheel", "SetMovable",
+    "SetOrientation", "SetValueStep", "StartMoving",
+    "SetAutoFocus", "SetMaxLetters", "SetNumeric", "SetBlendMode", "SetTextInsets",
     "UpdateScrollChildRect",
 }) do methods[name] = Noop end
 
@@ -164,11 +190,13 @@ local cursorX, cursorY, mouseDown = 0, 0, false
 function env.GetCursorPosition() return cursorX, cursorY end
 function env.IsMouseButtonDown(button) return button == "LeftButton" and mouseDown end
 function env.IsShiftKeyDown() return false end
+function env.GetInventorySlotInfo(name) return 1, "empty-slot:" .. name end
 function env.geterrorhandler() return function(problem) error(problem) end end
 env.tinsert, env.UISpecialFrames = table.insert, {}
 env.UIParent = NewObject("Frame")
 env.UIParent:SetSize(1920, 1080)
 env.GameTooltip = NewObject("Tooltip")
+env.ItemRefTooltip = NewObject("Tooltip")
 env.ChatFontNormal = {}
 env.DEFAULT_CHAT_FRAME = { AddMessage = Noop }
 env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
@@ -218,12 +246,13 @@ local roster = {
     } },
 }
 local visible, dashboard, profiles, listener = {}, nil, nil, nil
-local settingsGeometry, rosterGeometry
+local settingsGeometry, rosterGeometry, itemGeometry
 if arg[1] == "--settings-resize" then
     settingsGeometry = { width = 1040, height = 720, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 48, y = -40 }
 end
 local Data = {}
 function Data.GetRoster() return roster end
+function Data.GetCachedItemDetails() return nil end
 function Data.IsAccountVisible(id) return visible[id] ~= false end
 function Data.SetAccountVisible(id, value) visible[id] = value; if listener then listener() end end
 function Data.OnRosterChanged(callback) listener = callback end
@@ -239,6 +268,14 @@ function Data.GetRosterWindow() return rosterGeometry and env.Ashoholic.UI.Clone
 function Data.SaveRosterWindow(value)
     assert(value.width >= 1320 and value.height >= 720, "Invalid dashboard window geometry")
     rosterGeometry = env.Ashoholic.UI.Clone(value)
+end
+function Data.GetItemWindow(kind)
+    return itemGeometry and itemGeometry[kind] and env.Ashoholic.UI.Clone(itemGeometry[kind])
+end
+function Data.SaveItemWindow(kind, value)
+    assert(type(value) == "table")
+    itemGeometry = itemGeometry or {}
+    itemGeometry[kind] = env.Ashoholic.UI.Clone(value)
 end
 function Data.GetSettingsWindow() return settingsGeometry and env.Ashoholic.UI.Clone(settingsGeometry) end
 function Data.SaveSettingsWindow(value)
@@ -265,9 +302,10 @@ function Data.GetEncounterPresets() return encounterPresets end
 function Data.SaveEncounterPresets(value) encounterPresets = value end
 function Data.GetMinimapSettings() return { angle = 225, hidden = false } end
 function Data.SaveMinimapSettings() end
-local trustedPeers, syncTargets, syncFailure = {}, {}, false
+local trustedPeers, onlinePeers, syncTargets, syncFailure = {}, {}, {}, false
 local syncTransfers, cancelledTarget, fallbackTarget = {}, nil, nil
 function Data.GetTrustedPeers() return trustedPeers end
+function Data.IsSyncPeerOnline(key) return onlinePeers[key] == true end
 function Data.GetSharedAccountNames()
     return { one = { name = "Main" }, two = { name = "Gathering" } }
 end
@@ -284,7 +322,22 @@ end
 local lastSelection
 local addon = {
     Data = Data,
-    Collectors = { Currencies = { RequestBalancesIfNeeded = Noop } },
+    Collectors = {
+        Currencies = { RequestBalancesIfNeeded = Noop },
+        Items = {
+            MAX_DETAIL_BATCH = 20,
+            GetAuctionCategories = function()
+                return { { name = "Armor", subclasses = { "Cloth", "Plate" } },
+                    { name = "Trade Goods", subclasses = { "Materials" } } }
+            end,
+            ResolveItemHyperlink = function() return nil end,
+            RequestItemDetails = function(links) return #links end,
+            IsItemDetailsLoading = function() return false end,
+            CancelItemDetails = function() return false end,
+            SetBankDetailSessionEnabled = function(value) env.bankSessionEnabled = value end,
+            IsBankDetailSessionEnabled = function() return env.bankSessionEnabled == true end,
+        },
+    },
     Integrations = { FastSwap = { Swap = Noop, GetStatus = function()
         return "Loaded.", "Marker not detected; the hook may still work."
     end } },
@@ -314,22 +367,59 @@ local addon = {
 }
 env.Ashoholic = addon
 setfenv(assert(loadfile("AddOns\\Ashoholic\\Data\\Schema.lua")), env)("Ashoholic")
+if arg[1] == "--item-groups" then
+    setfenv(assert(loadfile("AddOns\\Ashoholic\\Sync\\Codec.lua")), env)("Ashoholic")
+end
 
 local function Load(name)
     setfenv(assert(loadfile("AddOns\\Ashoholic\\UI\\" .. name .. ".lua")), env)("Ashoholic")
 end
-for _, name in ipairs({ "Widgets", "Theme", "Model", "Alerts", "Roster", "Progression", "Raids",
-    "Activities", "Trials", "Settings", "SettingsAppearance", "SettingsGeneral", "Window", "Dashboard" }) do
+for _, name in ipairs({ "Widgets", "ItemGroups", "ItemGroupSharing", "Theme", "Model", "Alerts", "Roster", "Progression", "Raids",
+    "Activities", "Trials", "Items", "Settings", "SettingsAppearance", "SettingsGeneral", "SettingsItemGroups", "Window", "Dashboard" }) do
     Load(name)
 end
 local UI = addon.UI
+if arg[1] == "--items-search" then
+    local hero, alt = roster[1].characters[1], roster[2].characters[1]
+    hero.guid, alt.guid = "hero-guid", "alt-guid"
+    local sharedStack = {
+        itemId = 100, link = "item:100", name = "Ash Shard", icon = "item-icon",
+        count = 5, maxStack = 20, quality = 2, itemType = "Trade Goods",
+        itemSubType = "Materials", itemInfoUpdatedAt = 90000, requiredLevel = 80, itemLevel = 40,
+    }
+    local secondStack = UI.Clone(sharedStack)
+    secondStack.slot, secondStack.count = 2, 3
+    sharedStack.slot = 1
+    hero.bags = { updatedAt = 90000, containers = {
+        { bag = 0, slots = 3, freeSlots = 1, items = { sharedStack, secondStack } },
+    } }
+    hero.keyring = { updatedAt = 89000, containers = {
+        { bag = -2, slots = 1, freeSlots = 0, items = {
+            { itemId = 200, link = "item:200", name = "Old Key", icon = "key-icon",
+                count = 1, maxStack = 1, itemType = "Consumable", slot = 1 },
+        } },
+    } }
+    hero.extendedBank = { updatedAt = 87000, containers = {
+        { bag = 0, slots = 4, freeSlots = 2, items = {
+            { slot = 1, itemId = 300, link = "item:300", name = "Uncertain Variant",
+                icon = "variant-icon", count = 5, maxStack = 20, variantComplete = false },
+            { slot = 2, itemId = 300, link = "item:300:1", name = "Uncertain Variant",
+                icon = "variant-icon", count = 3, variantComplete = false },
+        } },
+    } }
+    hero.gear = { updatedAt = 88000, slots = {
+        { slot = 1, itemId = 100, link = "item:100", name = "Ash Shard",
+            icon = "item-icon", quality = 2, itemType = "Armor", itemSubType = "Cloth",
+            requiredLevel = 1, itemLevel = 80, maxStack = 1 },
+    } }
+end
 if arg[1] == "--swap-visibility" or arg[1] == "--remove-character" then
     local alt = UI.Clone(roster[1].characters[1])
     alt.name, alt.isPlayer, alt.guid = "Second", false, "second-guid"
     roster[1].characters[#roster[1].characters + 1] = alt
 end
 local rosterScrollCheck = arg[1] == "--roster-scroll" or arg[1] == "--roster-scroll-late"
-if rosterScrollCheck then
+if rosterScrollCheck or arg[1] == "--roster-refresh" then
     local characters = roster[1].characters
     local player = characters[1]
     for index = 1, 12 do
@@ -347,6 +437,1941 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--model-time-refresh" then
+    local now, reads, messages = 1000000, 0, {}
+    env.time = function() return now end
+    env.DEFAULT_CHAT_FRAME.AddMessage = function(_, message) messages[#messages + 1] = message end
+    local hero, alt = roster[1].characters[1], roster[2].characters[1]
+    hero.lastSeen, alt.lastSeen = now - 30, now - UI.STALE_SECONDS + 30
+    hero.raids.lockedUntil[123], hero.raids.updatedAt = now + 30, now
+    hero.activities.dailyResetAt, hero.activities.weeklyResetAt = now + 30, now + 1000
+    hero.bags = { containers = { { items = { { count = 1 } } } } }
+    local other = UI.Clone(hero)
+    other.name, other.isPlayer, other.lastSeen = "Other", false, now - 120
+    other.raids, other.activities = nil, nil
+    roster[1].characters[#roster[1].characters + 1] = other
+    function Data.GetRoster()
+        reads = reads + 1
+        return UI.Clone(roster)
+    end
+    UI.MarkModelDirty()
+    UI.frame:Hide()
+
+    local timer
+    for _, object in ipairs(objects) do
+        if object.events and object.events.PLAYER_REGEN_DISABLED and object.scripts.OnUpdate then
+            timer = object
+            break
+        end
+    end
+    assert(timer, "The dashboard timer must exist.")
+    local function RunQueuedWork()
+        local finished = false
+        UI.NextFrame(function() finished = true end)
+        for _, object in ipairs(objects) do
+            if object ~= timer and not object.parent and object:IsShown() and object.scripts.OnUpdate then
+                object.scripts.OnUpdate(object, 0)
+                if finished then break end
+            end
+        end
+        assert(finished, "Queued dashboard work must run on the next frame.")
+    end
+    timer.scripts.OnEvent(timer, "PLAYER_LOGIN")
+    RunQueuedWork()
+    for _, option in ipairs(UI.ALERT_OPTIONS) do UI.state.alerts[option.key] = false end
+    UI.state.alerts.stale, UI.state.alerts.reset, UI.state.alerts.cache = true, true, true
+    UI.state.alertStyle = "chat"
+    UI.UpdateAlerts()
+    assert(UI.badges.Activities == 1, "The free activity must count before its daily reset.")
+    local modelHero = UI.model.accounts[1].characters[1]
+    local modelAlt = UI.model.accounts[2].characters[1]
+    local bags, beforeReads = modelHero.source.bags, reads
+
+    now = now + 29
+    timer.scripts.OnUpdate(timer, 29)
+    assert(reads == beforeReads and #messages == 0 and not modelAlt.stale,
+        "Reminders must not run early or copy the roster before the 30-second tick.")
+    now = now + 1
+    timer.scripts.OnUpdate(timer, 1)
+    assert(reads == beforeReads and modelHero.source.bags == bags,
+        "An unchanged timer tick must reuse the inventory snapshot.")
+    assert(modelHero.values.seen == "1 min ago" and modelHero.seen == modelHero.values.seen
+        and modelHero.sortValues.seen == 60 and modelAlt.stale
+        and modelAlt.action == "Snapshot over 7 days old; log in to refresh.",
+        "The timer must update age text, sorting, stale status and action.")
+    assert(UI.badges.Roster == 1 and UI.badges.Raids == 1 and not UI.badges.Activities and #messages == 2,
+        "Stale and raid reminders must fire, and the Call Board reset must clear, while the dashboard is closed.")
+    local stamp = UI.model.stamp
+    now = now + 1
+    UI.RefreshModelTime()
+    assert(UI.model.stamp == stamp and modelHero.sortValues.seen == 61,
+        "Unchanged age labels must keep cached widths while sort ages remain current.")
+    now = now + 29
+    timer.scripts.OnUpdate(timer, 30)
+    assert(reads == beforeReads and #messages == 2,
+        "An existing reminder must not be announced again on the next tick.")
+
+    hero.bags.containers[1].items[1].count = 2
+    listener()
+    RunQueuedWork()
+    assert(reads == beforeReads + 1 and UI.model.accounts[1].characters[1].source.bags.containers[1].items[1].count == 2,
+        "A saved-data notification must rebuild the model on the next frame.")
+    beforeReads = reads
+    hero.bags.containers[1].items[1].count = 3
+    listener()
+    now = now + 30
+    timer.scripts.OnUpdate(timer, 30)
+    RunQueuedWork()
+    assert(reads == beforeReads + 1 and UI.model.accounts[1].characters[1].source.bags.containers[1].items[1].count == 3,
+        "A timer encountering dirty data must rebuild once, even with a queued refresh.")
+
+    UI.state.tab = "Roster"
+    UI.SetColumnOrder({ "seen" })
+    UI.state.rosterSort = { { key = "seen", ascending = true } }
+    beforeReads = reads
+    now = now + 20
+    UI.ShowWindow()
+    assert(reads == beforeReads and UI.model.accounts[1].characters[1].sortValues.seen == now - hero.lastSeen,
+        "Opening the window must bring ages current without copying unchanged data.")
+    local page = env.AshoholicLiveRosterScroll.parent
+    local rows = {}
+    for _, row in ipairs(page.rows) do
+        if row:IsShown() and row.character then rows[row.character.name] = row end
+    end
+    assert(rows.Hero.points[3] > rows.Other.points[3], "Last-seen sorting must remain correct.")
+
+    -- Cross a label-width boundary to exercise the roster's measurement cache.
+    now = 200000000
+    hero.lastSeen, other.lastSeen, alt.lastSeen = now - 999 * 86400, now - 999 * 86400, nil
+    listener()
+    RunQueuedWork()
+    local grip = page.grips[2]
+    assert(grip.key == "seen" and UI.model.accounts[1].characters[1].values.seen == "999 days ago")
+    local oldMinimum = grip.minimum
+    beforeReads = reads
+    now = now + 86400
+    timer.scripts.OnUpdate(timer, 30)
+    assert(reads == beforeReads and UI.model.accounts[1].characters[1].values.seen == "1000 days ago"
+        and grip.minimum > oldMinimum, "Longer age labels must invalidate cached column measurements.")
+    print("Lightweight model timer, alerts, data updates, sorting and roster width checks passed.")
+    return
+end
+if arg[1] == "--minimap-shortcuts" then
+    env.Minimap = NewObject("Frame")
+    env.Minimap.GetCenter = function() return 0, 0 end
+    roster[1].characters[1].guid, roster[2].characters[1].guid = "hero-guid", "alt-guid"
+    local alt, shift, rosterClicks, saves = false, false, 0, 0
+    env.IsAltKeyDown = function() return alt end
+    env.IsShiftKeyDown = function() return shift end
+    addon.ToggleRosterUI = function() rosterClicks = rosterClicks + 1 end
+    Data.SaveMinimapSettings = function() saves = saves + 1 end
+    local first = #objects
+    Load("Minimap")
+    local login = objects[first + 1]
+    login.scripts.OnEvent(login, "PLAYER_LOGIN")
+    local button = assert(env.AshoholicMinimapButton)
+    assert(button.registeredClicks[1] == "LeftButtonUp" and button.registeredClicks[2] == "RightButtonUp"
+        and button.registeredDrag[1] == "LeftButton")
+    button.scripts.OnMouseDown(button)
+    button.scripts.OnClick(button, "LeftButton")
+    button.scripts.OnClick(button, "RightButton")
+    assert(UI.settingsFrame:IsShown(), "Right-click must open Settings.")
+    button.scripts.OnClick(button, "RightButton")
+    assert(not UI.settingsFrame:IsShown(), "Right-clicking again must close Settings.")
+    button.scripts.OnClick(button, "RightButton")
+    local originalGold = UI.GOLD[1]
+    UI.GOLD[1] = originalGold / 2
+    button.scripts.OnClick(button, "RightButton")
+    local prompt = assert(env.AshoholicUnsavedTheme)
+    assert(UI.settingsFrame:IsShown() and prompt:IsShown(),
+        "Closing Settings from the minimap must still prompt about unsaved theme changes.")
+    for _, object in ipairs(objects) do
+        if object.parent == prompt and object.text and object.text:GetText() == "Discard changes and close" then
+            object.scripts.OnClick(object)
+            break
+        end
+    end
+    assert(not UI.settingsFrame:IsShown() and UI.GOLD[1] == originalGold,
+        "The unsaved-changes prompt must retain its normal discard behavior.")
+    shift = true
+    button.scripts.OnClick(button, "LeftButton")
+    local inventory = assert(env.AshoholicInventoryFrame)
+    assert(inventory:IsShown() and inventory.searchMode, "Shift-left-click must open Search All.")
+    button.scripts.OnClick(button, "LeftButton")
+    assert(not inventory:IsShown(), "Shift-left-clicking again must close Search All.")
+    UI.ToggleItemsWindow("inventory")
+    button.scripts.OnClick(button, "LeftButton")
+    assert(inventory:IsShown() and inventory.searchMode,
+        "Shift-left-click must switch an open Inventory to Search All instead of closing it.")
+    button.scripts.OnClick(button, "LeftButton")
+    assert(not inventory:IsShown(), "The shortcut must also close Search All after switching from Inventory.")
+    button.scripts.OnClick(button, "RightButton")
+    local equipment = assert(env.AshoholicEquipmentFrame)
+    assert(equipment:IsShown(), "Shift-right-click must open Equipment.")
+    button.scripts.OnClick(button, "RightButton")
+    assert(not equipment:IsShown(), "Shift-right-clicking again must close Equipment.")
+    shift = false
+    assert(rosterClicks == 1, "The item and Settings shortcuts must not open the roster.")
+    button.scripts.OnEnter(button)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Shift-right-click: open Equipment", 1, true),
+        "The minimap tooltip must describe the Equipment shortcut.")
+    button.scripts.OnDragStart(button)
+    button.scripts.OnDragStop(button)
+    assert(not button.scripts.OnUpdate and saves == 0, "Dragging without Alt must not move or save the icon.")
+    alt = true
+    button.scripts.OnMouseDown(button)
+    button.scripts.OnDragStart(button)
+    assert(button.scripts.OnUpdate, "Alt-left-drag must start moving the icon.")
+    cursorX, cursorY = 20, 40
+    button.scripts.OnUpdate(button)
+    button.scripts.OnDragStop(button)
+    alt = false
+    button.scripts.OnClick(button, "LeftButton")
+    assert(saves == 1 and rosterClicks == 1, "Finishing a drag must save without opening the roster.")
+    button.scripts.OnMouseDown(button)
+    button.scripts.OnClick(button, "LeftButton")
+    assert(rosterClicks == 2, "A later normal click must still open the roster.")
+    print("Minimap click shortcuts and Alt-drag checks passed.")
+    return
+end
+if arg[1] == "--item-groups" then
+    local Groups = UI.ItemGroups
+    local function Reject(action)
+        local ok = pcall(action)
+        assert(not ok, "Invalid group configuration must be rejected.")
+    end
+    local function Fallback() return "Trade Goods" end
+    local old = { itemCustomGroups = { Favorites = true }, itemCategoryOverrides = { [100] = "Favorites" } }
+    local migrated = Groups.Read(old)
+    assert(migrated.config.order[1] == "Favorites" and migrated.overrides[100] == "Favorites",
+        "Flat legacy groups must keep their names and assignments without a migration.")
+    local retired = Groups.Read({ itemCustomGroups = { Favorites = true },
+        itemCategoryOverrides = { [101] = "Projectiles (automatic)", [102] = "Ammunition" },
+        itemGroupConfig = { order = { "Favorites" }, rules = {}, parents = { Favorites = "Ammunition" },
+            layout = { "Ammunition", "Projectiles (automatic)", "Favorites" },
+            hidden = { Ammunition = true } } })
+    assert(retired.overrides[101] == "Miscellaneous" and retired.overrides[102] == "Miscellaneous"
+        and not retired.parents.Favorites and not retired.config.hidden.Ammunition,
+        "Retired groups must preserve assignments and promote custom children.")
+    for _, name in ipairs(retired.layout) do
+        assert(not Groups.IsRetired(name), "Retired ammunition groups must not appear in the layout.")
+    end
+    local oldCatchAll = Groups.Read({ itemCustomGroups = { Other = true },
+        itemCategoryOverrides = { [103] = "Unresolved" },
+        itemGroupConfig = { order = { "Other" }, rules = {}, parents = { Unresolved = "Other" },
+            layout = { "Other", "Unresolved" }, hidden = { Unresolved = true } } })
+    assert(oldCatchAll.groups.Other and oldCatchAll.parents["Other (automatic)"] == "Other"
+        and oldCatchAll.overrides[103] == "Other (automatic)" and oldCatchAll.config.hidden["Other (automatic)"],
+        "The old catch-all must retain its settings without replacing an existing custom Other.")
+    assert(Groups.DefaultCategory({ itemId = 104 }) == "Other (automatic)",
+        "Items with unknown details must use the new catch-all.")
+    assert(Groups.DefaultCategory({ itemId = 105, itemType = "Armor", equipLoc = "INVTYPE_BODY" })
+        ~= "Other (automatic)", "Recognized items must keep their specific categories.")
+    local oldCatchAllPacket = { version = 1, layout = true,
+        groups = { { name = "Unresolved", parent = false, hidden = true } },
+        assignments = { [103] = "Unresolved" } }
+    local catchAllImport, catchAllConflicts = Groups.PlanImport(oldCatchAllPacket)
+    assert(#catchAllConflicts == 0 and catchAllImport.overrides[103] == "Other (automatic)"
+        and catchAllImport.config.hidden["Other (automatic)"],
+        "Older group exports must import the catch-all into Other.")
+    local oldPacket = { version = 1, layout = true, groups = {
+        { name = "Ammunition", parent = false },
+        { name = "Projectiles (automatic)", parent = "Ammunition" },
+        { name = "Old child", parent = "Ammunition" },
+    }, assignments = { [101] = "Projectiles (automatic)" } }
+    local importValue, importConflicts = Groups.PlanImport(oldPacket)
+    assert(#importConflicts == 0 and importValue.groups["Old child"]
+        and importValue.config.parents["Old child"] == false and importValue.overrides[101] == "Miscellaneous",
+        "Older exports must retain child categories and ammunition assignments.")
+    Groups.Commit(migrated)
+    Groups.Create("Crafting")
+    Groups.Create("Enchanting")
+    Groups.Create("Other")
+    Groups.Move("Enchanting", "Crafting", nil)
+    local item = { itemId = 100, name = "Eternal Dust", itemType = "Trade Goods",
+        itemSubType = "Enchanting", quality = 3, itemLevel = 150, count = 5 }
+    local rule = Groups.RuleFromInputs({
+        names = "eternal, dust", classes = "Trade Goods/Enchanting, Armor/Cloth",
+        qualities = "Rare, Epic", minLevel = "100", maxLevel = "200", ids = "100, 200",
+    }, true)
+    assert(Groups.Matches(rule, item))
+    local unknown = UI.Clone(item); unknown.itemLevel = nil
+    assert(not Groups.Matches(rule, unknown), "Unknown required metadata must not match.")
+    unknown = UI.Clone(item); unknown.itemSubType = "Materials"
+    assert(not Groups.Matches(rule, unknown), "A subclass must match its own class criterion.")
+    unknown = UI.Clone(item); unknown.quality = 2
+    assert(not Groups.Matches(rule, unknown), "All populated rule criteria must match.")
+    Reject(function() Groups.RuleFromInputs({
+        names = "", classes = "", qualities = "", minLevel = "", maxLevel = "", ids = "",
+    }, true) end)
+    Reject(function() Groups.ValidateRule({ enabled = true, minLevel = 200, maxLevel = 100 }) end)
+    Groups.SetRule("Crafting", 1, { enabled = true, classes = { { name = "Trade Goods" } } })
+    Groups.SetRule("Enchanting", 1, rule)
+    assert(Groups.Category(item, Fallback) == "Favorites", "Manual assignments must win over every rule.")
+    Groups.Assign(100, nil)
+    assert(Groups.Category(item, Fallback) == "Enchanting", "Subgroups must match before their broad parent.")
+    Groups.SetRule("Enchanting", 1, { enabled = false, ids = { 100 } })
+    assert(Groups.Category(item, Fallback) == "Crafting", "Disabled rules must not match.")
+    Groups.SetRule("Enchanting", 2, { enabled = true, ids = { 100 } })
+    assert(Groups.Category(item, Fallback) == "Enchanting", "Any enabled alternative rule may match.")
+    Groups.SetRule("Other", 1, { enabled = true, ids = { 100 } })
+    Groups.Move("Other", nil, "Crafting")
+    assert(Groups.Category(item, Fallback) == "Other", "Ordered sibling groups determine rule priority.")
+    local before = UI.Clone(UI.state.itemGroupConfig)
+    Reject(function() Groups.Move("Crafting", "Enchanting", nil) end)
+    assert(UI.SameTheme(before, UI.state.itemGroupConfig), "A cyclic move must not partially apply.")
+    Groups.Assign(100, "Enchanting")
+    Groups.Rename("Enchanting", "Materials")
+    assert(UI.state.itemCategoryOverrides[100] == "Materials"
+        and UI.state.itemGroupConfig.parents.Materials == "Crafting"
+        and #UI.state.itemGroupConfig.rules.Materials == 2, "Renaming must preserve rules and assignments.")
+    Groups.Create("Child")
+    Groups.Move("Child", "Materials", nil)
+    UI.state.itemCollapsedCategories.Crafting = true
+    assert(Groups.Hidden("Child"), "A collapsed ancestor must hide its nested contents.")
+    UI.state.itemCollapsedCategories.Crafting = nil
+    Groups.Delete("Materials")
+    assert(UI.state.itemGroupConfig.parents.Child == "Crafting" and not UI.state.itemCategoryOverrides[100],
+        "Deleting a parent must promote its children and clear its manual assignments.")
+    Reject(function() Groups.Create("crafting") end)
+    Reject(function() Groups.Create("Trade Goods") end)
+    local profile = UI.Profiles.Capture()
+    assert(profile.options.itemGroupConfig.parents.Child == "Crafting", "Hierarchy and rules belong to profiles.")
+    UI.Profiles.store.saved.GroupTest = profile
+    UI.Profiles.store.saved.LegacyGroups = UI.Clone(profile)
+    UI.Profiles.store.saved.LegacyGroups.options.itemGroupConfig = nil
+    UI.Profiles.Use("LegacyGroups")
+    assert(UI.state.itemCustomGroups.Child and not UI.state.itemGroupConfig.parents.Child,
+        "An older profile must not inherit another profile's hierarchy.")
+    UI.Profiles.Use("GroupTest")
+    assert(UI.state.itemGroupConfig.parents.Child == "Crafting", "Switching profiles must restore the hierarchy.")
+    local unchanged = UI.Clone(UI.state)
+    UI.Profiles.store.saved.InvalidGroups = UI.Clone(profile)
+    UI.Profiles.store.saved.InvalidGroups.options.itemGroupConfig.parents.Child = "Missing"
+    UI.Profiles.store.saved.InvalidGroups.options.fontDelta = 2
+    Reject(function() UI.Profiles.Use("InvalidGroups") end)
+    assert(UI.SameTheme(unchanged, UI.state), "An invalid group profile must not partially change other settings.")
+    local limited = { itemCustomGroups = {}, itemCategoryOverrides = {} }
+    for index = 1, 64 do limited.itemCustomGroups["Group " .. index] = true end
+    Groups.Read(limited)
+    limited.itemCustomGroups["Too many"] = true
+    Reject(function() Groups.Read(limited) end)
+    limited = { itemCustomGroups = {}, itemCategoryOverrides = {},
+        itemGroupConfig = { order = {}, parents = {}, rules = {} } }
+    for index = 1, 8 do
+        local name = "Level " .. index
+        limited.itemCustomGroups[name] = true
+        if index > 1 then limited.itemGroupConfig.parents[name] = "Level " .. (index - 1) end
+    end
+    Groups.Read(limited)
+    limited.itemCustomGroups["Level 9"] = true
+    limited.itemGroupConfig.parents["Level 9"] = "Level 8"
+    Reject(function() Groups.Read(limited) end)
+    limited = { itemCategoryOverrides = {} }
+    for index = 1, 1001 do limited.itemCategoryOverrides[index] = "Keys" end
+    Reject(function() Groups.Read(limited) end)
+
+    Groups.Assign(100, "Child")
+    local hero = roster[1].characters[1]
+    hero.guid = "hero-guid"
+    roster[2].characters[1].guid = "alt-guid"
+    hero.bags = { updatedAt = 90000, containers = { { bag = 0, slots = 2, freeSlots = 0,
+        items = { UI.Clone(item), UI.Clone(item) } } } }
+    roster[1].warbandItems = { updatedAt = 90000, containers = { { bag = 0, slots = 1, freeSlots = 0,
+        items = { UI.Clone(item) } } } }
+    hero.bags.containers[1].items[1].slot = 1
+    hero.bags.containers[1].items[2].slot = 2
+    roster[1].warbandItems.containers[1].items[1].slot = 1
+    local alt = UI.Clone(hero); alt.name, alt.guid, alt.isPlayer = hero.name, "second-guid", false
+    table.insert(roster[1].characters, alt)
+    local preview = Groups.Preview("Child", true, nil, Fallback)
+    assert(#preview == 3, "Preview must keep identically named characters separate and show the shared bank once.")
+    local shared, quantity = 0, 0
+    for _, row in ipairs(preview) do
+        if row.location == "warbandItems" then shared = shared + 1 end
+        quantity = quantity + row.count
+    end
+    assert(shared == 1 and quantity == 25, "Preview quantities must not duplicate the account bank.")
+    preview = Groups.Preview("Child", false, "one\031hero-guid", Fallback)
+    assert(#preview == 2, "Selected-character preview includes its account bank.")
+    Data.SetAccountVisible("one", false)
+    assert(#Groups.Preview("Child", true, nil, Fallback) == 3,
+        "All-saved-character previews must include saved accounts hidden in the dashboard.")
+    Data.SetAccountVisible("one", true)
+    assert(hero.bags.containers[1].items[1].count == 5, "Previews must not mutate observations.")
+    local exported = Groups.Export("Crafting", "branch")
+    local packet = Groups.DecodeImport(exported)
+    assert(#packet.groups == 2 and packet.assignments[100] == "Child",
+        "Branch exports include descendants and assignments without character snapshots.")
+    local single = Groups.DecodeImport(Groups.Export("Child", "single"))
+    assert(#single.groups == 1 and not single.groups[1].parent, "A single exported child is detached from its parent.")
+    local saved = UI.Clone(UI.state.itemGroupConfig)
+    local _, conflicts = Groups.PlanImport(packet)
+    assert(#conflicts == 2 and UI.SameTheme(saved, UI.state.itemGroupConfig),
+        "Import preview must report name conflicts without changing live settings.")
+    Reject(function() Groups.ApplyImport(packet) end)
+    local decisions = { groups = {
+        Crafting = { action = "rename", name = "Imported Crafting" },
+        Child = { action = "rename", name = "Imported Child" },
+    }, items = {} }
+    local _, itemConflicts = Groups.PlanImport(packet, decisions)
+    assert(#itemConflicts == 1 and itemConflicts[1].kind == "item", "Renamed imports must review item-assignment conflicts.")
+    decisions.items[100] = "replace"
+    Groups.ApplyImport(packet, decisions)
+    assert(UI.state.itemCategoryOverrides[100] == "Imported Child"
+        and UI.state.itemGroupConfig.parents["Imported Child"] == "Imported Crafting",
+        "Confirmed imports must remap parents and assignments to renamed groups.")
+    local bad = UI.Clone(packet); bad.inventory = {}
+    Reject(function() Groups.PlanImport(bad) end)
+    bad = UI.Clone(packet); bad.groups[2].parent = "Missing"
+    Reject(function() Groups.PlanImport(bad) end)
+    Reject(function() Groups.DecodeImport(exported .. "junk") end)
+    Reject(function() Groups.DecodeImport("ASHG1:" .. string.rep("a", Groups.MAX_CODE)) end)
+    local original = Groups.Read()
+    Groups.Commit({ groups = { Alpha = true, Beta = true }, overrides = {},
+        config = { order = { "Alpha", "Beta" }, parents = { Beta = "Alpha" }, rules = {} } })
+    local inverted = { version = 1, groups = { { name = "Alpha", parent = "Beta" }, { name = "Beta" } },
+        assignments = {} }
+    local pending = { groups = { Alpha = { action = "replace" } }, items = {} }
+    local _, remaining = Groups.PlanImport(inverted, pending)
+    assert(#remaining == 1, "A pending parent conflict must not prevent finishing the review.")
+    pending.groups.Beta = { action = "keep" }
+    Reject(function() Groups.ApplyImport(inverted, pending) end)
+    assert(UI.state.itemGroupConfig.parents.Beta == "Alpha" and not UI.state.itemGroupConfig.parents.Alpha,
+        "An invalid replacement hierarchy must not partially apply.")
+    pending.groups.Beta.action = "replace"
+    Groups.ApplyImport(inverted, pending)
+    assert(UI.state.itemGroupConfig.parents.Alpha == "Beta" and not UI.state.itemGroupConfig.parents.Beta)
+    local incoming = { version = 1, groups = { { name = "Alpha" }, { name = "Fresh" } }, assignments = {} }
+    Reject(function() Groups.PlanImport(incoming,
+        { groups = { Alpha = { action = "rename", name = "Fresh" } }, items = {} }) end)
+    Groups.Commit(original)
+    local builtinPacket = Groups.DecodeImport(Groups.Export("Keys", "single"))
+    assert(#builtinPacket.groups == 1 and not builtinPacket.groups[1].rules)
+    Reject(function() Groups.Delete("Keys") end)
+
+    Groups.Create("Supplies", true)
+    Groups.Move("Reagents (automatic)", "Supplies", nil)
+    Reject(function() Groups.Assign(400, "Supplies") end)
+    Reject(function() Groups.SetRule("Supplies", 1, { enabled = true, ids = { 400 } }) end)
+    Reject(function() Groups.Move("Supplies", "Reagents (automatic)", nil) end)
+    local folderPacket = Groups.DecodeImport(Groups.Export("Supplies", "branch"))
+    assert(#folderPacket.groups == 2 and folderPacket.groups[1].folder
+        and folderPacket.groups[2].parent == "Supplies", "Folder exports must retain built-in child placement.")
+    Groups.Delete("Supplies")
+    assert(not Groups.Read().parents["Reagents (automatic)"],
+        "Deleting a folder must promote built-in children instead of restoring their old default parent.")
+    Groups.ApplyImport(folderPacket)
+    assert(Groups.IsFolder("Supplies") and Groups.Read().parents["Reagents (automatic)"] == "Supplies")
+    Groups.Delete("Supplies")
+    Groups.Move("Reagents (automatic)", "Crafting (automatic)", nil)
+    local hearthstone = { itemId = 6948, name = "Hearthstone", itemType = "Consumable", unique = true, soulbound = true }
+    assert(Groups.DefaultCategory(hearthstone) == "Hearthstone (automatic)")
+    hearthstone.soulbound = false
+    assert(Groups.DefaultCategory(hearthstone) == "Consumables", "A known unbound item must fail the exact ALL expression.")
+    hearthstone.soulbound = nil
+    assert(not Groups.MatchesBuiltin("Hearthstone (automatic)", hearthstone),
+        "Unknown binding must not be inferred from a familiar item name or ID.")
+    assert(Groups.MatchesBuiltin("Miscellaneous", { itemType = "Miscellaneous" })
+        and not Groups.MatchesBuiltin("Miscellaneous", { itemType = "Armor" })
+        and Groups.MatchesBuiltin("Miscellaneous", {}) == nil, "NOT gear must preserve unknown metadata.")
+    for _, example in ipairs({
+        { "Reagent", "Reagents (automatic)" }, { "Quiver", "Quiver (automatic)" },
+        { "Container", "Bags" }, { "Trade Goods", "Trade Goods" }, { "Recipe", "Recipes" },
+    }) do
+        assert(Groups.DefaultCategory({ itemType = example[1] }) == example[2])
+    end
+    assert(Groups.DefaultCategory({ itemType = "Miscellaneous", quality = 0 }) == "Junk",
+        "Specific built-ins must precede the broad NOT gear fallback.")
+    env.GetCursorInfo = function() return nil end
+    env.IsControlKeyDown = function() return false end
+    UI.ShowSettings("Item Groups")
+    local body = assert(UI.Settings.bodies["Item Groups"])
+    assert(body.treeRows[1]:IsShown() and body.title:GetText() ~= "", "The editor must show existing groups.")
+    for _, label in ipairs(UI.Settings.sections["Item Groups"].search) do
+        assert(body.SearchTarget(label), "Every Item Groups search result must have a target.")
+    end
+    body.export.scripts.OnClick(body.export)
+    local exportOptions = assert(env.AshoholicItemGroupExport)
+    exportOptions.choices[3].scripts.OnClick(exportOptions.choices[3])
+    local exportDialog = assert(env.AshoholicLiveDialog)
+    assert(not exportOptions:IsShown() and #Groups.DecodeImport(exportDialog.box:GetText()).groups > 0,
+        "Export scope buttons must produce a complete configuration code.")
+    exportDialog:Hide()
+    body.selected = "Child"; body:Refresh()
+    assert(#body.itemButtons == 0, "The editor must distinguish assignments from matching items.")
+    body.itemInput:SetText("item:200")
+    body.addItem.scripts.OnClick(body.addItem)
+    assert(UI.state.itemCategoryOverrides[200] == "Child" and body.itemButtons[1].item.itemId == 200
+        and body.itemButtons[1].count:GetText() == "",
+        "The editor must accept uncached item IDs/links.")
+    local manualButton = body.itemButtons[1]
+    manualButton.scripts.OnEnter(manualButton)
+    assert(env.GameTooltip.itemLink == manualButton.item.link
+        and manualButton.iconHighlight.allPoints == manualButton.icon, "Manual icons use the native tooltip and aligned highlight.")
+    manualButton.scripts.OnLeave(manualButton)
+    local originalRequest, originalCache = addon.Collectors.Items.RequestItemDetails, Data.GetCachedItemDetails
+    Data.GetCachedItemDetails = function() return { name = "Cached manual item", icon = "manual-icon", unique = false } end
+    addon.Collectors.Items.RequestItemDetails = function(_, _, callback)
+        callback({ done = true, unresolved = 0 })
+    end
+    manualButton.scripts.OnClick(manualButton, "LeftButton")
+    assert(body.itemButtons[1].icon.texture == "manual-icon" and body.itemButtons[1].item.soulbound == nil,
+        "An explicitly loaded manual item must refresh its icon even without a saved occurrence.")
+    addon.Collectors.Items.RequestItemDetails, Data.GetCachedItemDetails = originalRequest, originalCache
+    body.itemButtons[1].scripts.OnClick(body.itemButtons[1], "RightButton")
+    assert(not UI.state.itemCategoryOverrides[200], "Removing a manual assignment restores automatic grouping.")
+    body.addRule.scripts.OnClick(body.addRule)
+    local editor = assert(env.AshoholicItemRuleEditor)
+    editor.fields.ids:SetText("100, 200")
+    editor.save.scripts.OnClick(editor.save)
+    assert(UI.state.itemGroupConfig.rules.Child[1].ids[2] == 200, "The rule editor must save alternative IDs.")
+    body.ruleRows[1].choice.scripts.OnClick(body.ruleRows[1].choice)
+    assert(not UI.state.itemGroupConfig.rules.Child[1].enabled, "Rules can be individually disabled.")
+    body.addRule.scripts.OnClick(body.addRule)
+    editor.fields.ids:SetText("invalid")
+    editor.save.scripts.OnClick(editor.save)
+    assert(editor:IsShown() and editor.problem:GetText() ~= "", "Rule errors must remain visible in the popup.")
+    editor.cancel.scripts.OnClick(editor.cancel)
+
+    local function TreeRow(name)
+        for _, row in ipairs(body.treeRows) do if row:IsShown() and row.group == name then return row end end
+        error("Missing group row: " .. name)
+    end
+    body.selected = "Child"; body.Refresh()
+    body.parent.scripts.OnClick(body.parent)
+    body.menu.rows[1].scripts.OnClick(body.menu.rows[1])
+    assert(not Groups.Read().parents.Child, "The parent dropdown can move a category back to the root.")
+    local source, target = TreeRow("Child"), TreeRow("Crafting")
+    env.MouseIsOver = function(widget) return widget == body.treeScroll or widget == target end
+    env.IsShiftKeyDown = function() return true end
+    source.move.scripts.OnClick(source.move)
+    target.scripts.OnClick(target)
+    assert(UI.state.itemGroupConfig.parents.Child == "Crafting", "Click-to-place supports nesting under an existing mixed parent.")
+    assert(not TreeRow("Child").fold:IsShown()
+        and TreeRow("Child").text.points[2] > TreeRow("Crafting").text.points[2],
+        "A nested leaf keeps a reserved folder-icon slot and indents beneath a custom parent.")
+    source = TreeRow("Child")
+    target = TreeRow("Crafting")
+    env.IsShiftKeyDown = function() return false end
+    source.move.scripts.OnClick(source.move)
+    target.scripts.OnClick(target)
+    local positions = {}
+    for index, group in ipairs(Groups.Tree()) do positions[group.name] = index end
+    assert(not UI.state.itemGroupConfig.parents.Child
+        and positions.Child + 1 == positions.Crafting, "A normal drop moves a group before its target.")
+    Groups.Move("Child", "Crafting", nil)
+    local kind, cursorId = "item", 300
+    env.GetCursorInfo = function() return kind, cursorId end
+    env.ClearCursor = function() kind, cursorId = nil, nil end
+    body.selected = "Keys"; body.Refresh()
+    body.scripts.OnUpdate(body, 0.1)
+    assert(body.plus:IsShown(), "Holding a real item must show the plus before hovering Items.")
+    assert(body.plus.points[1] == "CENTER" and body.plus.points[2] == body.items
+        and body.itemsTitle:GetParent() == body.editor and not body.rename:IsShown() and not body.delete:IsShown(),
+        "The drop marker must be centered, the title above the grid, and built-in edit buttons hidden.")
+    body.items.scripts.OnReceiveDrag(body.items)
+    assert(UI.state.itemCategoryOverrides[300] == "Keys" and kind == nil and cursorId == nil,
+        "A successful assignment must return the real item by clearing the cursor.")
+    kind, cursorId = "item", 0
+    body.items.scripts.OnReceiveDrag(body.items)
+    assert(kind == "item" and cursorId == 0, "A failed assignment must leave the cursor untouched.")
+    kind, cursorId = nil, nil
+    body.scripts.OnUpdate(body, 0.1)
+    assert(not body.plus:IsShown(), "Putting the item down must hide the drop affordance.")
+    body.insert.scripts.OnClick(body.insert)
+    assert(body.menu:IsShown())
+    body.insert.scripts.OnClick(body.insert)
+    assert(not body.menu:IsShown(), "Clicking an open Insert dropdown must close it.")
+    body.insert.scripts.OnClick(body.insert)
+    body.menu.rows[2].scripts.OnClick(body.menu.rows[2])
+    local newFolder = env.AshoholicLiveDialog
+    newFolder.box:SetText("Folder only"); newFolder.primary.scripts.OnClick(newFolder.primary)
+    assert(body.selected == "Folder only" and Groups.IsFolder("Folder only"),
+        "Insert must create and select a real parent-only folder.")
+    assert(not body.itemsPanel:IsShown() and not body.rulePanel:IsShown(),
+        "New parent folders have the simplified editor without Items or rules.")
+    Groups.Delete("Folder only")
+    source = TreeRow("Child"); target = TreeRow("Crafting")
+    source.move.scripts.OnClick(source.move)
+    target.scripts.OnEnter(target)
+    assert(body.placement:IsShown() and body.indicator:IsShown())
+    body.placement:Hide()
+    assert(not body.moving and not body.indicator:IsShown() and not body.endPlacement:IsShown(),
+        "Escape/hiding placement must release the ghost and insertion indicator.")
+    local pooled = #objects
+    for index = 1, 5 do body.Refresh() end
+    assert(#objects == pooled, "Repeated refreshes must reuse editor frames and tooltip hooks.")
+
+    body.import.scripts.OnClick(body.import)
+    local dialog = assert(env.AshoholicLiveDialog)
+    dialog.box:SetText(exported)
+    dialog.primary.scripts.OnClick(dialog.primary)
+    local review = assert(env.AshoholicItemGroupImport)
+    assert(review:IsShown() and review.apply.disabled and review.rows[1]:IsShown(),
+        "Import review must require conflict decisions.")
+    local beforeCancel = Groups.Read()
+    review.cancel.scripts.OnClick(review.cancel)
+    assert(UI.SameTheme(beforeCancel, Groups.Read()), "Cancelling import review must not change settings.")
+    body.import.scripts.OnClick(body.import)
+    dialog.box:SetText(exported); dialog.primary.scripts.OnClick(dialog.primary)
+    review.keep.scripts.OnClick(review.keep)
+    assert(not review.apply.disabled and review.status:GetText():find("0 unresolved", 1, true))
+    local choice
+    for _, row in ipairs(review.rows) do if row:IsShown() and row.conflict then choice = row.choice; break end end
+    choice.scripts.OnClick(choice)
+    review.replace.scripts.OnClick(review.replace)
+    assert(not review.apply.disabled, "Individual and bulk import choices must remain reversible.")
+    review.apply.scripts.OnClick(review.apply)
+    assert(not review:IsShown(), "A confirmed import must close its review.")
+
+    local settingsFrame = UI.settingsFrame
+    settingsFrame:SetSize(900, 600)
+    body.Layout(body:GetWidth(), body:GetHeight())
+    assert(body.itemsPanel:GetWidth() == body.editor:GetWidth()
+        and body.insert:GetWidth() <= body.treeScroll:GetWidth() + UI.SCROLLBAR_WIDTH,
+        "Both editor panels must fit the small Settings window.")
+    local nav = settingsFrame.navScroll
+    local bottom = settingsFrame.navList:GetHeight() - nav:GetHeight()
+    nav:SetVerticalScroll(bottom); settingsFrame.ClipNavigation()
+    assert(settingsFrame.nav[UI.SECTIONS[#UI.SECTIONS].name].mouseEnabled,
+        "The last Settings section must remain accessible by scrolling at minimum size.")
+    UI.ToggleItemsWindow("inventory")
+    local inventory = env.AshoholicInventoryFrame
+    inventory.locationButtons.all.scripts.OnClick(inventory.locationButtons.all)
+    UI.state.itemOneBag, UI.state.itemBagByBag = false, false
+    inventory:Refresh()
+    assert(inventory.manageGroups:IsShown(), "Categories view must link directly to the manager.")
+    local headings = {}
+    for _, heading in ipairs(inventory.categoryHeadings) do if heading:IsShown() then headings[heading.category] = heading end end
+    assert(headings.Child.points[2] > headings.Crafting.points[2]
+        and headings.Child:GetWidth() < headings.Crafting:GetWidth(), "Nested heading bars must be indented.")
+    for _, object in ipairs(objects) do
+        if object.parent == inventory.list and object:IsShown() and object.item and object.item.itemId == 100 then
+            assert(object.points[2] == headings.Child.points[2], "Nested items must align with their heading.")
+        end
+    end
+    local bagItems = hero.bags.containers[1].items
+    for index = 1, 30 do
+        local extra = UI.Clone(item)
+        extra.itemId, extra.slot, extra.link, extra.name = 2000 + index, index + 2, "item:" .. (2000 + index), "Extra " .. index
+        bagItems[#bagItems + 1] = extra
+        UI.state.itemCategoryOverrides[extra.itemId] = "Child"
+    end
+    inventory:Refresh()
+    local childHeading, firstY, wrapped = nil, nil, false
+    for _, heading in ipairs(inventory.categoryHeadings) do
+        if heading:IsShown() and heading.category == "Child" then childHeading = heading end
+    end
+    for _, object in ipairs(objects) do
+        if object.parent == inventory.list and object:IsShown() and object.item
+            and object.item.itemId >= 2001 and object.item.itemId <= 2030 then
+            assert(object.points[2] >= childHeading.points[2]
+                and object.points[2] + object:GetWidth() <= childHeading.points[2] + childHeading:GetWidth(),
+                "Indented item grids must fit within their headings.")
+            if firstY and firstY ~= object.points[3] then wrapped = true end
+            firstY = firstY or object.points[3]
+        end
+    end
+    assert(wrapped, "Indented item grids must wrap when the available width is exhausted.")
+    for index = 1, 30 do
+        table.remove(bagItems)
+        UI.state.itemCategoryOverrides[2000 + index] = nil
+    end
+    inventory:Refresh()
+    headings = {}
+    for _, heading in ipairs(inventory.categoryHeadings) do if heading:IsShown() then headings[heading.category] = heading end end
+    assert(UI.surfaces[inventory] == UI.BACKGROUND and UI.surfaces[inventory.minLevel],
+        "The inventory window and item-level inputs must participate in theme repainting.")
+    Groups.Create("Empty folder", true)
+    Groups.Create("Empty child", false)
+    Groups.Move("Empty child", "Empty folder", nil)
+    for _, heading in ipairs(inventory.categoryHeadings) do
+        assert(not heading:IsShown() or (heading.category ~= "Empty folder" and heading.category ~= "Empty child"),
+            "Empty custom folders and their empty children must not be shown.")
+    end
+    Groups.Delete("Empty child")
+    Groups.Delete("Empty folder")
+    inventory:Refresh()
+    headings = {}
+    for _, heading in ipairs(inventory.categoryHeadings) do if heading:IsShown() then headings[heading.category] = heading end end
+    headings.Crafting.scripts.OnClick(headings.Crafting, "LeftButton")
+    local hidden = true
+    for _, heading in ipairs(inventory.categoryHeadings) do if heading:IsShown() and heading.category == "Child" then hidden = false end end
+    assert(hidden, "Collapsing a parent must hide its subgroup headings.")
+    UI.state.itemCollapsedCategories.Crafting = nil
+    inventory:Refresh()
+    local function HasHeading(name)
+        for _, heading in ipairs(inventory.categoryHeadings) do
+            if heading:IsShown() and heading.category == name then return true end
+        end
+        return false
+    end
+    local function HasItem(id)
+        for _, object in ipairs(objects) do
+            if object.parent == inventory.list and object:IsShown() and object.item and object.item.itemId == id then return true end
+        end
+        return false
+    end
+    assert(HasItem(100) and HasHeading("Child"))
+    TreeRow("Child").visibility.scripts.OnClick(TreeRow("Child").visibility)
+    assert(not HasItem(100), "A hidden category must not leave a stale item icon.")
+    assert(not HasHeading("Child"), "A hidden category must not leave a heading.")
+    assert(TreeRow("Child").hiddenText:GetText() == "Hidden" and TreeRow("Child").visibility.slash:IsShown(),
+        "A hidden category remains editable and visibly marked in Settings.")
+    assert(UI.state.itemCategoryOverrides[100] == "Child" and hero.bags.containers[1].items[1].count == 5,
+        "Hidden groups must not reassign items or mutate observations.")
+    UI.state.itemOneBag = true; inventory:Refresh()
+    assert(HasItem(100), "Category visibility must not affect One bag.")
+    UI.state.itemOneBag, UI.state.itemBagByBag = false, true; inventory:Refresh()
+    assert(HasItem(100), "Category visibility must not affect By bag.")
+    inventory.searchAll.scripts.OnClick(inventory.searchAll)
+    assert(inventory.searchMode and HasItem(100), "Category visibility must not affect Search All.")
+    inventory.searchAll.scripts.OnClick(inventory.searchAll)
+    UI.state.itemBagByBag = false; inventory:Refresh()
+    Groups.ToggleHidden("Crafting")
+    Groups.ToggleHidden("Child")
+    assert(not HasHeading("Crafting") and not HasItem(100)
+        and TreeRow("Child").hiddenText:GetText() == "Parent hidden" and not TreeRow("Child").visibility.slash:IsShown(),
+        "An independently visible child stays hidden until its parent is shown.")
+    Groups.ToggleHidden("Crafting")
+    assert(HasItem(100) and HasHeading("Child"), "Showing a parent restores its visible descendants.")
+    Groups.ToggleHidden("Child")
+    UI.Profiles.store.saved.CategoryVisibility = UI.Profiles.Capture()
+    Groups.ToggleHidden("Child")
+    UI.Profiles.Use("CategoryVisibility")
+    assert(Groups.IsInventoryHidden("Child"), "Visibility must survive switching profiles.")
+    Groups.ToggleHidden("Child")
+    Groups.Create("Visibility demo", false)
+    Groups.ToggleHidden("Visibility demo")
+    Groups.Rename("Visibility demo", "Visibility renamed")
+    assert(UI.state.itemGroupConfig.hidden["Visibility renamed"] and not UI.state.itemGroupConfig.hidden["Visibility demo"])
+    local visibilityPacket = Groups.DecodeImport(Groups.Export("Visibility renamed", "single"))
+    assert(visibilityPacket.groups[1].hidden == true)
+    Groups.Delete("Visibility renamed")
+    assert(not UI.state.itemGroupConfig.hidden["Visibility renamed"], "Deleting a category must remove its visibility setting.")
+    Groups.ApplyImport(visibilityPacket)
+    assert(Groups.IsInventoryHidden("Visibility renamed"), "Group import must retain explicitly exported visibility.")
+    local oldVisibilityPacket = UI.Clone(visibilityPacket); oldVisibilityPacket.groups[1].hidden = nil
+    Groups.ApplyImport(oldVisibilityPacket, { groups = { ["Visibility renamed"] = { action = "replace" } }, items = {} })
+    assert(Groups.IsInventoryHidden("Visibility renamed"), "Legacy imports must not silently clear local visibility.")
+    local invalidVisibility = UI.Clone(visibilityPacket); invalidVisibility.groups[1].hidden = "yes"
+    Reject(function() Groups.PlanImport(invalidVisibility) end)
+    invalidVisibility = UI.Clone(UI.state); invalidVisibility.itemGroupConfig.hidden.Missing = true
+    Reject(function() Groups.Read(invalidVisibility) end)
+    Groups.Delete("Visibility renamed")
+    body:Show()
+    body.Hide(body)
+    assert(not body.placement:IsShown() and not body.menu:IsShown() and not body.plus:IsShown(),
+        "Leaving Settings must release every floating placement/drop state.")
+    UI.Settings.ShowSection("Inventory")
+    local settingsBody, counts = UI.Settings.bodies.Inventory, {}
+    for _, object in ipairs(objects) do
+        if object.parent == settingsBody and object.text then
+            counts[object.text:GetText()] = object
+        end
+    end
+    for _, setting in ipairs({ { "Ashoholic tooltip counts", "itemTooltipOwnership" },
+        { "Game tooltip counts", "gameTooltipOwnership" } }) do
+        local control, before = counts[setting[1]], UI.state[setting[2]]
+        assert(control and settingsBody.SearchTarget(setting[1]), "Tooltip setting must be visible and searchable.")
+        control.scripts.OnClick(control)
+        assert(UI.state[setting[2]] ~= before, "Tooltip setting must change its existing shared preference.")
+        control.scripts.OnClick(control)
+    end
+    print("Item group rules, hierarchy, profiles, preview, sharing and editor checks passed.")
+    return
+end
+if arg[1] == "--alert-guidance" then
+    local tabs = {}
+    for _, object in ipairs(objects) do
+        if object.title and object.badgeFrame then tabs[object.title] = object end
+    end
+    local function Tip(widget)
+        widget.scripts.OnEnter(widget)
+        local text = table.concat(env.GameTooltip.lines, "\n")
+        widget.scripts.OnLeave(widget)
+        return text
+    end
+    local function Row(name)
+        for _, row in ipairs(env.AshoholicLiveRosterScroll.parent.rows) do
+            if row.character and row.character.name == name then return row end
+        end
+        error("Missing roster row: " .. name)
+    end
+    for _, option in ipairs(UI.ALERT_OPTIONS) do UI.state.alerts[option.key] = true end
+    UI.Refresh()
+    assert(Tip(tabs.Activities):find("1 character can fill its Call Board cache.", 1, true))
+    assert(not Tip(tabs.Activities):find("Check cache progress and finished activities.", 1, true))
+    assert(not Tip(tabs.Progression):find("Check the account's Prestige section.", 1, true))
+
+    env.time = function() return 1000000 end
+    local hero, alt = roster[1].characters[1], roster[2].characters[1]
+    hero.lastSeen = env.time() - UI.STALE_SECONDS
+    alt.lastSeen = hero.lastSeen + 1
+    UI.MarkModelDirty()
+    UI.Refresh()
+    assert(UI.badges.Roster == 1 and Row("Hero").seenAlert:IsShown()
+        and not Row("Alt").seenAlert:IsShown(), "The marker must start at exactly seven days")
+    local rosterTip = Tip(tabs.Roster)
+    assert(rosterTip:find("Alerts:\n1 character's saved information", 1, true)
+        and not rosterTip:find("Look for", 1, true),
+        "Roster tooltips should use a plain Alerts heading without the Last seen guidance")
+    assert(not Tip(Row("Hero").seenHit):find("Log in to this character to refresh.", 1, true))
+    assert(Tip(Row("Hero").nameHit):find("at least 7 days old", 1, true)
+        and not Tip(Row("Hero").nameHit):find("Log in to this character to refresh.", 1, true))
+    assert(not Tip(tabs["Raids & Dungeons"]):find("Alerts", 1, true),
+        "Raid reminders must still omit sidebar badges and alert explanations")
+
+    alt.lastSeen = hero.lastSeen
+    UI.MarkModelDirty()
+    UI.state.sidebarCollapsed = true
+    UI.Refresh()
+    assert(UI.badges.Roster == 2 and Row("Alt").seenAlert:IsShown())
+    assert(Tip(tabs.Roster):find("2 characters' saved information", 1, true),
+        "Collapsed sidebar tooltips must explain all counted characters")
+    Data.SetAccountVisible("two", false)
+    UI.Refresh()
+    assert(UI.badges.Roster == 1 and Tip(tabs.Roster):find("1 character's", 1, true),
+        "Explanations must respect the same account filter as badges")
+    Data.SetAccountVisible("two", true)
+    UI.Refresh()
+
+    UI.state.alertStyle = "silent"
+    UI.TestAlert()
+    UI.Refresh()
+    assert(UI.badges.Roster == 3 and Tip(tabs.Roster):find("Test alert - clears after /reload.", 1, true))
+    UI.state.alerts.stale = false
+    UI.Refresh()
+    local testOnly = Tip(tabs.Roster)
+    assert(UI.badges.Roster == 1 and testOnly:find("Test alert", 1, true)
+        and not testOnly:find("7 days", 1, true) and not Row("Hero").seenAlert:IsShown()
+        and not Row("Hero").seenHit:IsShown(), "Disabled reminders must leave only the distinct test alert")
+    UI.state.alerts.stale = true
+    hero.lastSeen, alt.lastSeen = env.time(), nil
+    UI.MarkModelDirty()
+    UI.Refresh()
+    assert(UI.badges.Roster == 1 and not Row("Hero").seenAlert:IsShown()
+        and not Row("Alt").seenAlert:IsShown(), "Fresh or unknown observations must not retain pooled markers")
+
+    UI.ShowSettings("Alerts")
+    local body = UI.Settings.bodies.Alerts
+    local headings = {}
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.kind == "FontString" then
+            headings[object:GetText()] = -object.points[3]
+        end
+    end
+    for _, option in ipairs(UI.ALERT_OPTIONS) do
+        local heading = option.tab == "Raids" and "RAIDS & DUNGEONS" or string.upper(option.tab)
+        local target = assert(body.SearchTarget(option.label))
+        local top = assert(headings[heading])
+        assert(target.y > top)
+        for _, otherTop in pairs(headings) do
+            assert(otherTop <= top or otherTop > target.y, "Each toggle must remain below its own heading")
+        end
+    end
+    local style, test = body.SearchTarget("Show alerts as"), body.SearchTarget("Send test alert")
+    assert(style.y > body.SearchTarget(UI.ALERT_OPTIONS[4].label).y
+        and test.y > style.y and test.y + 52 <= body:GetHeight(),
+        "Notification controls and test help must fit below the grouped toggles")
+    print("Alert guidance checks passed.")
+    return
+end
+if arg[1] == "--items-search" then
+UI.ToggleItemsWindow("inventory")
+local frame = assert(env.AshoholicInventoryFrame)
+local function CycleChoice(button)
+    button.scripts.OnClick(button)
+    local menu = assert(frame.choiceMenu)
+    local selected = 0
+    for index, option in ipairs(menu.options) do
+        if menu.rows[index] and menu.rows[index].text:GetText():sub(1, 2) == "* " then selected = index end
+    end
+    local nextIndex = selected % #menu.options + 1
+    menu.rows[nextIndex].scripts.OnClick(menu.rows[nextIndex])
+end
+local function ClickChoice(button, value)
+    if not frame.choiceMenu or not frame.choiceMenu:IsShown() or frame.choiceMenu.anchor ~= button then
+        button.scripts.OnClick(button)
+    end
+    local menu = assert(frame.choiceMenu)
+    for index, option in ipairs(menu.options) do
+        if not option.heading and option.value == value then
+            assert(menu.rows[index], "Choice must be visible in the menu.")
+            menu.rows[index].scripts.OnClick(menu.rows[index])
+            return
+        end
+    end
+    error("Missing choice: " .. tostring(value))
+end
+local width, height = frame:GetWidth(), frame:GetHeight()
+assert(#frame.resizeHandles == 4, "Inventory must offer four resize corners like the dashboard.")
+for index, handle in ipairs(frame.resizeHandles) do
+    handle.scripts.OnEnter(handle)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Resize inventory", 1, true)
+        and table.concat(env.GameTooltip.lines, "\n"):find("Right-click to reset size.", 1, true),
+        "Each resize corner must explain dragging and size reset.")
+    cursorX, cursorY, mouseDown = 300, 300, true
+    handle.scripts.OnMouseDown(handle, "LeftButton")
+    frame.scripts.OnUpdate(frame, 0.1)
+    assert(frame:GetWidth() == width and frame:GetHeight() == height,
+        "Pressing a resize corner without moving must not change the window size.")
+    cursorX, cursorY = 320, 310
+    frame.scripts.OnUpdate(frame, 0.1)
+    local left, top = index == 1 or index == 3, index <= 2
+    assert(frame:GetWidth() == width + (left and -20 or 20)
+        and frame:GetHeight() == height + (top and 10 or -10),
+        "Each resize corner must follow mouse movement from its original size.")
+    assert(frame.points[1] == ({ "BOTTOMRIGHT", "BOTTOMLEFT", "TOPRIGHT", "TOPLEFT" })[index],
+        "Resizing must keep the opposite corner anchored.")
+    mouseDown = false
+    handle.scripts.OnMouseUp(handle, "LeftButton")
+    assert(itemGeometry.inventory.width == frame:GetWidth() and itemGeometry.inventory.height == frame:GetHeight(),
+        "Releasing a resize corner must save the new dimensions.")
+    frame:SetSize(width, height)
+end
+local corner = frame.resizeHandles[4]
+cursorX, cursorY, mouseDown = 300, 300, true
+corner.scripts.OnMouseDown(corner, "LeftButton")
+cursorX, cursorY = -3000, 3000
+frame.scripts.OnUpdate(frame, 0.1)
+assert(frame:GetWidth() == 900 and frame:GetHeight() == 480,
+    "Dragging a corner inward must respect the minimum Inventory size.")
+mouseDown = false
+frame.scripts.OnUpdate(frame, 0.1)
+assert(itemGeometry.inventory.width == 900 and itemGeometry.inventory.height == 480,
+    "A missed mouse-up must still stop resizing and save the result.")
+frame:SetSize(width, height)
+frame:SetScale(0.5)
+cursorX, cursorY, mouseDown = 300, 300, true
+corner.scripts.OnMouseDown(corner, "LeftButton")
+cursorX, cursorY = 310, 295
+frame.scripts.OnUpdate(frame, 0.1)
+assert(frame:GetWidth() == width + 20 and frame:GetHeight() == height + 10,
+    "Mouse deltas must account for the Inventory window's effective scale.")
+mouseDown = false
+corner.scripts.OnMouseUp(corner, "LeftButton")
+frame:SetScale(1)
+frame:SetSize(width, height)
+frame:SetSize(width + 80, height + 40)
+frame.resizeHandles[1].scripts.OnMouseDown(frame.resizeHandles[1], "RightButton")
+assert(frame:GetWidth() == width and frame:GetHeight() == height, "Right-click must restore Inventory's default size.")
+frame.maximizeButton.scripts.OnClick(frame.maximizeButton)
+assert(frame.maximizeButton.IsMaximized() and frame:GetWidth() == env.UIParent:GetWidth() - 32,
+    "Inventory maximize must use the viewport without scaling the text.")
+for _, handle in ipairs(frame.resizeHandles) do
+    assert(not handle.mouseEnabled, "Maximized windows must disable all resize corners.")
+end
+frame.maximizeButton.scripts.OnClick(frame.maximizeButton)
+assert(frame:GetWidth() == width and frame:GetHeight() == height, "Restore must recover the normal dimensions.")
+for _, handle in ipairs(frame.resizeHandles) do
+    assert(handle.mouseEnabled, "Restoring must re-enable all resize corners.")
+end
+assert(frame.closeButton.text:GetText() == "X" and frame.closeButton.text:GetWidth() >= 11,
+    "Close must have room for a visible X.")
+assert(frame:GetWidth() > frame:GetHeight() and frame.resizable and frame.resizeHandle,
+    "Inventory should open in a wide, resizable window.")
+assert(frame.title:GetText() == "INVENTORY" and frame.characterLabel:GetText() == "Account one / Hero",
+    "Inventory must display its title and character without the realm.")
+assert(frame.equipmentButton.text:GetText() == "Equipment"
+    and frame.equipmentButton.points[2] == frame.searchAll,
+    "Equipment must be positioned immediately left of Search All.")
+frame.equipmentButton.scripts.OnClick(frame.equipmentButton)
+local openedEquipment = assert(env.AshoholicEquipmentFrame)
+assert(openedEquipment:IsShown() and openedEquipment.selectedCharacter.guid == "hero-guid",
+    "Opening Equipment from Inventory must select the displayed character.")
+local originalClassCoords = env.CLASS_ICON_TCOORDS
+env.CLASS_ICON_TCOORDS = { MAGE = { 0, 0.25, 0, 0.25 } }
+openedEquipment:Refresh()
+assert(openedEquipment.classIcon:IsShown() and openedEquipment.classIcon.texCoord[2] == 0.25
+    and openedEquipment.classIcon.alpha < 1 and openedEquipment.classIcon.layer == "ARTWORK",
+    "Equipment should show its faded class icon above the slot panel backdrop.")
+env.CLASS_ICON_TCOORDS = {}
+openedEquipment:Refresh()
+assert(not openedEquipment.classIcon:IsShown(),
+    "An unavailable class icon must not leave the previous character's icon visible.")
+env.CLASS_ICON_TCOORDS = originalClassCoords
+openedEquipment:Refresh()
+frame.characterButton.scripts.OnClick(frame.characterButton)
+openedEquipment.characterButton.scripts.OnClick(openedEquipment.characterButton)
+local inventoryChoices, equipmentChoices = frame.choiceMenu, openedEquipment.choiceMenu
+assert(inventoryChoices:IsShown() and equipmentChoices:IsShown()
+    and openedEquipment.characterButton:GetWidth() == frame.characterButton:GetWidth(),
+    "Equipment and Inventory must use the same character picker layout.")
+assert(#inventoryChoices.options == #equipmentChoices.options)
+local altIndex
+for index, option in ipairs(inventoryChoices.options) do
+    local other = equipmentChoices.options[index]
+    assert(option.label == other.label and option.value == other.value and option.heading == other.heading,
+        "Equipment and Inventory must group and order the same character choices.")
+    if option.value == "two\031alt-guid" then altIndex = index end
+end
+assert(altIndex and equipmentChoices.rows[altIndex], "Equipment must list characters from other accounts.")
+equipmentChoices.rows[altIndex].scripts.OnClick(equipmentChoices.rows[altIndex])
+assert(not equipmentChoices:IsShown() and openedEquipment.selectedCharacter.guid == "alt-guid"
+    and openedEquipment.characterLabel:GetText() == "Account two / Alt",
+    "Selecting an Equipment character must use the same account/character label and close the picker.")
+frame.characterButton.scripts.OnClick(frame.characterButton)
+frame.equipmentButton.scripts.OnClick(frame.equipmentButton)
+assert(openedEquipment:IsShown() and openedEquipment.selectedCharacter.guid == "hero-guid",
+    "The Equipment button must bring an open window forward and select Inventory's character.")
+openedEquipment:Hide()
+frame.characterButton.scripts.OnClick(frame.characterButton)
+assert(frame.choiceMenu:IsShown(), "A dropdown click must open its menu.")
+for _, option in ipairs(frame.choiceMenu.options) do
+    assert(not option.label:find("Realm", 1, true), "Character choices must not show realm names.")
+end
+frame.characterButton.scripts.OnClick(frame.characterButton)
+assert(not frame.choiceMenu:IsShown(), "Clicking an open dropdown must close it.")
+local originalScrollWidth = frame.scroll:GetWidth()
+frame:SetSize(frame:GetWidth() + 100, frame:GetHeight())
+assert(frame.scroll:GetWidth() > originalScrollWidth, "Resizing inventory must relayout the item viewport.")
+local visibleStacks, visibleCount = 0, 0
+for _, object in ipairs(objects) do
+    if object.parent == frame.list and object.item and object.item.name == "Ash Shard" then
+        visibleStacks = visibleStacks + 1
+        visibleCount = visibleCount + object.item.count
+    end
+end
+assert(visibleStacks == 1 and visibleCount == 8,
+    "Compatible inventory stacks must become one icon with the combined count.")
+local categoryHeading, craftingHeading
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Trade Goods" then categoryHeading = heading end
+    if heading:IsShown() and heading.category == "Crafting (automatic)" then craftingHeading = heading end
+end
+assert(categoryHeading and craftingHeading and craftingHeading.text:GetText():find("Crafting  %(8%)"),
+    "Parent headings must include their descendants' quantities.")
+assert(categoryHeading.text.justifyV == "MIDDLE" and categoryHeading.text.points[1] == "LEFT",
+    "Category heading text must be vertically centered.")
+assert(categoryHeading.text:GetText():find("Trade Goods  %(8%)"),
+    "Category headings should show the total stack count in that category.")
+categoryHeading.scripts.OnClick(categoryHeading)
+local collapsedStacks = 0
+for _, object in ipairs(objects) do
+    if object.parent == frame.list and object.item and object.item.name == "Ash Shard" then
+        collapsedStacks = collapsedStacks + 1
+    end
+end
+assert(collapsedStacks == 0 and UI.state.itemCollapsedCategories["Trade Goods"]
+    and dashboard.state.itemCollapsedCategories["Trade Goods"],
+    "Category headings should collapse and remember the choice in local settings.")
+local categoryProfile = UI.Profiles.Capture()
+assert(categoryProfile.options.itemCollapsedCategories["Trade Goods"],
+    "Inventory category layout should be included in saved profiles.")
+UI.Profiles.store.saved["Inventory layout"] = categoryProfile
+UI.state.itemCollapsedCategories = {}
+UI.Profiles.Use("Inventory layout")
+assert(UI.state.itemCollapsedCategories["Trade Goods"],
+    "Saved profiles should restore Inventory category layout.")
+categoryHeading.scripts.OnClick(categoryHeading)
+assert(not UI.state.itemCollapsedCategories["Trade Goods"],
+    "Collapsed categories should expand when their heading is clicked again.")
+CycleChoice(frame.layoutButton)
+assert(frame.oneBag and UI.state.itemOneBag and dashboard.state.itemOneBag,
+    "The one-bag layout choice should be remembered in local settings.")
+CycleChoice(frame.layoutButton)
+assert(frame.bagByBag and UI.state.itemBagByBag, "The third layout should show individual physical bags.")
+local physicalStacks, emptySlots = 0, 0
+for _, object in ipairs(objects) do
+    if object.parent == frame.list and object:IsShown() then
+        if object.item and object.item.itemId == 100 then physicalStacks = physicalStacks + 1 end
+        if object.icon and object.icon.texture == "Interface\\PaperDoll\\UI-Backpack-EmptySlot" then
+            emptySlots = emptySlots + 1
+        end
+    end
+end
+assert(physicalStacks == 2 and emptySlots == 0, "Physical bag layout must retain stacks without empty-slot icons.")
+assert(frame.bagHeadings[1].text:GetText() == "1"
+    and frame.bagHeadings[1].text.font[2] <= 12, "Bag rows must show compact free-slot counts.")
+frame.bagHeadings[1].scripts.OnEnter(frame.bagHeadings[1])
+assert(table.concat(env.GameTooltip.lines, "\n"):find("Backpack", 1, true)
+    and table.concat(env.GameTooltip.lines, "\n"):find("1 free / 3 slots", 1, true),
+    "Container hover must show its name and capacity.")
+assert(frame.bagSections.bags.text:GetText():find("2 / 3 slots used", 1, true),
+    "Carried-bag headers must count physical slots and exclude keyring capacity.")
+roster[1].characters[1].bags.containers[1].freeSlots = -0
+frame:Refresh()
+assert(frame.bagHeadings[1].text:GetText() == "0"
+    and not frame.bagHeadings[1].tipBody:find("-0", 1, true),
+    "Full containers must show zero without its negative sign.")
+roster[1].characters[1].bags.containers[1].freeSlots = nil
+frame:Refresh()
+assert(frame.bagHeadings[1].text:GetText() == "?" and frame.bagHeadings[1].tipBody:find("Free: unknown", 1, true),
+    "Older snapshots must not invent free-slot counts.")
+roster[1].characters[1].bags.containers[1].freeSlots = 1
+roster[1].characters[1].bags.containers[2] = {
+    bag = 1, slots = 2, freeSlots = 2, bagIcon = "observed-bag-icon", items = {},
+}
+roster[1].characters[1].bags.containers[3] = { bag = 3, slots = 0, freeSlots = 0, items = {} }
+roster[1].characters[1].bags.containers[4] = { bag = 4, slots = 0, freeSlots = 0, items = {} }
+frame:Refresh()
+roster[1].characters[1].personalBank = { updatedAt = 88000, containers = {
+    { bag = -1, slots = 2, freeSlots = 2, items = {} },
+} }
+roster[1].warbandItems = { updatedAt = 86000, containers = {
+    { bag = 0, slots = 1, freeSlots = 1, items = {} },
+} }
+frame.locationButtons.all.scripts.OnClick(frame.locationButtons.all)
+local expectedRows = { "Backpack", "Container 1", "Keyring", "Bank", "Extended Bank", "Warband Bank" }
+for index, expected in ipairs(expectedRows) do
+    assert(frame.bagHeadings[index].containerName:find(expected, 1, true), "All bags must keep the agreed location order.")
+end
+local sectionOrder = { "bags", "personalBank", "extendedBank", "warbandItems" }
+local previousTop = -1
+for _, key in ipairs(sectionOrder) do
+    local section = assert(frame.bagSections[key])
+    assert(section:IsShown() and section.scrollTop > previousTop,
+        "Storage sections must appear expanded in the agreed order.")
+    previousTop = section.scrollTop
+end
+assert(not frame.status:GetText():find("ago", 1, true),
+    "By bag status must not concatenate every observation time.")
+local expandedHeight = frame.bagContentHeight
+frame.bagSections.bags.scripts.OnClick(frame.bagSections.bags)
+assert(frame.collapsedBagSections.bags and frame.bagContentHeight < expandedHeight
+    and frame.bagHeadings[1].containerName == "Bank",
+    "Collapsing carried bags must hide their rows without hiding other sections.")
+for _, object in ipairs(objects) do
+    assert(not (object.parent == frame.list and object:IsShown() and object.item and object.item.itemId == 100),
+        "Collapsed sections must hide their item buttons.")
+end
+frame.bagSections.bags.scripts.OnClick(frame.bagSections.bags)
+assert(not frame.collapsedBagSections.bags and frame.bagContentHeight == expandedHeight,
+    "Expanding must restore physical rows and their space.")
+frame.locationButtons.bags.scripts.OnClick(frame.locationButtons.bags)
+assert(frame.bagHeadings[2].icon.texture == "observed-bag-icon"
+    and frame.bagHeadings[3].containerName == "Keyring" and not frame.bagHeadings[4]:IsShown()
+    and not frame.locationButtons.keyring,
+    "Bags must include the keyring row below carried containers without a top-level keyring button.")
+UI.state.showKeyringItems = false
+UI.RefreshItems()
+assert(not frame.bagHeadings[3]:IsShown(), "The keyring visibility option must hide its physical row.")
+UI.state.showKeyringItems = true
+UI.RefreshItems()
+roster[1].characters[1].bags.containers[2] = nil
+roster[1].characters[1].bags.containers[3], roster[1].characters[1].bags.containers[4] = nil, nil
+roster[1].characters[1].personalBank, roster[1].warbandItems = nil, nil
+CycleChoice(frame.layoutButton)
+local hero = roster[1].characters[1]
+local originalBags, originalExtended = hero.bags, hero.extendedBank
+hero.bags = UI.Clone(originalBags)
+hero.bags.containers[1].slots = 5
+for slot = 3, 4 do
+    table.insert(hero.bags.containers[1].items, {
+        slot = slot, itemId = 801, link = "item:801:" .. slot, count = 1,
+        maxStack = 1, name = "Different armor variants", itemType = "Armor",
+    })
+end
+local function ObservedStack(slot, count, link)
+    return { slot = slot, itemId = 100, link = link, count = count,
+        variantComplete = false, name = "Ash Shard", itemType = "Trade Goods" }
+end
+hero.personalBank = { updatedAt = 88000, containers = {
+    { bag = -1, slots = 1, freeSlots = 0, items = { ObservedStack(1, 11, "item:100") } },
+} }
+hero.extendedBank = { updatedAt = 87000, containers = {
+    { bag = 0, slots = 2, freeSlots = 0, items = {
+        ObservedStack(1, 4, "item:100:0"), ObservedStack(2, 6, "item:100:0"),
+    } },
+} }
+roster[1].warbandItems = { updatedAt = 86000, containers = {
+    { bag = 0, slots = 2, freeSlots = 0, items = {
+        ObservedStack(1, 7, "item:100:0"), ObservedStack(2, 2, "item:100:0"),
+    } },
+} }
+frame.locationButtons.all.scripts.OnClick(frame.locationButtons.all)
+local function CheckCombinedCounts()
+    local totals, rows = {}, {}
+    for _, object in ipairs(objects) do
+        if object.parent == frame.list and object:IsShown() and object.item then
+            local id = object.item.itemId
+            assert(not totals[id], "Each item ID must appear only once in combined inventory layouts.")
+            totals[id], rows[id] = object.item.count, object
+        end
+    end
+    assert(totals[100] == 38 and totals[801] == 2,
+        "Combined counts must include all bank types and non-stackable items.")
+    assert(#rows[100].item.sources == 7 and rows[100].item.variantComplete == false
+        and rows[801].item.variantComplete == false,
+        "Combined totals must retain source observations without claiming exact variants.")
+    assert(rows[100].item.sources[1].item.count == 5,
+        "Source item quantities must not change when the displayed total changes.")
+    local ownershipEnabled = UI.state.itemTooltipOwnership
+    UI.state.itemTooltipOwnership = false
+    rows[801].scripts.OnEnter(rows[801])
+    assert(env.GameTooltip.itemLink == "item:801", "Mixed variants must use a base-item tooltip.")
+    UI.state.itemTooltipOwnership = ownershipEnabled
+    for location, expected in pairs({ extendedBank = 10, warbandItems = 9 }) do
+        frame.locationButtons[location].scripts.OnClick(frame.locationButtons[location])
+        local count, total = 0, 0
+        for _, object in ipairs(objects) do
+            if object.parent == frame.list and object:IsShown() and object.item and object.item.itemId == 100 then
+                count, total = count + 1, total + object.item.count
+            end
+        end
+        assert(count == 1 and total == expected,
+            "Each individual companion-bank view must combine its item-ID quantities too.")
+    end
+    frame.locationButtons.all.scripts.OnClick(frame.locationButtons.all)
+end
+CheckCombinedCounts()
+CycleChoice(frame.layoutButton)
+CheckCombinedCounts()
+CycleChoice(frame.layoutButton)
+local physicalCount = 0
+for _, object in ipairs(objects) do
+    if object.parent == frame.list and object:IsShown() and object.item and object.item.itemId == 100 then
+        physicalCount = physicalCount + 1
+    end
+end
+assert(physicalCount == 7, "By bag must retain all seven physical stacks across storage locations.")
+assert(originalBags.containers[1].items[1].count == 5
+    and hero.personalBank.containers[1].items[1].count == 11, "UI totals must not mutate saved observations.")
+hero.bags, hero.extendedBank, hero.personalBank, roster[1].warbandItems = originalBags, originalExtended, nil, nil
+CycleChoice(frame.layoutButton)
+frame.locationButtons.all.scripts.OnClick(frame.locationButtons.all)
+local foundKeys
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Keys" then foundKeys = true end
+end
+assert(foundKeys,
+    "A consumable stored in the keyring must use the Keys category.")
+frame.locationButtons.bags.scripts.OnClick(frame.locationButtons.bags)
+local bagItems = roster[1].characters[1].bags.containers[1].items
+bagItems[#bagItems + 1] = {
+    slot = 3, itemId = 555, link = "item:555", name = "Portable Bag",
+    count = 1, maxStack = 1, quality = 2, itemType = "Container",
+}
+frame:Refresh()
+local foundBagsCategory
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Bags" then foundBagsCategory = true end
+end
+assert(foundBagsCategory, "Known Container items must not be classified as unresolved.")
+bagItems[#bagItems] = nil
+frame:Refresh()
+UI.state.itemCustomGroups["Favorites"] = true
+frame:Refresh()
+local group
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Favorites" then group = heading end
+end
+assert(not group, "An empty custom group must not appear in Inventory.")
+bagItems[#bagItems + 1] = {
+    slot = 3, itemId = 555, link = "item:555", name = "Portable Bag",
+    count = 1, maxStack = 1, quality = 2, itemType = "Container",
+}
+UI.state.itemCategoryOverrides[555] = "Favorites"
+frame:Refresh()
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Favorites" then group = heading end
+end
+assert(group, "A custom group with items must remain available as a drop target.")
+local savedIcon
+for _, object in ipairs(objects) do
+    if object.parent == frame.list and object.item and object.item.itemId == 100 then savedIcon = object end
+end
+assert(savedIcon and not savedIcon.iconFrame and savedIcon.iconHighlight,
+    "Saved icons must retain their highlight without an inner quickslot overlay.")
+env.MouseIsOver = function(heading) return heading == group or heading == frame.scroll end
+mouseDown = true
+savedIcon.scripts.OnDragStart(savedIcon)
+local dragPreview
+for _, object in ipairs(objects) do
+    if object.parent == env.UIParent and object.icon and object.icon.texture == "item-icon"
+        and object.scripts.OnUpdate and object:IsShown() then dragPreview = object end
+end
+assert(dragPreview, "A saved-icon drag must show a visible drag preview.")
+mouseDown = false
+dragPreview.scripts.OnUpdate(dragPreview)
+assert(not dragPreview:IsShown() and UI.state.itemCategoryOverrides[100] == "Favorites",
+    "Releasing a saved-icon drag must assign the item ID.")
+UI.state.itemCategoryOverrides[100] = nil
+frame:Refresh()
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Favorites" then group = heading end
+end
+local cursorKind, cursorItem = "item", 100
+env.GetCursorInfo = function() return cursorKind, cursorItem end
+group.scripts.OnClick(group, "LeftButton")
+assert(cursorKind == "item" and cursorItem == 100 and UI.state.itemCategoryOverrides[100] == "Favorites",
+    "Clicking a group with a game-cursor item must assign it without changing the cursor.")
+UI.state.itemCategoryOverrides[100] = nil
+frame:Refresh()
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Favorites" then group = heading end
+end
+group.scripts.OnReceiveDrag(group)
+assert(cursorKind == "item" and cursorItem == 100 and UI.state.itemCategoryOverrides[100] == "Favorites",
+    "A game-cursor drop must assign the item without modifying the cursor.")
+assert(UI.Profiles.Capture().options.itemCategoryOverrides[100] == "Favorites",
+    "Item category overrides must belong to local profiles.")
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Favorites" then group = heading end
+end
+group.scripts.OnClick(group, "RightButton")
+local dialog = assert(env.AshoholicLiveDialog)
+dialog.box:SetText("Keepsakes")
+dialog.primary.scripts.OnClick(dialog.primary)
+assert(UI.state.itemCustomGroups.Keepsakes and UI.state.itemCategoryOverrides[100] == "Keepsakes",
+    "Renaming a group must preserve its item overrides.")
+for _, object in ipairs(objects) do
+    if object.parent == frame.list and object.item and object.item.itemId == 100 then savedIcon = object end
+end
+savedIcon.scripts.OnClick(savedIcon, "RightButton")
+dialog.primary.scripts.OnClick(dialog.primary)
+assert(UI.state.itemCategoryOverrides[100] == nil, "Resetting an item must restore its automatic category.")
+for _, heading in ipairs(frame.categoryHeadings) do
+    if heading:IsShown() and heading.category == "Keepsakes" then group = heading end
+end
+group.scripts.OnClick(group, "RightButton")
+dialog.box:SetText("DELETE")
+dialog.primary.scripts.OnClick(dialog.primary)
+dialog.primary.scripts.OnClick(dialog.primary)
+assert(not UI.state.itemCustomGroups.Keepsakes, "Deleting a group must remove its definition.")
+bagItems[#bagItems] = nil
+CycleChoice(frame.equipmentCategoriesButton)
+assert(UI.state.combineEquipmentCategories and dashboard.state.combineEquipmentCategories,
+    "The combined Equipment category option should be remembered.")
+CycleChoice(frame.equipmentCategoriesButton)
+    roster[1].characters[#roster[1].characters + 1] = {
+        name = "Other", realm = "Realm", guid = "other-guid",
+    }
+    roster[1].warbandItems = { updatedAt = 86000, containers = {
+        { bag = 0, slots = 1, freeSlots = 0, items = {
+            { slot = 1, itemId = 400, link = "item:400", name = "Shared material",
+                count = 6, maxStack = 20, quality = 2, itemType = "Trade Goods" },
+        } },
+    } }
+    roster[#roster + 1] = {
+        id = "empty-account", name = "Empty account", characters = {},
+        warbandItems = UI.Clone(roster[1].warbandItems),
+    }
+    UI.ToggleItemsWindow("search")
+frame = assert(env.AshoholicInventoryFrame)
+    for _, button in ipairs(frame.classButtons) do
+        assert(button:GetWidth() <= frame.classScroll:GetWidth()
+            and button.text:GetWidth() <= button:GetWidth() - 18,
+            "Search class buttons and labels must fit their scroll viewport.")
+    end
+    UI.state.showKeyringItems = false
+    UI.RefreshItems()
+    for _, object in ipairs(objects) do
+        assert(not (object.parent == frame.list and object.item and object.item.locationKey == "keyring"),
+            "Keyring visibility must also filter Search All.")
+    end
+    UI.state.showKeyringItems = true
+    UI.RefreshItems()
+    assert(frame.queryLabel:IsShown() and frame.queryLabel:GetText() == "Name:",
+        "Search must clearly label the auction-style name field.")
+    assert(frame.title:GetText() == "SEARCH ALL" and frame.searchAll.text:GetText() == "Inventory",
+        "Search must identify its view and offer an Inventory button.")
+    assert(frame.equipmentButton:IsShown() and frame.equipmentButton.points[2] == frame.searchAll,
+        "Search must keep Equipment next to its Inventory button.")
+    frame.equipmentButton.scripts.OnClick(frame.equipmentButton)
+    assert(openedEquipment:IsShown() and frame.searchMode,
+        "Opening Equipment from Search must preserve the Search view.")
+    openedEquipment:Hide()
+    local originalCharacters = #roster[1].characters
+    for index = 1, 12 do
+        roster[1].characters[#roster[1].characters + 1] = {
+            name = string.format("Scroll test %02d", index), realm = "Realm", guid = "scroll-" .. index,
+        }
+    end
+    openedEquipment:Show()
+    openedEquipment.characterButton.scripts.OnClick(openedEquipment.characterButton)
+    local equipmentMenu = openedEquipment.choiceMenu
+    assert(equipmentMenu:IsShown() and equipmentMenu.slider:IsShown(),
+        "Long Equipment character lists must show the shared scrollbar.")
+    equipmentMenu.rows[1].scripts.OnMouseWheel(equipmentMenu.rows[1], -1)
+    assert(equipmentMenu.offset == 3 and equipmentMenu.slider:GetValue() == 3,
+        "Equipment character scrolling must update its scrollbar and choices.")
+    equipmentMenu.slider:SetValue(100)
+    local equipmentMaximum = #equipmentMenu.options - 10
+    openedEquipment:Refresh()
+    assert(equipmentMenu:IsShown() and equipmentMenu.offset == equipmentMaximum,
+        "Refreshing Equipment must not close or reset its open character menu.")
+    frame:Refresh()
+    frame.characterButton.scripts.OnClick(frame.characterButton)
+    local characterMenu = frame.choiceMenu
+    assert(characterMenu:IsShown() and characterMenu.slider:IsShown(),
+        "Long character lists must show a scrollbar.")
+    characterMenu.rows[1].scripts.OnMouseWheel(characterMenu.rows[1], -1)
+    assert(characterMenu.offset == 3 and characterMenu.slider:GetValue() == 3,
+        "Mouse-wheel scrolling must move the scrollbar and visible choices together.")
+    characterMenu.slider:SetValue(100)
+    local maximum = #characterMenu.options - 10
+    assert(characterMenu.offset == maximum
+        and characterMenu.rows[10].text:GetText():find(characterMenu.options[#characterMenu.options].label, 1, true),
+        "Dragging the scrollbar must reach the final character.")
+    frame:Refresh()
+    assert(characterMenu:IsShown() and characterMenu.offset == maximum,
+        "Inventory refreshes must not close or reset an open character dropdown.")
+    local lastRow = characterMenu.rows[10]
+    lastRow.scripts.OnClick(lastRow)
+    assert(characterMenu:IsShown() and characterMenu.offset == maximum
+        and lastRow.text:GetText():sub(1, 3) == "[ ]",
+        "Selecting a scrolled character must update the checkbox and keep the dropdown open.")
+    lastRow.scripts.OnClick(lastRow)
+    assert(frame.characterLabel:GetText() == "Characters: All",
+        "Selecting the character again must restore the full selection.")
+    while #roster[1].characters > originalCharacters do table.remove(roster[1].characters) end
+    openedEquipment:Refresh()
+    assert(equipmentMenu:IsShown() and equipmentMenu.offset == 0 and not equipmentMenu.slider:IsShown(),
+        "Equipment must update and clamp an open menu when characters disappear.")
+    openedEquipment:Hide()
+    assert(not equipmentMenu:IsShown(), "Closing Equipment must close its character menu.")
+    frame:Refresh()
+    assert(characterMenu:IsShown() and characterMenu.offset == 0 and not characterMenu.slider:IsShown(),
+        "A refreshed shorter roster must clamp the position and hide the scrollbar.")
+    frame.characterButton.scripts.OnClick(frame.characterButton)
+    assert(frame.clearFilters:GetHeight() == frame.filterButtons.location:GetHeight()
+        and frame.clearFilters.points[3] == frame.filterButtons.location.points[3],
+        "Clear filters must align with the adjacent filter buttons.")
+    assert(frame.status:GetText():find("3 details unresolved", 1, true),
+        "Search status should summarize unresolved item metadata: " .. tostring(frame.status:GetText()))
+    local unresolvedLinks = {}
+    for _, link in ipairs(frame.unresolvedLinks) do unresolvedLinks[link] = true end
+    assert(unresolvedLinks["item:300"] and unresolvedLinks["item:300:1"],
+        "Combined search rows must retain every unresolved source link for detail loading.")
+    local function SearchRows()
+        local rows = {}
+        local list = frame.scroll:GetScrollChild()
+        for _, object in ipairs(objects) do
+            if object.parent == list and object.item then rows[#rows + 1] = object end
+        end
+        return rows
+    end
+    local rows = SearchRows()
+    assert(#rows == 6, "Search must include gear and each account bank once, including accounts without characters.")
+    ClickChoice(frame.characterButton, "all")
+    assert(#SearchRows() == 0 and frame.status:GetText() == "Select at least one character to search.",
+        "All characters must clear the full selection and explain the empty results.")
+    ClickChoice(frame.characterButton, "all")
+    assert(#SearchRows() == 6, "All characters must restore every character and account-only bank.")
+    ClickChoice(frame.filterButtons.location, "all")
+    assert(#SearchRows() == 0 and frame.status:GetText() == "Select at least one location to search.",
+        "All locations must clear the full selection and explain the empty results.")
+    ClickChoice(frame.filterButtons.location, "all")
+    assert(#SearchRows() == 6, "All locations must restore every location.")
+    assert(frame.characterButton.dropdownArrow and frame.filterButtons.location.dropdownArrow
+        and frame.layoutButton.dropdownArrow and frame.resultModeButton.dropdownArrow,
+        "Inventory dropdowns must use the shared disclosure marker.")
+    assert(not frame.filterButtons.realm and not frame.filterButtons.accountId
+        and not frame.filterButtons.characterGuid and not frame.previous and not frame.next,
+        "Search must not retain the old selectors or character step buttons.")
+    assert(frame.settingsButton and frame.searchAll.points[2] == frame.settingsButton,
+        "Settings and current-location controls must share the title bar.")
+    frame.query:SetFocus()
+    frame.query.scripts.OnTabPressed(frame.query)
+    assert(frame.minLevel:HasFocus() and not frame.query:HasFocus(), "Tab must focus minimum item level.")
+    frame.minLevel.scripts.OnTabPressed(frame.minLevel)
+    assert(frame.maxLevel:HasFocus(), "Tab must focus maximum item level.")
+    env.IsShiftKeyDown = function() return true end
+    frame.maxLevel.scripts.OnTabPressed(frame.maxLevel)
+    assert(frame.minLevel:HasFocus(), "Shift+Tab must reverse the focus order.")
+    env.IsShiftKeyDown = function() return false end
+    ClickChoice(frame.characterButton, "one\031other-guid")
+    rows = SearchRows()
+    for _, row in ipairs(rows) do
+        assert(row.item.accountId == "one" and row.item.characterGuid ~= "other-guid",
+            "Selecting a character subset must include its account bank once, not unrelated accounts.")
+    end
+    ClickChoice(frame.characterButton, "one\031hero-guid")
+    ClickChoice(frame.characterButton, "two\031alt-guid")
+    assert(#SearchRows() == 0 and frame.characterLabel:GetText() == "Characters: 0 selected",
+        "An empty character selection must show no results.")
+    ClickChoice(frame.characterButton, "all")
+    assert(#SearchRows() == 6, "All characters must restore account-only banks.")
+    roster[2].warbandItems = UI.Clone(roster[1].warbandItems)
+    roster[2].characters[1].bags = UI.Clone(roster[1].characters[1].bags)
+    roster[2].characters[1].guid = "hero-guid"
+    frame:Refresh()
+    local bagAccounts = {}
+    for _, row in ipairs(SearchRows()) do
+        if row.item.itemId == 100 and row.item.locationKey == "bags" then
+            bagAccounts[row.item.accountId] = row.item.count
+        end
+    end
+    assert(bagAccounts.one == 8 and bagAccounts.two == 8,
+        "Search must not merge equal character GUIDs from separate accounts.")
+    roster[2].characters[1].guid = "alt-guid"
+    frame:Refresh()
+    ClickChoice(frame.characterButton, "one\031other-guid")
+    local accounts, banks = {}, {}
+    for _, row in ipairs(SearchRows()) do
+        accounts[row.item.accountId] = true
+        if row.item.locationKey == "warbandItems" then
+            banks[row.item.accountId] = (banks[row.item.accountId] or 0) + 1
+        end
+    end
+    assert(accounts.one and accounts.two and not accounts["empty-account"]
+        and banks.one == 1 and banks.two == 1,
+        "A multi-account selection must include each selected account bank exactly once.")
+    ClickChoice(frame.filterButtons.location, "bags")
+    ClickChoice(frame.filterButtons.location, "gear")
+    for _, row in ipairs(SearchRows()) do
+        assert(row.item.locationKey ~= "bags" and row.item.locationKey ~= "gear",
+            "The location checklist must combine exclusions.")
+    end
+    frame.clearFilters.scripts.OnClick(frame.clearFilters)
+    assert(frame.characterLabel:GetText() == "Characters: All"
+        and frame.filterButtons.location.text:GetText() == "Location: All",
+        "Clear filters must restore all characters and locations.")
+    roster[2].warbandItems, roster[2].characters[1].bags = nil, nil
+    frame:Refresh()
+    visible["empty-account"] = false
+    frame:Refresh()
+    for _, row in ipairs(SearchRows()) do
+        assert(row.item.accountId ~= "empty-account", "Hidden accounts must not appear in item search.")
+    end
+    visible["empty-account"] = nil
+    frame:Refresh()
+    rows = SearchRows()
+    frame.classButtons[2].scripts.OnClick(frame.classButtons[2])
+    assert(frame.classButtons[2].text:GetText() == "[-] Armor"
+        and frame.classButtons[3].text:GetText() == "Cloth"
+        and frame.classButtons[3].text.points[4] == 26
+        and frame.classButtons[3].text.justifyV == "MIDDLE",
+        "Expanded classes must have disclosure markers and distinctly indented children.")
+    frame.classButtons[3].scripts.OnEnter(frame.classButtons[3])
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Item class: Armor", 1, true),
+        "Subclass hover must show its full name and parent class.")
+    rows = SearchRows()
+    local armor, unresolved = 0, 0
+    for _, row in ipairs(rows) do
+        if row.item.searchUnresolved then unresolved = unresolved + 1
+        elseif row.item.locationKey == "gear" then armor = armor + 1 end
+    end
+    assert(armor == 1 and unresolved == 1 and frame.unresolvedHeading:IsShown(),
+        "Class filters must retain unknown classes in a separate unresolved group.")
+    local plate = UI.Clone(roster[1].characters[1].gear.slots[1])
+    plate.slot, plate.itemId, plate.itemSubType, plate.link = 2, 901, "Plate", "item:901"
+    table.insert(roster[1].characters[1].gear.slots, plate)
+    frame:Refresh()
+    frame.classButtons[3].scripts.OnClick(frame.classButtons[3])
+    env.IsControlKeyDown = function() return true end
+    frame.classButtons[4].scripts.OnClick(frame.classButtons[4])
+    local cloth, plateFound, trade = false, false, false
+    for _, row in ipairs(SearchRows()) do
+        if row.item.itemType == "Armor" and row.item.itemSubType == "Cloth" then cloth = true end
+        if row.item.itemType == "Armor" and row.item.itemSubType == "Plate" then plateFound = true end
+        if row.item.itemType == "Trade Goods" then trade = true end
+    end
+    assert(cloth and plateFound and not trade,
+        "Ctrl-click must combine subclasses without including unrelated known classes.")
+    local tradeButton
+    for _, button in ipairs(frame.classButtons) do
+        if button:IsShown() and button.text:GetText():find("Trade Goods", 1, true) then tradeButton = button end
+    end
+    assert(tradeButton)
+    tradeButton.scripts.OnClick(tradeButton)
+    trade = false
+    for _, row in ipairs(SearchRows()) do if row.item.itemType == "Trade Goods" then trade = true end end
+    assert(trade, "Ctrl-click must also combine different parent classes.")
+    env.IsControlKeyDown = function() return false end
+    frame.classButtons[3].scripts.OnClick(frame.classButtons[3])
+    for _, row in ipairs(SearchRows()) do
+        assert(row.item.itemType ~= "Trade Goods" and row.item.itemSubType ~= "Plate",
+            "A normal click must replace all other class selections.")
+    end
+    env.IsControlKeyDown = function() return true end
+    frame.classButtons[3].scripts.OnClick(frame.classButtons[3])
+    env.IsControlKeyDown = function() return false end
+    assert(#SearchRows() == 0 and frame.status:GetText() == "Select at least one item class to search.",
+        "Ctrl-clicking the final class off must show the empty selection prompt.")
+    table.remove(roster[1].characters[1].gear.slots)
+    frame.classButtons[1].scripts.OnClick(frame.classButtons[1])
+    frame.minLevel:SetText("50")
+    frame.minLevel.scripts.OnTextChanged(frame.minLevel)
+    rows = SearchRows()
+    local foundGear, foundBag, foundUnknown = false, false, false
+    for _, row in ipairs(rows) do
+        if row.item.locationKey == "gear" then foundGear = true end
+        if row.item.locationKey == "bags" then foundBag = true end
+        if row.item.searchUnresolved then foundUnknown = true end
+    end
+    assert(foundGear and not foundBag and foundUnknown,
+        "Item-level filters must ignore required level and retain unknown item levels.")
+    frame.maxLevel:SetText("70")
+    frame.maxLevel.scripts.OnTextChanged(frame.maxLevel)
+    for _, row in ipairs(SearchRows()) do
+        assert(row.item.itemLevel == nil or row.item.itemLevel <= 70,
+            "Maximum item level must exclude higher-level items.")
+    end
+    assert(frame.levelLabel:GetText() == "Item level:", "The level range must be labeled as item level.")
+    CycleChoice(frame.resultModeButton)
+    assert(frame.resultModeButton.text:GetText() == "Sort: Character"
+        and frame.resultModeButton:GetWidth() >= 150,
+        "The sort dropdown must show the selected order without opening it.")
+    frame.clearFilters.scripts.OnClick(frame.clearFilters)
+    for _ = 1, 3 do CycleChoice(frame.filterButtons.quality) end
+    rows = SearchRows()
+    for _, row in ipairs(rows) do
+        assert(row.item.quality == nil and row.item.searchUnresolved or row.item.quality >= 2,
+            "The quality filter must be a minimum and preserve unknown quality separately.")
+    end
+    frame.clearFilters.scripts.OnClick(frame.clearFilters)
+    rows = SearchRows()
+    UI.state.gameTooltipOwnership = true
+    env.GameTooltip.scripts.OnTooltipCleared(env.GameTooltip)
+    env.GameTooltip.lines = {}
+    env.GameTooltip.itemLink = "item:100"
+    env.GameTooltip.scripts.OnTooltipSetItem(env.GameTooltip)
+    local tooltipCount = #env.GameTooltip.lines
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Observed total: 9", 1, true),
+        "Ownership must combine bags and equipped gear for the character.")
+    assert(not table.concat(env.GameTooltip.lines, "\n"):find("Saved observations may", 1, true),
+        "Ownership totals must not add the removed coverage sentence.")
+    env.GameTooltip.scripts.OnTooltipSetItem(env.GameTooltip)
+    assert(#env.GameTooltip.lines == tooltipCount, "Repeated tooltip events must not duplicate ownership lines.")
+    env.ItemRefTooltip.itemLink = "item:100"
+    env.ItemRefTooltip.scripts.OnTooltipSetItem(env.ItemRefTooltip)
+    assert(table.concat(env.ItemRefTooltip.lines, "\n"):find("Observed total: 9", 1, true),
+        "Game-wide ownership must also work on standard linked-item tooltips.")
+    local link = "|cffffffff|Hitem:100:0:0:0:0:0:0:0:80|h[Ash Shard]|h|r"
+    local itemRow
+    for _, row in ipairs(rows) do
+        if row.item.itemId == 100 and row.item.locationKey == "bags" then itemRow = row end
+    end
+    itemRow.item.link = link
+    UI.state.itemTooltipOwnership = false
+    itemRow.scripts.OnEnter(itemRow)
+    assert(not table.concat(env.GameTooltip.lines, "\n"):find("Observed total:", 1, true),
+        "Game-wide ownership must not override the independent Ashoholic tooltip setting.")
+    UI.state.itemTooltipOwnership, UI.state.gameTooltipOwnership = true, false
+    itemRow.scripts.OnEnter(itemRow)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Observed total: 9", 1, true),
+        "Ashoholic ownership must work independently of the game-wide setting.")
+    local linked, dressed
+    env.IsShiftKeyDown = function() return true end
+    env.ChatEdit_InsertLink = function(value) linked = value; return true end
+    itemRow.scripts.OnClick(itemRow, "LeftButton")
+    assert(linked == link, "Shift-click must insert the complete saved item link.")
+    env.IsShiftKeyDown = function() return false end
+    env.IsControlKeyDown = function() return true end
+    env.DressUpItemLink = function(value) dressed = value end
+    itemRow.scripts.OnClick(itemRow, "LeftButton")
+    assert(dressed == link, "Control-click must preview the complete saved item link.")
+    env.IsControlKeyDown = function() return false end
+    local bankRow
+    for _, row in ipairs(rows) do
+        if row.item.locationKey == "warbandItems" and row.item.accountId == "one" then bankRow = row end
+        if row.item.accountId == "empty-account" then
+            assert(not row.openButton:IsShown(), "A bank without a saved character cannot navigate to a character.")
+        end
+    end
+    assert(bankRow and bankRow.item.characterName == "Account-wide" and bankRow.item.count == 6,
+        "Shared-bank search results must be labeled as account-wide.")
+    table.remove(roster)
+    bankRow.openButton.scripts.OnClick(bankRow.openButton)
+    assert(frame.status:GetText():find("slots used", 1, true))
+    ClickChoice(frame.characterButton, "one\031other-guid")
+    assert(frame.status:GetText():find("slots used", 1, true),
+        "Another character on the account must see the same shared bank.")
+    frame.searchAll.scripts.OnClick(frame.searchAll)
+    ClickChoice(frame.characterButton, "one\031other-guid")
+    ClickChoice(frame.characterButton, "two\031alt-guid")
+    for _, location in ipairs({ "keyring", "personalBank", "extendedBank", "gear", "warbandItems" }) do
+        ClickChoice(frame.filterButtons.location, location)
+    end
+    rows = SearchRows()
+    assert(#rows == 1 and rows[1].item.locationKey == "bags" and rows[1].item.count == 8,
+        "Search should filter by location and combine compatible bag stacks.")
+    rows[1].scripts.OnClick(rows[1])
+    assert(rows[1].detailLabel and rows[1].detailLabel:IsShown(),
+        "Search results should expand to show saved item details.")
+    rows[1].openButton.scripts.OnClick(rows[1].openButton)
+    assert(not frame.searchMode and frame.returnToSearch
+        and frame.searchAll.text:GetText() == "Back to results",
+        "Opening a location should preserve a route back to search results.")
+    frame.searchAll.scripts.OnClick(frame.searchAll)
+    assert(frame.searchMode, "Search results should be restorable after opening a location.")
+    for _, row in ipairs(SearchRows()) do
+        assert(not row.detailLabel or not row.detailLabel:IsShown(),
+            "Opening a location must collapse expanded search details.")
+    end
+    assert(frame.filterButtons.location.text:GetText() == "Location: Bags",
+        "Returning from a result must preserve the location selection.")
+    assert(frame.characterLabel:GetText() == "Characters: 1 selected",
+        "Returning from a result must preserve the independent character selection.")
+    rows = SearchRows()
+    rows[1].scripts.OnClick(rows[1])
+    frame.searchAll.scripts.OnClick(frame.searchAll)
+    assert(frame.title:GetText() == "INVENTORY", "Leaving search must restore the Inventory title.")
+    frame.searchAll.scripts.OnClick(frame.searchAll)
+    for _, row in ipairs(SearchRows()) do
+        assert(not row.detailLabel or not row.detailLabel:IsShown(),
+            "Switching to Inventory must collapse expanded search details.")
+    end
+    rows = SearchRows()
+    rows[1].scripts.OnClick(rows[1])
+    frame:Hide()
+    UI.ToggleItemsWindow("search")
+    for _, row in ipairs(SearchRows()) do
+        assert(not row.detailLabel or not row.detailLabel:IsShown(),
+            "Closing the window must collapse expanded search details.")
+    end
+    ClickChoice(frame.filterButtons.location, "extendedBank")
+    ClickChoice(frame.filterButtons.location, "bags")
+    rows = SearchRows()
+    assert(#rows == 1 and rows[1].item.count == 8 and #rows[1].item.sources == 2
+        and rows[1].item.variantComplete == false and rows[1].item.summaryMixedVariants,
+        "Incomplete and differently linked stacks must combine by item ID without claiming an exact variant.")
+    rows[1].scripts.OnEnter(rows[1])
+    assert(env.GameTooltip.itemLink == "item:300",
+        "A combined mixed-variant result must use a base-item tooltip.")
+    assert(not table.concat(env.GameTooltip.lines, "\n"):find("Item variant details are incomplete", 1, true),
+        "Incomplete bank variants should not add the removed tooltip warning.")
+    ClickChoice(frame.filterButtons.location, "extendedBank")
+    assert(#SearchRows() == 0 and frame.status:GetText() == "Select at least one location to search.",
+        "The last location can be deselected and must show a prompt.")
+    ClickChoice(frame.filterButtons.location, "gear")
+    rows = SearchRows()
+    assert(#rows == 1 and rows[1].item.locationKey == "gear",
+        "The Equipment location filter should include equipped gear.")
+    CycleChoice(frame.filterButtons.slot)
+    rows = SearchRows()
+    assert(#rows == 1 and rows[1].item.slotName == "Head",
+        "The equipment slot filter should narrow search results.")
+    rows[1].openButton.scripts.OnClick(rows[1].openButton)
+    assert(env.AshoholicEquipmentFrame and env.AshoholicEquipmentFrame:IsShown(),
+        "Opening equipped search results should open the Equipment window.")
+    local equipment = env.AshoholicEquipmentFrame
+    for _, object in ipairs(objects) do
+        if object.parent == equipment.slotPanel and object.slot then
+            for _, texture in ipairs(objects) do
+                assert(not (texture.parent == object and texture.texture == "Interface\\Buttons\\UI-Quickslot2"),
+                    "Equipment icons must not have an inner quickslot overlay.")
+            end
+        end
+    end
+    assert(equipment.statsPanel:IsShown() and equipment.statsToggle.text:GetText() == "Hide stats",
+        "Equipment should open with the agreed expandable stats panel visible.")
+    local statsCharacter = equipment.selectedCharacter
+    local previousStats = statsCharacter.stats
+    statsCharacter.stats = { kind = "latest", updatedAt = 90000, values = {
+        Base = { Strength = 123 }, Defenses = { Versatility = 296, Mastery = 263 },
+    } }
+    UI.RefreshItems()
+    assert(equipment.statsUpdated:GetText():find("Latest observed", 1, true)
+        and equipment.statsValueLabels["Base:Strength"].value:GetText() == "~ 123"
+        and equipment.statsValueLabels["Base:Agility"].value:GetText() == "Unknown",
+        "Equipment refresh must display observed stats while preserving unknown fields.")
+    assert(equipment.statsValueLabels["Defenses:Versatility"].value:GetText() == "~ 296"
+        and equipment.statsValueLabels["Defenses:Mastery"].value:GetText() == "~ 263",
+        "Equipment must display the Ebonhold ratings under their correct labels.")
+    statsCharacter.stats.values.Base.Strength = 456
+    UI.RefreshItems()
+    assert(equipment.statsValueLabels["Base:Strength"].value:GetText() == "~ 456",
+        "A new stats observation must update the visible value without clicking a header.")
+    equipment.statsButtons.Base.scripts.OnClick(equipment.statsButtons.Base)
+    equipment.statsButtons.Base.scripts.OnClick(equipment.statsButtons.Base)
+    assert(equipment.statsValueLabels["Base:Strength"].value:GetText() == "~ 456",
+        "Expanding a stats section must retain the selected character's values.")
+    statsCharacter.stats = previousStats
+    UI.RefreshItems()
+    equipment.statsUpdatedTip.scripts.OnEnter(equipment.statsUpdatedTip)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Latest observed stats", 1, true),
+        "The stats timestamp must expose its explanation through a mouse-enabled frame.")
+    local visibleStat
+    for _, pair in pairs(equipment.statsValueLabels) do
+        if pair.tip:IsShown() and pair.scrollTop < equipment.statsScroll:GetHeight() then
+            visibleStat = pair
+            break
+        end
+    end
+    assert(visibleStat and visibleStat.tip.mouseEnabled)
+    visibleStat.tip.scripts.OnEnter(visibleStat.tip)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Latest observed stat", 1, true),
+        "Individual stat explanations must remain available.")
+    equipment.statsScroll:SetVerticalScroll(10000)
+    equipment.statsScroll.scripts.OnVerticalScroll(equipment.statsScroll, 10000)
+    assert(not visibleStat.tip.mouseEnabled, "Offscreen stat tooltips must not capture mouse input.")
+    equipment.statsScroll:SetVerticalScroll(0)
+    equipment.statsScroll.scripts.OnVerticalScroll(equipment.statsScroll, 0)
+    assert(visibleStat.tip.mouseEnabled, "Scrolling back must restore visible stat tooltips.")
+    assert(equipment.characterButton.text:GetText():find(" / ", 1, true)
+        and not equipment.characterButton.text:GetText():find(" - ", 1, true),
+        "Equipment should show account and character in the same format as Inventory.")
+    local equipmentSlots = {}
+    for _, object in ipairs(objects) do
+        if object.parent == equipment.slotPanel and object.slot then equipmentSlots[object.slot] = object end
+    end
+    local emptySlotNames = {
+        "HeadSlot", "NeckSlot", "ShoulderSlot", "ShirtSlot", "ChestSlot", "WaistSlot",
+        "LegsSlot", "FeetSlot", "WristSlot", "HandsSlot", "Finger0Slot", "Finger1Slot",
+        "Trinket0Slot", "Trinket1Slot", "BackSlot", "MainHandSlot", "SecondaryHandSlot",
+        "RangedSlot", "TabardSlot",
+    }
+    assert(equipmentSlots[1].icon.texture == "item-icon" and equipmentSlots[1].icon.texCoord[1] == 0.07,
+        "An equipped item must keep its saved icon and item texture coordinates.")
+    local collector = addon.Collectors.Items
+    local originalRequest, originalLoading = collector.RequestItemDetails, collector.IsItemDetailsLoading
+    local originalShift, originalControl = env.IsShiftKeyDown, env.IsControlKeyDown
+    local originalDressUp, originalChat = env.DressUpItemLink, env.ChatEdit_InsertLink
+    local requests, busy, shifted, controlled, dressed, linked = 0, false, false, false, 0, 0
+    collector.IsItemDetailsLoading = function() return busy end
+    collector.RequestItemDetails = function(links, owner, callback)
+        assert(links[1] == "item:100" and owner == equipmentSlots[1])
+        requests = requests + 1
+        callback({ done = true, unresolved = 0 })
+    end
+    env.IsShiftKeyDown = function() return shifted end
+    env.IsControlKeyDown = function() return controlled end
+    env.DressUpItemLink = function() dressed = dressed + 1 end
+    env.ChatEdit_InsertLink = function() linked = linked + 1; return true end
+    equipmentSlots[1].scripts.OnClick(equipmentSlots[1], "LeftButton")
+    assert(requests == 0, "Complete gear must not request details just because it has no stack size.")
+    local gearItem = equipment.selectedCharacter.gear.slots[1]
+    local savedName, savedLink = gearItem.name, gearItem.link
+    gearItem.name = nil
+    equipment:Refresh()
+    equipmentSlots[1].scripts.OnClick(equipmentSlots[1], "RightButton")
+    assert(requests == 0, "Right-clicking equipment must not start a lookup.")
+    equipmentSlots[1].scripts.OnClick(equipmentSlots[1], "LeftButton")
+    assert(requests == 1, "An ordinary click on unresolved gear must request its details.")
+    busy = true
+    equipmentSlots[1].scripts.OnClick(equipmentSlots[1], "LeftButton")
+    assert(requests == 1, "Another active lookup must not start a conflicting request.")
+    busy = false
+    gearItem.link = "|Hitem:100:0:0:0|h[Test]|h"
+    shifted = true
+    equipmentSlots[1].scripts.OnClick(equipmentSlots[1], "LeftButton")
+    shifted, controlled = false, true
+    equipmentSlots[1].scripts.OnClick(equipmentSlots[1], "LeftButton")
+    assert(linked == 1 and dressed == 1 and requests == 1,
+        "Shift-click and Ctrl-click must keep their item-link behavior without starting a lookup.")
+    gearItem.name, gearItem.link = savedName, savedLink
+    collector.RequestItemDetails, collector.IsItemDetailsLoading = originalRequest, originalLoading
+    env.IsShiftKeyDown, env.IsControlKeyDown = originalShift, originalControl
+    env.DressUpItemLink, env.ChatEdit_InsertLink = originalDressUp, originalChat
+    equipment:Refresh()
+    for slot = 2, 19 do
+        assert(equipmentSlots[slot].icon.texture == "empty-slot:" .. emptySlotNames[slot]
+            and equipmentSlots[slot].icon.texCoord[1] == 0 and equipmentSlots[slot].icon.texCoord[2] == 1,
+            "Observed empty equipment slots must use the matching full native slot artwork.")
+    end
+    local savedGear = equipment.selectedCharacter.gear
+    equipment.selectedCharacter.gear = nil
+    equipment:Refresh()
+    assert(equipmentSlots[1].icon.texture == "Interface\\Icons\\INV_Misc_QuestionMark"
+        and equipmentSlots[2].icon.texture == "Interface\\Icons\\INV_Misc_QuestionMark",
+        "Unobserved equipment must remain distinct from observed empty slots.")
+    equipment.selectedCharacter.gear = savedGear
+    equipment:Refresh()
+    assert(equipmentSlots[1].icon.texture == "item-icon"
+        and equipmentSlots[2].icon.texture == "empty-slot:NeckSlot",
+        "Restoring a snapshot must restore equipped and empty slot artwork.")
+    local leftSlots, rightSlots, bottomSlots = { 1, 2, 3, 15, 5, 4, 19, 9 },
+        { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
+    for index = 1, 8 do
+        assert(equipmentSlots[leftSlots[index]].points[2] == 8
+            and equipmentSlots[leftSlots[index]].points[3] == -(8 + (index - 1) * 43),
+            "Left equipment slots must follow the Character Pane order.")
+        assert(equipmentSlots[rightSlots[index]].points[3] == -(8 + (index - 1) * 43),
+            "Right equipment slots must follow the Character Pane order.")
+    end
+    assert(equipmentSlots[bottomSlots[1]].points[2] < equipmentSlots[bottomSlots[2]].points[2]
+        and equipmentSlots[bottomSlots[2]].points[2] < equipmentSlots[bottomSlots[3]].points[2],
+        "Main hand, off hand and ranged must appear in order along the bottom.")
+    local function CheckBottomColumns()
+        local panelWidth, panelHeight = equipment.slotPanel:GetWidth(), equipment.slotPanel:GetHeight()
+        local previousRight = 0
+        for _, slot in ipairs(bottomSlots) do
+            local button = equipmentSlots[slot]
+            local label = button.affixLabel
+            local left, top = label.points[2], -label.points[3]
+            local center = button.points[2] + button:GetWidth() / 2
+            assert(left >= previousRight and left + label:GetWidth() <= panelWidth,
+                "Bottom affixes must remain in separate columns inside the panel.")
+            assert(math.abs(center - (left + label:GetWidth() / 2)) < 0.001,
+                "Each bottom affix must stay centered below its own item.")
+            assert(top + label:GetHeight() <= panelHeight and button.points[3] <= -352,
+                "Bottom items and bounded labels must stay below side slots and inside the panel.")
+            previousRight = left + label:GetWidth()
+        end
+    end
+    CheckBottomColumns()
+    local widthBeforeColumns, heightBeforeColumns = equipment:GetWidth(), equipment:GetHeight()
+    equipment:SetSize(900, 560)
+    CheckBottomColumns()
+    equipment:SetSize(1500, 900)
+    CheckBottomColumns()
+    equipment:SetSize(widthBeforeColumns, heightBeforeColumns)
+    assert(equipment.classIcon.points[5] == 40, "The faded class icon must sit above the bottom item row.")
+    local fullHighlight
+    for _, object in ipairs(objects) do
+        if object.parent == equipmentSlots[1] and object.allPoints == equipmentSlots[1].icon
+            and object.texture == UI.WHITE then fullHighlight = object end
+    end
+    assert(fullHighlight, "Equipment hover highlight must cover the complete icon.")
+    local equipmentWidth, equipmentHeight = equipment:GetWidth(), equipment:GetHeight()
+    local oldRightX = equipmentSlots[10].points[2]
+    local corner = equipment.resizeHandles[4]
+    cursorX, cursorY, mouseDown = 300, 300, true
+    corner.scripts.OnMouseDown(corner, "LeftButton")
+    cursorX, cursorY = 360, 260
+    equipment.scripts.OnUpdate(equipment, 0.1)
+    mouseDown = false
+    corner.scripts.OnMouseUp(corner, "LeftButton")
+    assert(equipment:GetWidth() == equipmentWidth + 60 and equipment:GetHeight() == equipmentHeight + 40
+        and equipmentSlots[10].points[2] == oldRightX + 60,
+        "Resizing Equipment must move the right slots and persist the new dimensions.")
+    equipmentWidth, equipmentHeight = equipment:GetWidth(), equipment:GetHeight()
+    equipment.maximizeButton.scripts.OnClick(equipment.maximizeButton)
+    assert(equipment.maximizeButton.IsMaximized() and not corner.mouseEnabled,
+        "Maximizing Equipment must disable its resize handles.")
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    assert(itemGeometry.equipment.width == equipmentWidth and not itemGeometry.equipment.statsVisible,
+        "Changing stats visibility while maximized must preserve normal geometry.")
+    equipment.maximizeButton.scripts.OnClick(equipment.maximizeButton)
+    assert(equipment:GetWidth() == equipmentWidth and equipment:GetHeight() == equipmentHeight
+        and corner.mouseEnabled, "Restoring Equipment must recover its normal size and resize handles.")
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    assert(not equipment.statsPanel:IsShown() and equipment.statsToggle.text:GetText() == "Show stats",
+        "The stats panel should collapse on request.")
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    assert(equipment.statsPanel:IsShown(), "The stats panel should expand again.")
+    equipment.inventoryButton.scripts.OnClick(equipment.inventoryButton)
+    assert(frame:IsShown() and not frame.searchMode
+        and frame.characterLabel:GetText():find(equipment.selectedCharacter.name, 1, true),
+        "Equipment must open Inventory for its selected character without closing it.")
+    for _, window in ipairs({ frame, env.AshoholicEquipmentFrame }) do
+        assert(window.frameLevel > UI.frame:GetFrameLevel() and window.toplevel,
+            "Item windows must start above the dashboard and support automatic click-to-front.")
+        local raised = window.raiseCount or 0
+        window.scripts.OnMouseDown(window, "LeftButton")
+        assert(window.raiseCount == raised + 1, "Clicking an item window must raise it.")
+        window.scripts.OnDragStart(window)
+        assert(window.raiseCount == raised + 2, "Dragging an item window must raise it.")
+    end
+    UI.ShowSettings("Inventory")
+    local inventoryBody = assert(UI.Settings.bodies.Inventory)
+    local keyToggle
+    for _, object in ipairs(objects) do
+        if object.parent == inventoryBody and object.text and object.text:GetText() == "Show keyring items" then
+            keyToggle = object
+        end
+    end
+    assert(keyToggle, "Settings must expose the Inventory keyring visibility toggle.")
+    keyToggle.scripts.OnClick(keyToggle)
+    assert(not UI.state.showKeyringItems and not UI.Profiles.Capture().options.showKeyringItems,
+        "Keyring visibility must persist in local UI profiles.")
+    keyToggle.scripts.OnClick(keyToggle)
+    assert(UI.state.showKeyringItems, "The keyring visibility toggle must restore its default.")
+    frame.detailLoading = false
+    frame.unresolvedLinks = { "item:300:0" }
+    frame.loadDetails.scripts.OnClick(frame.loadDetails)
+    assert(env.bankSessionEnabled, "An explicit Load details click must authorize the bank detail session.")
+    frame.loadDetails.scripts.OnClick(frame.loadDetails)
+    assert(not env.bankSessionEnabled, "Cancel loading must revoke bank-session authorization.")
+    print("Inventory search filters, stack aggregation and navigation checks passed.")
+    return
+end
 if arg[1] == "--negative-zero" then
     local negativeZero = -1 / math.huge
     assert(negativeZero == 0 and 1 / negativeZero == -math.huge)
@@ -440,7 +2465,7 @@ if arg[1] == "--sidebar" then
         and not tabs["Raids & Dungeons"].badgeFrame:IsShown(),
         "Collapsed alerts must show a badge on the icon, except for raids")
     tabs.Activities.scripts.OnEnter(tabs.Activities)
-    assert(env.GameTooltip.lines[2] == "Alerts: 3")
+    assert(env.GameTooltip.lines[2] == "Alerts:")
     tabs.Activities.scripts.OnLeave(tabs.Activities)
     local smallWidth = activityBadge:GetWidth()
     UI.UpdateAlerts = function() UI.badges.Raids, UI.badges.Activities = 7, 123 end
@@ -496,11 +2521,12 @@ if arg[1] == "--sidebar" then
     for _, object in ipairs(objects) do
         if object.rail and object.track and object.character then cacheLine = object; break end
     end
-    assert(cacheLine and cacheLine.rail.points[3] == -18,
+    local iconExtra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
+    assert(cacheLine and cacheLine.rail.points[3] == -(18 + iconExtra),
         "Narrow account panels must put the rail on a separate line")
-    assert(cacheLine.track.points[3] == -38)
+    assert(cacheLine.track.points[3] == -(38 + iconExtra))
     frame:SetSize(1520, 720)
-    assert(cacheLine.rail.points[3] == -1 and cacheLine.track.points[3] == -20,
+    assert(cacheLine.rail.points[3] == -1 and cacheLine.track.points[3] == -(20 + iconExtra),
         "Wider panels must restore the single-line cache layout")
     frame:SetSize(originalWidth, originalHeight)
 
@@ -698,6 +2724,66 @@ if arg[1] == "--raid-indent" then
     print("Raid and dungeon boss indentation checks passed.")
     return
 end
+if arg[1] == "--roster-refresh" then
+    local page = env.AshoholicLiveRosterScroll.parent
+    local function CheckRows()
+        local expected, count = {}, 0
+        for _, account in ipairs(UI.model.accounts) do
+            if account.visible and not account.collapsed then
+                for _, character in ipairs(account.characters) do expected[character] = true end
+            end
+        end
+        for _, row in ipairs(page.rows) do
+            if row:IsShown() and row.character then
+                assert(expected[row.character], "Every visible row must show a distinct expected character.")
+                expected[row.character] = nil
+                count = count + 1
+            end
+        end
+        assert(next(expected) == nil, "Overlapping refreshes must not lose characters from expanded accounts.")
+        assert(count == 14, "The regression must retain the full multi-account roster.")
+    end
+    CheckRows()
+    local originalRefreshTip = UI.RefreshTip
+    for _, refreshFrom in ipairs({ "first", "last" }) do
+        UI.frame.maximizeButton.scripts.OnClick(UI.frame.maximizeButton)
+        local nested = false
+        UI.RefreshTip = function(widget)
+            local character = widget.parent and widget.parent.character
+            if not nested and character and character.account == UI.model.accounts[1]
+                and (refreshFrom == "first" or character.name == "Alt12") then
+                nested = true
+                UI.Refresh()
+            end
+            return originalRefreshTip(widget)
+        end
+        UI.Refresh()
+        UI.RefreshTip = originalRefreshTip
+        assert(nested, "The maximize/restore regression must trigger an overlapping row refresh.")
+        CheckRows()
+    end
+    print("Overlapping roster refresh and maximize/restore checks passed.")
+    return
+end
+if arg[1] == "--roster-detail-resize" then
+    UI.state.tab = "Roster"
+    UI.Refresh()
+    UI.frame:SetSize(1520, 920)
+    local detailButtons = {}
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.parent and object.parent:GetWidth() == 332 then
+            local label = object.text:GetText()
+            if label == "Inventory" or label == "Equipment" then detailButtons[label] = object end
+        end
+    end
+    for _, label in ipairs({ "Inventory", "Equipment" }) do
+        local button = assert(detailButtons[label], "Roster detail must include " .. label)
+        assert(button:GetHeight() == 25 and button.anchors.BOTTOMLEFT and not button.anchors.TOPLEFT,
+            label .. " must retain one bottom anchor and its normal height after resizing.")
+    end
+    print("Roster detail button resize checks passed.")
+    return
+end
 if arg[1] == "--dashboard-resize" then
     local frame = UI.frame
     local corner = frame.resizeHandles[4]
@@ -711,7 +2797,6 @@ if arg[1] == "--dashboard-resize" then
     assert(frame:GetScale() == scale)
     assert(env.AshoholicLiveRosterScroll:GetHeight() == 684)
     assert(env.AshoholicLiveRosterScroll:GetWidth() == 902)
-
     local viewports = {
         { "Activities", "AshoholicActivityScroll", 677, 1258 },
         { "Progression", "AshoholicProgressionScroll", 711, 619 },
@@ -786,8 +2871,30 @@ if arg[1] == "--settings-resize" then
     local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
     UI.ShowSettings("Accounts")
     local frame = UI.settingsFrame
+    local navigationBar = env.AshoholicSettingsNavigationScrollBar
+    local _, relative, relativePoint, barX = navigationBar:GetPoint()
+    assert(relative == frame.navScroll and (relativePoint == "TOPRIGHT" or relativePoint == "BOTTOMRIGHT"))
+    local searchRight = frame.searchBackground.points[2] + frame.searchBackground:GetWidth()
+    local buttonRight = frame.navScroll.points[2] + frame.nav.Themes:GetWidth()
+    Near(searchRight, buttonRight)
+    local clearLeft = searchRight - 1 - frame.searchClear:GetWidth()
+    assert(frame.search.points[2] + frame.search:GetWidth() <= clearLeft,
+        "The narrower search field must still leave room for its clear button.")
     assert(frame:GetWidth() == 1040 and frame:GetHeight() == 720,
         "Settings must load its saved normal dimensions")
+    assert(not navigationBar:IsShown() and frame.navScroll:GetWidth() == frame.navigation:GetWidth() - 16,
+        "When scrolling is unnecessary, navigation controls must fill the sidebar with equal padding.")
+    frame:SetSize(1040, 600)
+    assert(navigationBar:IsShown()
+        and frame.navScroll:GetWidth() == frame.navigation:GetWidth() - 16 - 6 - navigationBar:GetWidth()
+        and frame.nav.Themes:GetWidth() == frame.navScroll:GetWidth()
+        and frame.nav.Themes.text:GetWidth() == frame.navScroll:GetWidth() - 18
+        and frame.searchBackground:GetWidth() == frame.navScroll:GetWidth(),
+        "The search and buttons must narrow together to leave room for the scrollbar.")
+    frame:SetSize(1040, 720)
+    assert(not navigationBar:IsShown() and frame.nav.Themes:GetWidth() == frame.navigation:GetWidth() - 16
+        and frame.searchBackground:GetWidth() == frame.nav.Themes:GetWidth(),
+        "The search and buttons must expand again after the scrollbar disappears.")
     local point, _, relativePoint, x, y = frame:GetPoint()
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
     local corner = frame.resizeHandles[4]
@@ -863,14 +2970,19 @@ if arg[1] == "--settings-resize" then
     assert(settingsGeometry.width == 1220, "Applying a theme must not replace window geometry")
     UI.RememberTheme()
     corner.scripts.OnMouseDown(corner, "RightButton")
-    assert(frame:GetWidth() == 900 and frame:GetHeight() == 600)
-    assert(settingsGeometry.width == 900 and settingsGeometry.height == 600)
+    local defaultHeight = #UI.SECTIONS * 38 + 180
+    assert(frame:GetWidth() == 900 and frame:GetHeight() == defaultHeight)
+    assert(settingsGeometry.width == 900 and settingsGeometry.height == defaultHeight)
+    assert(frame.navScroll:GetHeight() >= frame.navList:GetHeight(),
+        "The default Settings height must fit every sidebar entry.")
     Near(frame:GetScale(), scale)
     point, _, relativePoint, x, y = frame:GetPoint()
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40,
         "Reset size must preserve normal placement")
+    frame:SetSize(900, 600)
     frame.minimumSizeDrift = true
-    corner.scripts.OnMouseDown(corner, "RightButton")
+    corner.scripts.OnMouseDown(corner, "LeftButton")
+    corner.scripts.OnMouseUp(corner, "LeftButton")
     assert(settingsGeometry.width == 900 and settingsGeometry.height == 600,
         "Frame rounding at minimum size must save valid dimensions")
     Click(maximize)
@@ -903,6 +3015,13 @@ if arg[1] == "--settings-resize" then
     return
 end
 if arg[1] == "--roster-gold" then
+    for _, key in ipairs({ "ash", "shard", "essence", "artisan", "gold" }) do
+        assert(UI.state.numberFormats[key] == "compact")
+    end
+    assert(UI.state.goldDenominations == "icons" and not UI.state.rosterGoldDenominations)
+    UI.state.numberFormats = { ash = "full", shard = "full", essence = "full", artisan = "full", gold = "full" }
+    UI.state.goldDenominations = "letters"
+    UI.state.rosterGoldDenominations = true
     UI.ShowSettings("Numbers & Currency")
     local body = UI.Settings.bodies["Numbers & Currency"]
     local toggle
@@ -944,7 +3063,7 @@ if arg[1] == "--roster-gold" then
     UI.LoadSettings()
     assert(UI.state.rosterGoldDenominations == false)
     UI.state.numberFormats.gold = "compact"
-    assert(UI.FormatCopper(123456789, false, true) == "12.35Kg")
+    assert(UI.FormatCopper(123456789, false, true) == "12.345Kg")
     UI.state.goldDenominations = "icons"
     assert(UI.FormatCopper(9999, false, true):find("UI%-GoldIcon"))
     toggle.scripts.OnClick(toggle)
@@ -952,7 +3071,15 @@ if arg[1] == "--roster-gold" then
     toggle.scripts.OnClick(toggle)
     assert(not UI.state.rosterGoldDenominations)
     UI.Settings.sections["Numbers & Currency"].reset()
-    assert(UI.state.rosterGoldDenominations)
+    for _, key in ipairs({ "ash", "shard", "essence", "artisan", "gold" }) do
+        assert(UI.state.numberFormats[key] == "compact")
+    end
+    assert(UI.state.goldDenominations == "icons" and not UI.state.rosterGoldDenominations)
+    assert(UI.FormatCurrency(23106000000, "ash") == "23.106B")
+    assert(UI.FormatCurrency(999999, "ash") == "999.999K")
+    assert(UI.FormatCurrency(999999.9, "ash") == "1.000M")
+    assert(UI.FormatCurrency(-999999, "ash") == "-999.999K")
+    assert(UI.FormatCurrency(999, "ash") == "999")
     print("Roster gold display checks passed.")
     return
 end
@@ -1027,6 +3154,31 @@ if arg[1] == "--sync-scroll" then
         if object.text and object.text:GetText() == "( ) Custom" then custom = object end
     end
     assert(first and second and custom)
+    local equipmentDescription, identityHelp, reviewHeading, fullButton
+    for _, object in ipairs(objects) do
+        if object.textValue == "Last-observed equipped items and character stats" then equipmentDescription = object end
+        if object.textValue and object.textValue:find("Character exchanges include identity", 1, true) then identityHelp = object end
+        if object.textValue == "5. REVIEW AND START" then reviewHeading = object end
+        if object.text and object.text:GetText() == "(o) Full sync" then fullButton = object end
+    end
+    assert(equipmentDescription and identityHelp and reviewHeading and fullButton)
+    local customPanel = equipmentDescription.parent
+    local function CheckCustomLayout()
+        assert(-identityHelp.points[3] >= -equipmentDescription.points[3] + equipmentDescription:GetHeight(),
+            "Identity explanation must follow the Equipment description")
+        assert(customPanel:GetHeight() >= -identityHelp.points[3] + identityHelp:GetHeight(),
+            "Custom panel must contain the identity explanation")
+        assert(-reviewHeading.points[3] >= -customPanel.points[3] + customPanel:GetHeight(),
+            "Review heading must follow the Custom panel")
+    end
+    custom.scripts.OnClick(custom)
+    CheckCustomLayout()
+    local originalHeight = equipmentDescription.GetStringHeight
+    equipmentDescription.GetStringHeight = function() return 54 end
+    UI.Settings.bodies.Sync.Refresh()
+    CheckCustomLayout()
+    equipmentDescription.GetStringHeight = originalHeight
+    fullButton.scripts.OnClick(fullButton)
     syncTransfers[1].elapsedSeconds = 12
     syncTransfers[1].probeQueuePosition = 3
     syncTransfers[2].elapsedSeconds = 65
@@ -1198,6 +3350,18 @@ if arg[1] == "--sync-picker" then
     assert(Row("Ambiguous").peerAccount == "Unknown account")
     assert(Row("Stranger").peerAccount == "Unknown account")
     assert(not Row("Untrusted-Realm"), "Only trusted characters can be selected")
+    assert(not Row("Alt").onlineBadge:IsShown(), "Unknown presence must not be presented as online")
+    onlinePeers[PeerKey("Alt")] = true
+    UI.Settings.bodies.Sync.Refresh()
+    assert(Row("Alt").onlineBadge:IsShown() and Row("Alt").onlineText:GetText() == "Online")
+    assert(not Row("Stranger").onlineBadge:IsShown(), "Online status must use the complete peer identity")
+    local badge = Row("Alt").onlineBadge
+    UI.ApplyAppearance()
+    assert(badge.backdropColor[2] == 0.11 and badge.backdropBorderColor[2] == 0.75,
+        "Theme repaint must preserve the contrasting presence badge")
+    onlinePeers[PeerKey("Alt")] = nil
+    UI.Settings.bodies.Sync.Refresh()
+    assert(not Row("Alt").onlineBadge:IsShown(), "A departed peer must lose its online badge")
     local accountHeader
     for _, object in ipairs(objects) do
         if object.groupKey == "two" and object.parent == env.AshoholicSyncPickerScroll.child
@@ -1326,6 +3490,12 @@ if arg[1] == "--sync-settings" then
         if object.parent == picker and object.text and object.text:GetText() == "Apply" then apply = object end
     end
     assert(row and apply)
+    assert(row.peerTarget == "Friend" and row.text:GetText() == "Friend",
+        "The sync picker must hide realm names without changing the saved peer key.")
+    row.scripts.OnEnter(row)
+    assert(not table.concat(env.GameTooltip.lines, "\n"):find("OtherRealm", 1, true),
+        "The sync recipient tooltip must not show the realm.")
+    row.scripts.OnLeave(row)
     row.scripts.OnClick(row)
     apply.scripts.OnClick(apply)
     assert(not start.disabled, "Selecting a trusted peer must enable start")
@@ -1358,7 +3528,8 @@ if arg[1] == "--sync-settings" then
     assert(not notesButton.checkboxState)
     notesButton.scripts.OnClick()
     Button("Start sync").scripts.OnClick()
-    assert(lastSelection == "000000010", "The page must pass its exact category selection")
+    assert(lastSelection == "00000001" .. string.rep("0", #Data.Schema.SYNC_CATEGORIES - 8),
+        "The page must pass its exact category selection")
     local hasNames, excludedNames = false, false
     for _, object in ipairs(objects) do
         if object:IsVisible() then
@@ -2259,7 +4430,9 @@ if arg[1] == "--trial-leaderboard" then
         if object.kind == "Button" and object.parent == panel and object.points
             and object.points[2] == 256 and object.points[3] == -60 then classButton = object end
     end
-    assert(classButton and classButton.text:GetText():find(":14:14:", 1, true))
+    local initialClassSize = ":" .. UI.state.classIconSize .. ":" .. UI.state.classIconSize .. ":"
+    assert(classButton and classButton.text:GetText():find(initialClassSize, 1, true),
+        "The class picker must use the current class icon size.")
     UI.state.classIconSize = 24
     UI.Refresh()
     assert(classButton.text:GetHeight() == 24 and classButton.text.points[3] == -2)
@@ -2669,6 +4842,46 @@ if arg[1] == "--settings-search-profiles" then
     assert(not marker:IsShown(), "The search highlight must disappear")
     assert(frame.search:GetText() == "" and not frame.searchResults:IsShown())
     assert(frame.searchHint:IsVisible(), "Clearing search must restore the hint")
+    local appearance = UI.Settings.bodies["Customize Theme"]
+    local colorBody = appearance.SearchTarget("Window background color").parent
+    local headings, previousY = {}, -1
+    for _, name in ipairs({ "WINDOWS & PANELS", "BUTTONS", "TEXT & ACCENTS", "ROSTER", "TABS", "ALERTS" }) do
+        for _, object in ipairs(objects) do
+            if object.kind == "FontString" and object.parent == colorBody and object:GetText() == name then
+                headings[name] = -object.points[3]
+                break
+            end
+        end
+        assert(headings[name] and headings[name] > previousY, "Color groups must appear in the intended order.")
+        previousY = headings[name]
+    end
+    local colors = 0
+    for _, label in ipairs(UI.Settings.sections["Customize Theme"].search) do
+        if label:match(" color$") then
+            colors = colors + 1
+            local target = assert(appearance.SearchTarget(label))
+            local row
+            for _, object in ipairs(objects) do
+                if object.kind == "Frame" and object.parent == colorBody and object.points
+                    and object.points[2] == target.x and object.points[3] == -target.y then
+                    row = object
+                    break
+                end
+            end
+            local found
+            for _, object in ipairs(objects) do
+                if object.kind == "FontString" and object.parent == row
+                    and object:GetText() .. " color" == label then found = true; break end
+            end
+            assert(found, "Each searchable color must target its own grouped row: " .. label)
+        end
+    end
+    assert(colors == 26, "Grouping must retain all existing color options.")
+    Search("alert badge number color")
+    Click(Result("Alert badge number color"))
+    RunNextFrame()
+    assert(Highlight().parent == colorBody and editorBar:GetValue() > 0,
+        "Searching for a grouped color must scroll to and highlight its row.")
     Search("window scale")
     Click(Result("Window scale"))
     editorBar:SetMinMaxValues(0, 0)
@@ -2714,12 +4927,15 @@ if arg[1] == "--settings-search-profiles" then
     Search("silver roster")
     Click(Result("Show silver and copper in Roster"))
     assert(UI.Settings.current == "Numbers & Currency")
+    local settingsHeight = frame:GetHeight()
+    frame:SetHeight(Data.Schema.SETTINGS_WINDOW_HEIGHT)
     Search("soul anchor column")
     Click(Result("Soul anchor column"))
     RunNextFrame()
     local columnsScroll = env.AshoholicRosterColumnsScroll
     assert(columnsScroll:GetVerticalScroll() > 0 and Highlight().parent == columnsScroll.child,
         "Column search must scroll and highlight the reordered list")
+    frame:SetHeight(settingsHeight)
     UI.Settings.ShowSection("Numbers & Currency")
     Search("%[")
     assert(frame.searchResults.empty:IsShown(), "Search punctuation must be literal, not a Lua pattern")
@@ -2903,6 +5119,7 @@ if arg[1] == "--windows-cards" then
 
     UI.ShowSettings("Themes")
     local settings = UI.settingsFrame
+    local settingsWidth, settingsHeight = settings:GetWidth(), settings:GetHeight()
     settings:ClearAllPoints()
     settings:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 22, -44)
     local settingsMax = MaximizeButton(settings)
@@ -2915,7 +5132,7 @@ if arg[1] == "--windows-cards" then
     Near(settings:GetScale(), UI.BaseScale())
     settingsMax.scripts.OnClick(settingsMax)
     assert(not settingsMax.windowIconParts[5]:IsShown() and not settingsMax.windowIconParts[6]:IsShown())
-    assert(settings:GetWidth() == 900 and settings:GetHeight() == 600)
+    assert(settings:GetWidth() == settingsWidth and settings:GetHeight() == settingsHeight)
     point, _, _, x, y = settings:GetPoint()
     assert(point == "TOPLEFT" and x == 22 and y == -44)
 
@@ -2936,8 +5153,11 @@ if arg[1] == "--windows-cards" then
     assert(first.points[2] == 0 and second.points[2] == 320)
     assert(third.points[3] < first.points[3])
     assert(first.swatches[1].vertexColor[1] == 0.1 and first.swatches[4].vertexColor[1] == 0.7)
-    Button(second, "Star").scripts.OnClick()
+    assert(second.star.text:GetText() == "" and second.star.icon.vertexColor[4] == 0.3,
+        "Unstarred presets must show a dim star icon rather than text.")
+    second.star.scripts.OnClick()
     assert(Card(2).theme.starred and Card(2).points[2] == 0)
+    assert(Card(2).star.icon.vertexColor[4] == 1, "Starred presets must show a bright star.")
     Card(1).scripts.OnClick()
     assert(UI.state.customTheme == 1)
     assert(Button(Card(1), "Edit") and Button(Card(1), "Rename") and Button(Card(1), "Delete"))
@@ -3113,15 +5333,15 @@ if arg[1] == "--activities" then
         "Free and paid claims should appear in both overview and activity list")
     assert(CountRows("one", 3) == 0, "A newer claimed shared quest must suppress an older complete copy")
     assert(CountRows("two", 3) == 2, "Shared quests are independent across accounts")
-    Click("Character: All  v")
+    Click("Character: All")
     Click("[ ] Hero")
     assert(CountRows("one", 3) == 0, "An unselected newer claimed copy must suppress an older shared quest")
     Click("[x] Hero")
-    Click("Character: All  v")
+    Click("Character: All")
 
     second.activities.quests[3].state = 2
     RefreshActivities()
-    Click("Character: All  v")
+    Click("Character: All")
     local accountRow = Button("[ ] Account one")
     accountRow.arrow.scripts.OnClick(accountRow.arrow)
     for _, object in ipairs(objects) do
@@ -3130,7 +5350,7 @@ if arg[1] == "--activities" then
     end
     accountRow.arrow.scripts.OnClick(accountRow.arrow)
     Click("[ ] Second")
-    assert(VisibleText("Character: Second  v"))
+    assert(VisibleText("Character: Second"))
     assert(CountRows("one", 1) == 0 and CountRows("one", 4) == 2)
     assert(CountRows("one", 3) == 2 and CountRows("two", 3) == 0,
         "Character filtering must retain only that account's newest shared quest")
@@ -3146,7 +5366,7 @@ if arg[1] == "--activities" then
     Click("[ ] Second")
     Click("[x] NoBoard")
     Click("[ ] Alt")
-    assert(VisibleText("Character: 2 selected  v") and CacheLine("Alt"))
+    assert(VisibleText("Character: 2 selected") and CacheLine("Alt"))
     assert(CountRows("one", 4) == 2 and CountRows("two", 3) == 2,
         "Selections across accounts must retain both accounts' activities")
     Click("[x] Alt")
@@ -3154,7 +5374,7 @@ if arg[1] == "--activities" then
     assert(CountRows("one", 1) == 2 and CountRows("one", 4) == 2,
         "Selecting a partially selected account must select all its characters")
     Click("[x] Account one")
-    assert(VisibleText("Character: All  v") and CacheLine("Hero") and CacheLine("Alt"),
+    assert(VisibleText("Character: All") and CacheLine("Hero") and CacheLine("Alt"),
         "Clearing the last selection must show all characters")
     Click("[ ] Hero")
     assert(CountRows("one", 3) == 2,
@@ -3164,17 +5384,17 @@ if arg[1] == "--activities" then
     assert(VisibleText("No selected characters in visible accounts"))
     visible.one = true
     RefreshActivities()
-    Click("Cadence: All cadences  v")
+    Click("Cadence: All cadences")
     Click("Daily")
     assert(CountRows("one", 3) == 0 and CountRows("one", 4) == 0)
     Click("Clear filters")
-    Click("Reward: All rewards  v")
+    Click("Reward: All rewards")
     Click("Soul Shards")
     assert(CountRows("one", 1) == 0 and CountRows("one", 2) == 2 and CountRows("one", 3) == 2)
-    Click("Cost: All costs  v")
+    Click("Cost: All costs")
     Click("Free")
     assert(CountRows("one", 2) == 0 and CountRows("one", 3) == 2)
-    Click("Cost: Free  v")
+    Click("Cost: Free")
     Click("Paid")
     assert(CountRows("one", 2) == 2 and CountRows("one", 3) == 0)
     Click("Clear filters")
@@ -3209,7 +5429,7 @@ if arg[1] == "--activities" then
         "Expired completed quests must remain unknown and never appear in the overview")
     assert(CountRows("one", 3) == 2 and CountRows("one", 4) == 2 and CountRows("one", 5) == 2,
         "A different fresh board and one-time quests on an expired board must remain claimable")
-    Click("Character: All  v")
+    Click("Character: All")
     Click("[ ] Second")
     assert(not VisibleText("outdated Call Board"), "Unselected characters' warnings must be hidden")
     print("Activity overview and filter checks passed.")
@@ -3638,6 +5858,8 @@ UI.Profiles.Use("Alternate")
 -- Currency choices apply across displays without changing the saved values.
 UI.ShowSettings("Numbers & Currency")
 local numbersBody = UI.Settings.bodies["Numbers & Currency"]
+UI.state.numberFormats.shard = "full"
+UI.state.goldDenominations = "letters"
 for _, object in ipairs(objects) do
     if object.parent == numbersBody and object.text and object.text:GetText() == "Compact"
         and object.points and object.points[3] == -52 then
@@ -3646,8 +5868,8 @@ for _, object in ipairs(objects) do
     end
 end
 assert(UI.state.numberFormats.ash == "compact")
-assert(UI.FormatCurrency(3698381, "ash") == "3.70M")
-assert(UI.FormatCurrency(999999, "ash") == "1.00M")
+assert(UI.FormatCurrency(3698381, "ash") == "3.698M")
+assert(UI.FormatCurrency(999999, "ash") == "999.999K")
 assert(UI.FormatCurrency(3698381, "shard") == "3,698,381")
 assert(UI.FormatCurrency(nil, "ash") == "Unknown")
 local hero = roster[1].characters[1]
@@ -3656,7 +5878,7 @@ hero.runAsh = 3698381
 UI.state.tab = "Roster"
 UI.ReadModel(true)
 UI.Refresh()
-assert(UI.model.accounts[1].characters[1].values.runAsh == "3.70M")
+assert(UI.model.accounts[1].characters[1].values.runAsh == "3.698M")
 local heroRow
 for _, object in ipairs(objects) do
     if object.swap and object.character and object.character.name == "Hero" and object:IsShown() then
@@ -3670,7 +5892,7 @@ assert(TooltipHas("Run Soul Ash: 3,698,381"))
 heroRow.scripts.OnLeave(heroRow)
 hero.runAsh = originalRunAsh
 UI.state.numberFormats.gold = "compact"
-assert(UI.FormatCopper(294911763) == "29.49Kg")
+assert(UI.FormatCopper(294911763) == "29.491Kg")
 assert(UI.FormatCopper(294911763, true) == "29,491g 17s 63c")
 UI.state.goldDenominations = "icons"
 assert(UI.FormatCopper(294911763, true):find("UI%-GoldIcon"))

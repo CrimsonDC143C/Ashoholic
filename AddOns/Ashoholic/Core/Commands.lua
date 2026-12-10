@@ -12,7 +12,8 @@ local addonName = ...
 local addon = _G[addonName]
 
 local USAGE = "|cFFFFD700Ashoholic:|r /ash (open or close the roster), /ash settings, "
-    .. "/ash sync [all|Character], /ash sync [trust|remove|list] [Character], /ash help."
+    .. "/ash inventory, /ash equipment, /ash search, /ash sync [all|Character], "
+    .. "/ash sync [trust|remove|list] [Character], /ash help."
 
 -- Runs one sync action and reports a problem in chat instead of raising a Lua
 -- error, because a typo in a character name is an ordinary mistake.
@@ -53,6 +54,12 @@ SlashCmdList["ASHOHOLIC"] = function(input)
         addon:ToggleRosterUI()
     elseif command == "settings" then
         addon.UI.ToggleSettings()
+    elseif command == "inventory" then
+        addon.UI.ToggleItemsWindow("inventory")
+    elseif command == "equipment" then
+        addon.UI.ToggleItemsWindow("equipment")
+    elseif command == "search" then
+        addon.UI.ToggleItemsWindow("search")
     elseif command == "sync" then
         HandleSync(rest)
     else
