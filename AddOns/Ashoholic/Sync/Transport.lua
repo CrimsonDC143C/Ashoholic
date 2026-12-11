@@ -892,7 +892,7 @@ local function SendNext()
                 id = job.id, live = job.live, startedAt = GetTime() }
             exchange.send = "Waiting for import confirmation"
             WakeUpdater()
-            lastMessage = "Finished sending to " .. Sync.DisplayPeer(job.target) .. "; waiting for confirmation."
+            Say("Finished sending to " .. Sync.DisplayPeer(job.target) .. "; waiting for confirmation.")
         end
     end
 end
@@ -918,8 +918,8 @@ local function CompleteIncoming(record, ok, result)
         return
     end
     exchange.receive = "Imported"
-    lastMessage = "Received " .. Sync.DisplayPeer(record.sender) .. "'s account"
-        .. (result and "." or "; it was already up to date.")
+    Say("Received " .. Sync.DisplayPeer(record.sender) .. "'s account"
+        .. (result and "." or "; it was already up to date."))
 end
 
 local function ProcessDecompression()
@@ -987,7 +987,7 @@ local function ReceiveData(senderKey, sender, message, batched, compressed)
         incoming[key] = record
         -- Wake the updater so this transfer times out if it never completes.
         WakeUpdater()
-        lastMessage = "Receiving " .. total .. " chunks from " .. Sync.DisplayPeer(sender) .. "."
+        Say("Receiving " .. total .. " chunks from " .. Sync.DisplayPeer(sender) .. ".")
     elseif record.total ~= total or record.batched ~= batched or record.compressed ~= compressed then
         incoming[key] = nil
         error("Conflicting sync chunk counts.")
@@ -1319,7 +1319,7 @@ local function Receive(prefix, message, distribution, sender)
         end
         exchange.send = "Queued"
         exchange.sent, exchange.sendTotal = nil, nil
-        lastMessage = "Sending account data to trusted peer " .. Sync.DisplayPeer(sender) .. "."
+        Say("Sending account data to trusted peer " .. Sync.DisplayPeer(sender) .. ".")
     elseif message == "F:1" then
         requests[key] = nil
         local exchange = Exchange(key, sender)
@@ -1338,7 +1338,7 @@ local function Receive(prefix, message, distribution, sender)
         end
         if status == "A" then
             Exchange(key, sender).send = "Import confirmed"
-            lastMessage = Sync.DisplayPeer(sender) .. " confirmed the account import."
+            Say(Sync.DisplayPeer(sender) .. " confirmed the account import.")
         else
             local exchange = Exchange(key, sender)
             exchange.send = "Import rejected"

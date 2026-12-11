@@ -2,7 +2,7 @@
 ## Title: Ashoholic - Ebonhold Roster
 ## Notes: Tracks characters, currencies, encounters, activities, progression, and Trials; includes optional account sync.
 ## Author: Crimson, MarkusLastu
-## Version: 3.0.0-ptr.6
+## Version: 3.0
 ## SavedVariables: AshoholicDB
 ## Dependencies: ProjectEbonhold
 ## OptionalDeps: Ace3, FastSwap, Nexus, SharedMedia

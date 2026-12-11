@@ -9,7 +9,8 @@ addon.Integrations.Diagnostics = Diagnostics
 local function Version(value)
     if value == nil or value == "" then return "unavailable" end
     if type(value) ~= "string" or #value > 64
-        or not string.match(value, "^%d+%.%d+%.%d+[%w%.%+%-]*$") then
+        or not (string.match(value, "^%d+%.%d+$")
+            or string.match(value, "^%d+%.%d+%.%d+[%w%.%+%-]*$")) then
         return "unrecognized (value omitted)"
     end
     return value

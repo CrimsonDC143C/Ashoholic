@@ -2022,6 +2022,12 @@ if arg[1] == "--diagnostics" then
     end
     assert(Codec.Encode(environment.AshoholicDB) == before, "Generating diagnostics changed saved data")
     assert(#sentMessages == sentBefore and #printed == printedBefore, "Generating diagnostics sent a message")
+    environment.GetAddOnMetadata = function() return "3.0" end
+    report = addon.Integrations.Diagnostics.BuildReport()
+    assert(report:find("Ashoholic: 3.0", 1, true))
+    environment.GetAddOnMetadata = function() return "3.0PrivateAlias" end
+    report = addon.Integrations.Diagnostics.BuildReport()
+    assert(report:find("unrecognized (value omitted)", 1, true) and not report:find("Private", 1, true))
     environment.GetAddOnMetadata = function() return "PrivateMetadata\nPrivateAlias" end
     report = addon.Integrations.Diagnostics.BuildReport()
     assert(report:find("unrecognized (value omitted)", 1, true) and not report:find("Private", 1, true))
@@ -2256,7 +2262,7 @@ if arg[1] == "--sync-timers" then
         Tick(0.3)
     end
     assert(Transfer("Timer").send == "Waiting for import confirmation")
-    assert(CountPrinted("Finished sending to Timer; waiting for confirmation.") == 0
+    assert(CountPrinted("Finished sending to Timer; waiting for confirmation.") == 1
         and Sync.GetStatus():find("Finished sending to Timer; waiting for confirmation.", 1, true))
     Near(Transfer("Timer").sendWaitSeconds, 900)
     Tick(2)
@@ -2951,7 +2957,7 @@ assert(sentMessages[2].message == "Q:1" and sentMessages[2].target == "Friend")
 local transferId = string.match(sentMessages[3].message, "^D:(%x+):1:")
 assert(transferId and transportFrame.shown)
 Whisper("Friend", "A:" .. transferId)
-assert(CountPrinted("Friend confirmed the account import.") == 0
+assert(CountPrinted("Friend confirmed the account import.") == 1
     and Sync.GetStatus():find("Friend confirmed the account import.", 1, true))
 Tick(0.3)
 assert(transportFrame.shown) -- still waiting for Friend's own account
@@ -2970,11 +2976,11 @@ for index, part in ipairs(parts) do
     Whisper("Friend", "D:abc123:" .. index .. ":" .. #parts .. ":" .. part)
     assert(transportFrame.shown)
     if index == 1 and #parts > 1 then
-        assert(CountPrinted("Receiving " .. #parts .. " chunks from Friend.") == 0
+        assert(CountPrinted("Receiving " .. #parts .. " chunks from Friend.") == 1
             and Sync.GetStatus():find("Receiving " .. #parts .. " chunks from Friend.", 1, true))
     end
 end
-assert(CountPrinted("Received Friend's account.") == 0 and OtherAccount().warband.gold == 999)
+assert(CountPrinted("Received Friend's account.") == 1 and OtherAccount().warband.gold == 999)
 assert(string.find(Sync.GetStatus(), "Received Friend's account.", 1, true))
 Tick(0.3)
 assert(sentMessages[#sentMessages].message == "A:abc123" and not transportFrame.shown)
@@ -2982,14 +2988,14 @@ assert(sentMessages[#sentMessages].message == "A:abc123" and not transportFrame.
 -- A request is answered; a repeat within ten seconds is refused, and the
 -- remembered request time is forgotten afterwards.
 Whisper("Friend", "Q:1")
-assert(CountPrinted("Sending account data to trusted peer Friend.") == 0
+assert(CountPrinted("Sending account data to trusted peer Friend.") == 1
     and Sync.GetStatus():find("Sending account data to trusted peer Friend.", 1, true))
 Whisper("Friend", "Q:1")
 assert(CountPrinted("Repeated sync request from Friend.") == 1 and transportFrame.shown)
 SendUntilWaiting("Friend")
 local replyId = string.match(sentMessages[#sentMessages].message, "^D:(%x+):")
 Whisper("Friend", "A:" .. replyId)
-assert(CountPrinted("Friend confirmed the account import.") == 0
+assert(CountPrinted("Friend confirmed the account import.") == 2
     and Sync.GetStatus():find("Friend confirmed the account import.", 1, true))
 uptime = uptime + 10
 Tick(0.3)
@@ -3013,7 +3019,7 @@ Tick(0.3)
 assert(CountPrinted("No account reply from Friend.") == 1)
 assert(CountPrinted("An incomplete account transfer timed out.") == 0)
 Whisper("Friend", "D:abc124:3:3:" .. string.sub(wire, third * 2 + 1))
-assert(CountPrinted("Received Friend's account") == 0
+assert(CountPrinted("Received Friend's account") == 2
     and Sync.GetStatus():find("Received Friend's account", 1, true))
 Tick(0.3)
 assert(not transportFrame.shown)
