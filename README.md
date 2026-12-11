@@ -148,9 +148,15 @@ Use `/ash` or `/ashoholic` to open the live window.
   entry or exit, after observed dungeon tracker changes, and after confirmed
   instance resets. Opening the game's **Raid Info** also requests an update.
   Dungeon headers show the last-observed Normal dungeon save when its English
-  server name matches the catalogue unambiguously. **Not saved** means the
+  server name matches the catalogue unambiguously, including known map-name
+  variations. The shared Blackrock Spire name is displayed as Upper Blackrock
+  Spire, based on the observed Ebonhold entrance; the server does not report a
+  separate wing. Lower Blackrock Spire is not offered in the watchlist.
+  **Not saved** means the
   last complete reply listed no saved Normal dungeons; Unknown does not mean
-  unsaved. Individual dungeon boss rows
+  unsaved. The current character's live instance tracker can mark observed
+  dungeon bosses **Slayed** while inside the dungeon; these observations are
+  temporary and are not synced. Other dungeon boss rows
   still say **Tracked**, a planning reference, not a kill or loot claim. These
   snapshots can be outdated after a reset or further activity.
   **Dungeon widget** toggles a small floating counter for the current account,
@@ -164,9 +170,13 @@ Use `/ash` or `/ashoholic` to open the live window.
   Its opacity can be adjusted under **Appearance > Customize Theme > Layout**.
   **Encounter widget** opens a separate draggable watchlist for the current
   character. Click its filter to show both categories, raids, or dungeons;
-  click a category or instance to expand or collapse it. Instance rows start
-  collapsed. Raid statuses are loot locks, while individual dungeon bosses
-  are tracking entries only. Right-click the widget background to lock or
+  click a category or instance to expand or collapse it. It follows the
+  watchlist's **Group by expansion** setting. The **I** button enables instance
+  focus: inside a dungeon or raid it shows all bosses in that instance,
+  overriding the filter and watchlist until you leave. Unknown instance names
+  show a notice rather than a guessed match. Focus is saved locally and starts
+  off for older settings. Raid statuses are loot locks; individual dungeon deaths are
+  shown only while observed live in the current dungeon. Right-click the widget background to lock or
   unlock its position; drag its bottom-right corner to resize it, or right-click
   the corner to restore its default width and automatic height. The top-left
   stays fixed when its contents change; long lists scroll with the mouse wheel.

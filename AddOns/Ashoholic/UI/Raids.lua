@@ -4,7 +4,7 @@
     Left: the watched-encounter matrix. One row per watched boss and one
     column per character of the visible accounts. Raid cells show the saved
     weekly loot status. Dungeon headers can show an observed Normal dungeon
-    save; individual boss cells remain planning notes, not kill claims.
+    save; live dungeon boss deaths are shown only for the current character.
 
     Right: the tracking selection tree (category > expansion > instance >
     boss). The choices are saved through Data as the encounter watchlist.
@@ -19,7 +19,7 @@
 
 local addonName = ...
 local addon = _G[addonName]
-local UI = addon.UI
+local UI, Data = addon.UI, addon.Data
 local state = UI.state
 -- Theme.lua changes the fields of this table in place when settings load.
 local view = UI.raidView
@@ -38,17 +38,20 @@ local PICKER_ROW_WIDTH = PICKER_WIDTH - UI.SCROLLBAR_WIDTH
 local MATRIX_WITH_PICKER = PICKER_X - 24 - UI.SCROLLBAR_WIDTH
 
 -- Cell text for every status (see UI.RaidStatus), in the two styles that
--- Settings > Icons offers. Dungeon cells read "Tracked" in both styles.
+-- Settings > Icons offers. Dungeon cells use text in both styles.
 local TRACKED = "|cff6edbc7Tracked|r"
+local SLAYED = "|cffff6060Slayed|r"
 local STATUS_TEXT = {
     words = {
         Tracked = TRACKED,
+        Slayed = SLAYED,
         Unknown = UI.DIM .. "Unknown|r",
         Looted = UI.DIM .. "Looted|r",
         Available = UI.GREEN .. "Available|r",
     },
     icons = {
         Tracked = TRACKED,
+        Slayed = SLAYED,
         Unknown = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t",
         Looted = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t",
         Available = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t",
@@ -56,6 +59,7 @@ local STATUS_TEXT = {
 }
 local COMPACT_STATUS_TEXT = {
     Tracked = TRACKED,
+    Slayed = SLAYED,
     Unknown = UI.DIM .. "?|r",
     Looted = UI.DIM .. "Looted|r",
     Available = UI.GREEN .. "Available|r",
@@ -83,13 +87,16 @@ local function WatchedCount(node, watched)
 end
 
 -- Tooltip for one matrix cell: one character and one boss.
-local function CellTip(character, boss)
+local EncounterStatus
+local function CellTip(character, boss, instance)
     local source, now = character.source, time()
-    local status, endsAt = UI.RaidStatus(source, boss.id, now)
+    local status, endsAt = EncounterStatus(character, instance, boss, now)
     UI.TipTitle(character.name .. " - " .. boss.name)
     if status == "Tracked" then
-        UI.TipLine("Dungeon names are a watchlist, not recorded kills or loot.")
-        UI.TipLine("The server does not identify individual dungeon bosses.")
+        UI.TipLine("No live death observation is available for this dungeon boss.")
+    elseif status == "Slayed" then
+        UI.TipLine("The live instance tracker reported this boss dead.")
+        UI.TipLine("This observation is temporary and is not synced.")
     elseif status == "Unknown" then
         UI.TipLine("No complete raid loot update has been received for this character.")
         UI.TipLine("Log in on this character; opening Raid Info can request a fresh update.")
@@ -104,17 +111,67 @@ local function CellTip(character, boss)
         end
         UI.TipLine("Last received", UI.FormatLastSeen(source.raids.updatedAt), MUTED)
     end
-    UI.TipLine("Saved status", status)
+    UI.TipLine((status == "Slayed" or status == "Tracked") and "Status" or "Saved status", status)
 end
 
--- The server sends map names, not IDs. Never guess at a missing or ambiguous
--- match (for example different instances sharing the same map name).
+-- Map.dbc names can differ from the catalogue's familiar display names.
+local DUNGEON_SERVER_NAMES = {
+    ["The Deadmines"] = "Deadmines",
+    ["The Stockade"] = "Stormwind Stockade",
+    ["Sunken Temple"] = "The Temple of Atal'Hakkar",
+    ["The Black Morass"] = "Opening of the Dark Portal",
+    ["The Escape From Durnholde"] = "Old Hillsbrad Foothills",
+    ["Magisters' Terrace"] = "Magister's Terrace",
+    ["The Violet Hold"] = "Violet Hold",
+    ["Hellfire Ramparts"] = "Hellfire Citadel: Ramparts",
+    ["The Blood Furnace"] = "Hellfire Citadel: The Blood Furnace",
+    ["The Shattered Halls"] = "Hellfire Citadel: The Shattered Halls",
+    ["The Slave Pens"] = "Coilfang: The Slave Pens",
+    ["The Underbog"] = "Coilfang: The Underbog",
+    ["The Steamvault"] = "Coilfang: The Steamvault",
+    ["Auchenai Crypts"] = "Auchindoun: Auchenai Crypts",
+    ["Mana-Tombs"] = "Auchindoun: Mana-Tombs",
+    ["Sethekk Halls"] = "Auchindoun: Sethekk Halls",
+    ["Shadow Labyrinth"] = "Auchindoun: Shadow Labyrinth",
+    ["The Arcatraz"] = "Tempest Keep: The Arcatraz",
+    ["The Botanica"] = "Tempest Keep: The Botanica",
+    ["The Mechanar"] = "Tempest Keep: The Mechanar",
+    ["Upper Blackrock Spire"] = "Blackrock Spire",
+}
+local DUNGEON_DISPLAY_NAMES = {}
+for display, server in pairs(DUNGEON_SERVER_NAMES) do DUNGEON_DISPLAY_NAMES[server] = display end
+
+-- The companion's raid catalogue and the client may use different map names.
+local RAID_SERVER_NAMES = {
+    ["Serpentshrine Cavern"] = "Coilfang: Serpentshrine Cavern",
+}
+
+EncounterStatus = function(character, instance, boss, now)
+    if boss.id then return UI.RaidStatus(character.source, boss.id, now) end
+    if character.isPlayer and instance and instance.kind == "Dungeons" then
+        local name, zone = Data.GetLiveDungeonName()
+        local alias = DUNGEON_SERVER_NAMES[instance.name]
+        if name and zone and (name == instance.name or name == alias)
+            and (zone == instance.name or zone == alias)
+            and Data.IsLiveDungeonBossSlayed(boss.name) then
+            local matches = 0
+            for _, candidate in ipairs(instance.bosses) do
+                if candidate.name == boss.name then matches = matches + 1 end
+            end
+            if matches ~= 1 then return "Tracked" end
+            return "Slayed"
+        end
+    end
+    return "Tracked"
+end
+
+-- Conflicting matches remain unknown rather than guessing.
 local function DungeonObservation(character, instance)
     local snapshot = character.source.dungeons
     if not snapshot then return nil end
-    local match
+    local match, alias = nil, DUNGEON_SERVER_NAMES[instance.name]
     for _, entry in ipairs(snapshot.entries) do
-        if entry.name == instance.name then
+        if entry.name == instance.name or (alias and entry.name == alias) then
             if match then return nil end
             match = entry
         end
@@ -147,7 +204,7 @@ local function DungeonSummaryTip(character, instance)
         UI.TipLine("No saved Normal dungeons were reported in this snapshot.")
     end
     UI.TipLine("A dungeon reset or new activity may have changed this since the observation.")
-    UI.TipLine("Individual boss kills are not provided.")
+    UI.TipLine("Individual kills are available only from the current dungeon's live tracker.")
 end
 
 local function DungeonHourExpiries(snapshot, now)
@@ -218,7 +275,8 @@ function UI.RefreshDungeonCounter()
         end
         local entry = entries and entries[index]
         if entry then
-            row:SetText((entry.name or "Unknown dungeon") .. " - " .. DungeonEntrySummary(entry))
+            local name = entry.name and (DUNGEON_DISPLAY_NAMES[entry.name] or entry.name) or "Unknown dungeon"
+            row:SetText(name .. " - " .. DungeonEntrySummary(entry))
         else
             row:SetText(saved and "None" or "Unknown")
         end
@@ -375,6 +433,34 @@ function UI.RefreshEncounterTracker()
     local tracker = view.encounterTracker
     local _, _, character = CurrentDungeonInfo()
     local catalog, watched = UI.EncounterCatalog(), UI.Watchlist()
+    local instanceName, instanceType = Data.GetCurrentInstance()
+    local focusing = tracker.focusInstance and instanceName ~= nil
+    local focusKey = focusing and (instanceType .. ":" .. instanceName) or nil
+    if trackerFrame.focusKey ~= focusKey then
+        trackerFrame.focusKey, trackerFrame.focusCollapsed = focusKey, {}
+    end
+    trackerFrame.focusActive = focusing
+    local focusInstance
+    if focusing and catalog then
+        for _, category in ipairs(catalog) do
+            if (instanceType == "raid" and category.key == "Raids")
+                or (instanceType == "party" and category.key == "Dungeons") then
+                for _, group in ipairs(category.children) do
+                    for _, instance in ipairs(group.children) do
+                        local aliases = instanceType == "raid" and RAID_SERVER_NAMES or DUNGEON_SERVER_NAMES
+                        if instance.name == instanceName or aliases[instance.name] == instanceName then
+                            if focusInstance then
+                                focusInstance = false
+                                break
+                            end
+                            focusInstance = instance
+                        end
+                    end
+                    if focusInstance == false then break end
+                end
+            end
+        end
+    end
     local now, count = time(), 0
     local rowHeight = tracker.compact and 20 or 24
     local rowStep = rowHeight + 1
@@ -383,18 +469,23 @@ function UI.RefreshEncounterTracker()
     trackerFrame.scroll:SetWidth(scrollWidth)
     trackerFrame.body:SetWidth(scrollWidth)
     trackerFrame.empty:SetWidth(scrollWidth - 10)
-    trackerFrame.heading:SetWidth(math.max(1, trackerFrame:GetWidth() - 160))
+    trackerFrame.heading:SetWidth(math.max(1, trackerFrame:GetWidth() - 192))
     UI.FitFooter(trackerFrame.heading, 14)
     trackerFrame.compact.text:SetText(tracker.compact and "+" or "-")
+    UI.Paint(trackerFrame.focus.text, tracker.focusInstance and GOLD or MUTED)
 
-    local function AddRow(text, depth, status, category, instance, boss)
+    local function AddRow(text, depth, status, category, instance, boss, group)
         count = count + 1
         local row = trackerFrame.rows[count]
         if not row then
             row = UI.Button(trackerFrame.body, "", 0, 0, 248, 24, function(self)
                 local settings = view.encounterTracker
-                if self.category then
-                    local key = self.category.key
+                local node = self.category or self.group
+                if trackerFrame.focusActive and (node or (self.instance and not self.boss)) then
+                    local key = node and node.key or self.instance.key
+                    trackerFrame.focusCollapsed[key] = not trackerFrame.focusCollapsed[key] or nil
+                elseif node then
+                    local key = node.key
                     settings.collapsed[key] = not settings.collapsed[key] or nil
                 elseif self.instance and not self.boss then
                     local key = self.instance.key
@@ -415,7 +506,7 @@ function UI.RefreshEncounterTracker()
                     UI.TipTitle(self.title)
                     UI.TipLine("Current character data is not available yet.")
                 elseif self.boss then
-                    CellTip(player, self.boss)
+                    CellTip(player, self.boss, self.instance)
                 elseif self.instance then
                     if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance)
                     else DungeonSummaryTip(player, self.instance) end
@@ -428,8 +519,8 @@ function UI.RefreshEncounterTracker()
             trackerFrame.rows[count] = row
         end
         row.offset = (count - 1) * rowStep
-        row.category, row.instance, row.boss = category, instance, boss
-        row.title = boss and boss.name or instance and instance.name or category.name
+        row.category, row.instance, row.boss, row.group = category, instance, boss, group
+        row.title = boss and boss.name or instance and instance.name or group and group.name or category.name
         local rowWidth = trackerFrame.scroll:GetWidth() - 8
         local statusX = rowWidth - 91
         row:SetSize(rowWidth, rowHeight)
@@ -449,41 +540,62 @@ function UI.RefreshEncounterTracker()
     end
 
     if catalog and character then
-        for _, category in ipairs(catalog) do
-            if (tracker.filter == "Both" or tracker.filter == category.key) and WatchedCount(category, watched) > 0 then
-                local closed = tracker.collapsed[category.key]
-                AddRow((closed and "+ " or "- ") .. category.name, 0, nil, category)
-                if not closed then
-                    local instances = {}
-                    for _, group in ipairs(category.children) do
-                        for _, instance in ipairs(group.children) do
-                            if WatchedCount(instance, watched) > 0 then instances[#instances + 1] = instance end
+        local function Included(instance)
+            return focusing and instance == focusInstance or not focusing and WatchedCount(instance, watched) > 0
+        end
+        local function AddInstances(instances, depth)
+            table.sort(instances, function(a, b)
+                if a.name ~= b.name then return a.name < b.name end
+                return a.key < b.key
+            end)
+            for _, instance in ipairs(instances) do
+                local expanded = focusing and not trackerFrame.focusCollapsed[instance.key]
+                    or not focusing and tracker.expanded[instance.key]
+                local summary = instance.kind == "Raids" and RaidSummary(character, instance, now)
+                    or DungeonSummary(character, instance)
+                if tracker.compact and summary == "Unknown" then summary = "?" end
+                if summary == "Not saved" then summary = UI.GREEN .. summary .. "|r" end
+                AddRow((expanded and "- " or "+ ") .. instance.name, depth, summary, nil, instance)
+                if expanded then
+                    for _, boss in ipairs(instance.bosses) do
+                        if focusing or watched[boss.key] then
+                            local status = EncounterStatus(character, instance, boss, now)
+                            local texts = tracker.compact and state.statusStyle ~= "icons"
+                                and COMPACT_STATUS_TEXT or (STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words)
+                            AddRow(boss.name, depth + 1, texts[status], nil, instance, boss)
                         end
                     end
-                    table.sort(instances, function(a, b)
-                        if a.name ~= b.name then return a.name < b.name end
-                        return a.key < b.key
-                    end)
-                    for _, instance in ipairs(instances) do
-                        local expanded = tracker.expanded[instance.key]
-                        local summary = instance.kind == "Raids" and RaidSummary(character, instance, now)
-                            or DungeonSummary(character, instance)
-                        if tracker.compact and summary == "Unknown" then
-                            summary = "?"
-                        elseif instance.kind == "Raids" and summary ~= "Unknown" and not tracker.compact then
-                            summary = summary .. " looted"
+                end
+            end
+        end
+        for _, category in ipairs(catalog) do
+            if focusing or tracker.filter == "Both" or tracker.filter == category.key then
+                local groups, all = {}, {}
+                for _, group in ipairs(category.children) do
+                    local instances = {}
+                    for _, instance in ipairs(group.children) do
+                        if Included(instance) then
+                            instances[#instances + 1] = instance
+                            all[#all + 1] = instance
                         end
-                        if summary == "Not saved" then summary = UI.GREEN .. summary .. "|r" end
-                        AddRow((expanded and "- " or "+ ") .. instance.name, 1, summary, nil, instance)
-                        if expanded then
-                            for _, boss in ipairs(instance.bosses) do
-                                if watched[boss.key] then
-                                    local status = UI.RaidStatus(character.source, boss.id, now)
-                                    local texts = tracker.compact and state.statusStyle ~= "icons"
-                                        and COMPACT_STATUS_TEXT or (STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words)
-                                    AddRow(boss.name, 2, texts[status], nil, instance, boss)
-                                end
+                    end
+                    if #instances > 0 then groups[#groups + 1] = { node = group, instances = instances } end
+                end
+                if #all > 0 then
+                    local closed = focusing and trackerFrame.focusCollapsed[category.key]
+                        or not focusing and tracker.collapsed[category.key]
+                    AddRow((closed and "+ " or "- ") .. category.name, 0, nil, category)
+                    if not closed then
+                        if view.groupByExpansion then
+                            for _, entry in ipairs(groups) do
+                                local group = entry.node
+                                local groupClosed = focusing and trackerFrame.focusCollapsed[group.key]
+                                    or not focusing and tracker.collapsed[group.key]
+                                AddRow((groupClosed and "+ " or "- ") .. group.name, 1, nil, nil, nil, nil, group)
+                                if not groupClosed then AddInstances(entry.instances, 2) end
                             end
+                        else
+                            AddInstances(all, 1)
                         end
                     end
                 end
@@ -493,6 +605,7 @@ function UI.RefreshEncounterTracker()
     for index = count + 1, #trackerFrame.rows do trackerFrame.rows[index]:Hide() end
     local empty = not catalog and "Encounter catalogue unavailable."
         or not character and "Current character unavailable."
+        or focusing and ("No unambiguous catalogue match for " .. instanceName .. ".")
         or "No tracked encounters for this filter."
     trackerFrame.empty:SetText(empty)
     UI.SetVisible(trackerFrame.empty, count == 0)
@@ -558,8 +671,25 @@ function UI.StartEncounterTracker()
     end)
     frame.compact:ClearAllPoints()
     frame.compact:SetPoint("TOPRIGHT", -32, -4)
+    frame.focus = UI.Button(frame, "I", 0, 0, 24, 20, function()
+        tracker.focusInstance = not tracker.focusInstance
+        UI.SaveSettings()
+        UI.RefreshEncounterTracker()
+        UI.RefreshTip(frame.focus)
+    end)
+    frame.focus:ClearAllPoints()
+    frame.focus:SetPoint("RIGHT", frame.compact, "LEFT", -5, 0)
+    frame.focus.text:ClearAllPoints()
+    frame.focus.text:SetPoint("CENTER", frame.focus, "CENTER", 0, 0)
+    frame.focus.text:SetWidth(14)
+    frame.focus.text:SetJustifyH("CENTER")
+    UI.TipProvider(frame.focus, function()
+        UI.TipTitle("Focus current instance")
+        UI.TipLine(tracker.focusInstance and "On" or "Off")
+        UI.TipLine("When inside a dungeon or raid, show its bosses instead of the watched list.")
+    end, "ANCHOR_CURSOR")
     frame.filter:ClearAllPoints()
-    frame.filter:SetPoint("RIGHT", frame.compact, "LEFT", -8, 0)
+    frame.filter:SetPoint("RIGHT", frame.focus, "LEFT", -5, 0)
     frame.compact.text:ClearAllPoints()
     frame.compact.text:SetPoint("CENTER", frame.compact, "CENTER", 0, 0)
     frame.compact.text:SetWidth(14)
@@ -573,8 +703,8 @@ function UI.StartEncounterTracker()
     frame.empty = UI.Label(frame.body, "", 5, 6, 235, 10, MUTED)
     UI.TipProvider(frame, function()
         UI.TipTitle("Encounter widget")
-        UI.TipLine("Shows watched encounters for the current character.")
-        UI.TipLine("Raid statuses are loot locks; dungeon bosses are tracking only.")
+        UI.TipLine("Shows watched encounters or the current instance for this character.")
+        UI.TipLine("Raid statuses are loot locks; current dungeon deaths are live observations.")
         UI.TipLine(tracker.locked and "Right-click to unlock." or "Drag to move. Right-click to lock.")
     end, "ANCHOR_CURSOR")
     frame:SetScript("OnClick", function(_, button)
@@ -782,6 +912,7 @@ local function BuildRaids(parent)
         view.groupByExpansion = not view.groupByExpansion
         UI.SaveSettings()
         page.Refresh()
+        UI.RefreshEncounterTracker()
     end)
     UI.AddCheckbox(groupingButton)
     UI.Tip(groupingButton, "Group by expansion",
@@ -796,7 +927,7 @@ local function BuildRaids(parent)
     local hint = UI.Label(page, "", 0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 5, 205, 9, MUTED)
     local empty = UI.Label(matrix, "", 8, 12, 670, 12, MUTED)
     local note = UI.Label(page, "Raids: saved weekly loot status; catalogue Normal ilvl shown "
-        .. "when available. Dungeon summaries are last-observed Normal saves; boss rows are tracking only.",
+        .. "when available. Dungeon summaries are last-observed Normal saves; boss deaths are live only.",
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 20, CONTENT_WIDTH, 10, MUTED)
 
     ---------------------------------------------------------------------------
@@ -929,7 +1060,7 @@ local function BuildRaids(parent)
     local function RowTip(row)
         local column = HoveredColumn(row)
         if column and row.boss then
-            CellTip(shown[column], row.boss)
+            CellTip(shown[column], row.boss, row.instance)
             return
         elseif column and row.instance then
             if row.instance.kind == "Raids" then RaidSummaryTip(shown[column], row.instance)
@@ -1325,8 +1456,7 @@ local function BuildRaids(parent)
             if row.boss.id then
                 UI.TipLine("Toggle tracking this raid boss in the encounter matrix.")
             else
-                UI.TipLine("Toggle tracking this dungeon boss. Tracked catalogue entry only; "
-                    .. "no dungeon kill or loot state is recorded.")
+                UI.TipLine("Toggle tracking this dungeon boss. Deaths are shown only from the current dungeon's live tracker.")
             end
         else
             local node = row.node
@@ -1476,7 +1606,7 @@ local function BuildRaids(parent)
             local text = ""
             if character then
                 if boss then
-                    text = statusTexts[UI.RaidStatus(character.source, boss.id, now)]
+                    text = statusTexts[EncounterStatus(character, instance, boss, now)]
                 elseif group then
                     text = ExpansionSummary(character, group, UI.Watchlist(), now)
                 elseif instance.kind == "Raids" then

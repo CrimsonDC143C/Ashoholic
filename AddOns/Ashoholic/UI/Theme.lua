@@ -143,7 +143,8 @@ UI.accountConfig = {}
 UI.raidView = { compact = true, showPicker = true, matrixOffset = 0, sort = 1,
     groupByExpansion = false, expanded = { Raids = true, Dungeons = true }, collapsed = {},
     dungeonCounter = { shown = false, locked = false, compact = false },
-    encounterTracker = { shown = false, locked = false, compact = false, filter = "Both", collapsed = {}, expanded = {} } }
+    encounterTracker = { shown = false, locked = false, compact = false, filter = "Both",
+        focusInstance = false, collapsed = {}, expanded = {} } }
 
 -------------------------------------------------------------------------------
 -- Capturing and validating appearances
@@ -791,6 +792,7 @@ local function LoadRaidView(saved)
         view.encounterTracker.shown = tracker.shown == true
         view.encounterTracker.locked = tracker.locked == true
         view.encounterTracker.compact = tracker.compact == true
+        view.encounterTracker.focusInstance = tracker.focusInstance == true
         if tracker.filter == "Both" or tracker.filter == "Raids" or tracker.filter == "Dungeons" then
             view.encounterTracker.filter = tracker.filter
         end

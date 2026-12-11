@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 44,             -- which version of this blueprint the data uses
+     schemaVersion = 45,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -407,7 +407,10 @@
    The group is nil until a complete reply arrives. Only then does an absent
    or expired lock mean Available in that snapshot. Individual end times are
    retained instead of assuming every server-provided timer is identical.
-   Dungeon boss names remain a watchlist; individual kills are not reported.
+   Dungeon boss names are a watchlist; raid loot replies do not report
+   individual dungeon kills. The live instance tracker can provide temporary
+   boss death observations for the current character and dungeon only; these
+   are not saved or synced.
 
  dungeonHour and dungeons
    Source: a complete SEND_DUNGEON_INFO reply, passively observed when
@@ -417,7 +420,8 @@
    contains the reported Normal dungeon saves, keyed by their exact English
    server map name. It also records whether the current character is subject
    to the hourly limit. Both groups retain their own observation timestamp.
-   Names that cannot be matched exactly to the catalogue remain unknown.
+   Names that cannot be matched exactly or by a known explicit catalogue
+   alias remain unknown. Conflicting matches remain unknown.
    Neither an expired hourly entry nor an old dungeon save proves the current
    state: new activity or a reset may have happened since the observation.
 
@@ -665,13 +669,14 @@
                           table   { shown, locked, compact, x, y } floating counter preferences;
                                   offsets are relative to the screen center
      ui.dashboard.raidView.encounterTracker
-                          table   { shown, locked, compact, filter, collapsed, expanded, x, y,
+                          table   { shown, locked, compact, filter, focusInstance, collapsed, expanded, x, y,
                                     anchor, width, height };
                                   local floating watchlist preferences. New
                                   positions use a TOPLEFT anchor; older x/y
                                   positions use the widget's center. Filter is
                                   Both, Raids or Dungeons; collapsed holds category
-                                  keys, expanded holds instance keys. Missing
+                                  and expansion keys, expanded holds instance keys.
+                                  focusInstance defaults to false. Missing
                                   compact means normal-height rows. Saved
                                   height ranges from 71 to 900 UI units.
      ui.dashboard.state.window
@@ -761,7 +766,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 44
+Schema.VERSION = 45
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -1297,6 +1302,9 @@ function Schema.Migrate(database)
         elseif version == 43 then
             -- Encounter widgets can be resized below their old minimum height.
             version = 44
+        elseif version == 44 then
+            -- Older encounter widgets start with instance focus disabled.
+            version = 45
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

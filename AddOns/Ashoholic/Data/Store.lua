@@ -529,6 +529,68 @@ local function NotifyRosterChanged()
     end
 end
 
+-- Live tracker observations are session-only: never save or sync them.
+local currentInstance
+function Data.SetCurrentInstance(name, kind)
+    if name == nil and kind == nil then
+        if currentInstance then
+            currentInstance = nil
+            NotifyRosterChanged()
+        end
+        return
+    end
+    RequireName(name, "current instance name")
+    if kind ~= "party" and kind ~= "raid" then
+        error("Ashoholic received an invalid current instance type.")
+    end
+    if not currentInstance or currentInstance.name ~= name or currentInstance.kind ~= kind then
+        currentInstance = { name = name, kind = kind }
+        NotifyRosterChanged()
+    end
+end
+
+function Data.GetCurrentInstance()
+    if currentInstance then return currentInstance.name, currentInstance.kind end
+end
+
+local liveDungeonTracker
+function Data.SetLiveDungeonTracker(snapshot)
+    if snapshot == nil then
+        if liveDungeonTracker then
+            liveDungeonTracker = nil
+            NotifyRosterChanged()
+        end
+        return
+    end
+    RequireTable(snapshot, "live dungeon tracker")
+    RequireName(snapshot.name, "live dungeon name")
+    RequireName(snapshot.zone, "live dungeon zone")
+    RequireTable(snapshot.bosses, "live dungeon bosses")
+    local bosses, changed = {}, not liveDungeonTracker or liveDungeonTracker.name ~= snapshot.name
+        or liveDungeonTracker.zone ~= snapshot.zone
+    for name, dead in pairs(snapshot.bosses) do
+        RequireName(name, "live dungeon boss")
+        if type(dead) ~= "boolean" then error("Ashoholic received an invalid live dungeon boss state.") end
+        bosses[name] = dead
+        if not liveDungeonTracker or liveDungeonTracker.bosses[name] ~= dead then changed = true end
+    end
+    if liveDungeonTracker then
+        for name in pairs(liveDungeonTracker.bosses) do
+            if bosses[name] == nil then changed = true end
+        end
+    end
+    liveDungeonTracker = { name = snapshot.name, zone = snapshot.zone, bosses = bosses }
+    if changed then NotifyRosterChanged() end
+end
+
+function Data.GetLiveDungeonName()
+    if liveDungeonTracker then return liveDungeonTracker.name, liveDungeonTracker.zone end
+end
+
+function Data.IsLiveDungeonBossSlayed(name)
+    return liveDungeonTracker ~= nil and liveDungeonTracker.bosses[name] == true
+end
+
 -- WoW has no account-ID API. Keep a generated ID in SavedVariables so it stays
 -- the same on every character of this WoW account. math.random is used only
 -- when creating an ID; we deliberately do not reseed WoW's shared random

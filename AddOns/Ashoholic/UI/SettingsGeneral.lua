@@ -1938,7 +1938,7 @@ local function BuildHelp(body)
     local text = UI.Label(content, "Unknown means no observation has been received; it is not zero.\n\n"
         .. "Torment access and Prestige are account-wide; the selected Torment is character-specific.\n\n"
         .. "Raid Available / Looted describes the last complete loot reply, not access to a raid. "
-        .. "Dungeon Tracked is a planning choice, not a kill or loot record.\n\n"
+        .. "Dungeon Tracked is a planning choice; Slayed is a temporary live observation.\n\n"
         .. "Trials show last-observed personal records. Use the Trials leaderboard Refresh button "
         .. "or open the companion's boards to update them.\n\n"
         .. "Open the Call Board on each character to refresh activities. Equipped item level also updates from gear.",

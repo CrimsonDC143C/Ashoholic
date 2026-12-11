@@ -407,7 +407,8 @@ end
 -- Weekly loot status of one boss for one character. character is the copy
 -- from Data.GetRoster (a character view's .source). Returns the status and,
 -- when the server reported one, the time the loot lock ends.
---   "Tracked"   a dungeon entry (no boss ID): never a kill or loot claim
+--   "Tracked"   a dungeon entry (no raid boss ID); live deaths are handled
+--               separately by the Raids & Dungeons view
 --   "Unknown"   no complete raid reply has been saved for this character
 --   "Looted"    the saved loot lock has not ended yet
 --   "Available" no lock was reported, or the reported lock has ended

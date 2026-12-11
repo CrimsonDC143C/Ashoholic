@@ -44,7 +44,7 @@ Encounters.dungeons = {
     { 2, "Auchenai Crypts", "Shirrak the Dead Watcher;Exarch Maladaar" },
     { 2, "Sethekk Halls", "Darkweaver Syth;Anzu;Talon King Ikiss" },
     { 2, "Shadow Labyrinth", "Ambassador Hellmaw;Blackheart the Inciter;Grandmaster Vorpil;Murmur" },
-    { 2, "Old Hillsbrad Foothills", "Lieutenant Drake;Captain Skarloc;Epoch Hunter" },
+    { 2, "Old Hillsbrad Foothills", "Lieutenant Drake;Captain Skarloc;Epoch Hunter", "The Escape From Durnholde" },
     { 2, "The Black Morass", "Chrono Lord Deja;Temporus;Aeonus" },
     { 2, "The Mechanar", "Gatewatcher Gyro-Kill;Gatewatcher Iron-Hand;Mechano-Lord Capacitus;Nethermancer Sepethrea;Pathaleon the Calculator" },
     { 2, "The Botanica", "Commander Sarannis;High Botanist Freywinn;Thorngrin the Tender;Laj;Warp Splinter" },
@@ -63,10 +63,13 @@ Encounters.dungeons = {
     { 1, "Uldaman", "Revelosh;The Lost Dwarves;Ironaya;Obsidian Sentinel;Ancient Stone Keeper;Galgann Firehammer;Grimlok;Archaedas" },
     { 1, "Zul'Farrak", "Hydromancer Velratha;Gahz'rilla;Antu'sul;Theka the Martyr;Witch Doctor Zum'rah;Nekrum & Sezz'ziz;Chief Ukorz Sandscalp" },
     { 1, "Maraudon", "Noxxion;Razorlash;Lord Vyletongue;Celebras the Cursed;Landslide;Tinkerer Gizlock;Rotgrip;Princess Theradras" },
-    { 1, "The Temple of Atal'Hakkar", "Atal'alarion;Dreamscythe;Weaver;Jammal'an the Prophet;Morphaz;Hazzas;Avatar of Hakkar;Shade of Eranikus" },
+    { 1, "The Temple of Atal'Hakkar", "Atal'alarion;Dreamscythe;Weaver;Jammal'an the Prophet;Morphaz;Hazzas;Avatar of Hakkar;Shade of Eranikus", "Sunken Temple" },
     { 1, "Blackrock Depths", "High Interrogator Gerstahn;Lord Roccor;Houndmaster Grebmar;Ring of Law;Pyromancer Loregrain;Lord Incendius;Warder Stilgiss;Fineous Darkvire;Bael'Gar;General Angerforge;Golem Lord Argelmach;Hurley Blackbreath;Phalanx;Ribbly Screwspigot;Plugger Spazzring;Ambassador Flamelash;The Seven;Magmus;Emperor Dagran Thaurissan" },
-    { 1, "Lower Blackrock Spire", "Highlord Omokk;Shadow Hunter Vosh'gajin;War Master Voone;Mother Smolderweb;Urok Doomhowl;Quartermaster Zigris;Gizrul the Slavener;Halycon;Overlord Wyrmthalak" },
-    { 1, "Upper Blackrock Spire", "Pyroguard Emberseer;Solakar Flamewreath;Warchief Rend Blackhand;The Beast;General Drakkisath" },
+    -- Hidden because Lower Blackrock Spire appears inaccessible on Ebonhold.
+    -- { 1, "Lower Blackrock Spire", "Highlord Omokk;Shadow Hunter Vosh'gajin;War Master Voone;Mother Smolderweb;Urok Doomhowl;Quartermaster Zigris;Gizrul the Slavener;Halycon;Overlord Wyrmthalak" },
+    { 1, "Upper Blackrock Spire", "Pyroguard Emberseer;" ..
+        -- "Solakar Flamewreath;" .. -- Not tracked by Ebonhold.
+        "Warchief Rend Blackhand;The Beast;General Drakkisath" },
     { 1, "Dire Maul", "Zevrim Thornhoof;Hydrospawn;Lethtendris;Alzzin the Wildshaper;Illyanna Ravenoak;Magister Kalendris;Immol'thar;Tendris Warpwood;Prince Tortheldrin;Guard Mol'dar;Stomper Kreeg;Guard Fengus;Guard Slip'kik;Captain Kromcrush;Cho'Rush the Observer;King Gordok" },
     { 1, "Scholomance", "Kirtonos the Herald;Jandice Barov;Rattlegore;Marduk Blackpool;Vectus;Ras Frostwhisper;Instructor Malicia;Doctor Theolen Krastinov;Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov;Darkmaster Gandling" },
     { 1, "Stratholme", "The Unforgiven;Hearthsinger Forresten;Timmy the Cruel;Cannon Master Willey;Malor the Zealous;Archivist Galford;Balnazzar;Baroness Anastari;Nerub'enkan;Maleki the Pallid;Magistrate Barthilas;Ramstein the Gorger;Baron Rivendare" },
@@ -160,7 +163,8 @@ function Encounters.Build(raidCatalog)
 
     for _, dungeon in ipairs(Encounters.dungeons) do
         local name = dungeon[2]
-        local instance = { kind = "Dungeons", key = "Dungeons:name:" .. name, name = name, bosses = {} }
+        -- Keep the original name in saved keys when only the display name changes.
+        local instance = { kind = "Dungeons", key = "Dungeons:name:" .. name, name = dungeon[4] or name, bosses = {} }
         for bossName in string.gmatch(dungeon[3], "[^;]+") do
             local key = "dungeon:" .. #name .. ":" .. name .. ":" .. bossName
             if keys[key] then

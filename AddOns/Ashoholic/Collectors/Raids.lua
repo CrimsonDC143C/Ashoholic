@@ -101,10 +101,11 @@ end)
 
 -- Coalesce login, zoning, boss updates and reset bursts. A cooldown bounds
 -- server traffic, but pending activity is always refreshed after it expires.
+local ScheduleRefresh
 if dungeonSupported then
     local refreshFrame = CreateFrame("Frame")
     local lastRequest, dueAt, wasInDungeon
-    local function ScheduleRefresh()
+    ScheduleRefresh = function()
         local now = GetTime()
         dueAt = math.max(now + 1, lastRequest and lastRequest + 5 or 0)
         refreshFrame:SetScript("OnUpdate", function(self)
@@ -127,5 +128,34 @@ if dungeonSupported then
         wasInDungeon = inDungeon
     end)
     Integration.WatchDungeonResets(ScheduleRefresh)
-    Integration.WatchDungeonActivity(ScheduleRefresh)
 end
+
+-- Only a complete live reply in the current dungeon may show boss deaths.
+local liveFrame = CreateFrame("Frame")
+liveFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+liveFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+liveFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_ENTERING_WORLD" then Data.SetLiveDungeonTracker(nil) end
+    local inside, kind = IsInInstance()
+    local name = inside and (kind == "party" or kind == "raid") and GetInstanceInfo()
+    if type(name) == "string" and name ~= "" then
+        Data.SetCurrentInstance(name, kind)
+    else
+        Data.SetCurrentInstance(nil, nil)
+    end
+end)
+Integration.WatchDungeonActivity(function(snapshot, changed)
+    local inside, kind = IsInInstance()
+    if inside and kind == "party" and snapshot then
+        local zone = GetInstanceInfo()
+        if type(zone) == "string" and zone ~= "" then
+            snapshot.zone = zone
+            Data.SetLiveDungeonTracker(snapshot)
+        else
+            Data.SetLiveDungeonTracker(nil)
+        end
+    else
+        Data.SetLiveDungeonTracker(nil)
+    end
+    if changed and dungeonSupported then ScheduleRefresh() end
+end)

@@ -1248,7 +1248,7 @@ end
 
 -- Both raid and dungeon replies can span several addon messages. Never pass a
 -- partial reply to a collector, and never apply an older reply after a newer one.
-local function WatchChunkedReply(messageId, label, onReply)
+local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInvalid)
     local inflight = {}
     local nextSequence, latestAppliedSequence = 0, 0
     local function ApplyReply(body, sequence)
@@ -1257,12 +1257,28 @@ local function WatchChunkedReply(messageId, label, onReply)
         if sequence <= latestAppliedSequence then
             return
         end
+        if resetOnZone then latestAppliedSequence = sequence end
         onReply(body)
         latestAppliedSequence = sequence
     end
     local listener = CreateFrame("Frame")
+    local function Reject(message)
+        if onInvalid then
+            nextSequence = nextSequence + 1
+            latestAppliedSequence = nextSequence
+            onInvalid()
+        end
+        error(message)
+    end
     listener:RegisterEvent("CHAT_MSG_ADDON")
-    listener:SetScript("OnEvent", ProtectObserver(function(_, _, prefix, message)
+    if resetOnZone then listener:RegisterEvent("PLAYER_ENTERING_WORLD") end
+    listener:SetScript("OnEvent", ProtectObserver(function(_, event, prefix, message)
+        if event == "PLAYER_ENTERING_WORLD" then
+            -- Reject any tracker update that began before the zone changed.
+            nextSequence = nextSequence + 1
+            latestAppliedSequence = nextSequence
+            return
+        end
         if prefix ~= SERVER_MESSAGE_PREFIX or type(message) ~= "string" then
             return
         end
@@ -1289,11 +1305,11 @@ local function WatchChunkedReply(messageId, label, onReply)
             body, "^@(%x%x%x%x)\t(%x%x%x)/(%x%x%x)\t(.*)$"
         )
         if not messageKey then
-            error("Ashoholic received an invalid chunked " .. label .. " reply.")
+            Reject("Ashoholic received an invalid chunked " .. label .. " reply.")
         end
         local index, total = tonumber(rawIndex, 16), tonumber(rawTotal, 16)
         if total < 1 or index < 1 or index > total then
-            error("Ashoholic received an invalid " .. label .. " chunk number.")
+            Reject("Ashoholic received an invalid " .. label .. " chunk number.")
         end
         messageKey = string.upper(messageKey)
         local record = inflight[messageKey]
@@ -1303,11 +1319,11 @@ local function WatchChunkedReply(messageId, label, onReply)
             inflight[messageKey] = record
         elseif record.total ~= total then
             inflight[messageKey] = nil
-            error("Ashoholic received conflicting " .. label .. " chunks.")
+            Reject("Ashoholic received conflicting " .. label .. " chunks.")
         end
         if record.parts[index] and record.parts[index] ~= part then
             inflight[messageKey] = nil
-            error("Ashoholic received conflicting copies of a " .. label .. " chunk.")
+            Reject("Ashoholic received conflicting copies of a " .. label .. " chunk.")
         end
         if not record.parts[index] then
             record.parts[index] = part
@@ -1387,9 +1403,8 @@ function Integration.WatchDungeonInfo(onSnapshot)
     return true
 end
 
--- The companion's live instance tracker is pushed as dungeon bosses change.
--- It is only a refresh signal: Dungeon Info remains the authoritative source
--- for saved Normal dungeons and the account's hourly entries.
+-- The live tracker identifies bosses in the current instance. It is separate
+-- from Dungeon Info's saved Normal-dungeon and account-hour observations.
 function Integration.WatchDungeonActivity(onActivity)
     RequireObserver(onActivity, "dungeon activity")
     local ids = ProjectEbonhold and ProjectEbonhold.SS
@@ -1397,29 +1412,54 @@ function Integration.WatchDungeonActivity(onActivity)
         return false
     end
     local previous
+    local function ValidName(name)
+        return type(name) == "string" and name ~= "" and #name <= 128
+            and not name:match("^%s*$") and not name:find("[%c]")
+    end
     WatchChunkedReply(ids.SEND_INSTANCE_TRACKER, "instance tracker", function(body)
         if body == "" then
             previous = nil
+            onActivity(nil, false)
             return
         end
         local name, raid, torment, cleared, shards, orbs, item, level, bosses =
             body:match("^([^|]+)|([01])|(%d+)|([01])|([%-]?%d+)|(%d+)|(%d+)|(%d+)|(.*)$")
-        if not name or raid == "1" or bosses == "" then
+        if not ValidName(name) then
             previous = nil
+            onActivity(nil, false)
+            error("Ashoholic received an invalid instance tracker reply.")
+        end
+        if raid == "1" or bosses == "" then
+            previous = nil
+            onActivity(nil, false)
             return
         end
-        local states = {}
-        if bosses:sub(1, 1) == ";" or bosses:sub(-1) == ";" or bosses:find(";;", 1, true) then return end
+        local states, observed, duplicates = {}, {}, {}
+        if bosses:sub(1, 1) == ";" or bosses:sub(-1) == ";" or bosses:find(";;", 1, true) then
+            previous = nil
+            onActivity(nil, false)
+            error("Ashoholic received an invalid instance tracker boss list.")
+        end
         for boss in bosses:gmatch("[^;]+") do
             local bossName, dead = boss:match("^([^~]+)~([01])~[01]$")
-            if not bossName then return end
+            if bossName then bossName = bossName:match("^%s*(.-)%s*$") end
+            if not ValidName(bossName) then
+                previous = nil
+                onActivity(nil, false)
+                error("Ashoholic received an invalid instance tracker boss.")
+            end
             states[#states + 1] = bossName .. "~" .. dead
+            if observed[bossName] ~= nil then duplicates[bossName] = true end
+            observed[bossName] = dead == "1"
         end
+        for bossName in pairs(duplicates) do observed[bossName] = nil end
         local signature = name .. "|" .. cleared .. "|" .. table.concat(states, ";")
-        if signature ~= previous then
-            previous = signature
-            onActivity()
-        end
+        local changed = signature ~= previous
+        previous = signature
+        onActivity({ name = name, bosses = observed }, changed)
+    end, true, function()
+        previous = nil
+        onActivity(nil, false)
     end)
     return true
 end

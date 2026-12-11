@@ -5,6 +5,7 @@ environment._G = environment
 local frames, errors = {}, {}
 local clock, uptime, identityReady, raidInfoRequests = 1000, 0, false, 0
 local instanceType = "none"
+local instanceName = "The Stockade"
 local methods = {}
 local function Noop() end
 
@@ -78,6 +79,7 @@ function environment.time() return clock end
 function environment.GetTime() return uptime end
 function environment.GetCVar() return "Account" end
 function environment.IsInInstance() return instanceType ~= "none", instanceType end
+function environment.GetInstanceInfo() return instanceName end
 environment.INSTANCE_RESET_SUCCESS = "%s has been reset."
 function environment.RequestRaidInfo() raidInfoRequests = raidInfoRequests + 1 end
 function environment.IsShiftKeyDown() return false end
@@ -169,6 +171,37 @@ environment.AshoholicDB = {
 }
 local Data = environment.Ashoholic.Data
 Data.Initialize()
+local dungeonNames = {
+    ["Dungeons:name:The Temple of Atal'Hakkar"] = { "Sunken Temple", "Atal'alarion" },
+    ["Dungeons:name:Old Hillsbrad Foothills"] = { "The Escape From Durnholde", "Lieutenant Drake" },
+}
+local encounterCatalog = Data.GetEncounterCatalog()
+local upperBlackrockFound = false
+for _, category in ipairs(encounterCatalog) do
+    for _, group in ipairs(category.children) do
+        for _, instance in ipairs(group.children) do
+            assert(instance.name ~= "Lower Blackrock Spire", "Lower Blackrock Spire must not be selectable.")
+            if instance.name == "Upper Blackrock Spire" then
+                upperBlackrockFound = true
+                local bosses = { "Pyroguard Emberseer", "Warchief Rend Blackhand", "The Beast", "General Drakkisath" }
+                assert(#instance.bosses == #bosses, "Upper Blackrock Spire must list only the tracked bosses.")
+                for index, name in ipairs(bosses) do
+                    assert(instance.bosses[index].name == name, "Unexpected Upper Blackrock Spire boss.")
+                end
+            end
+            local expected = dungeonNames[instance.key]
+            if expected then
+                assert(instance.name == expected[1])
+                local oldName = instance.key:sub(#"Dungeons:name:" + 1)
+                assert(instance.bosses[1].key == "dungeon:" .. #oldName .. ":" .. oldName .. ":" .. expected[2],
+                    "Changing a dungeon display name must preserve saved watchlist keys.")
+                dungeonNames[instance.key] = nil
+            end
+        end
+    end
+end
+assert(not next(dungeonNames), "Both renamed dungeons must remain in the catalogue.")
+assert(upperBlackrockFound, "Upper Blackrock Spire must remain selectable.")
 assert(environment.AshoholicDB.schemaVersion == environment.Ashoholic.Schema.VERSION)
 assert(Character("Legacy").raids.lockedUntil[673] == 1050)
 Fire("PLAYER_LOGIN")
@@ -252,6 +285,14 @@ for _, character in ipairs(imported.characters) do
     if character.name == "Main" then importedMain = character end
 end
 assert(importedMain and importedMain.dungeons.entries[1].dead == 1)
+local version44Packet = Data.ExportCurrentAccount()
+version44Packet.accountId, version44Packet.schemaVersion = "schema-44-account", 44
+Data.ImportAccount(version44Packet)
+local foundVersion44
+for _, entry in ipairs(Data.GetRoster()) do
+    if entry.id == "schema-44-account" then foundVersion44 = entry end
+end
+assert(foundVersion44, "Full sync from schema 44 must remain importable.")
 
 local mask = {}
 for index, category in ipairs(Data.Schema.SYNC_CATEGORIES) do
@@ -371,4 +412,52 @@ Tick(3)
 assert(raidInfoRequests == 7, "Rapid boss updates must coalesce into one delayed refresh")
 Tick(5)
 assert(raidInfoRequests == 7)
+
+-- Individual deaths are live only; partial, ambiguous and stale replies cannot
+-- claim a kill, and leaving or a hide/raid reply clears the observation.
+instanceType = "party"
+Fire("PLAYER_ENTERING_WORLD")
+local currentName, currentKind = Data.GetCurrentInstance()
+assert(currentName == "The Stockade" and currentKind == "party")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0;Alive~0~0")
+local liveName, liveZone = Data.GetLiveDungeonName()
+assert(liveName == "The Stockade" and liveZone == "The Stockade")
+assert(Data.IsLiveDungeonBossSlayed("Boss") and not Data.IsLiveDungeonBossSlayed("Alive"))
+assert(not Data.ExportCurrentAccount().account.liveDungeonTracker)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0| Boss ~1~0")
+assert(Data.IsLiveDungeonBossSlayed("Boss"), "Tracker names may include surrounding spaces.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0; Boss ~0~0")
+assert(not Data.IsLiveDungeonBossSlayed("Boss"), "Duplicate trimmed names must remain ambiguous.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0;Boss~0~0")
+assert(not Data.IsLiveDungeonBossSlayed("Boss"))
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~bad~0")
+assert(not Data.GetLiveDungeonName() and errors[#errors]:find("invalid instance tracker boss", 1, true))
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@invalid")
+assert(not Data.GetLiveDungeonName() and errors[#errors]:find("invalid chunked instance tracker", 1, true))
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t")
+assert(not Data.GetLiveDungeonName())
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tTest Raid|1|0|0|0|0|0|0|Boss~1~0")
+assert(not Data.GetLiveDungeonName())
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@1234\t001/002\tThe Stockade|0|0|0|0|0|0|0|")
+Fire("PLAYER_ENTERING_WORLD")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@1234\t002/002\tBoss~1~0")
+assert(not Data.GetLiveDungeonName(), "A pre-zone partial reply must not apply after zoning.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+instanceType = "none"
+Fire("PLAYER_ENTERING_WORLD")
+assert(not Data.GetLiveDungeonName())
+assert(not Data.GetCurrentInstance(), "Leaving must clear the current instance.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+assert(not Data.GetLiveDungeonName(), "A late reply outside a dungeon must not apply.")
+instanceType, instanceName = "raid", "Test Raid"
+Fire("ZONE_CHANGED_NEW_AREA")
+currentName, currentKind = Data.GetCurrentInstance()
+assert(currentName == "Test Raid" and currentKind == "raid")
+instanceType = "none"
+Fire("ZONE_CHANGED_NEW_AREA")
+assert(not Data.GetCurrentInstance(), "Zone changes must clear the focused raid.")
 print("Live raid collector and watchlist checks passed.")

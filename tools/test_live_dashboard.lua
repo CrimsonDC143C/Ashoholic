@@ -253,6 +253,15 @@ if arg[1] == "--settings-resize" then
     settingsGeometry = { width = 1040, height = 720, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 48, y = -40 }
 end
 local Data = {}
+local liveDungeon
+local currentInstanceName, currentInstanceType
+function Data.GetCurrentInstance() return currentInstanceName, currentInstanceType end
+function Data.GetLiveDungeonName()
+    if liveDungeon then return liveDungeon.name, liveDungeon.zone end
+end
+function Data.IsLiveDungeonBossSlayed(name)
+    return liveDungeon ~= nil and liveDungeon.bosses[name] == true
+end
 function Data.GetRoster() return roster end
 function Data.GetCachedItemDetails() return nil end
 function Data.IsAccountVisible(id) return visible[id] ~= false end
@@ -429,7 +438,7 @@ if arg[1] == "--widget-opacity" then
 end
 if arg[1] == "--encounter-tracker-restore" then
     dashboard = { raidView = { encounterTracker = {
-        shown = true, locked = true, filter = "Dungeons", x = 80, y = 40,
+        shown = true, locked = true, filter = "Dungeons", focusInstance = true, x = 80, y = 40,
         collapsed = { Dungeons = true }, expanded = { [dungeonInstance.key] = true },
     } } }
 end
@@ -3027,6 +3036,7 @@ if arg[1] == "--encounter-tracker-restore" then
     assert(tracker:IsShown() and point == "TOPLEFT" and parent == env.UIParent
         and relativePoint == "CENTER" and x == 80 - 142 and y == 40 + tracker:GetHeight() / 2)
     assert(tracker.filter.text:GetText() == "Dungeons")
+    assert(UI.raidView.encounterTracker.focusInstance, "Instance focus must survive a settings reload")
     assert(tracker.rows[1].category.key == "Dungeons" and not tracker.rows[2])
     assert(UI.raidView.encounterTracker.expanded[dungeonInstance.key])
     tracker.scripts.OnDragStart(tracker)
@@ -3049,6 +3059,56 @@ if arg[1] == "--encounter-tracker-restore" then
     print("Encounter tracker restore checks passed.")
     return
 end
+if arg[1] == "--encounter-focus" then
+    UI.state.tab = "Raids"
+    UI.raidView.encounterTracker.shown = true
+    UI.raidView.encounterTracker.filter = "Dungeons"
+    UI.ReadModel(true)
+    UI.Refresh()
+    UI.StartEncounterTracker()
+    local tracker = assert(env.AshoholicEncounterTracker)
+    currentInstanceName, currentInstanceType = "Test raid", "raid"
+    tracker.focus.scripts.OnClick(tracker.focus)
+    assert(dashboard.raidView.encounterTracker.focusInstance)
+    assert(tracker.rows[1].category.key == "Raids" and tracker.rows[2].instance == raidInstance)
+    assert(tracker.rows[3].boss == raidBoss and tracker.rows[4].boss == otherRaidBoss,
+        "Focus must show unwatched bosses and override the selected filter.")
+    assert(not tracker.rows[5] or not tracker.rows[5]:IsShown())
+    assert(watchlist[raidBoss.key] and watchlist[dungeonBoss.key] and not watchlist[otherRaidBoss.key])
+
+    UI.raidView.groupByExpansion = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[2].group == catalog[1].children[1] and tracker.rows[3].instance == raidInstance
+        and tracker.rows[4].boss == raidBoss)
+    tracker.rows[2].scripts.OnClick(tracker.rows[2])
+    assert(not tracker.rows[3]:IsShown(), "Focused expansion headings must collapse.")
+    assert(not UI.raidView.encounterTracker.collapsed[catalog[1].children[1].key],
+        "Focused collapses must not alter watched-list settings.")
+    tracker.rows[2].scripts.OnClick(tracker.rows[2])
+    dungeonInstance.name = "Upper Blackrock Spire"
+    roster[1].characters[1].dungeons = { updatedAt = 99990,
+        entries = { { name = "Blackrock Spire", dead = 1, total = 4, cleared = false } } }
+    liveDungeon = { name = "Blackrock Spire", zone = "Blackrock Spire",
+        bosses = { [dungeonBoss.name] = true } }
+    currentInstanceName, currentInstanceType = "Blackrock Spire", "party"
+    UI.ReadModel(true)
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[1].category.key == "Dungeons" and tracker.rows[3].instance == dungeonInstance
+        and tracker.rows[3].status:GetText() == "1/4"
+        and tracker.rows[4].status:GetText() == "|cffff6060Slayed|r")
+    currentInstanceName = "Unrecognized dungeon"
+    UI.RefreshEncounterTracker()
+    assert(tracker.empty:IsShown() and tracker.empty:GetText():find("Unrecognized dungeon", 1, true))
+    currentInstanceName, currentInstanceType = nil, nil
+    UI.RefreshEncounterTracker()
+    assert(tracker.filter.text:GetText() == "Dungeons" and tracker.rows[1].category.key == "Dungeons"
+        and tracker.rows[2].group == catalog[2].children[1])
+    assert(not tracker.rows[3].boss, "Leaving must restore the watched list's collapsed state.")
+    tracker.focus.scripts.OnClick(tracker.focus)
+    assert(not dashboard.raidView.encounterTracker.focusInstance)
+    print("Encounter focus and grouping checks passed.")
+    return
+end
 if arg[1] == "--encounter-tracker" then
     roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
     UI.ReadModel(true)
@@ -3065,15 +3125,83 @@ if arg[1] == "--encounter-tracker" then
     local anchorX, anchorY = tracker.points[4], tracker.points[5]
     assert(toggle.checkboxState and tracker:IsShown())
     assert(tracker.rows[1].category.key == "Raids")
-    assert(tracker.rows[2].instance == raidInstance and tracker.rows[2].status:GetText() == "1/2 looted")
+    assert(tracker.rows[2].instance == raidInstance and tracker.rows[2].status:GetText() == "1/2")
     assert(tracker.rows[3].category.key == "Dungeons")
     assert(tracker.rows[4].status:GetText():find("Not saved", 1, true))
+    dungeonInstance.name = "The Deadmines"
+    roster[1].characters[1].dungeons.entries = {
+        { name = "Deadmines", dead = 1, total = 7, cleared = false },
+    }
+    UI.ReadModel(true)
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].status:GetText() == "1/7",
+        "The encounter widget must match the server's Deadmines name to the catalogue.")
+    assert(tracker.rows[4].text:GetText():find("The Deadmines", 1, true),
+        "Matching a map name must not change the encounter's displayed name.")
+    local dungeonHeader
+    for _, object in ipairs(objects) do
+        if object.instance == dungeonInstance and not object.boss and object.cells and object:IsVisible() then
+            dungeonHeader = object
+        end
+    end
+    assert(dungeonHeader and dungeonHeader.cells[1]:GetText() == "1/7",
+        "The dungeon matrix must use the same observed alias.")
+    roster[1].characters[1].dungeons.entries[2] = {
+        name = "The Deadmines", dead = 7, total = 7, cleared = true,
+    }
+    UI.ReadModel(true)
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].status:GetText() == "Unknown" and dungeonHeader.cells[1]:GetText() == "Unknown",
+        "Conflicting exact and alias entries must remain unknown.")
+    for _, names in ipairs({
+        { "The Stockade", "Stormwind Stockade" },
+        { "Sunken Temple", "The Temple of Atal'Hakkar" },
+        { "The Escape From Durnholde", "Old Hillsbrad Foothills" },
+        { "The Black Morass", "Opening of the Dark Portal" },
+        { "The Slave Pens", "Coilfang: The Slave Pens" },
+        { "Mana-Tombs", "Auchindoun: Mana-Tombs" },
+        { "The Mechanar", "Tempest Keep: The Mechanar" },
+        { "The Violet Hold", "Violet Hold" },
+    }) do
+        dungeonInstance.name = names[1]
+        roster[1].characters[1].dungeons.entries = {
+            { name = names[2], dead = 1, total = 3, cleared = false },
+        }
+        UI.ReadModel(true)
+        UI.Refresh()
+        UI.RefreshEncounterTracker()
+        assert(tracker.rows[4].status:GetText() == "1/3"
+            and dungeonHeader.cells[1]:GetText() == "1/3",
+            "Known map names must match both dungeon views: " .. names[2])
+        assert(tracker.rows[4].text:GetText():find(names[1], 1, true))
+    end
+    dungeonInstance.name = "Lower Blackrock Spire"
+    roster[1].characters[1].dungeons.entries = {
+        { name = "Blackrock Spire", dead = 1, total = 3, cleared = false },
+    }
+    UI.ReadModel(true)
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].status:GetText() == "Unknown" and dungeonHeader.cells[1]:GetText() == "Unknown",
+        "The Blackrock Spire map name must not be assigned to Lower.")
+    dungeonInstance.name = "Upper Blackrock Spire"
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].status:GetText() == "1/3" and dungeonHeader.cells[1]:GetText() == "1/3",
+        "Blackrock Spire must be displayed as Upper.")
+    dungeonInstance.name = "Test dungeon"
+    roster[1].characters[1].dungeons.entries = {}
+    UI.ReadModel(true)
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
     local normalHeight = tracker:GetHeight()
     assert(tracker.compact:GetWidth() == 24 and tracker.compact:GetHeight() == 20
         and tracker.compact.text:GetText() == "-" and tracker.filter:GetHeight() == tracker.compact:GetHeight())
     assert(tracker.compact.points[1] == "TOPRIGHT" and tracker.compact.points[2] == -32
-        and tracker.filter.points[2] == tracker.compact and tracker.filter.points[3] == "LEFT",
-        "The compact button must align with the rows, with the filter to its left.")
+        and tracker.focus.points[2] == tracker.compact and tracker.filter.points[2] == tracker.focus,
+        "The filter and focus button must align with the compact button.")
     tracker.compact.scripts.OnClick(tracker.compact)
     assert(tracker.compact.text:GetText() == "+" and dashboard.raidView.encounterTracker.compact
         and tracker.rows[1]:GetHeight() == 20 and tracker.rows[2].offset == 21
@@ -3089,12 +3217,46 @@ if arg[1] == "--encounter-tracker" then
     tracker.rows[2].scripts.OnClick(tracker.rows[2])
     tracker.compact.scripts.OnClick(tracker.compact)
     assert(not dashboard.raidView.encounterTracker.compact and tracker.rows[1]:GetHeight() == 24
-        and tracker.rows[2].status:GetText() == "1/2 looted" and tracker:GetHeight() == normalHeight)
+        and tracker.rows[2].status:GetText() == "1/2" and tracker:GetHeight() == normalHeight)
     tracker.rows[2].scripts.OnClick(tracker.rows[2])
     assert(tracker.rows[3].boss == raidBoss and tracker.rows[3].status:GetText():find("Looted", 1, true))
     assert(tracker.rows[4].category.key == "Dungeons", "Unwatched raid bosses must remain hidden")
     tracker.rows[5].scripts.OnClick(tracker.rows[5])
     assert(tracker.rows[6].boss == dungeonBoss and tracker.rows[6].status:GetText():find("Tracked", 1, true))
+    local dungeonBossRow
+    for _, object in ipairs(objects) do
+        if object.instance == dungeonInstance and object.boss == dungeonBoss
+            and object.cells and object:IsVisible() then dungeonBossRow = object end
+    end
+    assert(dungeonBossRow)
+    liveDungeon = { name = "Test dungeon", zone = "Test dungeon", bosses = { [dungeonBoss.name] = true } }
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText() == "|cffff6060Slayed|r")
+    assert(dungeonBossRow.cells[1]:GetText() == "|cffff6060Slayed|r"
+        and dungeonBossRow.cells[2]:GetText():find("Tracked", 1, true))
+    assert(tracker.rows[3].status:GetText():find("Looted", 1, true), "Raid status must not change.")
+    liveDungeon.zone = "Another dungeon"
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true)
+        and dungeonBossRow.cells[1]:GetText():find("Tracked", 1, true))
+    dungeonInstance.name, liveDungeon.name, liveDungeon.zone = "The Deadmines", "Deadmines", "The Deadmines"
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Slayed", 1, true), "Known dungeon aliases must match.")
+    dungeonInstance.bosses[2] = { name = dungeonBoss.name }
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true), "Ambiguous catalogue names must not claim a kill.")
+    dungeonInstance.bosses[2] = nil
+    liveDungeon.bosses[dungeonBoss.name] = false
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true))
+    dungeonInstance.name, liveDungeon = "Test dungeon", nil
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
     tracker.filter.scripts.OnClick(tracker.filter)
     assert(tracker.filter.text:GetText() == "Raids" and not tracker.rows[4]:IsShown())
     tracker.filter.scripts.OnClick(tracker.filter)
@@ -3280,7 +3442,7 @@ if arg[1] == "--dungeon-counter" then
     }
     roster[2].dungeonHour = { cap = 5, updatedAt = now, entries = {} }
     roster[1].characters[1].dungeons = { updatedAt = now - 10, entries = {
-        { name = "The Stockade", dead = 1, total = 5, cleared = false },
+        { name = "Stormwind Stockade", dead = 1, total = 5, cleared = false },
         { name = "Gnomeregan", dead = 4, total = 4, cleared = true },
     } }
     UI.state.tab = "Raids"
@@ -3341,6 +3503,22 @@ if arg[1] == "--dungeon-counter" then
     assert(counter.nextSlot:GetText() == "Next slots: 1m, 2m, 3m")
     assert(counter.bossRows[1]:GetText() == "The Stockade - 1/5")
     assert(counter.bossRows[2]:GetText() == "Gnomeregan - Cleared")
+    roster[1].characters[1].dungeons.entries[1].name = "Deadmines"
+    UI.ReadModel(true)
+    UI.RefreshDungeonCounter()
+    assert(counter.bossRows[1]:GetText() == "The Deadmines - 1/5",
+        "The dungeon widget must show the familiar catalogue name for a known map name.")
+    roster[1].characters[1].dungeons.entries[1].name = "Sunken Temple"
+    UI.ReadModel(true)
+    UI.RefreshDungeonCounter()
+    assert(counter.bossRows[1]:GetText() == "Sunken Temple - 1/5")
+    roster[1].characters[1].dungeons.entries[1].name = "The Escape From Durnholde"
+    UI.ReadModel(true)
+    UI.RefreshDungeonCounter()
+    assert(counter.bossRows[1]:GetText() == "The Escape From Durnholde - 1/5")
+    roster[1].characters[1].dungeons.entries[1].name = "Stormwind Stockade"
+    UI.ReadModel(true)
+    UI.RefreshDungeonCounter()
     assert(counter:GetHeight() == 81)
     counter.scripts.OnEnter(counter)
     assert(table.concat(env.GameTooltip.lines, "\n"):find("Slot 4: 4m", 1, true))

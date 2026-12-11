@@ -435,7 +435,7 @@ function Data.ImportAccount(packet)
         or packet.schemaVersion == 26 or packet.schemaVersion == 27 or packet.schemaVersion == 28
         or packet.schemaVersion == 29 or packet.schemaVersion == 30
         or packet.schemaVersion == 31 or packet.schemaVersion == 32 or packet.schemaVersion == 33
-        or packet.schemaVersion == 34 then
+        or packet.schemaVersion == 34 or packet.schemaVersion == 44 then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = Store.CopyTree(packet.account) },
