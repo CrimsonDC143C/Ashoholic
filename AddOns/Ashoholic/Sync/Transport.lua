@@ -129,6 +129,11 @@ function Sync.PeerKey(name)
     return key
 end
 
+function Sync.PeerTarget(name)
+    local _, target = NormalizePeer(name)
+    return target
+end
+
 function Sync.Trust(name)
     local key, target = NormalizePeer(name)
     local selfKey = NormalizePeer(UnitName("player"))
@@ -523,7 +528,7 @@ function Sync.Cancel(name)
         exchange.cancelToken, exchange.cancelAt = nil, nil
         WakeUpdater()
     end
-    Say("Cancelled local sync with " .. Sync.DisplayPeer(target) .. "; completed imports are not undone.")
+    lastMessage = "Cancelled local sync with " .. Sync.DisplayPeer(target) .. "; completed imports are not undone."
     RefreshExchangeClocks()
 end
 
@@ -533,7 +538,7 @@ function Sync.Start(name, selection)
     if selection and not controlReady then error("Custom sync requires working version checks on both accounts.") end
     local key, target = NormalizePeer(name)
     local trusted = Data.GetTrustedPeers()[key]
-    if not trusted then error(Sync.DisplayPeer(target) .. " is not trusted. Add it first in Settings > Sync.") end
+    if not trusted then error(Sync.DisplayPeer(target) .. " is not trusted. Add it in Settings > Accounts & Sharing > Sync.") end
     local _, destination = NormalizePeer(trusted)
     -- A restart must not send a cancellation left over from the old attempt,
     -- or allow a late cancellation token to stop the new one.
@@ -571,7 +576,7 @@ function Sync.Start(name, selection)
         NoProbeReply(key, destination, "Version check unavailable: the sync control prefix could not be registered.")
     end
     WakeUpdater()
-    if controlReady then Say("Checking whether " .. Sync.DisplayPeer(destination) .. " responds to sync.") end
+    if controlReady then lastMessage = "Checking whether " .. Sync.DisplayPeer(destination) .. " responds to sync." end
 end
 
 -- This is deliberately separate from Start/StartAll and requires explicit
@@ -887,7 +892,7 @@ local function SendNext()
                 id = job.id, live = job.live, startedAt = GetTime() }
             exchange.send = "Waiting for import confirmation"
             WakeUpdater()
-            Say("Finished sending to " .. Sync.DisplayPeer(job.target) .. "; waiting for confirmation.")
+            lastMessage = "Finished sending to " .. Sync.DisplayPeer(job.target) .. "; waiting for confirmation."
         end
     end
 end
@@ -913,7 +918,8 @@ local function CompleteIncoming(record, ok, result)
         return
     end
     exchange.receive = "Imported"
-    Say("Received " .. Sync.DisplayPeer(record.sender) .. "'s account" .. (result and "." or "; it was already up to date."))
+    lastMessage = "Received " .. Sync.DisplayPeer(record.sender) .. "'s account"
+        .. (result and "." or "; it was already up to date.")
 end
 
 local function ProcessDecompression()
@@ -981,7 +987,7 @@ local function ReceiveData(senderKey, sender, message, batched, compressed)
         incoming[key] = record
         -- Wake the updater so this transfer times out if it never completes.
         WakeUpdater()
-        Say("Receiving " .. total .. " chunks from " .. Sync.DisplayPeer(sender) .. ".")
+        lastMessage = "Receiving " .. total .. " chunks from " .. Sync.DisplayPeer(sender) .. "."
     elseif record.total ~= total or record.batched ~= batched or record.compressed ~= compressed then
         incoming[key] = nil
         error("Conflicting sync chunk counts.")
@@ -1058,7 +1064,7 @@ local function ReceiveControl(key, sender, message)
             if peer.sentToken ~= token or not peer.checking or not peer.probeSentAt then return end
             if GetTime() - peer.probeSentAt >= PROBE_WAIT then
                 NoProbeReply(key, sender, "No reply: check online status, mutual trust and addon versions.")
-                Say("No sync probe reply from " .. Sync.DisplayPeer(sender) .. ".")
+                lastMessage = "No sync probe reply from " .. Sync.DisplayPeer(sender) .. "."
                 return
             end
         end
@@ -1106,7 +1112,7 @@ local function ReceiveControl(key, sender, message)
             end
             exchange.send, exchange.receive = "Queued", "Waiting for account"
             exchange.canFallback, exchange.canRetry = nil, nil
-            Say(Sync.DisplayPeer(sender) .. " replied; starting the account exchange.")
+            lastMessage = Sync.DisplayPeer(sender) .. " replied; starting the account exchange."
             WakeUpdater()
         end
         return
@@ -1313,7 +1319,7 @@ local function Receive(prefix, message, distribution, sender)
         end
         exchange.send = "Queued"
         exchange.sent, exchange.sendTotal = nil, nil
-        Say("Sending account data to trusted peer " .. Sync.DisplayPeer(sender) .. ".")
+        lastMessage = "Sending account data to trusted peer " .. Sync.DisplayPeer(sender) .. "."
     elseif message == "F:1" then
         requests[key] = nil
         local exchange = Exchange(key, sender)
@@ -1332,7 +1338,7 @@ local function Receive(prefix, message, distribution, sender)
         end
         if status == "A" then
             Exchange(key, sender).send = "Import confirmed"
-            Say(Sync.DisplayPeer(sender) .. " confirmed the account import.")
+            lastMessage = Sync.DisplayPeer(sender) .. " confirmed the account import."
         else
             local exchange = Exchange(key, sender)
             exchange.send = "Import rejected"
@@ -1437,7 +1443,7 @@ frame:SetScript("OnUpdate", function(_, delta)
             local exchange = Exchange(transfer.key, transfer.target)
             exchange.send = "Confirmation timed out"
             exchange.error = "No confirmation. Check both characters, trust, addon versions and connection."
-            Say("No import confirmation from " .. Sync.DisplayPeer(transfer.target) .. ".")
+            lastMessage = "No import confirmation from " .. Sync.DisplayPeer(transfer.target) .. "."
         end
     end
     for key, request in pairs(requests) do
@@ -1463,7 +1469,7 @@ frame:SetScript("OnUpdate", function(_, delta)
             local target = exchange and exchange.target
             if target then
                 NoProbeReply(key, target, "No reply: check online status, mutual trust and addon versions.")
-                Say("No sync probe reply from " .. Sync.DisplayPeer(target) .. ".")
+                lastMessage = "No sync probe reply from " .. Sync.DisplayPeer(target) .. "."
             end
         end
         if now - peer.updated >= TIMEOUT and not PeerHasWork(key) then peers[key] = nil end

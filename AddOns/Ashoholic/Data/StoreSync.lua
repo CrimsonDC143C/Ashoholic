@@ -49,25 +49,51 @@ local CURRENCY_FIELDS = {
 }
 
 -- Presence is a session-only observation, not saved or included in sync.
-local onlineSyncPeers = {}
+local onlineSyncPeers, knownSyncPeers, responsiveSyncPeers = {}, {}, {}
 
-function Data.SetOnlineSyncPeers(peers)
+local function CopyPresence(peers)
     if type(peers) ~= "table" then error("Ashoholic received invalid online sync peers.") end
-    local copy, changed = {}, false
+    local copy = {}
     for key, online in pairs(peers) do
         if type(key) ~= "string" or key == "" or online ~= true then
             error("Ashoholic received an invalid online sync peer.")
         end
         copy[key] = true
-        if not onlineSyncPeers[key] then changed = true end
     end
-    for key in pairs(onlineSyncPeers) do
-        if not copy[key] then changed = true end
+    return copy
+end
+
+local function PresenceChanged(previous, copy)
+    for key in pairs(copy) do
+        if not previous[key] then return true end
     end
-    if changed then
-        onlineSyncPeers = copy
-        Store.NotifyRosterChanged()
+    for key in pairs(previous) do
+        if not copy[key] then return true end
     end
+    return false
+end
+
+function Data.SetOnlineSyncPeers(peers, known)
+    local copy = CopyPresence(peers)
+    local knownCopy = CopyPresence(known or peers)
+    local changed = PresenceChanged(onlineSyncPeers, copy) or PresenceChanged(knownSyncPeers, knownCopy)
+    onlineSyncPeers, knownSyncPeers = copy, knownCopy
+    if changed then Store.NotifyRosterChanged() end
+end
+
+function Data.SetResponsiveSyncPeers(peers)
+    local copy = CopyPresence(peers)
+    local changed = PresenceChanged(responsiveSyncPeers, copy)
+    responsiveSyncPeers = copy
+    if changed then Store.NotifyRosterChanged() end
+end
+
+function Data.IsKnownSyncPeer(key)
+    return knownSyncPeers[key] == true
+end
+
+function Data.IsSyncPeerResponsive(key)
+    return not knownSyncPeers[key] and responsiveSyncPeers[key] == true
 end
 
 function Data.IsSyncPeerOnline(key)

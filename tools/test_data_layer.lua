@@ -268,6 +268,129 @@ if arg[1] == "--sync-presence" then
     return
 end
 
+if arg[1] == "--sync-availability" then
+    local friends = { { "Friend", true }, { "Offline", false } }
+    local systemFilter
+    environment.ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
+    function environment.ChatFrame_AddMessageEventFilter(event, filter)
+        assert(event == "CHAT_MSG_SYSTEM")
+        systemFilter = filter
+    end
+    local function IsFiltered(message)
+        return systemFilter({}, "CHAT_MSG_SYSTEM", message)
+    end
+    local function NotFound(name)
+        return string.format(environment.ERR_CHAT_PLAYER_NOT_FOUND_S, name)
+    end
+    function environment.GetNumFriends() return #friends end
+    function environment.GetFriendInfo(index) return friends[index][1], nil, nil, nil, friends[index][2] end
+    function environment.IsInGuild() return true end
+    function environment.GetNumGuildMembers() return 1 end
+    function environment.GetGuildRosterInfo()
+        return "Guildie", nil, nil, nil, nil, nil, nil, nil, true
+    end
+    Data.Initialize()
+    for _, name in ipairs({ "Friend", "Offline", "Guildie", "Horsegirl", "Silent" }) do
+        Data.SetTrustedPeer(Sync.PeerKey(name), name)
+    end
+    Data.SetTrustedPeer(Sync.PeerKey("Horsegirl"), "Horsegirl-Realm")
+    Load("AddOns\\Ashoholic\\Collectors\\Presence.lua")
+    Load("AddOns\\Ashoholic\\Sync\\Presence.lua")
+    Fire("PLAYER_LOGIN")
+    assert(not IsFiltered(NotFound("Horsegirl")), "Messages before a check must remain visible.")
+    assert(Data.IsKnownSyncPeer(Sync.PeerKey("Offline"))
+        and not Data.IsSyncPeerOnline(Sync.PeerKey("Offline")),
+        "An offline friend must still count as a known roster entry.")
+    assert(Sync.CheckPresence())
+    Tick(0.3)
+    assert(#sentMessages == 1 and sentMessages[1].target == "Horsegirl"
+        and sentMessages[1].prefix == "ASHO_PRESENCE",
+        "Only peers absent from friends and guild should receive checks.")
+    assert(IsFiltered(NotFound("Horsegirl")) and IsFiltered(NotFound("Horsegirl")),
+        "The matching error must be filtered for every chat frame.")
+    assert(not IsFiltered(NotFound("Silent")) and not IsFiltered("An unrelated system message."),
+        "Other characters and system messages must remain visible.")
+    local token = assert(sentMessages[1].message:match("^P:(%x+)$"))
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "R:bad", "WHISPER", "Horsegirl")
+    assert(not Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")),
+        "A reply with the wrong token must not create presence.")
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "R:" .. token, "WHISPER", "Horsegirl")
+    assert(Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")))
+    friends[#friends + 1] = { "Horsegirl", false }
+    Fire("FRIENDLIST_UPDATE")
+    assert(Data.IsKnownSyncPeer(Sync.PeerKey("Horsegirl"))
+        and not Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")),
+        "A known friend observation must take priority over an older addon reply.")
+    table.remove(friends)
+    Fire("FRIENDLIST_UPDATE")
+    Tick(1.1)
+    assert(#sentMessages == 2 and sentMessages[2].target == "Silent")
+    local silentToken = assert(sentMessages[2].message:match("^P:(%x+)$"))
+    Tick(8.6)
+    assert(Sync.CheckPresence())
+    Tick(0.2)
+    assert(#sentMessages == 2, "A peer must not be checked again before the ten-second cooldown.")
+    Tick(0.2)
+    assert(Sync.CheckPresence())
+    Tick(0.3)
+    assert(#sentMessages == 3 and sentMessages[3].target == "Horsegirl",
+        "An open picker must be able to re-check a peer after ten seconds.")
+    local nextToken = assert(sentMessages[3].message:match("^P:(%x+)$"))
+    Tick(1.1)
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "R:" .. silentToken, "WHISPER", "Silent")
+    assert(not Data.IsSyncPeerResponsive(Sync.PeerKey("Silent")),
+        "A missing or late reply must remain unknown.")
+    assert(Sync.CheckPresence())
+    Tick(1.1)
+    assert(#sentMessages == 4 and sentMessages[4].target == "Silent",
+        "The next check must also be paced per peer.")
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "P:abcd", "WHISPER", "Horsegirl")
+    Tick(1.1)
+    assert(#sentMessages == 5 and sentMessages[5].message == "R:abcd",
+        "A trusted check must receive only an availability reply, not a sync.")
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "P:abcd", "WHISPER", "Stranger")
+    Tick(1.1)
+    assert(#sentMessages == 5, "Untrusted characters must not receive replies.")
+    Tick(60)
+    assert(Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")),
+        "A reply badge must remain while the picker is open, even without later replies.")
+    assert(not IsFiltered(NotFound("Horsegirl")), "The chat filter must expire after ten seconds.")
+    Data.SetTrustedPeer(Sync.PeerKey("Horsegirl"), nil)
+    assert(Sync.CheckPresence())
+    assert(not Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")),
+        "Removing trust must clear a retained reply even when the transport frame is idle.")
+    Data.SetTrustedPeer(Sync.PeerKey("Horsegirl"), "Horsegirl-Realm")
+    Data.SetTrustedPeer(Sync.PeerKey("Newpeer"), "Newpeer")
+    assert(Sync.CheckPresence())
+    Sync.CancelPresenceChecks()
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "R:" .. nextToken, "WHISPER", "Horsegirl")
+    Tick(1.1)
+    assert(not Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")),
+        "Closing the picker must clear badges and ignore replies already in flight.")
+    assert(#sentMessages == 5, "Closing the picker must cancel unsent checks.")
+    assert(Sync.CheckPresence())
+    Tick(1.1)
+    assert(#sentMessages == 6, "A new picker opening after cooldown may check again.")
+    local reopenedToken = assert(sentMessages[6].message:match("^P:(%x+)$"))
+    Sync.CancelPresenceChecks()
+    assert(IsFiltered(NotFound("Horsegirl")),
+        "A late server error should still be filtered after the picker closes.")
+    Fire("CHAT_MSG_ADDON", "ASHO_PRESENCE", "R:" .. reopenedToken, "WHISPER", "Horsegirl")
+    assert(not Data.IsSyncPeerResponsive(Sync.PeerKey("Horsegirl")),
+        "A reply received after closing must not restore a badge.")
+    assert(Sync.CheckPresence())
+    environment.ERR_CHAT_PLAYER_NOT_FOUND_S = "No se encuentra el personaje '%s'."
+    Tick(1.1)
+    Tick(1.1)
+    for index = 7, #sentMessages do
+        assert(sentMessages[index].target ~= "Horsegirl",
+            "Quickly reopening the picker must retain the per-peer cooldown.")
+    end
+    assert(IsFiltered(NotFound("Newpeer")), "The filter must use the client's localized error format.")
+    print("Trusted availability checks, cooldown and picker lifecycle passed.")
+    return
+end
+
 local SELECTIVE_PROTOCOL = 4
 local function SyncMask(categoryKey)
     local bits = {}
@@ -2133,10 +2256,14 @@ if arg[1] == "--sync-timers" then
         Tick(0.3)
     end
     assert(Transfer("Timer").send == "Waiting for import confirmation")
+    assert(CountPrinted("Finished sending to Timer; waiting for confirmation.") == 0
+        and Sync.GetStatus():find("Finished sending to Timer; waiting for confirmation.", 1, true))
     Near(Transfer("Timer").sendWaitSeconds, 900)
     Tick(2)
     Near(Transfer("Timer").sendWaitSeconds, 898)
     Sync.Cancel("Timer")
+    assert(CountPrinted("Cancelled local sync with Timer; completed imports are not undone.") == 0
+        and Sync.GetStatus():find("Cancelled local sync with Timer; completed imports are not undone.", 1, true))
     Near(Transfer("Timer").cancelSeconds, 8)
     Tick(8.1)
     assert(not Transfer("Timer").cancelSeconds)
@@ -2161,6 +2288,20 @@ if arg[1] == "--sync-timers" then
     Tick(2)
     Near(Transfer("Receiver").elapsedSeconds, stopped)
     Data.ImportAccount = import
+    Data.SetTrustedPeer("confirm-realm", "Confirm")
+    Sync.Start("Confirm")
+    Tick(0.3)
+    local confirmToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. confirmToken .. ":2:" .. Schema.VERSION, "WHISPER", "Confirm")
+    for _ = 1, 200 do
+        if Transfer("Confirm").send == "Waiting for import confirmation" then break end
+        Tick(0.3)
+    end
+    assert(Transfer("Confirm").send == "Waiting for import confirmation")
+    Tick(901)
+    assert(Transfer("Confirm").send == "Confirmation timed out" and Transfer("Confirm").error
+        and CountPrinted("No import confirmation from Confirm.") == 0,
+        "A missing confirmation must stay visible in the monitor without a chat message.")
     print("Sync elapsed, queued probe, reply, inactivity and confirmation timer checks passed.")
     return
 end
@@ -2442,6 +2583,18 @@ if arg[1] == "--sync-controls" then
         end
         error("Transfer not found: " .. name)
     end
+    Data.SetTrustedPeer("late-realm", "Late")
+    Sync.Start("Late")
+    assert(CountPrinted("Checking whether Late responds to sync.") == 0
+        and Sync.GetStatus():find("Checking whether Late responds to sync.", 1, true))
+    Tick(0.3)
+    local lateToken = assert(sentMessages[#sentMessages].message:match("^H:(%x+):"))
+    -- Let the reply arrive after the deadline but before the updater handles it.
+    uptime = uptime + 10.1
+    Control("Late", "V:" .. lateToken .. ":2:" .. Schema.VERSION)
+    assert(Transfer("Late").send == "No reply"
+        and CountPrinted("No sync probe reply from Late.") == 0
+        and Sync.GetStatus():find("No sync probe reply from Late.", 1, true))
     Sync.Start("Friend")
     Sync.Start("Other")
     Control("Stranger", "H:abcd:2:" .. Schema.VERSION)
@@ -2462,6 +2615,8 @@ if arg[1] == "--sync-controls" then
     assert(Transfer("Other").send == "Waiting for reply", "A peer must get the full 10 seconds")
     Tick(0.31)
     assert(Transfer("Other").send == "No reply" and Transfer("Other").canRetry and Transfer("Other").canFallback)
+    assert(CountPrinted("No sync probe reply from Other.") == 0
+        and Sync.GetStatus():find("No sync probe reply from Other.", 1, true))
     for _, sent in ipairs(sentMessages) do
         assert(sent.target ~= "Other" or sent.prefix ~= "ASHO_SYNC2", "A silent peer received snapshot traffic")
     end
@@ -2540,7 +2695,8 @@ if arg[1] == "--sync-controls" then
     local crossRealmToken = assert(crossRealmProbe.message:match("^H:(%x+):"))
     Control("Faraway-OtherRealm", "V:" .. crossRealmToken .. ":2:" .. Schema.VERSION)
     assert(Transfer("Faraway-OtherRealm").send == "Queued")
-    assert(CountPrinted("Faraway replied; starting the account exchange.") == 1)
+    assert(CountPrinted("Faraway replied; starting the account exchange.") == 0
+        and Sync.GetStatus():find("Faraway replied; starting the account exchange.", 1, true))
     print("Sync control and cancellation checks passed.")
     return
 end
@@ -2749,9 +2905,12 @@ local function ReplyToProbe(sender)
     local token = assert(sent.message:match("^H:(%x+):"))
     Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "V:" .. token .. ":2:" .. Schema.VERSION, "WHISPER", sender)
 end
-local function SendUntil(text, count)
+local function SendUntilWaiting(target)
     local guard = 0
-    while CountPrinted(text) < count do
+    while true do
+        for _, transfer in ipairs(Sync.GetTransfers()) do
+            if transfer.target == target and transfer.send == "Waiting for import confirmation" then return end
+        end
         guard = guard + 1
         assert(guard < 5000, "Sending never finished")
         Tick(0.3)
@@ -2786,13 +2945,14 @@ Data.SetTrustedPeer("friend-realm", "Friend")
 Sync.Start("Friend")
 assert(transportFrame.shown)
 ReplyToProbe("Friend")
-SendUntil("Finished sending to Friend", 1)
+SendUntilWaiting("Friend")
 assert(sentMessages[1].prefix == "ASHO_SYNCCTL" and sentMessages[1].message:match("^H:"))
 assert(sentMessages[2].message == "Q:1" and sentMessages[2].target == "Friend")
 local transferId = string.match(sentMessages[3].message, "^D:(%x+):1:")
 assert(transferId and transportFrame.shown)
 Whisper("Friend", "A:" .. transferId)
-assert(CountPrinted("Friend confirmed the account import.") == 1)
+assert(CountPrinted("Friend confirmed the account import.") == 0
+    and Sync.GetStatus():find("Friend confirmed the account import.", 1, true))
 Tick(0.3)
 assert(transportFrame.shown) -- still waiting for Friend's own account
 uptime = uptime + 901
@@ -2809,8 +2969,12 @@ for position = 1, #wire, 150 do parts[#parts + 1] = string.sub(wire, position, p
 for index, part in ipairs(parts) do
     Whisper("Friend", "D:abc123:" .. index .. ":" .. #parts .. ":" .. part)
     assert(transportFrame.shown)
+    if index == 1 and #parts > 1 then
+        assert(CountPrinted("Receiving " .. #parts .. " chunks from Friend.") == 0
+            and Sync.GetStatus():find("Receiving " .. #parts .. " chunks from Friend.", 1, true))
+    end
 end
-assert(CountPrinted("Received Friend's account.") == 1 and OtherAccount().warband.gold == 999)
+assert(CountPrinted("Received Friend's account.") == 0 and OtherAccount().warband.gold == 999)
 assert(string.find(Sync.GetStatus(), "Received Friend's account.", 1, true))
 Tick(0.3)
 assert(sentMessages[#sentMessages].message == "A:abc123" and not transportFrame.shown)
@@ -2818,13 +2982,15 @@ assert(sentMessages[#sentMessages].message == "A:abc123" and not transportFrame.
 -- A request is answered; a repeat within ten seconds is refused, and the
 -- remembered request time is forgotten afterwards.
 Whisper("Friend", "Q:1")
+assert(CountPrinted("Sending account data to trusted peer Friend.") == 0
+    and Sync.GetStatus():find("Sending account data to trusted peer Friend.", 1, true))
 Whisper("Friend", "Q:1")
-assert(CountPrinted("Sending account data to trusted peer Friend.") == 1)
 assert(CountPrinted("Repeated sync request from Friend.") == 1 and transportFrame.shown)
-SendUntil("Finished sending to Friend", 2)
+SendUntilWaiting("Friend")
 local replyId = string.match(sentMessages[#sentMessages].message, "^D:(%x+):")
 Whisper("Friend", "A:" .. replyId)
-assert(CountPrinted("Friend confirmed the account import.") == 2)
+assert(CountPrinted("Friend confirmed the account import.") == 0
+    and Sync.GetStatus():find("Friend confirmed the account import.", 1, true))
 uptime = uptime + 10
 Tick(0.3)
 assert(not transportFrame.shown)
@@ -2833,7 +2999,7 @@ assert(not transportFrame.shown)
 -- reports a missing reply once receiving has started.
 Sync.Start("Friend")
 ReplyToProbe("Friend")
-SendUntil("Finished sending to Friend", 3)
+SendUntilWaiting("Friend")
 local longTransferId = string.match(sentMessages[#sentMessages].message, "^D:(%x+):")
 Whisper("Friend", "A:" .. longTransferId)
 local third = math.floor(#wire / 3)
@@ -2847,7 +3013,8 @@ Tick(0.3)
 assert(CountPrinted("No account reply from Friend.") == 1)
 assert(CountPrinted("An incomplete account transfer timed out.") == 0)
 Whisper("Friend", "D:abc124:3:3:" .. string.sub(wire, third * 2 + 1))
-assert(CountPrinted("Received Friend's account") == 2)
+assert(CountPrinted("Received Friend's account") == 0
+    and Sync.GetStatus():find("Received Friend's account", 1, true))
 Tick(0.3)
 assert(not transportFrame.shown)
 

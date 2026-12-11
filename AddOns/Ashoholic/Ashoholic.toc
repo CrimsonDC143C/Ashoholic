@@ -29,6 +29,7 @@ Libraries\LibDeflateBounded.lua
 Sync\Codec.lua
 Sync\Transport.lua
 Collectors\Presence.lua
+Sync\Presence.lua
 Integrations\Diagnostics.lua
 UI\ColorPicker.lua
 UI\Widgets.lua

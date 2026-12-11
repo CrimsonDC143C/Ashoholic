@@ -9,16 +9,17 @@ if not Data or not Sync or not Sync.PeerKey then
 end
 
 local function CollectPresence()
-    local online = {}
+    local online, known = {}, {}
     local function AddOnline(name, connected)
-        if connected ~= true and connected ~= 1 then return end
         if type(name) ~= "string" or name:find("[%c|:]") then return end
         local character, realm = name:match("^([^%-]+)%-(.+)$")
         character = character or name
         if character == "" or character:find("[%s%-]") or (realm and not realm:find("%S")) then return end
         -- Bare names in these WoW rosters identify the current realm, just
         -- like a bare sync target. Never match different realms by name alone.
-        online[Sync.PeerKey(name)] = true
+        local key = Sync.PeerKey(name)
+        known[key] = true
+        if connected == true or connected == 1 then online[key] = true end
     end
 
     for index = 1, GetNumFriends() do
@@ -32,8 +33,11 @@ local function CollectPresence()
             AddOnline(name, connected)
         end
     end
-    Data.SetOnlineSyncPeers(online)
+    Data.SetOnlineSyncPeers(online, known)
 end
+
+addon.Collectors = addon.Collectors or {}
+addon.Collectors.Presence = { Refresh = CollectPresence }
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
