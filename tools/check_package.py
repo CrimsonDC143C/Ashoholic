@@ -21,39 +21,19 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Source path -> path inside Ashoholic.zip. Kept aligned with the release
-# archive: addon files at the repo root are packed under Ashoholic/.
-EXPLICIT = {
-    "Ashoholic.toc": "Ashoholic/Ashoholic.toc",
-    "Ashoholic.bat": "Ashoholic/Ashoholic.bat",
-    "AshoholicMerge.ps1": "Ashoholic/AshoholicMerge.ps1",
-    "AshoholicSync.ps1": "Ashoholic/AshoholicSync.ps1",
-    "Characters.lua": "Ashoholic/Characters.lua",
-    "Core.lua": "Ashoholic/Core.lua",
-    "RaidData.lua": "Ashoholic/RaidData.lua",
-    "HourlyWidget.lua": "Ashoholic/HourlyWidget.lua",
-    "Minimap.lua": "Ashoholic/Minimap.lua",
-    "Themes.lua": "Ashoholic/Themes.lua",
-    "UI.lua": "Ashoholic/UI.lua",
-    "NexusDock.lua": "Ashoholic/NexusDock.lua",
-    "FastSwap/FastSwap.toc": "FastSwap/FastSwap.toc",
-    "FastSwap/FastSwap.lua": "FastSwap/FastSwap.lua",
-    "FastSwap/FastSwap_Glue.lua": "FastSwap/FastSwap_Glue.lua",
-    "FastSwap/Sync-FastSwapGlue.ps1": "FastSwap/Sync-FastSwapGlue.ps1",
-}
-
-# Entire tracked trees. The zip prefix is prepended to the source path.
+# Package only our addon and FastSwap.
 PREFIXES = (
-    ("Libraries/", "Ashoholic/"),
-    ("SharedMedia/", ""),
+    ("AddOns/Ashoholic/", "Ashoholic/"),
+    ("AddOns/FastSwap/", "FastSwap/"),
 )
 
 REQUIRED_ZIP_ENTRIES = (
     "Ashoholic/Ashoholic.toc",
     "FastSwap/FastSwap.toc",
-    "SharedMedia/SharedMedia.toc",
+    "FastSwap/FastSwap_Glue.lua",
+    "FastSwap/Sync-FastSwapGlue.ps1",
+    "FastSwap/Repair-FastSwap.cmd",
 )
-
 
 def git_files() -> list[str]:
     result = subprocess.run(
@@ -188,23 +168,22 @@ def require_tracked(path: str, origin: str, tracked: set[str], errors: list[str]
         errors.append(f"missing file: {origin} resolves to {path}")
 
 
-def package_map(tracked: set[str], errors: list[str]) -> dict[str, str]:
+def package_map(
+    tracked: set[str], errors: list[str]
+) -> dict[str, str]:
     mapping: dict[str, str] = {}
-    for source, archive in EXPLICIT.items():
-        require_tracked(source, "package list", tracked, errors)
-        mapping[source] = archive
     for source_prefix, archive_prefix in PREFIXES:
         matched = [path for path in tracked if path.startswith(source_prefix)]
         if not matched:
             errors.append(f"package tree is empty: {source_prefix}")
             continue
         for source in matched:
-            mapping[source] = archive_prefix + source
+            mapping[source] = archive_prefix + source[len(source_prefix):]
     return mapping
 
 
 def version_of_ashoholic(errors: list[str]) -> None:
-    for line in read_text("Ashoholic.toc").splitlines():
+    for line in read_text("AddOns/Ashoholic/Ashoholic.toc").splitlines():
         if line.startswith("## Version:"):
             version = line.split(":", 1)[1].strip()
             if version:

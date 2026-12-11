@@ -303,8 +303,35 @@ local function updateInspect()
 	findItemInfo(InspectFrame.unit);
 end
 
+-- The inspected player's gear reaches the client AFTER the inspect window opens (NotifyInspect
+-- answers later), and an item the client has never seen comes back without its item level
+-- until it is cached. Scanning once at OnShow left the box at 0 or at a partial average:
+-- scan again when the gear arrives and a few times shortly after, while the window is open.
+local INSPECT_RESCANS = { 0.3, 1, 2.5 };
+local inspectRescan = CreateFrame("Frame");
+inspectRescan:Hide();
+inspectRescan:SetScript("OnUpdate", function(self, elapsed)
+	self.t = self.t + elapsed;
+	if (self.t < INSPECT_RESCANS[self.n]) then return; end
+	if (ilvlFrame.inspectVisible and InspectFrame.unit) then updateInspect(); end
+	self.n = self.n + 1;
+	if (not INSPECT_RESCANS[self.n] or not ilvlFrame.inspectVisible) then self:Hide(); end
+end);
+local function scheduleInspectRescans()
+	inspectRescan.t, inspectRescan.n = 0, 1;
+	inspectRescan:Show();
+end
+
 local function eventHandler(self,event,...)
 	if (_data.enableConfig) then
+		if (event == "INSPECT_TALENT_READY" or (event == "UNIT_INVENTORY_CHANGED" and InspectFrame.unit
+				and (...) and UnitIsUnit((...), InspectFrame.unit) and not UnitIsUnit((...), "player"))) then
+			if (ilvlFrame.inspectVisible and _data.enableInspect and InspectFrame.unit) then
+				updateInspect();
+				scheduleInspectRescans();
+			end
+			return;
+		end
 		if (event == "PLAYER_TARGET_CHANGED" and ilvlFrame.inspectVisible and _data.enableInspect) then
 			if (InspectFrame.unit and InspectFrame.unit == "target") then
 				updateInspect();
@@ -365,6 +392,17 @@ local iconOffsetx = { iconOffset, iconOffset, iconOffset, iconOffset, iconOffset
 local iconOffsety = { -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, iconOffset, iconOffset, iconOffset };
 
 -- create font strings;
+-- the item level sits on the slot icon (beside it, the right column hid behind the
+-- resistance icons); gem / enchant icons hang off this invisible anchor, left where the
+-- text used to be, so they keep their spot;
+local function createIconAnchor(slot, i)
+	local anchor = slot:CreateFontString(nil, "OVERLAY", fontStyle);
+	anchor:SetFont("Fonts\\FRIZQT__.TTF", 12, "OUTLINE");
+	anchor:SetText(" ");
+	anchor:SetPoint(slotAlign1[i], slot, slotAlign2[i], slotOffsetx[i], slotOffsety[i]);
+	return anchor;
+end
+
 local charkids = { CharacterHeadSlot, CharacterNeckSlot, CharacterShoulderSlot, CharacterShirtSlot, CharacterChestSlot, CharacterWaistSlot, CharacterLegsSlot, CharacterFeetSlot, CharacterWristSlot, CharacterHandsSlot,
  CharacterFinger0Slot, CharacterFinger1Slot, CharacterTrinket0Slot, CharacterTrinket1Slot, CharacterBackSlot, CharacterMainHandSlot, CharacterSecondaryHandSlot, CharacterRangedSlot };
 local function createCharKits()
@@ -383,14 +421,15 @@ local function createCharKits()
 			charFS[i] = charkids[i]:CreateFontString("iLvl_"..slotID[i], "OVERLAY", fontStyle);
 			charFS[i]:SetFont("Fonts\\FRIZQT__.TTF", 12, "OUTLINE");
 			charFS[i]:SetText("");
-			charFS[i]:SetPoint(slotAlign1[i], charkids[i], slotAlign2[i], slotOffsetx[i], slotOffsety[i]);
-			
+			charFS[i]:SetPoint("BOTTOM", charkids[i], "BOTTOM", 0, 2);
+			local anchor = createIconAnchor(charkids[i], i);
+
 			if (enchantableItems[i]) then
 				enchantIcons[i] = CreateFrame("Frame", "EnchantIcon"..i, charkids[i]);
 				if (i ~= 16) and (i ~= 17) and (i ~= 18) then
-					enchantIcons[i]:SetPoint(iconAlign1[i], charFS[i], iconAlign2[i], 0, iconOffsety[i]);
+					enchantIcons[i]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], 0, iconOffsety[i]);
 				else
-					enchantIcons[i]:SetPoint(iconAlign1[i], charFS[i], iconAlign2[i], -5, offsety);
+					enchantIcons[i]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], -5, offsety);
 				end
 				enchantIcons[i]:SetSize(iconSize,iconSize);
 
@@ -407,9 +446,9 @@ local function createCharKits()
 			for j = iconSlotID, iconSlotID + 2 do
 				charIcons[j] = CreateFrame("Frame", "GemIcon"..j, charkids[i]);
 				if (i ~= 16) and (i ~= 17) and (i ~= 18) then
-					charIcons[j]:SetPoint(iconAlign1[i], charFS[i], iconAlign2[i], offset, iconOffsety[i]);
+					charIcons[j]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], offset, iconOffsety[i]);
 				else
-					charIcons[j]:SetPoint(iconAlign1[i], charFS[i], iconAlign2[i], -5, offsety);
+					charIcons[j]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], -5, offsety);
 				end
 				charIcons[j]:SetSize(iconSize,iconSize);
 				
@@ -442,17 +481,18 @@ local function createInspectKits()
 				offsety = iconOffset;
 			end
 			
-			inspectFS[i] = inspkids[i]:CreateFontString("iLvl_"..slotID[i], "ARTWORK", fontStyle);
+			inspectFS[i] = inspkids[i]:CreateFontString("iLvl_"..slotID[i], "OVERLAY", fontStyle);
 			inspectFS[i]:SetFont("Fonts\\FRIZQT__.TTF", 12, "OUTLINE");
 			inspectFS[i]:SetText("");
-			inspectFS[i]:SetPoint(slotAlign1[i], inspkids[i], slotAlign2[i] , slotOffsetx[i], slotOffsety[i]);
-			
+			inspectFS[i]:SetPoint("BOTTOM", inspkids[i], "BOTTOM", 0, 2);
+			local anchor = createIconAnchor(inspkids[i], i);
+
 			if (enchantableItems[i]) then
 				inspectEnchantIcons[i] = CreateFrame("Frame", "EnchantIcon"..i, inspkids[i]);
 				if (i ~= 16) and (i ~= 17) and (i ~= 18) then
-					inspectEnchantIcons[i]:SetPoint(iconAlign1[i], inspectFS[i], iconAlign2[i], 0, iconOffsety[i]);
+					inspectEnchantIcons[i]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], 0, iconOffsety[i]);
 				else
-					inspectEnchantIcons[i]:SetPoint(iconAlign1[i], inspectFS[i], iconAlign2[i], -5, offsety + 2);
+					inspectEnchantIcons[i]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], -5, offsety + 2);
 				end
 				inspectEnchantIcons[i]:SetSize(iconSize,iconSize);
 
@@ -469,9 +509,9 @@ local function createInspectKits()
 			for j = iconSlotID, iconSlotID + 2 do
 				inspectIcons[j] = CreateFrame("Frame", "GemIcon"..j, inspkids[i]);
 				if (i ~= 16) and (i ~= 17) and (i ~= 18) then
-					inspectIcons[j]:SetPoint(iconAlign1[i], inspectFS[i], iconAlign2[i], offset, iconOffsety[i]);
+					inspectIcons[j]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], offset, iconOffsety[i]);
 				else
-					inspectIcons[j]:SetPoint(iconAlign1[i], inspectFS[i], iconAlign2[i], -5, offsety);
+					inspectIcons[j]:SetPoint(iconAlign1[i], anchor, iconAlign2[i], -5, offsety);
 				end
 				inspectIcons[j]:SetSize(iconSize,iconSize);
 				
@@ -500,12 +540,17 @@ local function setupEventHandler(self,event)
 		ilvlFrame:RegisterEvent("SOCKET_INFO_UPDATE");
 		ilvlFrame:RegisterEvent("PLAYER_ENTERING_WORLD");
 		ilvlFrame:RegisterEvent("PLAYER_TARGET_CHANGED");
+		ilvlFrame:RegisterEvent("INSPECT_TALENT_READY");
 		
-		InspectFrame:SetScript("OnShow", function(self)
+		-- HookScript: the window's own OnShow / OnHide (portrait, name, tabs) must still run.
+		InspectFrame:HookScript("OnShow", function(self)
 			ilvlFrame.inspectVisible = true;
-			updateInspect();
+			if (_data.enableInspect) then
+				updateInspect();
+				scheduleInspectRescans();
+			end
 		end);
-		InspectFrame:SetScript("OnHide", function(self)
+		InspectFrame:HookScript("OnHide", function(self)
 			ilvlFrame.inspectVisible = false;
 		end);
 		

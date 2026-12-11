@@ -143,15 +143,15 @@ local function AnimateDataChanges(newData, oldData, uiElements)
     local stats = {
         {
             key = "soulPoints",
-            name = "Soul Ashes",
-            short = "Soul Ashe(s)",
+            name = ProjectEbonhold.L["Soul Ashes"],
+            short = ProjectEbonhold.L["Soul Ashe(s)"],
             uiKey = "soulPointsText"
         },
         -- Run Soul Shards (field 20, 2026-09-12): earned at final encounters, banked at run end
         {
             key = "soulShards",
-            name = "Soul Shards",
-            short = "Soul Shard(s)",
+            name = ProjectEbonhold.L["Soul Shards"],
+            short = ProjectEbonhold.L["Soul Shard(s)"],
             uiKey = "soulShardsText"
         },
     }
@@ -181,9 +181,10 @@ local function AnimateDataChanges(newData, oldData, uiElements)
 
 
             if uiElements and stat.uiKey and uiElements[stat.uiKey] then
+                -- FormatThousands, never the raw number: tostring() turns scientific past 14 digits
                 local uiText = isPositive and
-                    ("+|cff00FF00" .. difference .. "|r") or
-                    ("|cffFF0000" .. difference .. "|r")
+                    ("+|cff00FF00" .. ProjectEbonhold.FormatThousands(difference) .. "|r") or
+                    ("|cffFF0000" .. ProjectEbonhold.FormatThousands(difference) .. "|r")
                 table.insert(uiAnimations, {
                     text = uiText,
                     isPositive = isPositive,

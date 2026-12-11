@@ -15,40 +15,8 @@ local COLOR_APEX = { 1.00, 0.20, 1.00 }
 local DebugPrint = function() end -- skillTree_Debug.DebugPrint
 
 
--- A handful of nodes are flagged permanent = true in TalentDatabase (see CreateNodes).
--- Explain the rule once, the first time the player tries to take one of those nodes, instead
--- of popping a per-node confirmation dialog every time. Asked BEFORE the rank is taken
--- (2026-10-22: shown after, it explained a choice already made): onConfirm runs only on
--- Confirm, and only a Confirm burns the flag, so a Cancel asks again next time.
-local function ConfirmPermanentNode(onConfirm)
-    ProjectEbonholdDB = ProjectEbonholdDB or {}
-    if ProjectEbonholdDB.seenPermanentNodeIntro then
-        onConfirm()
-        return
-    end
-
-    StaticPopupDialogs["SKILLTREE_PERMANENT_INTRO"] = StaticPopupDialogs["SKILLTREE_PERMANENT_INTRO"] or {
-        text = "|cffFFD700Permanent node|r\n\n" ..
-            "Every rank you apply in the Skill Tree is |cffFF0000permanent|r: it can never be unlearned or refunded. A |cffFF4444Prestige|r is the only thing that clears the tree, and it wipes almost all of it.\n\n" ..
-            "The node you are about to take wears an |cffFFD700octagon|r frame: it is one of the few that SURVIVE a Prestige, keeping its ranks for free forever.\n\n" ..
-            "Choose those points carefully!",
-        button1 = "Confirm",
-        button2 = CANCEL,
-        OnAccept = function(self, data)
-            ProjectEbonholdDB = ProjectEbonholdDB or {}
-            ProjectEbonholdDB.seenPermanentNodeIntro = true
-            if data then data() end
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        showAlert = true,
-    }
-    local popup = StaticPopup_Show("SKILLTREE_PERMANENT_INTRO", nil, nil, onConfirm)
-    if popup then
-        popup:SetFrameStrata("TOOLTIP")
-    end
-end
+-- (The "Permanent node" confirmation popup was removed 2026-11-25, owner: too many popups.
+-- The octagon frame still marks the nodes that survive a Prestige.)
 
 
 local VIEW_W, VIEW_H = 900, 600
@@ -70,23 +38,23 @@ local CURRENCY_POOLS = {
 -- Display data per currency. The tooltip keeps ONE colour for every cost line (green when
 -- affordable, red otherwise); only the icon and the name change with the currency.
 local CURRENCY_INFO = {
-    ash     = { name = "Soul Ashes",   icon = "Interface\\Icons\\inv_soulash" },
-    shard   = { name = "Soul Shards",  icon = "Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost" },
-    essence = { name = "Soul Essence", icon = "Interface\\Icons\\inv_misc_supersoulash" },
-    artisan = { name = "Artisan Soul", icon = "Interface\\Icons\\ability_argus_soulbombdebufflarge" },
+    ash     = { name = ProjectEbonhold.L["Soul Ashes"],   icon = "Interface\\Icons\\inv_soulash" },
+    shard   = { name = ProjectEbonhold.L["Soul Shards"],  icon = "Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost" },
+    essence = { name = ProjectEbonhold.L["Soul Essence"], icon = "Interface\\Icons\\inv_misc_supersoulash" },
+    artisan = { name = ProjectEbonhold.L["Artisan Soul"], icon = "Interface\\Icons\\ability_argus_soulbombdebufflarge" },
 }
 local CURRENCY_ORDER = { "ash", "shard", "essence", "artisan" }
 -- What each currency buys and where it comes from, for the bar's tooltip. Shared with the
 -- Call Board's reward tooltips (ProjectEbonhold.CurrencyHelp) so both say the same thing.
 local CURRENCY_HELP = {
-    ash     = { buys = "The currency of the Soul Ash Tree: every ordinary node, the flat stats, the mechanics and the infinite wells.",
-                earn = "Every point of experience you gain during a run turns into Soul Ashes. When the run ends, they are banked on your account for good." },
-    shard   = { buys = "The Milestones of the tree: the percentage bonuses on the stats of your gear.",
-                earn = "Paid when every boss of a dungeon or raid in your bracket is dead, by dungeon champions in Torment, and by some Hero's Call Board contracts. Like Soul Ashes, they accumulate during the run and are banked at an offering or when it ends. Consumed by a Prestige." },
-    essence = { buys = "The Prestige sector of the tree: talents, echoes, resurrections, experience.",
-                earn = "Minted when you Prestige: every 750 Soul Shards consumed become 1 Soul Essence. Never reset." },
-    artisan = { buys = "The Professions sector of the tree: gathering, crafting and the Torment recipes.",
-                earn = "Earned at the Hero's Call Board: every crafting contract you claim pays one. Never reset." },
+    ash     = { buys = ProjectEbonhold.L["The currency of the Soul Ash Tree: every ordinary node, the flat stats, the mechanics and the infinite wells."],
+                earn = ProjectEbonhold.L["Earned from every kill. You can spend them after an offering at a Spirit Healer, or when you accept death. A Prestige takes them all."] },
+    shard   = { buys = ProjectEbonhold.L["Buys the Skill Tree's % bonuses to your gear's stats, and the first experience bonuses."],
+                earn = ProjectEbonhold.L["Earned when every boss of a dungeon or raid is dead. You can spend them after an offering at a Spirit Healer, or when you accept death. A Prestige turns them into Soul Essence."] },
+    essence = { buys = ProjectEbonhold.L["The Prestige sector of the tree: talents, echoes, resurrections, experience."],
+                earn = ProjectEbonhold.L["You get it with a Prestige (a reset of your Skill Tree): your Soul Shards turn into Soul Essence. Never lost."] },
+    artisan = { buys = ProjectEbonhold.L["The Professions sector of the tree: gathering, crafting and the Torment recipes."],
+                earn = ProjectEbonhold.L["Earned from the crafting contracts of the Hero's Call Board. Never lost."] },
 }
 ProjectEbonhold.CurrencyHelp = CURRENCY_HELP
 local function getNodeCurrency(btn)
@@ -144,7 +112,10 @@ end
 local POOL_GAP = 75
 local POOL_COLUMN_W = { ash = 130, shard = 90, essence = 90, artisan = 90 }
 local function poolText(c)
-    return currencyIcon(c) .. " |cffFFFFFF" .. FormatThousands(poolGet(c)) .. "|r"
+    -- Never below 0 on screen (4547/4639): the server never sends less than 0, and a
+    -- negative figure read as "my nodes are gone". An overspent selection still shows in
+    -- the Apply button (worstRemaining keeps the real value).
+    return currencyIcon(c) .. " |cffFFFFFF" .. FormatThousands(math.max(0, poolGet(c))) .. "|r"
 end
 local function refreshPoolsBar()
     -- skillTreeFrame is declared further down; the named frame is reached through _G here
@@ -267,6 +238,7 @@ local function nodeSearchText(btn)
         local name = GetSpellInfo(spellId)
         if name then parts[#parts + 1] = string.lower(name) else complete = false end
     end
+    if btn.title then parts[#parts + 1] = string.lower(ProjectEbonhold.L[btn.title]) end
     local text = table.concat(parts, "\n")
     if complete then btn._searchText = text end
     return text
@@ -348,7 +320,8 @@ local INFINITE_NODE_RANK_COST_CAP = 100000000
 -- else has one spell per rank.
 local function nodeMaxRank(btn)
     if not btn or not btn.spells then return 0 end
-    if btn.infinite then return INFINITE_NODE_MAX_RANK end
+    -- tier I / II infinite nodes stop at 50 ranks (skillTree_infinite.lua)
+    if btn.infinite then return ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(btn.id) or INFINITE_NODE_MAX_RANK end
     return #btn.spells
 end
 
@@ -456,6 +429,9 @@ local function getNodeCost(btn, rank)
         -- ceil(base * growth^(rank-1) - 1e-6), capped, min 1 — or the local budget preview
         -- desyncs from server-side validation.
         local base = math.max(btn.soulPointsCosts[1] or 1, 1)
+        -- tier I / II (no per-rank cap) and the tier III tail (rising 1 M per rank): skillTree_infinite.lua
+        local tierCost = ProjectEbonhold.SkillTree.InfiniteTiers.Cost(btn.id, base, btn.infiniteGrowth or 1.15, rank)
+        if tierCost then return tierCost end
         local cost = math.ceil(base * (btn.infiniteGrowth or 1.15) ^ (rank - 1) - 0.000001)
         if cost >= INFINITE_NODE_RANK_COST_CAP then return INFINITE_NODE_RANK_COST_CAP end
         return math.max(cost, 1)
@@ -464,6 +440,28 @@ local function getNodeCost(btn, rank)
     return costs[rank] or costs[#costs] or 0
 end
 
+
+-- What the ranks selected since the last Apply cost, per currency. The server's spendable
+-- figures only know the applied build, so every pool packet has to take these off again:
+-- a death or a loot banks ashes and sends one while unapplied ranks are on screen.
+local function pendingTreeCost()
+    local cost = {}
+    for nodeId, rank in pairs(nodeRanks) do
+        local btn = nodesById[nodeId]
+        local validated = getValidatedRank(nodeId)
+        if btn and rank > validated then
+            local currency = getNodeCurrency(btn)
+            local sum = cost[currency] or 0
+            if btn.isMultipleChoice then
+                sum = sum + getNodeCost(btn, 1)
+            else
+                for r = validated + 1, rank do sum = sum + getNodeCost(btn, r) end
+            end
+            cost[currency] = sum
+        end
+    end
+    return cost
+end
 
 -- 12345678 -> "12,345,678": large Soul Ash numbers (infinite-node costs,
 -- late-game balances) are unreadable without separators.
@@ -484,6 +482,10 @@ local function addCostToTooltip(tooltip, label, cost, canAfford, currency)
     local costColor = canAfford and "|cff00FF00" or "|cffFF0000"
     currency = currency or "ash"
     tooltip:AddLine(costColor .. label .. currencyIcon(currency) .. " " .. FormatThousands(cost) .. " " .. currencyName(currency) .. "|r", 1, 1, 1)
+    -- Players did not know where Essence comes from (owner, 2026-11-25): say it where it blocks them.
+    if currency == "essence" and not canAfford then
+        tooltip:AddLine(ProjectEbonhold.L["Get Soul Essence with a Prestige (a reset of your Skill Tree): it turns your Soul Shards into Soul Essence."], 0.6, 0.6, 0.6, true)
+    end
 end
 
 
@@ -503,14 +505,27 @@ local function infiniteRampTotal(rank)
 end
 
 
+-- Endless Growth's stat: the shared main-stat rule (utils.MainStatName mirrors the server's
+-- MainStatFor; the Battle Conditioning echo uses the same rule).
+local function mainStatName()
+    return utils.MainStatName()
+end
+
+
 -- Infinite nodes only: spell name + description computed from the current rank
 -- (rank 0 previews what the first stack grants). Replaces SetHyperlink, whose
 -- static DBC text cannot scale with the rank. computedDesc/gainsPerRank come
 -- from TalentDatabase.lua; %s placeholders are filled in gainsPerRank order
 -- (gain.amount x rank, or the ramp total when gain.ramp is set).
 -- White text, green numbers.
+-- Endless Vitality (2000) and Endless Growth (2002): the flat bonus stops growing at
+-- IT.ENDLESS_PCT_FROM_RANK, every rank above it adds IT.ENDLESS_PCT_PER_RANK % of the stat
+-- (owner, 2026-12-05). Mirrors EndlessFlatRank / EndlessStatPct in SkillTreeHandler.h.
+local ENDLESS_PCT_NODES = { [2000] = true, [2002] = true }
+
 local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
-    tooltip:AddLine(spellName, 1, 0.82, 0)
+    -- btn.title: a class node's name, ahead of the client's Spell.dbc (class nodes renamed 2026-12-05).
+    tooltip:AddLine(btn.title and ProjectEbonhold.L[btn.title] or spellName, 1, 0.82, 0)
 
     if not btn.computedDesc or not btn.gainsPerRank then return end
 
@@ -526,35 +541,87 @@ local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
     local function pctText(gain, r)
         return "+" .. FormatThousands((pctMult(gain, r) - 1) * 100 + 0.5) .. "%"
     end
+    local tiers = ProjectEbonhold.SkillTree.InfiniteTiers
+    local endless = ENDLESS_PCT_NODES[btn.id]
     local effRank = math.max(rank, 1)
+    -- Endless branches (2026-12-05): the bonus counts the free ranks of the synergy links too.
+    local linkRanks = tiers.BRANCH and tiers.BRANCH[btn.id] and rank > 0 and tiers.BranchBonus(btn.id, getNodeRank) or 0
+    effRank = effRank + linkRanks
+    -- Fresh realms (2026-12-08): class nodes and branches count at most the realm's cap, links included.
+    local countedRank = tiers.CountedRank and tiers.CountedRank(btn.id, effRank) or effRank
+    local freshPct = tiers.FreshPctPerRank and tiers.FreshPctPerRank(btn.id) or nil
+    local flatRank = endless and tiers.EndlessFlatRank(effRank) or countedRank
     local values = {}
+    -- btn.mainStat (Endless Growth): the first %s is the class's stat name.
+    local statName = btn.mainStat and mainStatName() or nil
+    if statName then table.insert(values, statName) end
+    local endlessStat = statName
     for _, gain in ipairs(btn.gainsPerRank) do
         local value
         if gain.lin or gain.geo then value = pctText(gain, effRank)
-        elseif gain.ramp then value = infiniteRampTotal(effRank)
-        else value = gain.amount * effRank end
+        elseif gain.ramp then value = infiniteRampTotal(flatRank)
+        else value = (freshPct or gain.amount) * flatRank end
+        endlessStat = endlessStat or gain.label
         table.insert(values, "|cff00FF00" .. value .. "|r")
     end
 
-    tooltip:AddLine(string.format(btn.computedDesc, unpack(values)), 1, 1, 1, true)
+    tooltip:AddLine(string.format(ProjectEbonhold.L[btn.computedDesc], unpack(values)), 1, 1, 1, true)   -- translated template, same %s slots
+
+    -- Ranks held above the realm's cap (bought before it existed) still show, but give nothing more.
+    if countedRank < effRank then
+        tooltip:AddLine(ProjectEbonhold.T("Ranks above {cap} add nothing more.", { cap = countedRank }), 1, 0.5, 0.25, true)
+    end
+
+    -- Endless branches: where the ranks come from, and the link rule.
+    if tiers.BRANCH and tiers.BRANCH[btn.id] then
+        if linkRanks > 0 then
+            tooltip:AddLine(ProjectEbonhold.T("Rank {total}: {bought} bought, {free} from links.",
+                { total = rank + linkRanks, bought = rank, free = "|cff00FF00+" .. linkRanks .. "|r" }), 1, 0.82, 0, true)
+        end
+        tooltip:AddLine(ProjectEbonhold.T("Each link to another Endless node gives both nodes 1 free rank per {n} ranks of the lower one.",
+            { n = tiers.BRANCH_LINK_STEP }), 0.8, 0.8, 0.8, true)
+    end
+
+    -- The percentage part: what it gives past the threshold, or when it starts.
+    if endless then
+        local pct = tiers.EndlessPct(rank)
+        if pct > 0 then
+            tooltip:AddLine(ProjectEbonhold.T("Also increases your {stat} by {pct}.",
+                { stat = endlessStat or "", pct = "|cff00FF00" .. FormatThousands(pct) .. "%|r" }), 1, 1, 1, true)
+        else
+            tooltip:AddLine(ProjectEbonhold.T("From rank {rank}, each rank adds {pct} {stat} instead of a flat bonus.",
+                { rank = tiers.ENDLESS_PCT_FROM_RANK, pct = "+" .. tiers.ENDLESS_PCT_PER_RANK .. "%", stat = endlessStat or "" }),
+                0.8, 0.8, 0.8, true)
+        end
+    end
 
     -- What the next stack grants — only for RAMPING gains, where it actually varies
     -- (fixed-gain nodes would just repeat their per-rank value). At rank 0 the
     -- description above already previews the first stack.
     if rank >= 1 and rank < INFINITE_NODE_MAX_RANK then
         local deltas = {}
-        for _, gain in ipairs(btn.gainsPerRank) do
+        if endless and rank + 1 > tiers.ENDLESS_PCT_FROM_RANK then
+            table.insert(deltas, "|cff00FF00+" .. tiers.ENDLESS_PCT_PER_RANK .. "%|r " .. (endlessStat or ""))
+        end
+        for _, gain in ipairs(endless and rank + 1 > tiers.ENDLESS_PCT_FROM_RANK and {} or btn.gainsPerRank) do
             if gain.lin or gain.geo then
                 table.insert(deltas, "|cff00FF00" .. pctText(gain, rank + 1) .. "|r " .. (gain.label or ""))
             elseif gain.ramp then
                 local delta = infiniteRampTotal(rank + 1) - infiniteRampTotal(rank)
-                table.insert(deltas, "|cff00FF00+" .. delta .. "|r " .. (gain.label or ""))
+                table.insert(deltas, "|cff00FF00+" .. delta .. "|r " .. (statName or gain.label or ""))
             end
         end
         if #deltas > 0 then
             local sep = btn.gainsExclusive and " or " or ", "
-            tooltip:AddLine("Next rank: " .. table.concat(deltas, sep), 0.8, 0.8, 0.8, true)
+            tooltip:AddLine(ProjectEbonhold.T("Next rank: {sep}", { sep = table.concat(deltas, sep) }), 0.8, 0.8, 0.8, true)
         end
+    end
+
+    -- While the next rank is locked, why (skillTree_infinite.lua). No "Tier" line (owner, 2026-12-01).
+    local block = tiers.BlockReason(btn.id, getNodeRank(btn.id) + 1, getNodeRank)
+    if block then
+        tooltip:AddLine(tiers.BlockText(block, btn.id, getNodeRank), 1, 0.13, 0.13, true)
+        if block == "milestones" then tooltip:AddLine(tiers.ProgressText(), 1, 1, 1, true) end
     end
 end
 
@@ -602,12 +669,14 @@ end
 -- blind (a choice node or a second apex on the way).
 local function computeUnlockPath(nodeId)
     local target = nodesById[nodeId]
-    if not target or target.classId then return nil, "not an ash node" end
+    if not target or target.classId then return nil, ProjectEbonhold.L["not an ash node"] end
     local order, seen, cost, count = {}, {}, {}, 0
     local function add(btn, fromRank, toRank)
         local cur = getNodeCurrency(btn)
+        local validated = getValidatedRank(btn.id)
         for r = fromRank + 1, toRank do
-            cost[cur] = (cost[cur] or 0) + getNodeCost(btn, r)
+            -- a rank the server already validated is paid for: never billed again
+            if r > validated then cost[cur] = (cost[cur] or 0) + getNodeCost(btn, r) end
             count = count + 1
         end
         table.insert(order, { id = btn.id, fromRank = fromRank, toRank = toRank })
@@ -624,12 +693,12 @@ local function computeUnlockPath(nodeId)
         local rank, maxRank = getNodeRank(id), getMaxRank(id)
         if btn.isMultipleChoice then
             -- a choice cannot be made for the player: it has to be picked by hand first
-            if not isNodeActive(id) then return false, "choose an option on the way first" end
+            if not isNodeActive(id) then return false, ProjectEbonhold.L["choose an option on the way first"] end
         elseif btn.infinite then
             if rank < 1 then add(btn, 0, 1) end
         elseif rank < maxRank then
             if btn.isApex and activeApexNodeId and activeApexNodeId ~= id then
-                return false, "another Apex talent is already active"
+                return false, ProjectEbonhold.L["another Apex talent is already active"]
             end
             add(btn, rank, maxRank)
         end
@@ -640,9 +709,9 @@ local function computeUnlockPath(nodeId)
         if not ok then return nil, why end
     end
     -- the node itself: one rank, like a normal click
-    if target.isMultipleChoice then return nil, "choose an option first" end
+    if target.isMultipleChoice then return nil, ProjectEbonhold.L["choose an option first"] end
     if target.isApex and activeApexNodeId and activeApexNodeId ~= nodeId then
-        return nil, "another Apex talent is already active"
+        return nil, ProjectEbonhold.L["another Apex talent is already active"]
     end
     add(target, getNodeRank(nodeId), getNodeRank(nodeId) + 1)
     return { nodes = order, cost = cost, count = count }
@@ -671,16 +740,19 @@ local function addPrereqLines(tooltip, nodeId)
         end
     end
     if #parts > 0 then
-        tooltip:AddLine("Requires " .. table.concat(parts, ", "), 1, 0.3, 0.3)
+        tooltip:AddLine(ProjectEbonhold.T("Requires {parts}", { parts = table.concat(parts, ", ") }), 1, 0.3, 0.3)
     end
 end
 
 
 -- Locked node tooltip: the whole path to it, its price, and the click hint when affordable.
 local function addUnlockPathLines(tooltip, nodeId)
+    -- Infinite nodes open on their own rule (the red lock line, skillTree_infinite.lua): a path of
+    -- one rank per node would never open them, and their click shows the lock instead of buying it.
+    if nodesById[nodeId] and nodesById[nodeId].infinite then return end
     local path, why = computeUnlockPath(nodeId)
     if not path then
-        if why then tooltip:AddLine("Path: " .. why, 0.6, 0.6, 0.6, false) end
+        if why then tooltip:AddLine(ProjectEbonhold.T("Path: {why}", { why = why }), 0.6, 0.6, 0.6, false) end
         return
     end
     local parts = {}
@@ -691,9 +763,9 @@ local function addUnlockPathLines(tooltip, nodeId)
         end
     end
     -- no wrapping: the tooltip widens instead of breaking the price onto its own line
-    tooltip:AddLine("Unlock path (" .. path.count .. (path.count > 1 and " ranks" or " rank") .. "): " .. table.concat(parts, "  "), 1, 1, 1, false)
+    tooltip:AddLine(ProjectEbonhold.T("Unlock path ({count}{rank}): {parts}", { count = path.count, rank = (path.count > 1 and ProjectEbonhold.L[" ranks"] or ProjectEbonhold.L[" rank"]), parts = table.concat(parts, "  ") }), 1, 1, 1, false)
     if canAffordPath(path) then
-        tooltip:AddLine("|cff00FF00Left-click to unlock the whole path|r", 1, 1, 1, false)
+        tooltip:AddLine(ProjectEbonhold.L["|cff00FF00Left-click to unlock the whole path|r"], 1, 1, 1, false)
     end
 end
 
@@ -873,9 +945,11 @@ local function RevertToValidatedState()
 
     if lastValidatedState.class and lastValidatedState.class ~= currentClass then
         DebugPrint(
-            "|cffFFFF00Warning: Validated state is for a different class!|r")
+            ProjectEbonhold.L["|cffFFFF00Warning: Validated state is for a different class!|r"])
     end
 
+
+    for currency, cost in pairs(pendingTreeCost()) do poolAdd(currency, cost) end
 
     nodeRanks = {}
     resetAllNodeRanks()
@@ -925,7 +999,7 @@ end
 
 local TreeNodes = {}
 local Links = {}
-currentClass = "Mage"
+currentClass = ProjectEbonhold.L["Mage"]
 
 
 local function DetectPlayerClass()
@@ -933,18 +1007,18 @@ local function DetectPlayerClass()
 
 
     local classMapping = {
-        ["WARRIOR"] = "Warrior",
-        ["PALADIN"] = "Paladin",
-        ["HUNTER"] = "Hunter",
-        ["ROGUE"] = "Rogue",
-        ["PRIEST"] = "Priest",
-        ["DEATHKNIGHT"] = "Death Knight",
-        ["SHAMAN"] = "Shaman",
-        ["MAGE"] = "Mage",
-        ["WARLOCK"] = "Warlock",
-        ["DRUID"] = "Druid"
+        ["WARRIOR"] = ProjectEbonhold.L["Warrior"],
+        ["PALADIN"] = ProjectEbonhold.L["Paladin"],
+        ["HUNTER"] = ProjectEbonhold.L["Hunter"],
+        ["ROGUE"] = ProjectEbonhold.L["Rogue"],
+        ["PRIEST"] = ProjectEbonhold.L["Priest"],
+        ["DEATHKNIGHT"] = ProjectEbonhold.L["Death Knight"],
+        ["SHAMAN"] = ProjectEbonhold.L["Shaman"],
+        ["MAGE"] = ProjectEbonhold.L["Mage"],
+        ["WARLOCK"] = ProjectEbonhold.L["Warlock"],
+        ["DRUID"] = ProjectEbonhold.L["Druid"]
     }
-    local detectedClass = classMapping[playerClass] or "Mage"
+    local detectedClass = classMapping[playerClass] or ProjectEbonhold.L["Mage"]
     DebugPrint("Player class detected: %s (API: %s)", detectedClass,
         playerClass or "unknown")
     return detectedClass
@@ -980,7 +1054,7 @@ local InfoTooltip = nil
 local function SendCreateLoadoutToServer(name, nodeRanks)
     if not ProjectEbonhold or not ProjectEbonhold.sendToServer then
         DebugPrint(
-            "|cffFF0000Cannot send create loadout request: ProjectEbonhold not available|r")
+            ProjectEbonhold.L["|cffFF0000Cannot send create loadout request: ProjectEbonhold not available|r"])
         return false
     end
 
@@ -1043,6 +1117,10 @@ local function loadLoadout(name, forceReload)
 
     DebugPrint("|cff00FF00Loading loadout: " .. name .. "...|r")
 
+    -- The pools follow the switch (4547/4639): what the old selection held goes back, what
+    -- the new one adds above the validated ranks is taken. Without it a later pool packet
+    -- billed the whole switched build at once.
+    for currency, cost in pairs(pendingTreeCost()) do poolAdd(currency, cost) end
 
     nodeRanks = {}
     nodeChoices = {}
@@ -1066,6 +1144,9 @@ local function loadLoadout(name, forceReload)
     end
 
 
+    for currency, cost in pairs(pendingTreeCost()) do poolAdd(currency, -cost) end
+    refreshPoolsBar()
+
     updateAllNodeVisuals()
 
     currentLoadoutName = name
@@ -1074,6 +1155,8 @@ local function loadLoadout(name, forceReload)
 end
 
 local function clearCurrentBuild()
+    -- the ranks taken since the last Apply go back to the pools (validated ranks were never pending)
+    for currency, cost in pairs(pendingTreeCost()) do poolAdd(currency, cost) end
     resetAllNodeRanks()
 
 
@@ -1101,7 +1184,7 @@ end
 
 local function CreateLoadoutPackage()
     local loadoutId = 0
-    local loadoutName = currentLoadoutName or "Unnamed"
+    local loadoutName = currentLoadoutName or ProjectEbonhold.L["Unnamed"]
 
     if currentLoadoutName and currentLoadoutName ~= "" and
         savedLoadouts[currentLoadoutName] then
@@ -1225,59 +1308,35 @@ local function ImportLoadoutFromCode(encodedData)
 end
 
 
+-- An imported build becomes the Rebuild target (skillTree_rebuild.lua): what the pools pay
+-- now is selected at once, at the real per-currency prices, on top of the applied tree; the
+-- rest waits on the Rebuild button. It used to refuse the whole build when it did not fit
+-- (counting one point per rank) and to clear the applied ranks first, which the server's
+-- never-unlearn guard then refused.
 local function ApplyImportedLoadout(nodes)
     if not nodes then return false end
+    if not ProjectEbonhold.SkillTreeRebuild then return false end
 
-
-    local totalPointsRequired = 0
+    RevertToValidatedState()
+    local ranks = {}
     for _, node in ipairs(nodes) do
-        local btn = nodesById[node.id]
-        if btn then
-            if btn.isMultipleChoice then
-                totalPointsRequired = totalPointsRequired + 1
-            else
-                totalPointsRequired = totalPointsRequired + node.rank
-            end
-        end
+        if nodesById[node.id] and node.rank > 0 then ranks[node.id] = node.rank end
     end
-
-
-    if totalPointsRequired > TALENT_POINTS_TOTAL then
-        return false,
-            "You tried to import a build without enough Soul Ashes (Required: " ..
-            FormatThousands(totalPointsRequired) .. ", Available: " ..
-            FormatThousands(TALENT_POINTS_TOTAL) .. ")"
-    end
-
-
-    clearCurrentBuild()
-
-
-    for _, node in ipairs(nodes) do
-        local btn = nodesById[node.id]
-        if btn then
-            if btn.isMultipleChoice then
-                nodeChoices[node.id] = 1
-                nodeRanks[node.id] = 1
-                btn.selectedSpell = 1
-                updateNodeIcon(btn)
-            else
-                nodeRanks[node.id] = node.rank
-            end
-        end
-    end
-
-
-    updateAllNodeVisuals()
-    refreshAccessibility()
-    MarkUnsavedChanges()
-
+    local now, left = ProjectEbonhold.SkillTreeRebuild.ImportTarget(ranks)
+    DebugPrint("Import: %d nodes selected now, %d waiting for the Rebuild button", now, left)
     return true
 end
 
 
 function ValidateAndSendLoadout()
     DebugPrint("Validating current loadout...")
+
+    -- Every Apply makes the server learn the new nodes; repeated clicks only queued more work.
+    -- A second Apply waits for the answer to the first, or 5 s if that answer was lost.
+    -- (A global like the function itself, not a file local: this chunk sits near Lua's 200-locals cap.)
+    if isWaitingForValidation and GetTime() - (ValidateAndSendLoadoutSentAt or 0) < 5 then
+        return false
+    end
 
     -- Class constellations first: the server debits them one node at a time, so the loadout
     -- that follows is validated against the pool they leave behind - exactly the budget the
@@ -1307,6 +1366,8 @@ function ValidateAndSendLoadout()
 
     if SendLoadoutToServer(loadoutData) then
         DebugPrint("|cffFFFF00Loadout sent to server...|r")
+        isWaitingForValidation = true
+        ValidateAndSendLoadoutSentAt = GetTime()
         return true
     else
         DebugPrint("|cffFF0000Failed to send loadout to server|r")
@@ -1314,8 +1375,17 @@ function ValidateAndSendLoadout()
     end
 end
 
-function OnApplyChangesResult(spellId, success)
+function OnApplyChangesResult(spellId, success, reason)
+    -- PTR 4286: say it when an Apply did not go through (interrupted cast, refused cast), once per Apply.
+    local wasWaiting = isWaitingForValidation
     isWaitingForValidation = false
+    if not success and wasWaiting then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffFF4040[Skill Tree]|r " ..
+            (reason or ProjectEbonhold.L["Your changes were not applied."]) .. " " .. ProjectEbonhold.L["Nothing was spent: press Apply again."])
+        if UIErrorsFrame then
+            UIErrorsFrame:AddMessage(ProjectEbonhold.L["Skill tree changes not applied"], 1.0, 0.25, 0.25, 1.0)
+        end
+    end
 
     if success then
         MarkAsValidated()
@@ -1324,7 +1394,7 @@ function OnApplyChangesResult(spellId, success)
         --     "|cff00FF00[ProjectEbonhold] Skill tree changes applied successfully!|r")
 
         if applyButton then
-            applyButton:SetText("Apply Changes")
+            applyButton:SetText(ProjectEbonhold.L["Apply Changes"])
 
 
             isGlowEnabled = false
@@ -1407,6 +1477,8 @@ function Addon.ApplyLoadoutsFromServer(parsedData)
 
     TALENT_POINTS_TOTAL = (parsedData.spendableSoulPoints or 0) - pendingClassCost()
     TALENT_POINT_TOTAL_BASE = parsedData.totalCommitedSoulPoints or 0
+    -- Infinite node lock: lifetime ashes + the ranks the account already holds (skillTree_infinite.lua)
+    ProjectEbonhold.SkillTree.InfiniteTiers.OnLoadoutData(parsedData)
     if parsedData.pools then
         for c, v in pairs(parsedData.pools) do
             if CURRENCY_POOLS[c] then
@@ -1512,7 +1584,7 @@ end
 function RefreshLoadoutDropdown()
     if not loadoutDropdown then
         DebugPrint(
-            "|cffFFFF00RefreshLoadoutDropdown: dropdown not initialized yet, will update on creation|r")
+            ProjectEbonhold.L["|cffFFFF00RefreshLoadoutDropdown: dropdown not initialized yet, will update on creation|r"])
         return
     end
 
@@ -1526,14 +1598,14 @@ function RefreshLoadoutDropdown()
         DebugPrint("|cff00FF00Dropdown text set to: " .. currentLoadoutName ..
             "|r")
     else
-        UIDropDownMenu_SetText(loadoutDropdown, "Select Build")
+        UIDropDownMenu_SetText(loadoutDropdown, ProjectEbonhold.L["Select Build"])
         DebugPrint("|cffFFFF00Dropdown text set to: Select Build|r")
     end
 end
 
 function Addon.ApplyLoadoutFromServer(loadoutData)
     DebugPrint(
-        "|cffFFFF00Warning: Using deprecated ApplyLoadoutFromServer function|r")
+        ProjectEbonhold.L["|cffFFFF00Warning: Using deprecated ApplyLoadoutFromServer function|r"])
     return false
 end
 
@@ -1565,6 +1637,10 @@ end
 local SKILLTREE_EXTRA_WIDTH = 200  -- 100px more on each side than the original standalone VIEW_W
 local skillTreeFrame = CreateFrame("Frame", "skillTreeFrame", CollectionsJournal)
 skillTreeFrame:SetSize(VIEW_W + SKILLTREE_EXTRA_WIDTH, VIEW_H)
+-- The normal size. The maximize button (character_progression.lua) grows the frame to
+-- the screen and back to this; every child is anchored, the bottom bar re-tiles itself
+-- and the viewport keeps its centre (Scroll OnSizeChanged).
+skillTreeFrame.normalW, skillTreeFrame.normalH = VIEW_W + SKILLTREE_EXTRA_WIDTH, VIEW_H
 skillTreeFrame:SetPoint("TOP", CollectionsJournal, "TOP", 0, -8)
 skillTreeFrame:SetFrameStrata("HIGH")  -- matches CollectionsJournal's own strata (not FULLSCREEN_DIALOG,
                                         -- which would always render above CollectionsJournal's tab row
@@ -1636,21 +1712,31 @@ local function CreateBottomBar()
     bottomBar:SetFrameLevel(skillTreeFrame:GetFrameLevel() + 10)
 
 
-    local bottomBarWidth = bottomBar:GetWidth() or (VIEW_W - 16)
+    -- Tiled again whenever the bar changes width (the maximize button resizes the frame).
     local textureWidth = 126 * 0.664062
-    local numTextures = math.ceil(bottomBarWidth / textureWidth)
-
-
-    local adjustedTextureWidth = bottomBarWidth / numTextures
-
-
-    for i = 1, numTextures do
-        local tex = bottomBar:CreateTexture(nil, "BACKGROUND")
-        tex:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\texture_bottom")
-        tex:SetTexCoord(0.000000, 0.664062, 0.000000, 0.242188)
-        tex:SetSize(adjustedTextureWidth, 40)
-        tex:SetPoint("LEFT", bottomBar, "LEFT", (i - 1) * adjustedTextureWidth, 0)
+    bottomBar.tiles = {}
+    local function TileBottomBar(self)
+        local bottomBarWidth = self:GetWidth() or 0
+        if bottomBarWidth < 1 then bottomBarWidth = (skillTreeFrame:GetWidth() or VIEW_W) - 16 end
+        local numTextures = math.ceil(bottomBarWidth / textureWidth)
+        local adjustedTextureWidth = bottomBarWidth / numTextures
+        for i = 1, numTextures do
+            local tex = self.tiles[i]
+            if not tex then
+                tex = self:CreateTexture(nil, "BACKGROUND")
+                tex:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\texture_bottom")
+                tex:SetTexCoord(0.000000, 0.664062, 0.000000, 0.242188)
+                self.tiles[i] = tex
+            end
+            tex:SetSize(adjustedTextureWidth, 40)
+            tex:ClearAllPoints()
+            tex:SetPoint("LEFT", self, "LEFT", (i - 1) * adjustedTextureWidth, 0)
+            tex:Show()
+        end
+        for i = numTextures + 1, #self.tiles do self.tiles[i]:Hide() end
     end
+    TileBottomBar(bottomBar)
+    bottomBar:SetScript("OnSizeChanged", TileBottomBar)
 
 
     -- The four pools in one line, POOL_GAP apart (icon + amount), each with its own
@@ -1696,12 +1782,12 @@ local function CreateBottomBar()
         local info = UIDropDownMenu_CreateInfo()
 
 
-        info.text = "|cff00FF00+ New Build...|r"
+        info.text = ProjectEbonhold.L["|cff00FF00+ New Build...|r"]
         info.func = function()
             StaticPopupDialogs["SKILLTREE_NEW_BUILD"] = {
-                text = "Enter build name:",
-                button1 = "Create",
-                button2 = "Cancel",
+                text = ProjectEbonhold.L["Enter build name:"],
+                button1 = ProjectEbonhold.L["Create"],
+                button2 = CANCEL,
                 hasEditBox = true,
                 timeout = 0,
                 whileDead = true,
@@ -1751,7 +1837,7 @@ local function CreateBottomBar()
             end
         else
             info = UIDropDownMenu_CreateInfo()
-            info.text = "|cff888888No saved builds|r"
+            info.text = ProjectEbonhold.L["|cff888888No saved builds|r"]
             info.disabled = true
             info.notCheckable = true
             UIDropDownMenu_AddButton(info)
@@ -1764,7 +1850,7 @@ local function CreateBottomBar()
         DebugPrint("|cff00FF00Dropdown initialized with loadout: " ..
             currentLoadoutName .. "|r")
     else
-        UIDropDownMenu_SetText(dropdown, "Select Build")
+        UIDropDownMenu_SetText(dropdown, ProjectEbonhold.L["Select Build"])
     end
 
     loadoutDropdown = dropdown
@@ -1774,7 +1860,7 @@ local function CreateBottomBar()
     -- glued to the search box on the right of the bar. The custom button exposes
     -- SetText/SetTextColor but no GetFontString: aliased so the existing enable /
     -- disable code keeps working unchanged.
-    applyButton = utils.CreateSimpleCustomButton(bottomBar, "Apply Changes", nil, 130, 26)
+    applyButton = utils.CreateSimpleCustomButton(bottomBar, ProjectEbonhold.L["Apply Changes"], nil, 130, 26)
     applyButton.GetFontString = function(self) return self.text end
     applyButton:SetPoint("RIGHT", treeSearchBox or pointsText, treeSearchBox and "LEFT" or "RIGHT", treeSearchBox and -20 or 22, 0)
     applyButton.__anchorToSearch = true
@@ -1783,11 +1869,8 @@ local function CreateBottomBar()
     -- Soul Ashes for good (nothing can be unlearned afterwards), so the very
     -- first Apply asks for an explicit confirmation before proceeding.
     StaticPopupDialogs["EBONHOLD_SKILLTREE_FIRST_SPEND"] = {
-        text = "You are about to spend Soul Ashes on your Skill Tree.\n\n" ..
-            "This is |cffFF0000final|r: once applied, a rank can never be unlearned and its " ..
-            "Soul Ashes are never refunded. Only a |cffFF4444Prestige|r resets the tree, and " ..
-            "the octagon-framed nodes survive even that.",
-        button1 = "Apply",
+        text = ProjectEbonhold.L["You are about to spend Soul Ashes on your Skill Tree.\n\nThis is |cffFF0000final|r: once applied, a rank can never be unlearned and its Soul Ashes are never refunded. Only a |cffFF4444Prestige|r resets the tree, and the octagon-framed nodes survive even that."],
+        button1 = APPLY,
         button2 = CANCEL,
         OnAccept = function()
             ValidateAndSendLoadout()
@@ -1829,249 +1912,18 @@ local function CreateBottomBar()
 
     validateBtn = applyButton
 
-
-    local progressBarWidth = 550
-    local progressBarHeight = 42
-    local progressFrame = CreateFrame("Frame", nil, skillTreeFrame)
-    progressFrame:SetSize(progressBarWidth, progressBarHeight)
-    progressFrame:SetPoint("TOP", skillTreeFrame, "TOP", 0, -20)
-    progressFrame:SetFrameLevel(skillTreeFrame:GetFrameLevel() + 15)
-
-
-    local milestoneData = ProjectEbonhold.SoulAshesMilestones or {}
-
-
-    local milestones = {}
-    local milestoneSpellIDs = {}
-    for i, data in ipairs(milestoneData) do
-        if type(data) == "table" then
-            -- Format: { soulAshes = 1000000, spellID = 101260 }
-            milestones[i] = data.soulAshes
-            milestoneSpellIDs[i] = data.spellID
-        elseif type(data) == "number" then
-            -- Format simple: 1000000
-            milestones[i] = data
-            -- Pas de spellID pour le format simple
-        end
+    -- "Rebuild" (skillTree_rebuild.lua): the tree saved before the last Prestige, left of Apply.
+    if ProjectEbonhold.SkillTreeRebuild then
+        ProjectEbonhold.SkillTreeRebuild.CreateButton(bottomBar, applyButton)
     end
 
-    local barTexWidth = 512 * (0.978516 - 0.015625)
-    local barTexHeight = 512 * (0.113281 - 0.031250)
 
-    local barBg = progressFrame:CreateTexture(nil, "BACKGROUND")
-    barBg:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\progression_bar")
-    barBg:SetTexCoord(0.015625, 0.978516, 0.031250, 0.113281)
-    barBg:SetSize(progressBarWidth, barTexHeight)
-    barBg:SetPoint("CENTER", progressFrame, "CENTER", 0, 0)
-
-    -- Insets defining the fillable inner channel of the background bar
-    -- (the rounded end caps in the bg texture take up space on each side).
-    -- The right cap is visually wider than the left one, so the insets are
-    -- asymmetric to keep the fill flush with the inner channel and prevent
-    -- it from overflowing past the right cap at 100%.
-    local fillInsetLeft = 18
-    local fillInsetRight = 38
-    local maxFillWidth = progressBarWidth - fillInsetLeft - fillInsetRight
-
-    local fillBar = progressFrame:CreateTexture(nil, "ARTWORK")
-    fillBar:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\progression_bar")
-    fillBar:SetTexCoord(0.021484, 0.435547, 0.201172, 0.230469)
-    fillBar:SetPoint("LEFT", barBg, "LEFT", fillInsetLeft, 2)
-    fillBar:SetHeight(barTexHeight - 25)
-    progressFrame.fillBar = fillBar
-
-
-    local progressText = progressFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    progressText:SetPoint("CENTER", progressFrame, "CENTER", 0, 0)
-    progressText:SetTextColor(1, 1, 1)
-    progressFrame.progressText = progressText
-
-
-    local iconSize = 28
-    local spellButton = CreateFrame("Button", nil, progressFrame)
-    spellButton:SetSize(iconSize, iconSize)
-    spellButton:SetPoint("LEFT", progressFrame, "RIGHT", -40, 0)
-
-
-    local spellIcon = spellButton:CreateTexture(nil, "BACKGROUND")
-    spellIcon:SetAllPoints(spellButton)
-    progressFrame.spellIcon = spellIcon
-
-
-    local lightTexture = spellButton:CreateTexture(nil, "ARTWORK")
-    lightTexture:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\progression_bar")
-    lightTexture:SetTexCoord(0.023438, 0.210938, 0.283203, 0.478516)
-    lightTexture:SetSize(iconSize + 32, iconSize + 32)
-    lightTexture:SetPoint("CENTER", spellButton, "CENTER", 0, 0)
-    lightTexture:SetBlendMode("ADD")
-
-
-    local borderRound = spellButton:CreateTexture(nil, "OVERLAY")
-    borderRound:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\progression_bar")
-    borderRound:SetTexCoord(0.214844, 0.322266, 0.314453, 0.427734)
-    borderRound:SetSize(iconSize + 16, iconSize + 16)
-    borderRound:SetPoint("CENTER", spellButton, "CENTER", 0, 0)
-
-
-    local animGroup = lightTexture:CreateAnimationGroup()
-    local rotation = animGroup:CreateAnimation("Rotation")
-    rotation:SetDegrees(360)
-    rotation:SetDuration(8)
-    animGroup:SetLooping("REPEAT")
-    animGroup:Play()
-
-
-    progressFrame.currentSpellID = 71
-
-
-    spellButton:SetScript("OnEnter", function(self)
-        -- print(progressFrame.currentSpellID);
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetHyperlink('spell:' .. progressFrame.currentSpellID)
-        GameTooltip:Show()
-    end)
-
-    spellButton:SetScript("OnLeave", function(self)
-        GameTooltip:Hide()
-    end)
-
-
-    local function UpdateProgressBar()
-        local currentTotal = TALENT_POINT_TOTAL_BASE
-        local currentMilestoneIndex = 0
-        local previousMilestone = 0
-        local nextMilestone = milestones[1] or ProjectEbonhold.Constants.MAX_SOUL_ASHES
-        local hasReachedLastMilestone = false
-
-        -- print("|cff00ff00[ProgressBar Debug]|r Total Soul Ashes:", currentTotal)
-        -- print("|cff00ff00[ProgressBar Debug]|r Milestones count:", #milestones)
-        -- print("|cff00ff00[ProgressBar Debug]|r First milestone:", milestones[1])
-
-        for i, milestone in ipairs(milestones) do
-            if currentTotal >= milestone then
-                currentMilestoneIndex = i
-                previousMilestone = milestone
-                if milestones[i + 1] then
-                    nextMilestone = milestones[i + 1]
-                else
-                    -- Dernier milestone atteint, progresser vers le maximum
-                    nextMilestone = ProjectEbonhold.Constants.MAX_SOUL_ASHES
-                    hasReachedLastMilestone = true
-                end
-            else
-                -- On a trouvé le prochain milestone, on s'arrête
-                break
-            end
-        end
-
-        -- print("|cff00ff00[ProgressBar Debug]|r Previous:", previousMilestone, "Next:", nextMilestone, "Last reached:",
-        --    hasReachedLastMilestone)
-
-
-
-
-        local spellIDIndex = currentMilestoneIndex + 1
-        if spellIDIndex > #milestoneSpellIDs then
-            spellIDIndex = #milestoneSpellIDs
-        end
-        local currentSpellID = milestoneSpellIDs[spellIDIndex] or 71
-        progressFrame.currentSpellID = currentSpellID
-
-
-        if hasReachedLastMilestone then
-            spellButton:Hide()
-        else
-            spellButton:Show()
-            local _, _, iconTexture = GetSpellInfo(currentSpellID)
-            spellIcon:SetTexture(iconTexture or "Interface\\Icons\\INV_Misc_QuestionMark")
-        end
-
-
-        local milestoneProgress = 0
-        if hasReachedLastMilestone then
-            -- No commit cap anymore: past the last milestone the bar just stays full
-            milestoneProgress = 1
-        elseif nextMilestone > previousMilestone then
-            -- Entre deux milestones, afficher la progression entre eux
-            milestoneProgress = (currentTotal - previousMilestone) / (nextMilestone - previousMilestone)
-        end
-
-        -- print("|cff00ff00[ProgressBar Debug]|r Progress:", milestoneProgress)
-
-
-        local fillWidth = maxFillWidth * math.min(milestoneProgress, 1)
-
-        -- print("|cff00ff00[ProgressBar Debug]|r FillWidth calculated:", fillWidth)
-
-
-        if fillWidth > 0 then
-            fillBar:SetWidth(fillWidth)
-            fillBar:Show()
-        else
-            fillBar:Hide()
-        end
-
-
-        if hasReachedLastMilestone then
-            progressText:SetText(FormatThousands(currentTotal))
-        else
-            progressText:SetText(FormatThousands(currentTotal) .. "/" .. FormatThousands(nextMilestone))
-        end
-
-
-        progressFrame.currentMilestoneIndex = currentMilestoneIndex
-        progressFrame.nextMilestone = nextMilestone
-        progressFrame.currentTotal = currentTotal
-        progressFrame.previousMilestone = previousMilestone
-    end
-    progressFrame.UpdateProgressBar = UpdateProgressBar
-
-
-    progressFrame:EnableMouse(true)
-    progressFrame:SetScript("OnEnter", function(self)
-        local maxSoulAshes = ProjectEbonhold.Constants.MAX_SOUL_ASHES
-        local currentTotal = self.currentTotal or TALENT_POINT_TOTAL_BASE
-        local nextMilestone = self.nextMilestone or maxSoulAshes
-        local previousMilestone = self.previousMilestone or 0
-        local currentMilestoneIndex = self.currentMilestoneIndex or 0
-
-        InfoTooltip:SetOwner(self, "ANCHOR_TOP")
-        InfoTooltip:SetText("Soul Ashes Progression", 1, 0.82, 0)
-
-
-        -- Afficher la progression du milestone seulement si on n'a pas atteint le dernier
-        if currentMilestoneIndex < #milestones then
-            InfoTooltip:AddLine("Earn Soul Ashes to advance toward your next milestone.", 0.9, 0.9, 0.9, true)
-            InfoTooltip:AddLine(" ", 1, 1, 1)
-
-            InfoTooltip:AddLine(
-                "Current Milestone: " .. FormatThousands(currentTotal) .. " / " .. FormatThousands(nextMilestone),
-                1, 1, 1
-            )
-            InfoTooltip:AddLine(" ", 1, 1, 1)
-        else
-            InfoTooltip:AddLine("All milestones completed!", 0, 1, 0, true)
-            InfoTooltip:AddLine(" ", 1, 1, 1)
-        end
-
-
-        InfoTooltip:AddLine(
-            "Soul Ashes have no cap: keep committing them to push your infinite nodes ever further.",
-            0.7, 0.7, 0.7, true
-        )
-
-        InfoTooltip:Show()
-    end)
-
-    progressFrame:SetScript("OnLeave", function(self)
-        InfoTooltip:Hide()
-    end)
-
-
-    UpdateProgressBar()
-
-
-    skillTreeFrame.progressBar = progressFrame
+    -- No milestone bar any more (owner, 2026-12-01): the Soul Ash Well at the centre of the tree
+    -- shows the ashes earned and the milestones (skillTree_well.lua). The callers that refreshed
+    -- the bar refresh the well.
+    skillTreeFrame.progressBar = {
+        UpdateProgressBar = function() ProjectEbonhold.SkillTree.Well.Refresh() end,
+    }
 
 
     local castMonitorFrame = CreateFrame("Frame")
@@ -2082,8 +1934,15 @@ local function CreateBottomBar()
     castMonitorFrame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
     castMonitorFrame:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP")
 
-    castMonitorFrame:SetScript("OnEvent", function(self, event, unit)
+    castMonitorFrame:SetScript("OnEvent", function(self, event, unit, spellName)
         if unit ~= "player" or not applyButton then return end
+
+        -- PTR 4286: the Apply is a cast (Modify Skill Tree); moving, a teleport or damage cancels it
+        -- and the server says nothing, so revert here and tell the player.
+        if isWaitingForValidation and (event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED")
+           and spellName and spellName == GetSpellInfo(95008) then
+            OnApplyChangesResult(nil, false, ProjectEbonhold.L["The cast was interrupted, your changes were not applied."])
+        end
 
         local isCasting = UnitCastingInfo("player") or UnitChannelInfo("player")
 
@@ -2113,22 +1972,22 @@ local function CreateBottomBar()
         InfoTooltip:SetOwner(self, "ANCHOR_TOP")
 
         if remainingPoints < 0 then
-            InfoTooltip:SetText("Apply Changes", 1, 1, 1)
+            InfoTooltip:SetText(ProjectEbonhold.L["Apply Changes"], 1, 1, 1)
             InfoTooltip:AddLine(
-                "You don't have enough Soul Ashes to apply this build", 1, 0.3,
+                ProjectEbonhold.L["You don't have enough Soul Ashes to apply this build"], 1, 0.3,
                 0.3, true)
-            InfoTooltip:AddLine("Overspent by: " .. math.abs(remainingPoints),
+            InfoTooltip:AddLine(ProjectEbonhold.T("Overspent by: {remainingPoints}", { remainingPoints = math.abs(remainingPoints) }),
                 0.8, 0.8, 0.8)
         else
             if hasUnsavedChanges then
-                InfoTooltip:SetText("Apply Changes", 1, 1, 1)
-                InfoTooltip:AddLine("Send your soul build to the server", 0.8,
+                InfoTooltip:SetText(ProjectEbonhold.L["Apply Changes"], 1, 1, 1)
+                InfoTooltip:AddLine(ProjectEbonhold.L["Send your soul build to the server"], 0.8,
                     0.8, 0.8, true)
                 InfoTooltip:AddLine(
-                    "Remaining Soul Ashes: " .. FormatThousands(remainingPoints), 0.8, 0.8, 0.8)
+                    ProjectEbonhold.T("Remaining Soul Ashes: {remainingPoints}", { remainingPoints = FormatThousands(remainingPoints) }), 0.8, 0.8, 0.8)
             else
-                InfoTooltip:SetText("Apply Changes", 0.5, 0.5, 0.5)
-                InfoTooltip:AddLine("No changes to apply", 0.6, 0.6, 0.6, true)
+                InfoTooltip:SetText(ProjectEbonhold.L["Apply Changes"], 0.5, 0.5, 0.5)
+                InfoTooltip:AddLine(ProjectEbonhold.L["No changes to apply"], 0.6, 0.6, 0.6, true)
             end
         end
 
@@ -2150,13 +2009,13 @@ local function CreateBottomBar()
         "UIPanelButtonTemplate")
     exportBtn:SetSize(80, 25)
     exportBtn:SetPoint("LEFT", applyButton, "RIGHT", 5, 0)
-    exportBtn:SetText("Export")
+    exportBtn:SetText(ProjectEbonhold.L["Export"])
     exportBtn:Hide()
     exportBtn:SetScript("OnClick", function()
         if not HasAnyTalents() then
             StaticPopupDialogs["SKILLTREE_EXPORT_EMPTY"] = {
-                text = "No talents selected to export!",
-                button1 = "OK",
+                text = ProjectEbonhold.L["No talents selected to export!"],
+                button1 = ProjectEbonhold.L["OK"],
                 timeout = 0,
                 whileDead = true,
                 hideOnEscape = true
@@ -2170,8 +2029,8 @@ local function CreateBottomBar()
 
 
         StaticPopupDialogs["SKILLTREE_EXPORT_CODE"] = {
-            text = "Build Export Code:\n\n|cffFFD700Copy the code below:|r",
-            button1 = "Close",
+            text = ProjectEbonhold.L["Build Export Code:\n\n|cffFFD700Copy the code below:|r"],
+            button1 = CLOSE,
             hasEditBox = true,
             timeout = 0,
             whileDead = true,
@@ -2197,13 +2056,13 @@ local function CreateBottomBar()
         "UIPanelButtonTemplate")
     importBtn:SetSize(80, 25)
     importBtn:SetPoint("LEFT", exportBtn, "RIGHT", 5, 0)
-    importBtn:SetText("Import")
+    importBtn:SetText(ProjectEbonhold.L["Import"])
     importBtn:Hide()
     importBtn:SetScript("OnClick", function()
         StaticPopupDialogs["SKILLTREE_IMPORT_CODE"] = {
-            text = "Import Build Code:\n\n|cffFFD700Paste your build code below:|r",
-            button1 = "Import",
-            button2 = "Cancel",
+            text = ProjectEbonhold.L["Import Build Code:\n\n|cffFFD700Paste your build code below:|r"],
+            button1 = ProjectEbonhold.L["Import"],
+            button2 = CANCEL,
             hasEditBox = true,
             timeout = 0,
             whileDead = true,
@@ -2217,14 +2076,11 @@ local function CreateBottomBar()
                         local success, applyError = ApplyImportedLoadout(nodes)
                         if success then
                             DebugPrint(
-                                "|cff00FF00Build imported successfully! (" ..
-                                #nodes .. " talents)|r")
+                                ProjectEbonhold.T("|cff00FF00Build imported successfully! ({nodes} talents)|r", { nodes = #nodes }))
                         else
                             StaticPopupDialogs["SKILLTREE_IMPORT_ERROR"] = {
-                                text = "Import failed:\n\n|cffFF0000" ..
-                                    (applyError or "Failed to apply build") ..
-                                    "|r",
-                                button1 = "OK",
+                                text = ProjectEbonhold.T("Import failed:\n\n|cffFF0000{build}|r", { build = (applyError or ProjectEbonhold.L["Failed to apply build"]) }),
+                                button1 = ProjectEbonhold.L["OK"],
                                 timeout = 0,
                                 whileDead = true,
                                 hideOnEscape = true
@@ -2233,9 +2089,8 @@ local function CreateBottomBar()
                         end
                     else
                         StaticPopupDialogs["SKILLTREE_IMPORT_ERROR"] = {
-                            text = "Import failed:\n\n|cffFF0000" ..
-                                (error or "Unknown error") .. "|r",
-                            button1 = "OK",
+                            text = ProjectEbonhold.T("Import failed:\n\n|cffFF0000{error}|r", { error = (error or ProjectEbonhold.L["Unknown error"]) }),
+                            button1 = ProjectEbonhold.L["OK"],
                             timeout = 0,
                             whileDead = true,
                             hideOnEscape = true
@@ -2252,14 +2107,11 @@ local function CreateBottomBar()
                         local success, applyError = ApplyImportedLoadout(nodes)
                         if success then
                             DebugPrint(
-                                "|cff00FF00Build imported successfully! (" ..
-                                #nodes .. " talents)|r")
+                                ProjectEbonhold.T("|cff00FF00Build imported successfully! ({nodes} talents)|r", { nodes = #nodes }))
                         else
                             StaticPopupDialogs["SKILLTREE_IMPORT_ERROR"] = {
-                                text = "Import failed:\n\n|cffFF0000" ..
-                                    (applyError or "Failed to apply build") ..
-                                    "|r",
-                                button1 = "OK",
+                                text = ProjectEbonhold.T("Import failed:\n\n|cffFF0000{build}|r", { build = (applyError or ProjectEbonhold.L["Failed to apply build"]) }),
+                                button1 = ProjectEbonhold.L["OK"],
                                 timeout = 0,
                                 whileDead = true,
                                 hideOnEscape = true
@@ -2268,9 +2120,8 @@ local function CreateBottomBar()
                         end
                     else
                         StaticPopupDialogs["SKILLTREE_IMPORT_ERROR"] = {
-                            text = "Import failed:\n\n|cffFF0000" ..
-                                (error or "Unknown error") .. "|r",
-                            button1 = "OK",
+                            text = ProjectEbonhold.T("Import failed:\n\n|cffFF0000{error}|r", { error = (error or ProjectEbonhold.L["Unknown error"]) }),
+                            button1 = ProjectEbonhold.L["OK"],
                             timeout = 0,
                             whileDead = true,
                             hideOnEscape = true
@@ -2309,8 +2160,8 @@ local function CreateBottomBar()
 
     revertBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Revert Changes", 1, 1, 1)
-        GameTooltip:AddLine("Undo all changes since last validation", 0.8, 0.8,
+        GameTooltip:SetText(ProjectEbonhold.L["Revert Changes"], 1, 1, 1)
+        GameTooltip:AddLine(ProjectEbonhold.L["Undo all changes since last validation"], 0.8, 0.8,
             0.8, true)
         GameTooltip:Show()
     end)
@@ -2336,7 +2187,7 @@ local function CreateBottomBar()
 
     local levelRestrictionText = levelRestrictionFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     levelRestrictionText:SetPoint("CENTER", levelRestrictionFrame, "CENTER", 0, 0)
-    levelRestrictionText:SetText("|cffFF0000You cannot modify your skill tree while in combat|r")
+    levelRestrictionText:SetText(ProjectEbonhold.L["|cffFF0000You cannot modify your skill tree while in combat|r"])
 
 
     local function UpdateCombatRestriction()
@@ -2430,8 +2281,9 @@ portraitRing:SetSize(78, 78)
 portraitRing:SetPoint("TOPLEFT", CollectionsJournal, "TOPLEFT", -14, 11)
 
 local Scroll = CreateFrame("ScrollFrame", "skillTreeScroll", skillTreeFrame)
--- The viewport itself stays clear of the progress bar (top) and the pools bar (bottom)
-Scroll:SetPoint("TOPLEFT", treeInset, "TOPLEFT", 4, -50)
+-- The viewport stays clear of the pools bar (bottom). No milestone bar on top any more (the Soul
+-- Ash Well replaced it, 2026-12-01): the view starts right under the frame's edge.
+Scroll:SetPoint("TOPLEFT", treeInset, "TOPLEFT", 4, -6)
 Scroll:SetPoint("BOTTOMRIGHT", treeInset, "BOTTOMRIGHT", -4, 44)
 Scroll:SetFrameLevel(treeInset:GetFrameLevel() + 1)
 Scroll:EnableMouse(true)
@@ -2602,18 +2454,28 @@ local function SetScrollClamped(h, v)
     pendingScroll:Show()
 end
 
+-- The maximize button resizes the viewport: the canvas point at its centre stays at
+-- its centre, and the culling grows to the new view.
+Scroll:SetScript("OnSizeChanged", function(self, w, h)
+    local oldW, oldH = self._w, self._h
+    self._w, self._h = w, h
+    if not cullEnabled or not oldW or oldW < 1 then return end
+    local sh, sv = GetScrollCanvas()
+    SetScrollClamped(sh + (oldW - w) / (2 * zoomLevel), sv + (oldH - h) / (2 * zoomLevel))
+end)
+
 -- /stcam : dumps the camera state to the chat (diagnostic, harmless to leave in).
 SLASH_EBONHOLDSTCAM1 = "/stcam"
 SlashCmdList["EBONHOLDSTCAM"] = function()
     Scroll:UpdateScrollChildRect()
     local es, ce = Scroll:GetEffectiveScale(), Canvas:GetEffectiveScale()
     local function p(fmt, ...) DEFAULT_CHAT_FRAME:AddMessage("|cff88ccff[stcam]|r " .. string.format(fmt, ...)) end
-    p("zoom=%.3f pad=%s", zoomLevel, tostring(layoutPad))
-    p("scroll frame: %.0fx%.0f effscale=%.3f left=%.0f top=%.0f", Scroll:GetWidth() or -1, Scroll:GetHeight() or -1, es, Scroll:GetLeft() or -1, Scroll:GetTop() or -1)
-    p("canvas: %.0fx%.0f scale=%.3f effscale=%.3f left=%.0f top=%.0f", Canvas:GetWidth() or -1, Canvas:GetHeight() or -1, Canvas:GetScale(), ce, Canvas:GetLeft() or -1, Canvas:GetTop() or -1)
-    p("scroll: h=%.0f v=%.0f range h=%.0f v=%.0f", Scroll:GetHorizontalScroll(), Scroll:GetVerticalScroll(), Scroll:GetHorizontalScrollRange(), Scroll:GetVerticalScrollRange())
+    p(ProjectEbonhold.L["zoom=%.3f pad=%s"], zoomLevel, tostring(layoutPad))
+    p(ProjectEbonhold.L["scroll frame: %.0fx%.0f effscale=%.3f left=%.0f top=%.0f"], Scroll:GetWidth() or -1, Scroll:GetHeight() or -1, es, Scroll:GetLeft() or -1, Scroll:GetTop() or -1)
+    p(ProjectEbonhold.L["canvas: %.0fx%.0f scale=%.3f effscale=%.3f left=%.0f top=%.0f"], Canvas:GetWidth() or -1, Canvas:GetHeight() or -1, Canvas:GetScale(), ce, Canvas:GetLeft() or -1, Canvas:GetTop() or -1)
+    p(ProjectEbonhold.L["scroll: h=%.0f v=%.0f range h=%.0f v=%.0f"], Scroll:GetHorizontalScroll(), Scroll:GetVerticalScroll(), Scroll:GetHorizontalScrollRange(), Scroll:GetVerticalScrollRange())
     local n = 0
-    for _, nd in ipairs(TreeNodes) do if nd.isStart and not nd.classId then n = n + 1 if n <= 2 then p("start %d ox=%.0f oy=%.0f", nd.id, nd._ox or -1, nd._oy or -1) end end end
+    for _, nd in ipairs(TreeNodes) do if nd.isStart and not nd.classId then n = n + 1 if n <= 2 then p(ProjectEbonhold.L["start %d ox=%.0f oy=%.0f"], nd.id, nd._ox or -1, nd._oy or -1) end end end
 end
 
 local zoomTextTimer = CreateFrame("Frame")
@@ -2664,7 +2526,7 @@ local function ApplyZoom(scale, ax, ay)
         skillTreeFrame.zoomText = skillTreeFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         skillTreeFrame.zoomText:SetPoint("TOP", skillTreeFrame, "TOP", 0, -10)
     end
-    skillTreeFrame.zoomText:SetText(string.format("Zoom: %d%%", zoomLevel * 100))
+    skillTreeFrame.zoomText:SetText(ProjectEbonhold.T("Zoom: {zoomLevel}%", { zoomLevel = string.format("%d", zoomLevel * 100) }))
 
     -- Cleared one second after the LAST step. One reused frame: C_Timer.After makes a
     -- new permanent Frame per call, one per wheel notch.
@@ -2713,6 +2575,11 @@ ComputeLayout = function(keepScroll)
         local vw, vh = Scroll:GetWidth() or 0, Scroll:GetHeight() or 0
         if vw < 10 then vw = 1200 end
         if vh < 10 then vh = 800 end
+        -- The maximize button can grow the viewport up to the whole screen later on:
+        -- pad for the largest it can get, so edge nodes still centre once maximized.
+        local s = (UIParent:GetEffectiveScale() or 1) / (Scroll:GetEffectiveScale() or 1)
+        vw = math.max(vw, (UIParent:GetWidth() or 0) * s)
+        vh = math.max(vh, (UIParent:GetHeight() or 0) * s)
         -- Half a viewport at the smallest zoom is exactly what centring an edge node needs.
         layoutPad = math.max(vw, vh) / (2 * MIN_ZOOM)
     end
@@ -2746,16 +2613,13 @@ end
 local function CenterOnStartNodes(attempt)
     attempt = attempt or 1
 
-    local sumX, sumY, count = 0, 0, 0
-    for _, n in ipairs(TreeNodes) do
-        if n.isStart and not n.classId and n._ox and n._oy then
-            sumX = sumX + n._ox
-            sumY = sumY + n._oy
-            count = count + 1
-        end
-    end
-
-    if count == 0 then return end
+    -- A fixed point, the centre of the tree (node space -30, 0), no longer the average of the
+    -- starting nodes: the 30 class nodes are starters at the far ends of the map, and moving the
+    -- Soul Ash Well area must not move the camera with it (owner, 2026-12-01: "descend de 20px").
+    local toCanvas = ProjectEbonhold.SkillTree.ToCanvas
+    if not toCanvas then return end
+    local sumX, sumY = toCanvas(-30, 0)
+    local count = 1
 
     -- Force the range to reflect the canvas' current size/scale instead of waiting
     -- for the next layout pass (otherwise a fresh canvas reports 0 for a frame or two).
@@ -2928,8 +2792,9 @@ local function applyNodeVisual(btn)
     end
 
     -- Starting nodes: a soft static halo, always on, the shape of the node's frame
-    -- (assets/*_glow.tga: blurred ring / octagon).
-    if btn.isStart then
+    -- (assets/*_glow.tga: blurred ring / octagon). Not on the infinite nodes: they are starters
+    -- too, and the halo is gone from them (owner, 2026-12-01: "retire le halo sur les nodes").
+    if btn.isStart and not btn.infinite then
         if not btn.startGlow then
             local glow = btn:CreateTexture(nil, "BACKGROUND")
             glow:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\" .. (btn.permanent and "class_octagon_glow" or "class_ring_glow"))
@@ -2963,6 +2828,25 @@ local function applyNodeVisual(btn)
             btn.infiniteRing:SetTexture("Interface\\AddOns\\ProjectEbonhold\\assets\\" .. ringFile)
         end
         btn.infiniteRing:SetVertexColor(r, g, b)
+    end
+
+    -- Padlock on an infinite node held by the Soul Ash milestone lock or a tier rule
+    -- (btn.infiniteBlock, set by refreshAccessibility; skillTree_infinite.lua).
+    if btn.infiniteBlock then
+        if not btn.lockIcon then
+            -- On a child frame above the node's own children (border, ring, badge, glow): a texture
+            -- of the button itself drew under them, so the padlock sat behind the icon (owner, 2026-12-01).
+            local lockFrame = CreateFrame("Frame", nil, btn)
+            lockFrame:SetAllPoints(btn)
+            lockFrame:SetFrameLevel(btn:GetFrameLevel() + 6)
+            btn.lockIcon = lockFrame:CreateTexture(nil, "OVERLAY")
+            btn.lockIcon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+            btn.lockIcon:SetSize(btn._size * 0.45, btn._size * 0.45)
+            btn.lockIcon:SetPoint("CENTER", btn, "TOPLEFT", 2, -2)
+        end
+        btn.lockIcon:Show()
+    elseif btn.lockIcon then
+        btn.lockIcon:Hide()
     end
 
 
@@ -3002,7 +2886,7 @@ local function applyNodeVisual(btn)
             else
                 btn.rankText:SetText("")
             end
-        elseif btn.infinite then
+        elseif btn.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(btn.id) then
             -- Stack count lives in the corner badge; no "N/max" clutter
             btn.rankText:SetText("")
         else
@@ -3022,7 +2906,8 @@ local function applyNodeVisual(btn)
     end
 
     -- Infinite nodes: round badge at the top-right corner showing the purchased stack count
-    if btn.infinite then
+    -- (not on the 50-rank tier I / II nodes, which show "N/50" like any capped node)
+    if btn.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(btn.id) then
         if not btn.stackBadge then
             local badge = CreateFrame("Frame", nil, btn)
             badge:SetSize(24, 24)
@@ -3138,6 +3023,8 @@ local function canAffordTalent(nodeId)
 
     local currentRank = getNodeRank(nodeId)
     local nextRank = currentRank + 1
+    -- a rank at or below the one the server validated is already paid for
+    if nextRank <= getValidatedRank(nodeId) then return true end
     local nodeCost = getNodeCost(btn, nextRank)
 
     return poolGet(getNodeCurrency(btn)) >= nodeCost
@@ -3150,6 +3037,11 @@ local function canUpgradeNode(nodeId)
 
     if not hasPrerequisites(nodeId) then
         DebugPrint("Node %d cannot be upgraded - prerequisites not met", nodeId)
+        return false
+    end
+
+    -- Infinite nodes: Soul Ash milestone lock and tier rules (skillTree_infinite.lua)
+    if btn.infinite and ProjectEbonhold.SkillTree.InfiniteTiers.BlockReason(nodeId, getNodeRank(nodeId) + 1, getNodeRank) then
         return false
     end
 
@@ -3190,7 +3082,10 @@ local function canDowngradeNode(nodeId)
     -- Check if any child node has progress and depends on this node
     -- Since hasPrerequisites requires ALL parents to be maxed,
     -- we cannot downgrade if ANY active child has this node as a parent
-    if not btn.isMultipleChoice and currentRank >= maxRank then
+    -- Class nodes and branches capped on Fresh realms are no one's prerequisite: their cap is not a "max rank"
+    -- a child waits for (2026-12-08).
+    if not btn.isMultipleChoice and currentRank >= maxRank
+        and not ProjectEbonhold.SkillTree.InfiniteTiers.IsCappedClassNode(nodeId) then
         for otherId, otherBtn in pairs(nodesById) do
             if otherId ~= nodeId then
                 local otherHasProgress = false
@@ -3229,7 +3124,7 @@ local function upgradeNodeRank(nodeId)
     if btn.isApex then
         if activeApexNodeId and activeApexNodeId ~= nodeId then
             DebugPrint(
-                "|cffFF0000You can only have one APEX talent active at a time!|r")
+                ProjectEbonhold.L["|cffFF0000You can only have one APEX talent active at a time!|r"])
             DebugPrint("|cffFFFF00Deactivate your current APEX talent first.|r")
             return false
         end
@@ -3248,7 +3143,8 @@ local function upgradeNodeRank(nodeId)
 
     local currentRank = nodeRanks[nodeId] or 0
     local nextRank = currentRank + 1
-    local nodeCost = getNodeCost(btn, nextRank)
+    -- taking back a rank the server already validated (after a build switch) costs nothing
+    local nodeCost = nextRank > getValidatedRank(nodeId) and getNodeCost(btn, nextRank) or 0
 
     nodeRanks[nodeId] = nextRank
     poolAdd(getNodeCurrency(btn), -nodeCost)
@@ -3274,7 +3170,8 @@ local function unlockPath(nodeId)
     end
     for _, step in ipairs(path.nodes) do
         local btn = nodesById[step.id]
-        for r = step.fromRank + 1, step.toRank do
+        local validated = getValidatedRank(step.id)
+        for r = math.max(step.fromRank, validated) + 1, step.toRank do
             poolAdd(getNodeCurrency(btn), -getNodeCost(btn, r))
         end
         nodeRanks[step.id] = step.toRank
@@ -3328,6 +3225,148 @@ local function downgradeNodeRank(nodeId)
     return true
 end
 
+-- Ranks of a node bought since the last Apply (0 when none): the only ones a revert may take.
+local function pendingRanks(btn)
+    local validated = getValidatedRank(btn.id)
+    if btn.isMultipleChoice then
+        return ((nodeChoices[btn.id] or 0) ~= 0 and validated == 0) and 1 or 0
+    end
+    return math.max(0, getNodeRank(btn.id) - validated)
+end
+
+-- Reverse of unlockPath: the node goes back to its applied rank, and every talent after it
+-- that no longer has its prerequisites (ALL parents maxed) goes back to nothing. Returns
+-- { nodes = { {id, toRank}, ... }, refund = { [currency] = n } } or nil, reason. Read only.
+local function computeRevertLine(nodeId)
+    local root = nodesById[nodeId]
+    if not root or root.classId then return nil, ProjectEbonhold.L["not an ash node"] end
+    if pendingRanks(root) == 0 then return nil, ProjectEbonhold.L["nothing to take back since the last Apply"] end
+
+    local children = {}
+    for id in pairs(nodesById) do
+        for _, parentId in ipairs(parentsOf[id] or {}) do
+            children[parentId] = children[parentId] or {}
+            table.insert(children[parentId], id)
+        end
+    end
+
+    local newRank = { [nodeId] = getValidatedRank(nodeId) }
+    local order = { nodeId }
+    local function rankOf(id) return newRank[id] or getNodeRank(id) end
+    local function activeAfter(id)
+        local btn = nodesById[id]
+        if not btn then return false end
+        if btn.isMultipleChoice then return newRank[id] == nil and (nodeChoices[id] or 0) ~= 0 end
+        return rankOf(id) > 0
+    end
+
+    local queue, head = { nodeId }, 1
+    while queue[head] do
+        local id = queue[head]
+        head = head + 1
+        for _, childId in ipairs(children[id] or {}) do
+            local child = nodesById[childId]
+            if child and not newRank[childId] and not child.classId and activeAfter(childId)
+                and not isStartingNode(childId) then
+                local ok = true
+                for _, parentId in ipairs(parentsOf[childId] or {}) do
+                    if not activeAfter(parentId) or rankOf(parentId) < getMaxRank(parentId) then
+                        ok = false
+                        break
+                    end
+                end
+                if not ok then
+                    if getValidatedRank(childId) > 0 then
+                        return nil, ProjectEbonhold.L["an applied talent depends on it"]
+                    end
+                    newRank[childId] = 0
+                    table.insert(order, childId)
+                    table.insert(queue, childId)
+                end
+            end
+        end
+    end
+
+    local nodes, refund = {}, {}
+    for _, id in ipairs(order) do
+        local btn = nodesById[id]
+        local cur = getNodeCurrency(btn)
+        if btn.isMultipleChoice then
+            refund[cur] = (refund[cur] or 0) + getNodeCost(btn, 1)
+        else
+            for r = newRank[id] + 1, getNodeRank(id) do
+                refund[cur] = (refund[cur] or 0) + getNodeCost(btn, r)
+            end
+        end
+        table.insert(nodes, { id = id, toRank = newRank[id] })
+    end
+    return { nodes = nodes, refund = refund }
+end
+
+local function revertLine(nodeId)
+    local plan, why = computeRevertLine(nodeId)
+    if not plan then
+        DebugPrint("|cffFF0000Cannot take the line back: " .. (why or "?") .. "|r")
+        return false
+    end
+    for cur, n in pairs(plan.refund) do poolAdd(cur, n) end
+    for _, step in ipairs(plan.nodes) do
+        local btn = nodesById[step.id]
+        if btn.isApex and activeApexNodeId == step.id and step.toRank == 0 then activeApexNodeId = nil end
+        nodeRanks[step.id] = step.toRank
+        if btn.isMultipleChoice then
+            nodeChoices[step.id] = 0
+            btn.selectedSpell = nil
+            if btn.spells and #btn.spells > 0 then
+                setNodeIconTexture(btn, getSpellIconSafe(btn.spells[1]))
+            end
+        end
+    end
+    DebugPrint("|cffFFFF00Line taken back: " .. #plan.nodes .. " talents.|r")
+    MarkUnsavedChanges()
+    return true
+end
+
+-- Shift + right-click: confirm, then take back the node and the whole line after it.
+local function ConfirmRevertLine(btn, onDone)
+    local plan, why = computeRevertLine(btn.id)
+    if not plan then
+        DebugPrint("|cffFF0000Cannot take the line back: " .. (why or "?") .. "|r")
+        return
+    end
+    local parts = {}
+    for _, cur in ipairs(CURRENCY_ORDER) do
+        if plan.refund[cur] then
+            table.insert(parts, FormatThousands(plan.refund[cur]) .. " " .. currencyIcon(cur))
+        end
+    end
+    local name = btn.title and ProjectEbonhold.L[btn.title] or btn.spells and btn.spells[1] and GetSpellInfo(btn.spells[1]) or ("node " .. btn.id)
+    local others = #plan.nodes - 1
+    local text = ProjectEbonhold.T("Take back |cffFFD700{name}|r", { name = name })
+    if others > 0 then
+        text = ProjectEbonhold.T("{text} and the {others}{talent} after it", { text = text, others = others, talent = (others > 1 and ProjectEbonhold.L[" talents"] or ProjectEbonhold.L[" talent"]) })
+    end
+    text = ProjectEbonhold.T("{text}?\n\nOnly what was added since the last Apply is undone.\nRefund: {nothing}", { text = text, nothing = (#parts > 0 and table.concat(parts, "  ") or "nothing") })
+
+    StaticPopupDialogs["SKILLTREE_REVERT_LINE"] = StaticPopupDialogs["SKILLTREE_REVERT_LINE"] or {
+        text = "%s",
+        button1 = ProjectEbonhold.L["Take back"],
+        button2 = CANCEL,
+        OnAccept = function(self, data)
+            if data and not UnitAffectingCombat("player") and revertLine(data.id) then
+                data.onDone()
+            end
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    local popup = StaticPopup_Show("SKILLTREE_REVERT_LINE", text, nil, { id = btn.id, onDone = onDone })
+    if popup then
+        popup:SetFrameStrata("TOOLTIP")
+    end
+end
+
 -- "active", or learned below max with the next rank unaffordable (same rule as applyNodeVisual):
 -- a 1/3 node that cannot buy its 2nd rank is still learned, its links stay lit.
 local function linkLearned(n)
@@ -3336,10 +3375,19 @@ local function linkLearned(n)
 end
 
 local function updateLinkColors()
+    local tiers = ProjectEbonhold.SkillTree.InfiniteTiers
     for _, L in ipairs(lines) do
         local a, b = L.a, L.b
         local color
-        if linkLearned(a) and linkLearned(b) then
+        -- Endless branches (2026-12-05): a synergy link glows with the free ranks it gives (pale gold at +10).
+        local linkBonus = L.synergy and tiers.LinkBonus(a.id, b.id, getNodeRank) or 0
+        if linkBonus > 0 then
+            local t = math.min(linkBonus / 10, 1)
+            L.glow = L.glow or {}
+            L.glow[1], L.glow[2], L.glow[3] = 1, 0.75 + 0.25 * t, 0.25 + 0.65 * t
+            color = L.glow
+            L.lastColor = nil
+        elseif linkLearned(a) and linkLearned(b) then
             color = COLOR_ORANGE
         elseif (linkLearned(a) and b.state == "ready") or
             (linkLearned(b) and a.state == "ready") then
@@ -3436,11 +3484,11 @@ local function ShowChoiceButtons(btn)
             GameTooltip:SetHyperlink('spell:' .. spellID)
 
             if btn.state == "locked" then
-                GameTooltip:AddLine("|cffFF0000Node is locked|r", 1, 1, 1)
+                GameTooltip:AddLine(ProjectEbonhold.L["|cffFF0000Node is locked|r"], 1, 1, 1)
             elseif i == btn.selectedSpell then
-                GameTooltip:AddLine("|cff00FF00Currently Selected|r", 1, 1, 1)
+                GameTooltip:AddLine(ProjectEbonhold.L["|cff00FF00Currently Selected|r"], 1, 1, 1)
             else
-                GameTooltip:AddLine("|cffFFFFFFClick to select this option|r",
+                GameTooltip:AddLine(ProjectEbonhold.L["|cffFFFFFFClick to select this option|r"],
                     1, 1, 1)
             end
             GameTooltip:Show()
@@ -3490,16 +3538,16 @@ local function ShowChoiceButtons(btn)
 
                 local spellName = GetSpellInfo(spellID)
                 if not spellName then
-                    spellName = "Invalid Spell (" .. spellID .. ")"
+                    spellName = ProjectEbonhold.T("Invalid Spell ({spellID})", { spellID = spellID })
                 end
                 DebugPrint("|cff00FF00Choice selected: " ..
-                    (spellName or "Unknown") .. "|r")
+                    (spellName or ProjectEbonhold.L["Unknown"]) .. "|r")
 
 
                 HideChoiceButtons(btn)
             elseif btn.state == "locked" then
                 DebugPrint(
-                    "|cffFF0000Prerequisites not met! You cannot select this option yet.|r")
+                    ProjectEbonhold.L["|cffFF0000Prerequisites not met! You cannot select this option yet.|r"])
             elseif not canAffordTalent(btn.id) then
                 DebugPrint("|cffFF0000Not enough Soul Ashes!|r")
             end
@@ -3563,8 +3611,9 @@ local function updateNodeDisplay(btn, nodeId)
         btn.rankText:SetText(ProjectEbonhold.ClassTree and ProjectEbonhold.ClassTree.Has(nodeId) and "1/1" or "0/1")
     elseif btn.isMultipleChoice then
         btn.rankText:SetText(currentRank > 0 and "✓" or "")
-    elseif btn.infinite then
-        -- Current stack count lives in the corner badge, never "N/max"
+    elseif btn.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(nodeId) then
+        -- Uncapped: the stack count lives in the corner badge, never "N/max". Tiers I and II
+        -- (50 ranks) show "N/50" like applyNodeVisual does.
         btn.rankText:SetText("")
     else
         btn.rankText:SetText(currentRank .. "/" .. maxRank)
@@ -3580,6 +3629,44 @@ ProjectEbonhold.SkillTree.PoolAdd = function(currency, delta) poolAdd(currency, 
 ProjectEbonhold.SkillTree.MarkUnsavedChanges = function() MarkUnsavedChanges() end
 ProjectEbonhold.SkillTree.ParentsOf = function(nodeId) return parentsOf[nodeId] end
 ProjectEbonhold.SkillTree.RefreshTree = function() refreshAccessibility() end
+-- Applied nodes a Prestige would erase (neither permanent nor infinite), for the Prestige
+-- confirmation (owner 2026-11-25). nil until the server sent the loadout.
+ProjectEbonhold.SkillTree.CountNodesLostAtPrestige = function()
+    local ranks = lastValidatedState and lastValidatedState.nodeRanks
+    local db = TalentDatabase and TalentDatabase[0] and TalentDatabase[0].nodes
+    if not ranks or not db then return nil end
+    local lost = 0
+    for _, n in ipairs(db) do
+        if not n.classId and not n.permanent and not n.infinite and (ranks[n.id] or 0) > 0 then
+            lost = lost + 1
+        end
+    end
+    return lost
+end
+-- Bridge for skillTree_rebuild.lua (the Rebuild button, 2026-11-25): read access to the tree
+-- and the same select-and-pay bookkeeping as a hand click. A table, not locals: this chunk
+-- is close to Lua's 200-locals cap.
+ProjectEbonhold.SkillTree.RebuildBridge = {
+    NodeButton = function(nodeId) return nodesById[nodeId] end,
+    Rank = function(nodeId) return getNodeRank(nodeId) end,
+    MaxRank = function(nodeId) return getMaxRank(nodeId) end,
+    ValidatedRanks = function() return lastValidatedState and lastValidatedState.nodeRanks end,
+    IsStart = function(nodeId) return isStartingNode(nodeId) end,
+    ParentsOf = function(nodeId) return parentsOf[nodeId] end,
+    -- a rank the server already validated is free: the rebuild never bills it again
+    Cost = function(btn, rank)
+        if btn and rank <= getValidatedRank(btn.id) then return 0 end
+        return getNodeCost(btn, rank)
+    end,
+    Currency = function(btn) return getNodeCurrency(btn) end,
+    Pool = function(currency) return poolGet(currency) end,
+    PoolAdd = function(currency, delta) poolAdd(currency, delta) end,
+    SetRank = function(nodeId, rank) nodeRanks[nodeId] = rank end,
+    AfterChange = function() updateAllNodeVisuals(); MarkUnsavedChanges(); refreshAccessibility() end,
+    CurrencyOrder = CURRENCY_ORDER,
+    CurrencyIcon = function(currency) return currencyIcon(currency) end,
+    FormatThousands = function(n) return FormatThousands(n) end,
+}
 
 function refreshAccessibility()
     treeStale = false
@@ -3623,6 +3710,16 @@ function refreshAccessibility()
                 btn.state = "locked"
             end
         end
+
+        -- Infinite nodes behind the Soul Ash milestone lock or a tier rule: grey, padlock, and the
+        -- reason in the tooltip. Owned ranks keep working (the ring stays grey only for the next one).
+        btn.infiniteBlock = nil
+        if btn.infinite and btn.state ~= "active" then
+            btn.infiniteBlock = ProjectEbonhold.SkillTree.InfiniteTiers.BlockReason(nid, getNodeRank(nid) + 1, getNodeRank)
+            if btn.infiniteBlock then
+                btn.state = hasProgress and "nopoints" or "locked"
+            end
+        end
     end
 
 
@@ -3644,6 +3741,7 @@ function refreshAccessibility()
     end
     updateLinkColors()
     if ProjectEbonhold.ClassTree then ProjectEbonhold.ClassTree.RefreshHubs() end
+    if ProjectEbonhold.SkillTreeRebuild then ProjectEbonhold.SkillTreeRebuild.Refresh() end
 end
 
 -- For server pushes (soul points, loadouts, class tree data): the full pass above
@@ -3688,7 +3786,13 @@ local function CreateNodes()
     for _, n in ipairs(TreeNodes) do
         local btn = CreateFrame("Button", "skillTreeNode" .. n.id, Canvas)
         -- Infinite nodes render bigger than normal nodes, re-centered on the same grid point
-        if n.infinite then
+        -- (_ox + 14, _oy - 9). The rings around the Soul Ash Well use 32 px so they all fit
+        -- (owner, 2026-12-02, layout C); the class nodes keep 40.
+        if n.infinite and ProjectEbonhold.SkillTree.InfiniteTiers.CENTRE[n.id] then
+            btn:SetSize(32, 32)
+            btn:SetPoint("TOPLEFT", Canvas, "TOPLEFT", n._ox - 2, n._oy + 7)
+            btn._size, btn._cx, btn._cy = 32, n._ox + 14, n._oy - 9
+        elseif n.infinite then
             btn:SetSize(40, 40)
             btn:SetPoint("TOPLEFT", Canvas, "TOPLEFT", n._ox - 6, n._oy + 11)
             btn._size, btn._cx, btn._cy = 40, n._ox + 14, n._oy - 9
@@ -3727,6 +3831,8 @@ local function CreateNodes()
         btn.gainsPerRank = n.gainsPerRank
         btn.gainsExclusive = n.gainsExclusive
         btn.computedDesc = n.computedDesc
+        btn.title = n.title
+        btn.mainStat = n.mainStat
 
         btn.soulPointsCosts = n.soulPointsCosts
         btn.sector = n.sector
@@ -3818,9 +3924,10 @@ local function CreateNodes()
                             end
 
                             CurrentRankTooltip:AddLine(
-                                node.infinite
-                                and ("\n|cff00FF00Stacks: " .. currentRank .. "|r")
-                                or ("\n|cff00FF00Rank: " .. currentRank .. "/" .. maxRank .. "|r"),
+                                -- "Stacks" only on the nodes with no rank cap; the 50-rank ones read "Rank: N/50"
+                                node.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(node.id)
+                                and (ProjectEbonhold.T("\n|cff00FF00Stacks: {currentRank}|r", { currentRank = currentRank }))
+                                or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = currentRank, maxRank = maxRank })),
                                 1, 1, 1)
 
                             if currentRank < maxRank then
@@ -3848,9 +3955,9 @@ local function CreateNodes()
                             end
 
                             CurrentRankTooltip:AddLine(
-                                node.infinite
-                                and "\n|cffFFFFFFStacks: 0|r"
-                                or ("\n|cffFFFFFFRank: 0/" .. maxRank .. "|r"),
+                                node.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(node.id)
+                                and ProjectEbonhold.L["\n|cffFFFFFFStacks: 0|r"]
+                                or (ProjectEbonhold.T("\n|cffFFFFFFRank: 0/{maxRank}|r", { maxRank = maxRank })),
                                 1, 1, 1)
 
                             local soulCost = getNodeCost(node, 1)
@@ -3863,30 +3970,42 @@ local function CreateNodes()
                 end
 
 
+                -- Permanent (octagon) nodes say they survive a Prestige, like the infinite ones
+                -- (owner 2026-11-25: one word per rule, "permanent" no longer shown to players).
+                if node.permanent and not node.infinite then
+                    CurrentRankTooltip:AddLine(
+                        ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                end
                 if node.state == "active" then
                     if node.infinite then
                         -- Infinite nodes: no unlearn hint, but say they survive a Prestige
                         -- (SkillTreeHandler::RemoveAllExceptInfiniteAndPermanent keeps every rank).
                         CurrentRankTooltip:AddLine(
-                            "|cffFFD700Kept through Prestige, with every rank.|r", 1, 1, 1, true)
+                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
                     elseif (getNodeRank(node.id) or 0) <= getValidatedRank(node.id) then
                         -- Every rank held is applied: locked in for good, so no
                         -- unlearn hint (and no need to state the obvious)
                     else
                         CurrentRankTooltip:AddLine(
-                            "|cffAAAAAARight-click to unlearn|r", 1, 1, 1, true)
+                            ProjectEbonhold.L["|cffAAAAAARight-click to unlearn|r"], 1, 1, 1, true)
+                        CurrentRankTooltip:AddLine(
+                            ProjectEbonhold.L["|cffAAAAAAShift + right-click to take back the whole line|r"], 1, 1, 1, true)
                     end
                     CurrentRankTooltip:Show();
                 elseif node.state == "ready" then
                     if node.infinite then
                         CurrentRankTooltip:AddLine(
-                            "|cffFFD700Kept through Prestige, with every rank.|r", 1, 1, 1, true)
+                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
                     end
                     CurrentRankTooltip:AddLine(
-                        "|cff00FF00Left-click to learn|r", 1, 1, 1, true)
+                        ProjectEbonhold.L["|cff00FF00Left-click to learn|r"], 1, 1, 1, true)
                     CurrentRankTooltip:Show();
                 elseif node.state == "locked" then
                     addUnlockPathLines(CurrentRankTooltip, node.id)
+                    CurrentRankTooltip:Show();
+                elseif CurrentRankTooltip:IsShown() then
+                    -- "nopoints": the Prestige line was added after the last Show(),
+                    -- which is what sizes a tooltip; show again so it grows to fit.
                     CurrentRankTooltip:Show();
                 end
             end
@@ -3898,7 +4017,7 @@ local function CreateNodes()
                 local owned = CT.Has(self.id) and 1 or 0
                 CurrentRankTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 CurrentRankTooltip:SetHyperlink('spell:' .. self.spells[1])
-                CurrentRankTooltip:AddLine((owned > 0 and "\n|cff00FF00Rank: 1/1|r" or "\n|cffFFFFFFRank: 0/1|r"), 1, 1, 1)
+                CurrentRankTooltip:AddLine((owned > 0 and ProjectEbonhold.L["\n|cff00FF00Rank: 1/1|r"] or ProjectEbonhold.L["\n|cffFFFFFFRank: 0/1|r"]), 1, 1, 1)
                 if owned == 0 then
                     local soulCost = self.soulPointsCosts and self.soulPointsCosts[1] or 0
                     addCostToTooltip(CurrentRankTooltip, "", soulCost, poolGet("ash") >= soulCost, "ash")
@@ -3925,13 +4044,13 @@ local function CreateNodes()
                     end
                     local needed = math.max(depth + 1, (count >= level) and (count + 1) or 0)
                     if needed > level then
-                        table.insert(reqs, CT.ClassName(self.classId) .. " class level " .. needed)
+                        table.insert(reqs, ProjectEbonhold.T("{classId} class level {needed}", { classId = CT.ClassName(self.classId), needed = needed }))
                     end
                     if #reqs > 0 then
-                        CurrentRankTooltip:AddLine("Requires " .. table.concat(reqs, ", "), 1, 0.3, 0.3)
+                        CurrentRankTooltip:AddLine(ProjectEbonhold.T("Requires {reqs}", { reqs = table.concat(reqs, ", ") }), 1, 0.3, 0.3)
                     end
                     if self.state == "ready" then
-                        CurrentRankTooltip:AddLine("|cff00FF00Left-click to learn|r", 1, 1, 1, true)
+                        CurrentRankTooltip:AddLine(ProjectEbonhold.L["|cff00FF00Left-click to learn|r"], 1, 1, 1, true)
                     end
                 end
                 CurrentRankTooltip:Show()
@@ -3963,9 +4082,10 @@ local function CreateNodes()
                                 end
 
                                 CurrentRankTooltip:AddLine(
-                                    self.infinite
-                                    and ("\n|cff00FF00Stacks: " .. currentRank .. "|r")
-                                    or ("\n|cff00FF00Rank: " .. currentRank .. "/" .. maxRank .. "|r"),
+                                    -- "Stacks" only on the nodes with no rank cap; the 50-rank ones read "Rank: N/50"
+                                    self.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                    and (ProjectEbonhold.T("\n|cff00FF00Stacks: {currentRank}|r", { currentRank = currentRank }))
+                                    or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = currentRank, maxRank = maxRank })),
                                     1, 1, 1)
 
                                 if maxRank > 1 and currentRank < maxRank then
@@ -3997,9 +4117,9 @@ local function CreateNodes()
                                 end
 
                                 CurrentRankTooltip:AddLine(
-                                    self.infinite
-                                    and "\n|cffFFFFFFStacks: 0|r"
-                                    or ("\n|cffFFFFFFRank: 0/" .. maxRank .. "|r"),
+                                    self.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                    and ProjectEbonhold.L["\n|cffFFFFFFStacks: 0|r"]
+                                    or (ProjectEbonhold.T("\n|cffFFFFFFRank: 0/{maxRank}|r", { maxRank = maxRank })),
                                     1, 1, 1)
 
                                 local soulCost = getNodeCost(self, 1)
@@ -4014,43 +4134,60 @@ local function CreateNodes()
 
 
 
+                    -- Permanent (octagon) nodes say they survive a Prestige, like the infinite ones.
+                    if self.permanent and not self.infinite then
+                        CurrentRankTooltip:AddLine(
+                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                    end
                     if self.state == "active" then
                         if self.infinite then
                             -- Infinite nodes: no unlearn hint, but say they survive a Prestige
                             -- (SkillTreeHandler::RemoveAllExceptInfiniteAndPermanent keeps every rank).
                             CurrentRankTooltip:AddLine(
-                                "|cffFFD700Kept through Prestige, with every rank.|r", 1, 1, 1, true)
+                                ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                            CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
+                                or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
                             CurrentRankTooltip:AddLine(
-                                "|cff00FF00Shift-click to learn 10 stacks|r", 1, 1, 1, true)
+                                ProjectEbonhold.L["|cff00FF00Ctrl-click to learn every rank you can afford|r"], 1, 1, 1, true)
                         elseif (getNodeRank(self.id) or 0) <= getValidatedRank(self.id) then
                             -- Every rank held is applied: locked in for good, so
                             -- no unlearn hint (and no need to state the obvious)
                         else
                             CurrentRankTooltip:AddLine(
-                                "|cffAAAAAARight-click to unlearn|r", 1, 1, 1, true)
+                                ProjectEbonhold.L["|cffAAAAAARight-click to unlearn|r"], 1, 1, 1, true)
+                            CurrentRankTooltip:AddLine(
+                                ProjectEbonhold.L["|cffAAAAAAShift + right-click to take back the whole line|r"], 1, 1, 1, true)
                         end
                         CurrentRankTooltip:Show();
                     elseif self.state == "ready" then
                         if self.infinite then
                             CurrentRankTooltip:AddLine(
-                                "|cffFFD700Kept through Prestige, with every rank.|r", 1, 1, 1, true)
+                                ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
                         end
                         CurrentRankTooltip:AddLine(
-                            "|cff00FF00Left-click to learn|r", 1, 1, 1, true)
+                            ProjectEbonhold.L["|cff00FF00Left-click to learn|r"], 1, 1, 1, true)
                         if self.infinite then
+                            CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
+                                or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
                             CurrentRankTooltip:AddLine(
-                                "|cff00FF00Shift-click to learn 10 stacks|r", 1, 1, 1, true)
+                                ProjectEbonhold.L["|cff00FF00Ctrl-click to learn every rank you can afford|r"], 1, 1, 1, true)
                         end
                         CurrentRankTooltip:Show();
                     elseif self.state == "locked" then
                         addUnlockPathLines(CurrentRankTooltip, self.id)
+                        CurrentRankTooltip:Show();
+                    elseif CurrentRankTooltip:IsShown() then
+                        -- "nopoints": the Prestige line was added after the last Show(),
+                        -- which is what sizes a tooltip; show again so it grows to fit.
                         CurrentRankTooltip:Show();
                     end
                 end
 
                 if self.isApex then
                     CurrentRankTooltip:AddLine(
-                        "|cffFFAAAAOnly one Apex Talent can be active at a time.|r",
+                        ProjectEbonhold.L["|cffFFAAAAOnly one Apex Talent can be active at a time.|r"],
                         1, 1, 1, true)
                     CurrentRankTooltip:Show()
                 end
@@ -4120,17 +4257,19 @@ local function CreateNodes()
                 if self.isMultipleChoice then
                     if #self.choiceButtons == 0 then
                         DebugPrint(
-                            "|cffFFFF00Hover over this node to see available choices|r")
+                            ProjectEbonhold.L["|cffFFFF00Hover over this node to see available choices|r"])
                     end
                     return
                 end
 
 
                 local btnSelf = self
-                -- Shift-click on an infinite node buys up to 10 stacks, as many as the pool covers
-                local count = (self.infinite and IsShiftKeyDown()) and 10 or 1
-                -- Run now, or after the permanent-node confirmation: the state is read again
-                -- at that moment, in case the pools moved while the popup was open.
+                -- Shift-click on an infinite node buys up to 10 stacks, as many as the pool covers;
+                -- Ctrl-click spends the whole pool on it ("dump all"). The loop stops at the first rank
+                -- the pool, the tier cap or a lock refuses; the bound is only a guard.
+                local count = 1
+                if self.infinite and IsControlKeyDown() then count = 100000
+                elseif self.infinite and IsShiftKeyDown() then count = 10 end
                 local function learn()
                     if UnitAffectingCombat("player") then return end
                     if canUpgradeNode(nodeId) then
@@ -4154,8 +4293,10 @@ local function CreateNodes()
 
                         if currentRank >= maxRank then
                             DebugPrint(
-                                "|cffFF0000Talent is already at maximum rank (" ..
-                                maxRank .. ")!|r")
+                                ProjectEbonhold.T("|cffFF0000Talent is already at maximum rank ({maxRank})!|r", { maxRank = maxRank }))
+                        elseif btnSelf.infiniteBlock then
+                            -- milestone lock or tier rule: say why on screen (skillTree_infinite.lua)
+                            UIErrorsFrame:AddMessage(ProjectEbonhold.SkillTree.InfiniteTiers.BlockText(btnSelf.infiniteBlock, btnSelf.id, getNodeRank), 1, 0.13, 0.13)
                         elseif btnSelf.state == "locked" then
                             -- deep node: buy everything leading to it, if the pools allow it
                             if unlockPath(nodeId) then
@@ -4168,15 +4309,20 @@ local function CreateNodes()
                     end
                 end
 
-                if self.permanent and not self.infinite
-                    and (canUpgradeNode(nodeId) or self.state == "locked") then
-                    ConfirmPermanentNode(learn)
-                else
-                    learn()
-                end
+                learn()
             elseif button == "RightButton" then
                 if self.isMultipleChoice and #self.choiceButtons > 0 then
                     HideChoiceButtons(self)
+                    if not IsShiftKeyDown() then return end
+                end
+
+                -- Shift + right-click: take back this node and the whole line after it
+                if IsShiftKeyDown() then
+                    local btnSelf = self
+                    ConfirmRevertLine(self, function()
+                        refreshAccessibility()
+                        refreshNodeTooltip(btnSelf)
+                    end)
                     return
                 end
 
@@ -4205,8 +4351,13 @@ local function CreateNodes()
                         if currentRank <= 0 then
                             DebugPrint("|cffFF0000Talent is not learned yet!|r")
                         else
-                            DebugPrint(
-                                "|cffFF0000Cannot downgrade: Other talents depend on this one!|r")
+                            -- PTR 4342: pending talents depend on this one; offer to take back the
+                            -- whole line (as Shift + right-click) instead of refusing silently.
+                            local btnSelf = self
+                            ConfirmRevertLine(self, function()
+                                refreshAccessibility()
+                                refreshNodeTooltip(btnSelf)
+                            end)
                         end
                     end
                 end
@@ -4267,9 +4418,13 @@ local function CreateLinks()
             local bx, by = NodeCenterOffsets(b)
 
 
-            local tex = MakeLinkTexture(ax, ay, bx, by, 3)
+            -- every link 1 px wider than the old 3 (owner, 2026-12-01: first the Soul Ash Well area, then all);
+            -- the synergy links of the Endless branches 2 px more (2026-12-05)
+            local branch = ProjectEbonhold.SkillTree.InfiniteTiers.BRANCH
+            local synergy = branch and branch[a.id] and branch[b.id] and true or false
+            local tex = MakeLinkTexture(ax, ay, bx, by, synergy and 6 or 4)
             if tex then
-                lines[#lines + 1] = { tex = tex, a = a, b = b }
+                lines[#lines + 1] = { tex = tex, a = a, b = b, synergy = synergy }
                 cullRegister(tex, math.min(ax, bx), math.min(-ay, -by), math.max(ax, bx), math.max(-ay, -by))
             end
         end
@@ -4374,6 +4529,14 @@ local function InitTree()
         BuildNeighborsAndParents()
         coroutine.yield()
         CreateNodes()
+        -- Soul Ash Well before the links: its class threads draw under everything (skillTree_well.lua)
+        ProjectEbonhold.SkillTree.Well.Create({
+            canvas = Canvas,
+            toCanvas = ProjectEbonhold.SkillTree.ToCanvas,
+            makeLine = MakeLinkTexture,
+            cull = cullRegister,
+            nodeCenter = function(id) local b = nodesById[id]; if b then return b._cx, b._cy end end,
+        })
         CreateLinks()
         if ProjectEbonhold.ClassTree then
             ProjectEbonhold.ClassTree.CreateHubs(Canvas, ProjectEbonhold.SkillTree.ToCanvas)
@@ -4430,10 +4593,8 @@ local treeTour = ProjectEbonhold.GuidedTour.Create({
     dbKey = "seenSkillTreeTour",
     steps = {
         {
-            title = "Your Skill Tree",
-            text = "The tree spends the |cffffd700Soul Ashes|r kept on your account. They arrive " ..
-                "when you make an |cffffd700offering|r at a Spirit Healer, or when a run ends. " ..
-                "This is what you have to spend; hover it to see what it buys.",
+            title = ProjectEbonhold.L["Your Skill Tree"],
+            text = ProjectEbonhold.L["The tree spends the |cffffd700Soul Ashes|r banked on your account, by an |cffffd700offering|r or at the end of a run. Hover to see what they buy."],
             zone = function()
                 local t = skillTreeFrame.poolTexts and skillTreeFrame.poolTexts[1]
                 return t and t.hover
@@ -4441,10 +4602,8 @@ local treeTour = ProjectEbonhold.GuidedTour.Create({
             boxAnchor = { "BOTTOMLEFT", "TOPLEFT", 0, 14 },
         },
         {
-            title = "Every rank is for good",
-            text = "Click a node to take a rank, then |cffffd700Apply Changes|r. Once applied, a " ..
-                "rank is |cffff4040permanent|r: it can never be unlearned or refunded. Only a " ..
-                "|cffff4444Prestige|r clears the tree.",
+            title = ProjectEbonhold.L["Every rank is for good"],
+            text = ProjectEbonhold.L["Click a node, then |cffffd700Apply Changes|r. An applied rank is |cffff4040final|r: only a |cffff4444Prestige|r clears the tree."],
             zone = function() return Scroll end,
             boxAnchor = { "TOPRIGHT", "TOPRIGHT", -20, -20 },
         },
@@ -4504,6 +4663,9 @@ ProjectEbonhold.SkillTree.UpdateTotalSoulPoints =
         -- for an Apply stay deducted, like the unapplied ranks of the tree.
         TALENT_POINTS_TOTAL = spendablePoints - pendingClassCost()
         TALENT_POINT_TOTAL_BASE = committedPoints
+        -- Banked ashes move the Soul Ash Well and the infinite node lock at once, not at the next login (bug 4830)
+        ProjectEbonhold.totalCommittedSoulAshes = committedPoints
+        ProjectEbonhold.SkillTree.InfiniteTiers.OnBankedChanged(committedPoints)
         if pools then
             for c, v in pairs(pools) do
                 if CURRENCY_POOLS[c] then
@@ -4512,6 +4674,7 @@ ProjectEbonhold.SkillTree.UpdateTotalSoulPoints =
                 end
             end
         end
+        for currency, cost in pairs(pendingTreeCost()) do poolAdd(currency, -cost) end
 
         if skillTreeFrame and skillTreeFrame.poolTexts then
             refreshPoolsBar()
@@ -4524,3 +4687,99 @@ ProjectEbonhold.SkillTree.UpdateTotalSoulPoints =
         -- the points can land after the window opened
         if skillTreeFrame and skillTreeFrame:IsShown() then MaybeStartTreeTour() end
     end
+
+
+-- /fullskilltree (test aid, 2026-11-15): submits ONE ordinary loadout update in which every
+-- node of the common tree sits at its client-side max rank, to check that the tree as the
+-- add-on draws it is also accepted by the server. It goes through the very same message as
+-- the Apply button (REQUEST_LOADOUT_UPDATE), so the server validates it exactly like a
+-- player's Apply: cost, currency, prerequisites, rank caps. It grants nothing on its own.
+--   * base = the ranks the server last validated, so nothing pending in the window is mixed in
+--   * infinite nodes are left at their applied rank (never raised, never lowered)
+--   * class constellation nodes (classId) are a separate purchase flow: not included
+--   * the UI state is not touched: the server's answer refreshes the tree as after an Apply
+local function BuildFullTreePackage()
+    local package = { id = 0, name = currentLoadoutName ~= "" and currentLoadoutName or ProjectEbonhold.L["Unnamed"], nodeRanks = {} }
+    if currentLoadoutName ~= "" and savedLoadouts[currentLoadoutName] then
+        package.id = savedLoadouts[currentLoadoutName].id or 0
+    end
+
+    local stats = { maxed = 0, infiniteKept = 0, ranksAdded = 0, cost = {} }
+    for _, node in ipairs(TreeNodes) do
+        if not node.classId and node.spells then
+            local applied = getValidatedRank(node.id)
+            local target
+            if node.infinite then
+                target = applied
+                stats.infiniteKept = stats.infiniteKept + 1
+            elseif node.isMultipleChoice then
+                target = math.max(applied, 1)
+                stats.maxed = stats.maxed + 1
+            else
+                target = math.max(applied, #node.spells)
+                stats.maxed = stats.maxed + 1
+            end
+            if target > applied then
+                local currency = getNodeCurrency(node)
+                local sum = stats.cost[currency] or 0
+                for r = applied + 1, target do sum = sum + getNodeCost(node, r) end
+                stats.cost[currency] = sum
+                stats.ranksAdded = stats.ranksAdded + (target - applied)
+            end
+            if target > 0 then package.nodeRanks[node.id] = target end
+        end
+    end
+    return package, stats
+end
+
+local function fullTreeChat(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff88ccff[fullskilltree]|r " .. msg)
+end
+
+local function SendFullTree(package)
+    if isWaitingForValidation then
+        fullTreeChat(ProjectEbonhold.L["An Apply is already waiting for the server, try again in a moment."])
+        return
+    end
+    if SendLoadoutToServer(package) then
+        isWaitingForValidation = true
+        fullTreeChat(ProjectEbonhold.L["Full tree sent to the server; its answer follows like an Apply."])
+    else
+        fullTreeChat(ProjectEbonhold.L["Could not send the full tree to the server."])
+    end
+end
+
+SLASH_EBONHOLDFULLSKILLTREE1 = "/fullskilltree"
+SlashCmdList["EBONHOLDFULLSKILLTREE"] = function()
+    local package, stats = BuildFullTreePackage()
+
+    local costParts = {}
+    for _, c in ipairs({ "ash", "shard", "essence", "artisan" }) do
+        if stats.cost[c] and stats.cost[c] > 0 then
+            table.insert(costParts, FormatThousands(stats.cost[c]) .. " " .. currencyName(c))
+        end
+    end
+    local costText = #costParts > 0 and table.concat(costParts, ", ") or ProjectEbonhold.L["nothing"]
+
+    fullTreeChat(ProjectEbonhold.T("{maxed} nodes at max rank (+{ranks} ranks), {inf} infinite nodes left as applied. Cost shown by the add-on: {cost}.",
+        { maxed = stats.maxed, ranks = stats.ranksAdded, inf = stats.infiniteKept, cost = costText }))
+
+    if stats.ranksAdded == 0 then
+        fullTreeChat(ProjectEbonhold.L["Every node is already at its max rank: nothing to send."])
+        return
+    end
+
+    StaticPopupDialogs["SKILLTREE_FULL_TREE_CONFIRM"] = StaticPopupDialogs["SKILLTREE_FULL_TREE_CONFIRM"] or {
+        text = "%s",
+        button1 = ProjectEbonhold.L["Confirm"],
+        button2 = CANCEL,
+        OnAccept = function(self, data) if data then SendFullTree(data) end end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        showAlert = true,
+    }
+    StaticPopup_Show("SKILLTREE_FULL_TREE_CONFIRM",
+        ProjectEbonhold.T("|cffFFD700Full skill tree|r\n\nSend every node at its max rank ({ranks} ranks, {cost})?\n\nIf the server accepts it, these ranks are |cffFF0000final|r and the currencies are spent, exactly like an Apply.",
+            { ranks = stats.ranksAdded, cost = costText }), nil, package)
+end

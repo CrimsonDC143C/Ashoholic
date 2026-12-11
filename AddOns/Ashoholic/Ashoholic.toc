@@ -1,0 +1,55 @@
+## Interface: 30300
+## Title: Ashoholic - Ebonhold Roster
+## Notes: Tracks characters, currencies, encounters, activities, progression, and Trials; includes optional account sync.
+## Author: Crimson, MarkusLastu
+## Version: 3.0
+## SavedVariables: AshoholicDB
+## Dependencies: ProjectEbonhold
+## OptionalDeps: Ace3, FastSwap, Nexus
+
+Libraries\Load_Libraries.xml
+
+Core\Bootstrap.lua
+Data\Schema.lua
+Data\Encounters.lua
+Data\Store.lua
+Data\StoreSync.lua
+Data\StoreSettings.lua
+Data\StoreRoster.lua
+Collectors\Character.lua
+Integrations\ProjectEbonhold.lua
+Collectors\Items.lua
+Integrations\FastSwap.lua
+Collectors\Run.lua
+Collectors\Currencies.lua
+Collectors\Ebonhold.lua
+Collectors\Raids.lua
+Collectors\Activities.lua
+Libraries\LibDeflateBounded.lua
+Sync\Codec.lua
+Sync\Transport.lua
+Collectors\Presence.lua
+Sync\Presence.lua
+Integrations\Diagnostics.lua
+UI\ColorPicker.lua
+UI\Widgets.lua
+UI\ItemGroups.lua
+UI\ItemGroupSharing.lua
+UI\Theme.lua
+UI\Model.lua
+UI\Alerts.lua
+UI\Roster.lua
+UI\Items.lua
+UI\Progression.lua
+UI\Raids.lua
+UI\Activities.lua
+UI\Trials.lua
+UI\Settings.lua
+UI\SettingsAppearance.lua
+UI\SettingsGeneral.lua
+UI\SettingsItemGroups.lua
+UI\Window.lua
+Integrations\Nexus.lua
+UI\Minimap.lua
+UI\Dashboard.lua
+Core\Commands.lua

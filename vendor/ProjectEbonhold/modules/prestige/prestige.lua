@@ -1,3 +1,4 @@
+local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- ============================================================================
 -- Prestige UI: the /progression hub's Prestige tab.
 --
@@ -116,8 +117,7 @@ local function BuildUI()
     -- column says "on EVERY character". Keep all of it in agreement with
     -- PrestigeHandler::HandleDoPrestige.
     descText:SetText(
-        "Resets your Skill Tree and consumes every Soul Ash on the account," .. "\n" ..
-        "banked or spent, on every character. Banked Shards return as Soul Essence.")
+        L["Resets your Skill Tree and consumes every Soul Ash on the account,\nbanked or spent, on every character. Banked Shards return as Soul Essence, up to a limit."])
     descText:SetTextColor(0.9, 0.9, 0.9)
     descText:SetSpacing(3)
 
@@ -127,7 +127,7 @@ local function BuildUI()
     capText:SetPoint("TOP", descText, "BOTTOM", 0, -8)
     capText:SetWidth(430)
     capText:SetJustifyH("CENTER")
-    capText:SetText("|cffFFCC00Soul Essence|r buys the Prestige branch, and no prestige takes it back.")
+    capText:SetText(L["|cffFFCC00Soul Essence|r buys the Prestige branch, and no prestige takes it back."])
     capText:SetTextColor(0.75, 0.75, 0.75)
 
     local dealFrame = CreateFrame("Frame", nil, frame)
@@ -162,7 +162,7 @@ local function BuildUI()
     dealGain:SetWidth(196)
     dealGain:SetJustifyH("RIGHT")
 
-    -- Second row: the Soul Shards the prestige consumes become Soul Essence, SHARDS_PER_ESSENCE (750) to 1.
+    -- Second row: the Soul Shards the prestige consumes become Soul Essence, at the rate of GetShardsPerEssence.
     -- Shown only when there are shards to convert; the card grows to fit.
     local dealEssence = dealFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     dealEssence:SetPoint("TOP", dealFrame, "TOP", 0, -30)
@@ -175,15 +175,14 @@ local function BuildUI()
     -- cendres detruites n'y figurent plus, elles n'achetent rien et le chiffre vit deja dans
     -- le paragraphe du dessus et dans l'infobulle de la carte.
     local function ShowEssenceDeal()
-        local shards, essence = ProjectEbonhold.PrestigeService.GetPendingEssence()
+        local _, essence = ProjectEbonhold.PrestigeService.GetPendingEssence()
+        local shards = ProjectEbonhold.PrestigeService.GetShardsConsumed()
         dealCost:Hide()
         dealGain:Hide()
         dealSep:Hide()
         dealEssence:ClearAllPoints()
         dealEssence:SetPoint("CENTER", dealFrame, "CENTER", 0, 0)
-        dealEssence:SetText(SHARD_ICON .. " |cffFF6060" .. FormatThousands(shards) ..
-            "|r Soul Shards |TInterface\\CHATFRAME\\ChatFrameExpandArrow:14:14|t " ..
-            ESSENCE_ICON .. " |cff33FF33+" .. FormatThousands(essence) .. "|r Soul Essence")
+        dealEssence:SetText(T("{SHARDICON} |cffFF6060{shards}|r Soul Shards |TInterface\\CHATFRAME\\ChatFrameExpandArrow:14:14|t {ESSENCEICON} |cff33FF33+{essence}|r Soul Essence", { SHARDICON = SHARD_ICON, shards = FormatThousands(shards), ESSENCEICON = ESSENCE_ICON, essence = FormatThousands(essence) }))
         dealEssence:Show()
         dealFrame:SetHeight(42)
     end
@@ -195,19 +194,23 @@ local function BuildUI()
     dealFrame:EnableMouse(true)
     dealFrame:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Prestige reward", 1, 0.82, 0)
+        GameTooltip:AddLine(L["Prestige reward"], 1, 0.82, 0)
         GameTooltip:AddLine(
-            "Every Soul Ash you have committed is destroyed. Your banked Soul Shards are " ..
-            "consumed and mint Soul Essence, the only currency a prestige never takes back.",
+            L["You lose all your Soul Ashes. Your Soul Shards turn into Soul Essence, which you keep forever."],
             1, 1, 1, true)
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Soul Ashes destroyed",
+        GameTooltip:AddDoubleLine(L["Soul Ashes destroyed"],
             FormatThousands(self.destroyed or 0), 0.9, 0.9, 0.9, 1, 0.4, 0.4)
         do
-            local shards, essence = ProjectEbonhold.PrestigeService.GetPendingEssence()
-            GameTooltip:AddDoubleLine("Soul Shards consumed",
+            local banked, essence = ProjectEbonhold.PrestigeService.GetPendingEssence()
+            local shards = ProjectEbonhold.PrestigeService.GetShardsConsumed()
+            GameTooltip:AddDoubleLine(L["Soul Shards consumed"],
                 FormatThousands(shards), 0.9, 0.9, 0.9, 1, 0.4, 0.4)
-            GameTooltip:AddDoubleLine("Soul Essence (" .. FormatThousands(ProjectEbonhold.PrestigeService.SHARDS_PER_ESSENCE or 750) .. " shards each)",
+            if banked > shards then
+                GameTooltip:AddDoubleLine(L["Soul Shards staying banked"],
+                    FormatThousands(banked - shards), 0.9, 0.9, 0.9, 0.2, 1, 0.2)
+            end
+            GameTooltip:AddDoubleLine(T("Soul Essence ({shards} shards each)", { shards = FormatThousands(ProjectEbonhold.PrestigeService.GetShardsPerEssence()) }),
                 "+" .. FormatThousands(essence), 0.9, 0.9, 0.9, 0.2, 1, 0.2)
         end
         GameTooltip:Show()
@@ -224,69 +227,85 @@ local function BuildUI()
     -- "I confirm" checkbox that unlocks the red button.
     ------------------------------------------------------------
 
+    -- Readability pass (owner, 2026-11-26: "impossible a lire"): a fully opaque ground under the
+    -- gold dialog border (the tooltip background let the window behind show through the text),
+    -- wider columns, and a layout that follows the text - the reward line can wrap on four lines,
+    -- so the columns are placed under the deal block and the dialog takes the height it needs,
+    -- instead of fixed offsets that let the blocks run into each other and into the checkbox.
+    local CONFIRM_W, PAD = 540, 26
+    local COL_W = (CONFIRM_W - 2 * PAD - 24) / 2
     local confirm = CreateFrame("Frame", "EbonholdPrestigeConfirmFrame", UIParent)
-    confirm:SetSize(470, 400)
-    confirm:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    confirm:SetSize(CONFIRM_W, 440)
+    confirm:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     confirm:SetFrameStrata("FULLSCREEN_DIALOG")
     confirm:EnableMouse(true)
     confirm:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true, tileSize = 16, edgeSize = 16,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+        tile = false, edgeSize = 32,
+        insets = { left = 11, right = 11, top = 11, bottom = 11 },
     })
-    confirm:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
-    confirm:SetBackdropBorderColor(0.95, 0.78, 0.25)
+    confirm:SetBackdropColor(0.055, 0.045, 0.045, 1)
     confirm:Hide()
     tinsert(UISpecialFrames, "EbonholdPrestigeConfirmFrame") -- ESC closes it
 
     local cTitle = confirm:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    cTitle:SetPoint("TOP", confirm, "TOP", 0, -16)
-    cTitle:SetText("Prestige now?")
+    cTitle:SetPoint("TOP", confirm, "TOP", 0, -22)
+    cTitle:SetText(L["Prestige now?"])
 
     -- The trade in numbers, right under the title: burning a bigger pool buys a
     -- bigger permanent bonus, so the player sees exactly what this reset is worth
     -- before ticking the box.
-    local cDeal = confirm:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    cDeal:SetPoint("TOP", cTitle, "BOTTOM", 0, -6)
-    cDeal:SetWidth(430)
+    local cDeal = confirm:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    cDeal:SetPoint("TOP", cTitle, "BOTTOM", 0, -10)
+    cDeal:SetWidth(CONFIRM_W - 2 * PAD)
     cDeal:SetJustifyH("CENTER")
+    cDeal:SetSpacing(3)
 
-    local eraseHeader = confirm:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    eraseHeader:SetPoint("TOPLEFT", confirm, "TOPLEFT", 28, -78)
-    eraseHeader:SetText("This will ERASE")
-    eraseHeader:SetTextColor(1, 0.25, 0.25)
+    -- A thin gold rule between the deal and the two columns, fading out at both ends.
+    local ruleL = confirm:CreateTexture(nil, "ARTWORK")
+    ruleL:SetTexture(1, 1, 1, 1)
+    ruleL:SetSize((CONFIRM_W - 2 * PAD) / 2, 1)
+    ruleL:SetGradientAlpha("HORIZONTAL", 0.72, 0.58, 0.25, 0, 0.72, 0.58, 0.25, 0.9)
+    local ruleR = confirm:CreateTexture(nil, "ARTWORK")
+    ruleR:SetTexture(1, 1, 1, 1)
+    ruleR:SetSize((CONFIRM_W - 2 * PAD) / 2, 1)
+    ruleR:SetPoint("LEFT", ruleL, "RIGHT", 0, 0)
+    ruleR:SetGradientAlpha("HORIZONTAL", 0.72, 0.58, 0.25, 0.9, 0.72, 0.58, 0.25, 0)
+
+    local eraseHeader = confirm:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    eraseHeader:SetText(L["This will ERASE"])
+    eraseHeader:SetTextColor(1, 0.3, 0.3)
 
     local eraseList = confirm:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     eraseList:SetPoint("TOPLEFT", eraseHeader, "BOTTOMLEFT", 0, -8)
-    eraseList:SetWidth(205)
+    eraseList:SetWidth(COL_W)
     eraseList:SetJustifyH("LEFT")
-    eraseList:SetSpacing(4)
-    eraseList:SetText(
-        "\226\128\162 ALL Soul Ashes, banked or spent,\n   on EVERY character\n" ..
-        "\226\128\162 ALL banked Soul Shards\n   (turned into Soul Essence, 750 to 1)\n" ..
-        "\226\128\162 Skill Tree nodes without\n   Carry over Prestige")
+    eraseList:SetSpacing(5)
+    -- Filled in OnShow: the node count is read when the dialog opens.
+    local function SetEraseList()
+        local lost = ProjectEbonhold.SkillTree and ProjectEbonhold.SkillTree.CountNodesLostAtPrestige
+            and ProjectEbonhold.SkillTree.CountNodesLostAtPrestige()
+        -- Compact wording (owner, 2026-11-26: "beaucoup trop long a lire"): one short line per item.
+        if lost then
+            eraseList:SetText(T("\226\128\162 All Soul Ashes, every character\n\226\128\162 Soul Shards (into Soul Essence)\n\226\128\162 {nodes} Skill Tree nodes", { nodes = lost }))
+        else
+            eraseList:SetText(L["\226\128\162 All Soul Ashes, every character\n\226\128\162 Soul Shards (into Soul Essence)\n\226\128\162 The rest of your Skill Tree"])
+        end
+    end
+    SetEraseList()
 
-    local keepHeader = confirm:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    keepHeader:SetPoint("TOPLEFT", confirm, "TOPLEFT", 258, -78)
-    keepHeader:SetText("You KEEP")
-    keepHeader:SetTextColor(0.3, 1, 0.3)
+    local keepHeader = confirm:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    keepHeader:SetText(L["You KEEP"])
+    keepHeader:SetTextColor(0.35, 1, 0.35)
 
     local keepList = confirm:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     keepList:SetPoint("TOPLEFT", keepHeader, "BOTTOMLEFT", 0, -8)
-    keepList:SetWidth(190)
+    keepList:SetWidth(COL_W)
     keepList:SetJustifyH("LEFT")
-    keepList:SetSpacing(4)
+    keepList:SetSpacing(5)
     keepList:SetText(
-        "\226\128\162 Your level and your current run\n" ..
-        "\226\128\162 Your gear, talents and professions\n" ..
-        "\226\128\162 ALL your Echoes,\n   permanent or not\n" ..
-        "\226\128\162 Your learned Tomes of Echo\n" ..
-        "\226\128\162 Carry over Prestige nodes,\n   kept and permanently free\n" ..
-        "\226\128\162 Endless nodes and all their ranks\n" ..
-        "\226\128\162 Your Echo builds, untouched\n" ..
-        "\226\128\162 Your Soul Essence and Artisan Souls\n" ..
-        "\226\128\162 Milestone rewards earned")
+        L["\226\128\162 Level, run, gear, professions\n\226\128\162 Echoes, Tomes and Echo builds\n\226\128\162 Nodes that stay, Endless nodes\n\226\128\162 Soul Essence, Artisan Souls\n\226\128\162 Milestone rewards"])
 
     -- "I confirm" gate: the red button stays locked until the box is ticked,
     -- re-armed unchecked every time the dialog opens.
@@ -295,16 +314,16 @@ local function BuildUI()
     cCheck:SetPoint("BOTTOM", confirm, "BOTTOM", -52, 54)
     local cCheckLabel = _G["EbonholdPrestigeConfirmCheckText"]
     cCheckLabel:SetFontObject(GameFontNormalLarge)
-    cCheckLabel:SetText("I confirm")
+    cCheckLabel:SetText(L["I confirm"])
 
-    local cConfirmBtn = utils.CreateSimpleCustomButton(confirm, "Prestige",
+    local cConfirmBtn = utils.CreateSimpleCustomButton(confirm, L["Prestige"],
         function()
             EbonholdPrestigeConfirmFrame:Hide()
             ProjectEbonhold.PrestigeService.DoPrestige()
         end, 170, 34)
     cConfirmBtn:SetPoint("BOTTOMRIGHT", confirm, "BOTTOM", -10, 14)
 
-    local cCancelBtn = utils.CreateSimpleCustomButton(confirm, "Cancel",
+    local cCancelBtn = utils.CreateSimpleCustomButton(confirm, CANCEL,
         function() EbonholdPrestigeConfirmFrame:Hide() end, 130, 34,
         "Interface\\AddOns\\ProjectEbonhold\\assets\\128redbutton9sliced_blue")
     cCancelBtn:SetPoint("BOTTOMLEFT", confirm, "BOTTOM", 10, 14)
@@ -322,22 +341,77 @@ local function BuildUI()
     confirm:SetScript("OnShow", function()
         cCheck:SetChecked(false)
         UpdateConfirmGate()
+        SetEraseList()
+
+        -- What this prestige GIVES, under what it costs (tickets 2026-11: "did not know", "prestiged
+        -- too early"): the milestone reward it reaches, and on the very first one, what starts over.
+        local done = ProjectEbonhold.PrestigeService.GetTotalPrestiges() or 0
+        local gives = ""
+        local _, ms = PrestigeData.GetNextMilestone(done)
+        if ms and ms.totalPrestiges == done + 1 then
+            -- Only what THIS character gets: the class sets are named "<Set> (<Class>)", so
+            -- the other classes' sets are left out and the "(Class)" tag dropped; a reward
+            -- without a class tag (a mount, a title) always shows.
+            local CLASS_TAG = { DEATHKNIGHT = "Death Knight", DRUID = "Druid", HUNTER = "Hunter", MAGE = "Mage",
+                PALADIN = "Paladin", PRIEST = "Priest", ROGUE = "Rogue", SHAMAN = "Shaman", WARLOCK = "Warlock",
+                WARRIOR = "Warrior" }
+            local mine = CLASS_TAG[select(2, UnitClass("player")) or ""]
+            local names = {}
+            for _, r in ipairs(PrestigeData.GetRewardItems(ms)) do
+                if r.name then
+                    local tag = r.name:match("%(([^%)]+)%)%s*$")
+                    if not tag then
+                        names[#names + 1] = r.name
+                    elseif tag == mine then
+                        names[#names + 1] = (r.name:gsub("%s*%([^%)]+%)%s*$", ""))
+                    end
+                end
+            end
+            if #names > 0 then
+                gives = "\n" .. T("|cff33FF33Reward:|r {rewards}", { rewards = table.concat(names, ", ") })
+            end
+        end
+        if done == 0 then
+            gives = gives .. "\n\n" .. L["|cffffd700Your first Prestige.|r Your Skill Tree starts over: only the nodes that stay are kept. You buy the rest again with new Soul Ashes."]
+        end
 
         local destroyed = ProjectEbonhold.PrestigeService.GetPendingPrestigeGain()
         if destroyed > 0 then
-            local shards, essence = ProjectEbonhold.PrestigeService.GetPendingEssence()
-            cDeal:SetText("|cffFF4444" .. FormatThousands(destroyed) .. "|r Soul Ashes destroyed" ..
-                (shards > 0 and ("\n|cffFF4444" .. FormatThousands(shards) ..
-                    "|r Soul Shards consumed, |cff33FF33+" .. FormatThousands(essence) ..
-                    "|r Soul Essence") or ""))
+            local _, essence = ProjectEbonhold.PrestigeService.GetPendingEssence()
+            local shards = ProjectEbonhold.PrestigeService.GetShardsConsumed()
+            -- The whole trade on one line.
+            local deal
+            if shards > 0 then
+                deal = T("|cffFF4444-{ashes}|r Soul Ashes   |cffFF4444-{shards}|r Soul Shards   |cff33FF33+{essence}|r Soul Essence",
+                    { ashes = FormatThousands(destroyed), shards = FormatThousands(shards), essence = FormatThousands(essence) })
+            else
+                deal = T("|cffFF4444-{ashes}|r Soul Ashes", { ashes = FormatThousands(destroyed) })
+            end
+            cDeal:SetText(deal .. gives)
         else
-            cDeal:SetText("")
+            cDeal:SetText(gives ~= "" and gives:gsub("^\n+", "") or "")
         end
+
+        -- Lay the blocks out from the text actually shown: title, deal, rule, the two columns,
+        -- then the checkbox and the buttons (54 + 28 px from the bottom) with a margin.
+        local top = 22 + cTitle:GetStringHeight() + 10
+        if (cDeal:GetText() or "") ~= "" then top = top + cDeal:GetStringHeight() end
+        top = top + 14
+        ruleL:ClearAllPoints()
+        ruleL:SetPoint("TOPLEFT", confirm, "TOPLEFT", PAD, -top)
+        top = top + 14
+        eraseHeader:ClearAllPoints()
+        eraseHeader:SetPoint("TOPLEFT", confirm, "TOPLEFT", PAD, -top)
+        keepHeader:ClearAllPoints()
+        keepHeader:SetPoint("TOPLEFT", confirm, "TOPLEFT", PAD + COL_W + 24, -top)
+        local cols = math.max(eraseList:GetStringHeight(), keepList:GetStringHeight())
+        local height = top + eraseHeader:GetStringHeight() + 8 + cols + 22 + 54 + 28
+        confirm:SetHeight(math.floor(height + 0.5))
     end)
 
     -- The addon's 9-sliced red button (normal/pushed/disabled states baked into
     -- the texture), same as the perks/shop buttons.
-    local prestigeButton = utils.CreateSimpleCustomButton(frame, "Prestige",
+    local prestigeButton = utils.CreateSimpleCustomButton(frame, L["Prestige"],
         function() confirm:Show() end, 170, 34)
     prestigeButton:SetPoint("TOP", capText, "BOTTOM", 0, -14)
 
@@ -380,28 +454,23 @@ local function BuildUI()
     buttonOverlay:SetScript("OnEnter", function(self)
         local svc = ProjectEbonhold.PrestigeService
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Prestige locked", 1, 0.2, 0.2)
+        GameTooltip:AddLine(L["Prestige locked"], 1, 0.2, 0.2)
         -- Deux portes : les cendres engagees, et de quoi frapper une Soul Essence. On nomme
         -- celle qui manque, et on montre les deux compteurs pour situer l'autre.
         local missingShards = svc.GetMissingShards and svc.GetMissingShards() or 0
         if svc.GetGateProgress() < svc.GetGateThreshold() then
             GameTooltip:AddLine(
-                "Commit enough Soul Ashes to your Skill Tree to unlock prestige.",
+                L["Commit enough Soul Ashes to your Skill Tree to unlock prestige."],
                 1, 1, 1, true)
         else
             GameTooltip:AddLine(
-                "Bank enough Soul Shards first: a prestige has to mint at least one " ..
-                "Soul Essence, or it would give you nothing at all.", 1, 1, 1, true)
+                L["You need more Soul Shards: enough for at least one Soul Essence."], 1, 1, 1, true)
         end
         GameTooltip:AddLine(
-            "Committed Soul Ashes: " ..
-            FormatThousands(svc.GetGateProgress()) ..
-            " / " .. FormatThousands(svc.GetGateThreshold()),
+            T("Committed Soul Ashes: {GetGateProgress} / {GetGateThreshold}", { GetGateProgress = FormatThousands(svc.GetGateProgress()), GetGateThreshold = FormatThousands(svc.GetGateThreshold()) }),
             0.8, 0.8, 0.8)
         GameTooltip:AddLine(
-            "Banked Soul Shards: " ..
-            FormatThousands(select(1, svc.GetPendingEssence())) ..
-            " / " .. FormatThousands(svc.SHARDS_PER_ESSENCE or 750),
+            T("Soul Shards: {shards} / {needed}", { shards = FormatThousands(select(1, svc.GetPendingEssence())), needed = FormatThousands(svc.GetShardsPerEssence()) }),
             0.8, 0.8, 0.8)
         GameTooltip:Show()
         GameTooltip:SetBackdropColor(0.04, 0.04, 0.06, 0.97)
@@ -414,10 +483,7 @@ local function BuildUI()
     buttonOverlay:SetScript("OnMouseDown", function()
         local svc = ProjectEbonhold.PrestigeService
         DEFAULT_CHAT_FRAME:AddMessage(
-            "|cffFF9900[Prestige] Locked: " ..
-            FormatThousands(svc.GetGateProgress()) .. " / " ..
-            FormatThousands(svc.GetGateThreshold()) ..
-            " Soul Ashes committed to the Skill Tree.|r")
+            T("|cffFF9900[Prestige] Locked: {GetGateProgress} / {GetGateThreshold} Soul Ashes committed to the Skill Tree.|r", { GetGateProgress = FormatThousands(svc.GetGateProgress()), GetGateThreshold = FormatThousands(svc.GetGateThreshold()) }))
         svc.RequestPrestigeData()
     end)
 
@@ -436,7 +502,8 @@ local function BuildUI()
     local alert = CreateFrame("Frame", "EbonholdPrestigeAlert", CollectionsJournal,
         "MicroButtonAlertTemplate")
     alert:SetFrameStrata("DIALOG") -- over the journal (HIGH), like the shell's own help boxes
-    alert.label = "You have enough Soul Ashes to Prestige! Open the Prestige tab to claim it."
+    ProjectEbonhold.GuidedTour.Bubbles.Add(alert, 31) -- one bubble on screen at a time
+    alert.label = L["You can Prestige! Open the Prestige tab."]
     -- The template's OnLoad already ran inside CreateFrame (before .label was
     -- set), so the text must be applied explicitly.
     MicroButtonAlert_SetText(alert, alert.label)
@@ -555,60 +622,55 @@ local function BuildUI()
         for i, item in ipairs(rewards) do
             if i > MAX_REWARD_LINES then
                 GameTooltip:AddLine(
-                    "...and " .. (#rewards - MAX_REWARD_LINES) ..
-                    " more (browse them in the preview)", 0.6, 0.6, 0.6)
+                    T("...and {MAXREWARDLINES} more (browse them in the preview)", { MAXREWARDLINES = (#rewards - MAX_REWARD_LINES) }), 0.6, 0.6, 0.6)
                 break
             end
             if item.type == "mount" and (item.itemID or 0) > 0 then
                 local name = item.name
                 if not name or name == "" then
-                    name = GetItemInfo(item.itemID) or ("Item #" .. item.itemID)
+                    name = GetItemInfo(item.itemID) or (T("Item #{itemID}", { itemID = item.itemID }))
                 end
                 local icon = GetItemIcon and GetItemIcon(item.itemID)
                 GameTooltip:AddLine(
-                    (icon and ("|T" .. icon .. ":16:16|t ") or "") ..
-                    "Mount: " .. name, 0.4, 0.8, 1)
+                    T("{t}Mount: {name}", { t = (icon and ("|T" .. icon .. ":16:16|t ") or ""), name = L[name] }), 0.4, 0.8, 1)
                 hasAny = true
             elseif item.type == "weapon" and (item.itemID or 0) > 0 then
                 local name = item.name
                 if not name or name == "" then
-                    name = GetItemInfo(item.itemID) or ("Item #" .. item.itemID)
+                    name = GetItemInfo(item.itemID) or (T("Item #{itemID}", { itemID = item.itemID }))
                 end
                 local icon = GetItemIcon and GetItemIcon(item.itemID)
                 GameTooltip:AddLine(
-                    (icon and ("|T" .. icon .. ":16:16|t ") or "") ..
-                    "Weapon: " .. name, 1, 0.6, 0.2)
+                    T("{t}Weapon: {name}", { t = (icon and ("|T" .. icon .. ":16:16|t ") or ""), name = L[name] }), 1, 0.6, 0.2)
                 hasAny = true
             elseif item.type == "transmogSet" and item.items and #item.items > 0 then
                 local name = item.name
-                if not name or name == "" then name = "Transmog set" end
+                if not name or name == "" then name = L["Transmog set"] end
                 local icon = GetItemIcon and GetItemIcon(item.items[1])
                 GameTooltip:AddLine(
-                    (icon and ("|T" .. icon .. ":16:16|t ") or "") ..
-                    "Full set: " .. name ..
-                    " |cffaaaaaa(" .. #item.items .. " pieces)|r", 0.4, 0.8, 1)
+                    T("{t}Full set: {name} |cffaaaaaa({items} pieces)|r", { t = (icon and ("|T" .. icon .. ":16:16|t ") or ""), name = L[name], items = #item.items }), 0.4, 0.8, 1)
                 hasAny = true
             end
         end
 
         if ms.title and ms.title.name and ms.title.name ~= "" then
-            GameTooltip:AddLine("Title: " .. ms.title.name, 0.9, 0.6, 1)
+            GameTooltip:AddLine(T("Title: {name}", { name = L[ms.title.name] }), 0.9, 0.6, 1)
             hasAny = true
         end
 
         if ms.rankIcon then
             GameTooltip:AddLine(
-                "|T" .. ms.rankIcon .. ":16:16|t Chat rank icon", 1, 0.82, 0)
+                T("|T{rankIcon}:16:16|t Chat rank icon", { rankIcon = ms.rankIcon }), 1, 0.82, 0)
             hasAny = true
         end
 
         if ms.unlock then
-            GameTooltip:AddLine("Also unlocks: " .. ms.unlock, 1, 0.82, 0)
+            GameTooltip:AddLine(T("Also unlocks: {unlock}", { unlock = ms.unlock }), 1, 0.82, 0)
             hasAny = true
         end
 
         if not hasAny then
-            GameTooltip:AddLine("Rewards to be announced.", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(L["Rewards to be announced."], 0.6, 0.6, 0.6)
         end
     end
 
@@ -812,7 +874,7 @@ local function BuildUI()
         shownIncomplete = false
 
         if isMount then
-            preview.title:SetText(item.name ~= "" and item.name or "Mount")
+            preview.title:SetText(item.name ~= "" and L[item.name] or L["Mount"])
             dressModel:ClearModel()
             dressModel:Hide()
             -- SetCreature on this client takes the CREATURE id (resolved through
@@ -834,7 +896,7 @@ local function BuildUI()
                 mountModel:Hide()
             end
         elseif isWeapon then
-            preview.title:SetText(item.name ~= "" and item.name or "Weapon")
+            preview.title:SetText(item.name ~= "" and L[item.name] or L["Weapon"])
             mountModel:ClearModel()
             mountModel:Hide()
             dressModel:Show()
@@ -850,7 +912,7 @@ local function BuildUI()
             end
             dressModel:SetFacing(0.4)
         elseif isSet then
-            preview.title:SetText(item.name ~= "" and item.name or "Transmog set")
+            preview.title:SetText(item.name ~= "" and L[item.name] or L["Transmog set"])
             mountModel:ClearModel()
             mountModel:Hide()
             dressModel:Show()
@@ -867,7 +929,7 @@ local function BuildUI()
             end
             dressModel:SetFacing(0.4)
         else
-            preview.title:SetText("Rewards to be announced")
+            preview.title:SetText(L["Rewards to be announced"])
             mountModel:ClearModel()
             mountModel:Hide()
             dressModel:ClearModel()
@@ -902,7 +964,7 @@ local function BuildUI()
         shownMilestoneIndex = index
         shownRewards = PrestigeData.GetRewardItems(ms)
         shownPage = page
-        preview.header:SetText("Prestige " .. index .. " reward")
+        preview.header:SetText(T("Prestige {index} reward", { index = index }))
         RenderPreviewReward()
     end
 
@@ -1026,14 +1088,14 @@ local function BuildUI()
             -- the translucent tooltip never sits on top of the preview models.
             GameTooltip:SetOwner(self, "ANCHOR_NONE")
             GameTooltip:SetPoint("TOPRIGHT", preview, "TOPLEFT", -8, 0)
-            GameTooltip:AddLine("Prestige " .. i, 1, 0.82, 0)
+            GameTooltip:AddLine(T("Prestige {i}", { i = i }), 1, 0.82, 0)
             if total >= ms.totalPrestiges then
-                GameTooltip:AddLine("|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t Unlocked", 0.2, 1, 0.2)
+                GameTooltip:AddLine(L["|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t Unlocked"], 0.2, 1, 0.2)
             else
-                GameTooltip:AddLine("Progress: " .. total .. " / " .. ms.totalPrestiges .. " prestiges", 0.9, 0.9, 0.9)
+                GameTooltip:AddLine(T("Progress: {total} / {totalPrestiges} prestiges", { total = total, totalPrestiges = ms.totalPrestiges }), 0.9, 0.9, 0.9)
             end
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Rewards", 1, 0.82, 0)
+            GameTooltip:AddLine(L["Rewards"], 1, 0.82, 0)
             AddRewardLinesToTooltip(ms)
             GameTooltip:Show()
             -- Opaque dark backdrop + gold border, matching the preview panel
@@ -1087,7 +1149,7 @@ local function BuildUI()
         countText:SetText(total)
 
         if rank > 0 then
-            rankText:SetText("Prestige Rank " .. rank)
+            rankText:SetText(T("Prestige Rank {rank}", { rank = rank }))
             rankIconTex:SetTexture(PrestigeData.GetRankIcon(rank))
             rankText:Show()
             rankIconTex:Show()
@@ -1200,70 +1262,50 @@ local function BuildUI()
         steps = function()
             return {
                 {
-                    title = "Prestige",
-                    text = "This counter shows how many times you have prestiged. A prestige " ..
-                        "is a trade: you give up everything your Skill Tree was built on, and " ..
-                        "you keep one thing forever.",
+                    title = L["Prestige"],
+                    text = L["How many times you have prestiged. A Prestige trades your Skill Tree for a currency you keep forever."],
                     zone = function() return circle end,
                     boxAnchor = { "LEFT", "RIGHT", 16, 0 },
                 },
                 {
-                    title = "What it costs",
-                    text = "Your Skill Tree is reset, and every Soul Ash on the account is " ..
-                        "destroyed: the ones you banked and the ones already spent, on every " ..
-                        "character. The Ashes buy nothing back. Only |cff00FF00Carry over " ..
-                        "Prestige|r nodes survive the reset, and they become free for good. " ..
-                        "Every |cff00FF00Endless|r node is one of them: all its ranks stay.",
+                    title = L["What it costs"],
+                    text = L["Your Skill Tree is reset and every Soul Ash on the account is destroyed, banked or spent, on every character. Only nodes that |cff00FF00stay when you Prestige|r survive, free for good, like every |cff00FF00Endless|r node."],
                     zone = function() return dealFrame end,
                     boxAnchor = { "LEFT", "RIGHT", 16, 0 },
                 },
                 {
-                    title = "What it pays",
-                    text = "Your banked Soul Shards are consumed with the Ashes and come back " ..
-                        "as |cffFFCC00Soul Essence|r, one for every 750 Shards. This card " ..
-                        "shows the exchange you would make right now." .. "\n\n" ..
-                        "Soul Essence buys the Prestige branch of the Skill Tree, and it is the " ..
-                        "only currency a prestige never takes back: it only ever grows.",
+                    title = L["What it pays"],
+                    text = L["Your banked Soul Shards become |cffFFCC00Soul Essence|r, which buys the Prestige branch of the tree and is never lost. Each Prestige costs more Shards per Essence; Shards above its limit stay banked. This card shows the exchange right now."],
                     zone = function() return dealFrame end,
                     boxAnchor = { "LEFT", "RIGHT", 16, 0 },
                 },
                 {
-                    title = "What you keep",
-                    text = "Everything else is untouched. Your level and your current run, your " ..
-                        "Echoes, permanent or not, your saved builds, your gear, your talents " ..
-                        "and professions, your Tomes, and every milestone reward you have earned.",
+                    title = L["What you keep"],
+                    text = L["Everything else: your level, your run, your Echoes and builds, your gear, talents, professions, Tomes and milestone rewards."],
                     zone = function() return preview end,
                     boxAnchor = { "RIGHT", "LEFT", -16, 0 },
                 },
                 {
-                    title = "Two locks",
-                    text = "The button opens when both are met: enough Soul Ashes committed to " ..
-                        "your Skill Tree, and at least 750 banked Soul Shards, so the " ..
-                        "reset always pays at least one Soul Essence." .. "\n\n" ..
-                        "Hover the locked button to see which one is still missing.",
+                    title = L["Two locks"],
+                    text = L["The button opens with enough Soul Ashes committed to your tree and enough banked Shards for one Soul Essence. Hover it to see what is missing."],
                     zone = function() return prestigeButton end,
                     boxAnchor = { "LEFT", "RIGHT", 16, 0 },
                 },
                 {
-                    title = "When to do it",
-                    text = "Nothing forces you the moment the locks open. Shards keep piling up " ..
-                        "from the dungeons, raids and Call Board contracts you clear, and every 750 of them is " ..
-                        "one more Soul Essence when you finally reset. Waiting is worth it.",
+                    title = L["When to do it"],
+                    text = L["No rush. Shards keep piling up, and what one Prestige cannot convert waits for the next."],
                     zone = function() return prestigeButton end,
                     boxAnchor = { "LEFT", "RIGHT", 16, 0 },
                 },
                 {
-                    title = "Milestones",
-                    text = "Each prestige fills this bar. Milestones grant rewards: mounts, full " ..
-                        "transmog sets, titles and an exclusive chat rank icon. Hover a milestone " ..
-                        "for its details.",
+                    title = L["Milestones"],
+                    text = L["Each Prestige fills this bar. Milestones give mounts, transmog sets, titles and a chat icon. Hover one for details."],
                     zone = function() return bubbles[1], barFrame end,
                     boxAnchor = { "BOTTOM", "TOP", 0, 14 },
                 },
                 {
-                    title = "Reward Preview",
-                    text = "Your next milestone reward is previewed here. Hover any milestone to " ..
-                        "preview its mount or transmog set.",
+                    title = L["Reward Preview"],
+                    text = L["Your next milestone reward. Hover a milestone to preview its own."],
                     zone = function() return preview end,
                     boxAnchor = { "RIGHT", "LEFT", -16, 0 },
                 },

@@ -1,3 +1,4 @@
+local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- Guided tour factory: zone-by-zone walkthrough (next/next/got-it) built on
 -- GlowBoxTemplate. Extracted from the Echo Journal's merged-Echoes-tab tour so
 -- any UI (perk prompt, Run HUD, ...) can declare one from a step list.
@@ -84,7 +85,7 @@ function Tour:EnsureFrames()
     box.StepText = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     box.StepText:SetPoint("BOTTOMLEFT", 16, 16)
 
-    box.NextBtn = ShrinkButtonFont(utils.CreateSimpleCustomButton(box, "Next", nil, 70, 20))
+    box.NextBtn = ShrinkButtonFont(utils.CreateSimpleCustomButton(box, L["Next"], nil, 70, 20))
     box.NextBtn:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -12, 12)
 
     -- X = skip the rest; like finishing, it never comes back
@@ -93,6 +94,8 @@ function Tour:EnsureFrames()
     close:SetScript("OnClick", function() self:Stop(true) end)
 
     self.box = box
+    -- one bubble on screen at a time: the box and its highlight wait together
+    GuidedTour.Bubbles.Add(box, 10, { companions = { hl } })
 end
 
 function Tour:GetSteps()
@@ -132,7 +135,7 @@ function Tour:ShowStep(i)
     -- a one-step tip (the Run HUD's) needs no "1/1"
     box.StepText:SetText(#steps > 1 and (i .. "/" .. #steps) or "")
     local last = (i == #steps)
-    box.NextBtn:SetText(last and "Got it" or "Next")
+    box.NextBtn:SetText(last and L["Got it"] or L["Next"])
     box.NextBtn:SetScript("OnClick", function()
         if last then self:Stop(true) else self:ShowStep(i + 1) end
     end)
@@ -164,6 +167,7 @@ function Tour:Start()
 end
 
 function Tour:Stop(markSeen)
+    self.waiting = nil
     local wasActive = self.step ~= nil
     self.step = nil
     if self.box then self.box:Hide() end
@@ -174,6 +178,13 @@ function Tour:Stop(markSeen)
     end
     if wasActive and self.cfg.onEnd then self.cfg.onEnd(markSeen) end
     if wasActive then
+        for _, tour in ipairs(GuidedTour.all) do
+            if tour.waiting then
+                tour.waiting = nil
+                tour:Start()
+                if tour.step then break end
+            end
+        end
         for _, fn in ipairs(GuidedTour.endListeners) do fn(self) end
     end
 end
@@ -186,10 +197,16 @@ function Tour:HasSeen()
     return (ProjectEbonholdDB and ProjectEbonholdDB[self.cfg.dbKey]) and true or false
 end
 
--- Start once per dbKey: no-op if already seen. Returns true while a step is
--- actually on screen, so callers can suppress competing hints for the showing.
+-- Start once per dbKey: no-op if already seen. One tour on screen at a time: with another
+-- one up, this one waits and starts when that one closes (a tour whose zone is gone by then
+-- simply does not show, and is not burnt). Returns true while a step is on screen or waiting,
+-- so callers can suppress competing hints for the showing.
 function Tour:MaybeStart()
     if not self.step and not self:HasSeen() then
+        if GuidedTour.AnyActive() then
+            self.waiting = true
+            return true
+        end
         self:Start()
     end
     return self.step ~= nil
@@ -211,6 +228,109 @@ function GuidedTour.AnyActive()
         if tour:IsActive() then return true end
     end
     return false
+end
+
+-- -- One bubble on screen at a time ---------------------------------------------
+-- Every GlowBox of the add-on registers here: the tours' boxes (with their gold highlight),
+-- the bubbles of the bottom bar, the journal's and the orb's helpers, the Torment unlock, the
+-- Prestige callout. Only the wanted bubble with the LOWEST rank is on screen (with the other
+-- members of its group, laid out not to overlap). Their owners keep calling Show and Hide as
+-- if alone: a bubble that waits is parked under a hidden frame, so it still says IsShown and
+-- comes back by itself when the one in front closes.
+--   rank 1-9    helpers of an action the player just started (orb armed, lock, wishlist)
+--   rank 10     tours (one at a time already, see MaybeStart)
+--   rank 15-19  hints on a window that is open (echo family)
+--   rank 20-29  bubbles of the bar: Echo 21, Talents 22, Skill Tree 23, Dungeons 24
+--   rank 30+    notices (Torment unlocked, Prestige ready)
+-- blockable: not shown at all while the echo choice is up (the talent bubble covered its
+-- button), nor parked: it simply waits.
+local bubbles = {}
+local bubbleSeq = 0
+local blocker
+local hold = CreateFrame("Frame")
+hold:Hide()
+local hookedHomes = {}
+local arbitrating, again
+
+-- shown by its owner AND its window open (a bubble parented to a closed window is not on
+-- screen and must not hold the place)
+local function Raised(b)
+    if not b.frame:IsShown() then return false end
+    return b.home == UIParent or b.home:IsVisible()
+end
+
+local function Wanted(b)
+    return Raised(b) and not (b.blockable and blocker and blocker:IsShown())
+end
+
+local function Arbitrate()
+    if arbitrating then again = true return end
+    arbitrating = true
+    repeat
+        again = false
+        local winner
+        for _, b in ipairs(bubbles) do
+            if Wanted(b) then winner = b break end
+        end
+        for _, b in ipairs(bubbles) do
+            local onScreen = winner and (b == winner or (winner.group and b.group == winner.group))
+            local park = Raised(b) and not onScreen
+            for _, f in ipairs(b.frames) do
+                local parent = park and hold or b.home
+                if f:GetParent() ~= parent then
+                    if park then
+                        f._homeStrata, f._homeLevel = f:GetFrameStrata(), f:GetFrameLevel()
+                    end
+                    f:SetParent(parent)
+                    if f._homeStrata then
+                        f:SetFrameStrata(f._homeStrata)
+                        f:SetFrameLevel(f._homeLevel)
+                    end
+                end
+            end
+        end
+    until not again
+    arbitrating = false
+end
+
+GuidedTour.Bubbles = {}
+
+-- opts: group (bubbles of one group show together), blockable, companions (frames parked with it)
+function GuidedTour.Bubbles.Add(frame, rank, opts)
+    opts = opts or {}
+    bubbleSeq = bubbleSeq + 1
+    local home = frame:GetParent() or UIParent
+    local b = { frame = frame, rank = rank, seq = bubbleSeq, home = home,
+        group = opts.group, blockable = opts.blockable, frames = { frame } }
+    for _, c in ipairs(opts.companions or {}) do table.insert(b.frames, c) end
+    table.insert(bubbles, b)
+    table.sort(bubbles, function(x, y)
+        if x.rank ~= y.rank then return x.rank < y.rank end
+        return x.seq < y.seq
+    end)
+    hooksecurefunc(frame, "Show", Arbitrate)
+    hooksecurefunc(frame, "Hide", Arbitrate)
+    if home ~= UIParent and not hookedHomes[home] then
+        hookedHomes[home] = true
+        home:HookScript("OnShow", Arbitrate)
+        home:HookScript("OnHide", Arbitrate)
+    end
+    Arbitrate()
+end
+
+GuidedTour.BarAlerts = {}
+
+-- rank: 1 goes first. Echo 1, Talents 2, Skill Tree 3, Dungeons 4.
+function GuidedTour.BarAlerts.Add(frame, rank)
+    GuidedTour.Bubbles.Add(frame, 20 + rank, { blockable = true })
+end
+
+-- The echo choice. Its frame is created at PLAYER_ENTERING_WORLD.
+function GuidedTour.BarAlerts.SetBlocker(frame)
+    blocker = frame
+    hooksecurefunc(frame, "Show", Arbitrate)
+    hooksecurefunc(frame, "Hide", Arbitrate)
+    Arbitrate()
 end
 
 -- fn(tour) runs each time a tour that was on screen closes (finished, X, or paused)

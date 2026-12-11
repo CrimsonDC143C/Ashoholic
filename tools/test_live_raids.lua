@@ -1,0 +1,463 @@
+-- Focused Lua 5.1 checks for the live raid collector and data contract.
+-- Run from the repository root; the game client is still needed for live tests.
+local environment = setmetatable({}, { __index = _G })
+environment._G = environment
+local frames, errors = {}, {}
+local clock, uptime, identityReady, raidInfoRequests = 1000, 0, false, 0
+local instanceType = "none"
+local instanceName = "The Stockade"
+local methods = {}
+local function Noop() end
+
+local function NewObject(kind, name, parent)
+    local object = setmetatable({
+        kind = kind, parent = parent, shown = true, scripts = {}, events = {},
+        width = 100, height = 400, value = 0, points = {},
+    }, { __index = methods })
+    if kind == "Frame" or kind == "Button" or kind == "ScrollFrame" or kind == "Slider" then
+        frames[#frames + 1] = object
+    end
+    if name then environment[name] = object end
+    return object
+end
+
+function methods:SetScript(event, callback) self.scripts[event] = callback end
+function methods:RegisterEvent(event) self.events[event] = true end
+function methods:UnregisterEvent(event) self.events[event] = nil end
+function methods:SetPoint(...) self.points[#self.points + 1] = { ... } end
+function methods:ClearAllPoints() self.points = {} end
+function methods:SetWidth(value) self.width = value end
+function methods:SetHeight(value) self.height = value end
+function methods:SetSize(width, height) self.width, self.height = width, height end
+function methods:GetWidth() return self.width end
+function methods:GetHeight() return self.height end
+function methods:SetScale(value) self.scale = value end
+function methods:Show() self.shown = true end
+function methods:Hide()
+    self.shown = false
+    if self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function methods:IsShown() return self.shown end
+function methods:IsVisible()
+    return self.shown and (not self.parent or self.parent:IsVisible())
+end
+function methods:CreateTexture(name) return NewObject("Texture", name, self) end
+function methods:CreateFontString(name) return NewObject("FontString", name, self) end
+function methods:SetNormalTexture() self.normal = NewObject("Texture", nil, self) end
+function methods:GetNormalTexture() return self.normal end
+function methods:SetHighlightTexture() self.highlight = NewObject("Texture", nil, self) end
+function methods:GetHighlightTexture() return self.highlight end
+function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) end
+function methods:GetThumbTexture() return self.thumb end
+function methods:SetText(text) self.text = text end
+function methods:GetText() return self.text end
+function methods:SetScrollChild(child) self.child = child end
+function methods:GetVerticalScroll() return self.vertical or 0 end
+function methods:SetVerticalScroll(value) self.vertical = value end
+function methods:GetVerticalScrollRange()
+    return math.max(0, (self.child and self.child.height or 0) - self.height)
+end
+function methods:SetMinMaxValues(low, high) self.low, self.high = low, high end
+function methods:SetValue(value)
+    value = math.max(self.low or value, math.min(self.high or value, value))
+    local changed = value ~= self.value
+    self.value = value
+    if changed and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, value) end
+end
+function methods:SetOwner(owner) self.owner = owner end
+function methods:IsOwned(owner) return self.owner == owner end
+for _, name in ipairs({
+    "SetAllPoints", "SetTexture", "SetVertexColor", "SetBackdrop", "SetBackdropColor",
+    "SetBackdropBorderColor", "SetFont", "SetTextColor", "SetJustifyH", "SetJustifyV",
+    "SetWordWrap", "EnableMouse", "EnableMouseWheel", "SetOrientation", "SetValueStep",
+    "UpdateScrollChildRect", "SetFrameStrata", "SetClampedToScreen", "SetMovable",
+    "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "AddLine", "AddDoubleLine",
+}) do methods[name] = Noop end
+
+function environment.CreateFrame(kind, name, parent) return NewObject(kind, name, parent) end
+function environment.time() return clock end
+function environment.GetTime() return uptime end
+function environment.GetCVar() return "Account" end
+function environment.IsInInstance() return instanceType ~= "none", instanceType end
+function environment.GetInstanceInfo() return instanceName end
+environment.INSTANCE_RESET_SUCCESS = "%s has been reset."
+function environment.RequestRaidInfo() raidInfoRequests = raidInfoRequests + 1 end
+function environment.IsShiftKeyDown() return false end
+function environment.geterrorhandler() return function(problem) errors[#errors + 1] = problem end end
+environment.tinsert, environment.UISpecialFrames = table.insert, {}
+environment.UIParent = NewObject("Frame")
+environment.UIParent:SetSize(1920, 1080)
+environment.GameTooltip = NewObject("Frame")
+environment.GameTooltip:Hide()
+environment.RAID_CLASS_COLORS = { MAGE = { r = 0.4, g = 0.6, b = 1 } }
+environment.ProjectEbonhold = { SS = {
+    SEND_RAID_LOOT_LOCKOUTS = 1292, SEND_DUNGEON_INFO = 1298, SEND_INSTANCE_TRACKER = 1293,
+} }
+environment.ProjectEbonhold.sendToServer = function() error("Unexpected server request") end
+environment.Ashoholic = { Collectors = { Currencies = { RequestBalancesIfNeeded = Noop } } }
+environment.Ashoholic.Collectors.Character = {
+    Collect = function()
+        if not identityReady then return end
+        environment.Ashoholic.Data.SaveCharacterBasics("Realm", "Main", {
+            guid = "main-guid", class = "MAGE", level = 80, gold = 100, location = "Dalaran",
+        })
+        return "Realm", "Main", "main-guid"
+    end,
+}
+
+local function Load(path)
+    setfenv(assert(loadfile(path)), environment)("Ashoholic")
+end
+
+local function Fire(event, ...)
+    for _, frame in ipairs(frames) do
+        if frame.events[event] and frame.scripts.OnEvent then
+            frame.scripts.OnEvent(frame, event, ...)
+        end
+    end
+end
+
+local function Tick(elapsed)
+    uptime = uptime + elapsed
+    for _, frame in ipairs(frames) do
+        if frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, elapsed) end
+    end
+end
+
+local function Send(body)
+    Fire("CHAT_MSG_ADDON", "AAM0x9", "1292\t" .. body)
+end
+
+local function Character(name)
+    for _, account in ipairs(environment.Ashoholic.Data.GetRoster()) do
+        for _, character in ipairs(account.characters) do
+            if character.name == name then return character end
+        end
+    end
+    error("Character not found: " .. name)
+end
+
+Load("vendor\\ProjectEbonhold\\modules\\raidLockout\\raid_lockout_data.lua")
+Load("AddOns\\Ashoholic\\Data\\Schema.lua")
+Load("AddOns\\Ashoholic\\Data\\Encounters.lua")
+Load("AddOns\\Ashoholic\\Data\\Store.lua")
+Load("AddOns\\Ashoholic\\Data\\StoreSync.lua")
+Load("AddOns\\Ashoholic\\Data\\StoreSettings.lua")
+Load("AddOns\\Ashoholic\\Data\\StoreRoster.lua")
+Load("AddOns\\Ashoholic\\Integrations\\ProjectEbonhold.lua")
+Load("AddOns\\Ashoholic\\Collectors\\Raids.lua")
+
+-- A complete reply can arrive in pieces, out of order, before login and before
+-- the character identity is ready. No partial observation should be saved.
+Send("@CAFE\t002/002\t674:20")
+Send("@CAFE\t001/002\t673:10;")
+environment.AshoholicDB = {
+    schemaVersion = 3,
+    myAccountId = "account",
+    accounts = {
+        account = {
+            name = "Account",
+            realms = {
+                Realm = {
+                    Legacy = {
+                        basics = { guid = "legacy-guid", class = "MAGE", level = 80, gold = 0, location = "Dalaran", updatedAt = 900 },
+                        raids = { looted = { [673] = true }, resetAt = 1050, updatedAt = 900 },
+                    },
+                },
+            },
+        },
+    },
+    settings = {},
+}
+local Data = environment.Ashoholic.Data
+Data.Initialize()
+local dungeonNames = {
+    ["Dungeons:name:The Temple of Atal'Hakkar"] = { "Sunken Temple", "Atal'alarion" },
+    ["Dungeons:name:Old Hillsbrad Foothills"] = { "The Escape From Durnholde", "Lieutenant Drake" },
+}
+local encounterCatalog = Data.GetEncounterCatalog()
+local upperBlackrockFound = false
+for _, category in ipairs(encounterCatalog) do
+    for _, group in ipairs(category.children) do
+        for _, instance in ipairs(group.children) do
+            assert(instance.name ~= "Lower Blackrock Spire", "Lower Blackrock Spire must not be selectable.")
+            if instance.name == "Upper Blackrock Spire" then
+                upperBlackrockFound = true
+                local bosses = { "Pyroguard Emberseer", "Warchief Rend Blackhand", "The Beast", "General Drakkisath" }
+                assert(#instance.bosses == #bosses, "Upper Blackrock Spire must list only the tracked bosses.")
+                for index, name in ipairs(bosses) do
+                    assert(instance.bosses[index].name == name, "Unexpected Upper Blackrock Spire boss.")
+                end
+            end
+            local expected = dungeonNames[instance.key]
+            if expected then
+                assert(instance.name == expected[1])
+                local oldName = instance.key:sub(#"Dungeons:name:" + 1)
+                assert(instance.bosses[1].key == "dungeon:" .. #oldName .. ":" .. oldName .. ":" .. expected[2],
+                    "Changing a dungeon display name must preserve saved watchlist keys.")
+                dungeonNames[instance.key] = nil
+            end
+        end
+    end
+end
+assert(not next(dungeonNames), "Both renamed dungeons must remain in the catalogue.")
+assert(upperBlackrockFound, "Upper Blackrock Spire must remain selectable.")
+assert(environment.AshoholicDB.schemaVersion == environment.Ashoholic.Schema.VERSION)
+assert(Character("Legacy").raids.lockedUntil[673] == 1050)
+Fire("PLAYER_LOGIN")
+assert(environment.AshoholicDB.accounts.account.realms.Realm.Main == nil)
+identityReady = true
+Tick(1)
+assert(raidInfoRequests == 1, "Login must request Dungeon Info without opening Raid Info")
+assert(Character("Main").raids.lockedUntil[673] == 1010)
+assert(Character("Main").raids.lockedUntil[674] == 1020)
+
+Send("673:40;674:0;")
+assert(Character("Main").raids.lockedUntil[673] == 1040)
+assert(Character("Main").raids.lockedUntil[674] == nil)
+Send("673:40;invalid")
+assert(#errors == 1 and Character("Main").raids.lockedUntil[673] == 1040)
+Send("@BEEF\t001/002\t673:")
+Send("@BEEF\t002/003\t40")
+assert(#errors == 2 and Character("Main").raids.lockedUntil[673] == 1040)
+Send("@FACE\t001/002\t673:")
+Send("673:50")
+Send("@FACE\t002/002\t10")
+assert(Character("Main").raids.lockedUntil[673] == 1050)
+Send("")
+assert(next(Character("Main").raids.lockedUntil) == nil)
+Send("673:40")
+
+Data.SaveCharacterBasics("Realm", "Available", {
+    guid = "available-guid", class = "MAGE", level = 80, gold = 0, location = "Dalaran",
+})
+Data.SaveCharacterRaids("Realm", "Available", "available-guid", { lockedUntil = {}, updatedAt = clock })
+Data.SaveCharacterBasics("Realm", "Unknown", {
+    guid = "unknown-guid", class = "MAGE", level = 80, gold = 0, location = "Dalaran",
+})
+local copy = Character("Main")
+copy.raids.lockedUntil[673] = 9999
+assert(Character("Main").raids.lockedUntil[673] == 1040)
+
+local raidKey = "raid:673"
+local dungeonKey = "dungeon:12:Utgarde Keep:Prince Keleseth"
+Data.SaveEncounterWatchlist({ [raidKey] = true, [dungeonKey] = true })
+local watched = Data.GetEncounterWatchlist()
+watched[raidKey] = nil
+assert(Data.GetEncounterWatchlist()[raidKey])
+Data.Initialize()
+assert(Data.GetEncounterWatchlist()[raidKey] and Data.GetEncounterWatchlist()[dungeonKey])
+Data.SaveEncounterWatchlist({})
+assert(next(Data.GetEncounterWatchlist()) == nil)
+Data.SaveEncounterPresets({ Weekly = { [raidKey] = true, [dungeonKey] = true } })
+local presets = Data.GetEncounterPresets()
+presets.Weekly[raidKey] = nil
+assert(Data.GetEncounterPresets().Weekly[raidKey])
+Data.Initialize()
+assert(Data.GetEncounterPresets().Weekly[dungeonKey])
+assert(not pcall(Data.SaveEncounterPresets, { ["bad|name"] = {} }))
+assert(not pcall(Data.SaveEncounterPresets, { Weekly = { [raidKey] = false } }))
+assert(Data.GetEncounterPresets().Weekly[raidKey])
+
+-- A Dungeon Info reply must be complete before either scope is saved.
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t@CAFE\t001/002\t10|60|Utgarde Keep~60~0|")
+assert(Character("Main").dungeons == nil)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t@CAFE\t002/002\tUtgarde Keep~1~3~0|1")
+local dungeon = Character("Main").dungeons
+assert(dungeon.held and dungeon.entries[1].name == "Utgarde Keep"
+    and dungeon.entries[1].dead == 1 and dungeon.entries[1].total == 3)
+local account = Data.GetRoster()[1]
+assert(account.dungeonHour.cap == 10 and account.dungeonHour.entries[1].endsAt == 1060)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t10|60|bad~x~0||1")
+assert(#errors == 3 and Character("Main").dungeons.entries[1].dead == 1)
+
+-- Full sync carries both observations without changing their timestamps.
+local packet = Data.ExportCurrentAccount()
+packet.accountId = "other-account"
+Data.ImportAccount(packet)
+local imported
+for _, entry in ipairs(Data.GetRoster()) do
+    if entry.id == "other-account" then imported = entry end
+end
+assert(imported and imported.dungeonHour.entries[1].endsAt == 1060)
+local importedMain
+for _, character in ipairs(imported.characters) do
+    if character.name == "Main" then importedMain = character end
+end
+assert(importedMain and importedMain.dungeons.entries[1].dead == 1)
+local version44Packet = Data.ExportCurrentAccount()
+version44Packet.accountId, version44Packet.schemaVersion = "schema-44-account", 44
+Data.ImportAccount(version44Packet)
+local foundVersion44
+for _, entry in ipairs(Data.GetRoster()) do
+    if entry.id == "schema-44-account" then foundVersion44 = entry end
+end
+assert(foundVersion44, "Full sync from schema 44 must remain importable.")
+
+local mask = {}
+for index, category in ipairs(Data.Schema.SYNC_CATEGORIES) do
+    mask[index] = category.key == "raids" and "1" or "0"
+end
+local selected = Data.ExportCurrentAccount(table.concat(mask))
+assert(selected.account.dungeonHour and selected.account.realms.Realm.Main.dungeons)
+local excludedMask = {}
+for index, category in ipairs(Data.Schema.SYNC_CATEGORIES) do
+    excludedMask[index] = category.key == "basics" and "1" or "0"
+end
+local excluded = Data.ExportCurrentAccount(table.concat(excludedMask))
+assert(not excluded.account.dungeonHour and not excluded.account.realms.Realm.Main.dungeons)
+
+local legacyPacket = Data.ExportCurrentAccount()
+legacyPacket.accountId, legacyPacket.schemaVersion = "schema-33-account", 33
+legacyPacket.account.dungeonHour = nil
+legacyPacket.account.realms.Realm.Main.dungeons = nil
+Data.ImportAccount(legacyPacket)
+local previousPacket = Data.ExportCurrentAccount()
+previousPacket.accountId, previousPacket.schemaVersion = "schema-34-account", 34
+Data.ImportAccount(previousPacket)
+local previousAccount
+for _, entry in ipairs(Data.GetRoster()) do
+    if entry.id == "schema-34-account" then previousAccount = entry end
+end
+assert(previousAccount and previousAccount.dungeonHour.entries[1].endsAt == 1060)
+local previousMain
+for _, character in ipairs(previousAccount.characters) do
+    if character.name == "Main" then previousMain = character end
+end
+assert(previousMain and previousMain.dungeons.entries[1].dead == 1)
+
+local older = {
+    cap = 1, entries = {}, updatedAt = clock - 1,
+}
+local oldSaves = { entries = {}, updatedAt = clock - 1 }
+Data.SaveDungeonInfo("Realm", "Main", "main-guid", older, oldSaves)
+assert(Character("Main").dungeons.entries[1].dead == 1)
+assert(Data.GetRoster()[1].dungeonHour.cap == 10)
+
+-- A newer observation of one scope must not overwrite the other scope.
+Data.SaveDungeonInfo("Realm", "Main", "main-guid",
+    { cap = 11, entries = {}, updatedAt = clock + 1 }, oldSaves)
+assert(Data.GetRoster()[1].dungeonHour.cap == 11 and Character("Main").dungeons.entries[1].dead == 1)
+Data.SaveDungeonInfo("Realm", "Main", "main-guid", older,
+    { entries = {}, updatedAt = clock + 1 })
+assert(Data.GetRoster()[1].dungeonHour.cap == 11 and #Character("Main").dungeons.entries == 0)
+
+-- Older servers omit the limit flag; unknown map names and empty lists are valid.
+clock = clock + 2
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t10|0||")
+assert(Character("Main").dungeons.held == nil and #Character("Main").dungeons.entries == 0)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t10|0|~60~0|~1~0~0|0")
+assert(Character("Main").dungeons.held == false and Character("Main").dungeons.entries[1].name == nil)
+
+-- Reset messages share one request. The old observation remains until reply.
+Fire("CHAT_MSG_SYSTEM", "The Stockade cannot be reset.")
+Fire("CHAT_MSG_SYSTEM", "The Stockade has been reset!")
+Fire("CHAT_MSG_SAY", "The Stockade has been reset.")
+assert(raidInfoRequests == 1)
+Fire("CHAT_MSG_SYSTEM", "The Stockade has been reset.")
+Tick(0.6)
+Fire("CHAT_MSG_SYSTEM", "Gnomeregan has been reset.")
+Tick(0.6)
+assert(raidInfoRequests == 1 and #Character("Main").dungeons.entries == 1)
+Tick(3.8)
+assert(raidInfoRequests == 2 and #Character("Main").dungeons.entries == 1)
+Tick(2)
+assert(raidInfoRequests == 2)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t10|60|The Stockade~60~1||1")
+assert(#Character("Main").dungeons.entries == 0 and #Data.GetRoster()[1].dungeonHour.entries == 1)
+
+-- Dungeon entry, tracker progress and exit refresh without opening Raid Info.
+-- Repeated tracker replies and raid activity do not cause repeated requests.
+instanceType = "party"
+Fire("PLAYER_ENTERING_WORLD")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~0~0")
+Tick(1)
+assert(raidInfoRequests == 2, "Requests must respect the five-second cooldown")
+Tick(2)
+assert(raidInfoRequests == 3)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~0~0")
+Tick(5)
+assert(raidInfoRequests == 3, "Unchanged tracker replies must not request refresh")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Tick(1)
+assert(raidInfoRequests == 4, "Boss progress must request a fresh Dungeon Info reply")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t10|60|The Stockade~60~0|The Stockade~1~5~0|1")
+assert(Character("Main").dungeons.entries[1].dead == 1)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tTest Raid|1|0|0|0|0|0|0|Boss~1~0")
+Tick(5)
+assert(raidInfoRequests == 4, "Raid tracker updates must not request Dungeon Info")
+instanceType = "none"
+Fire("PLAYER_ENTERING_WORLD")
+Tick(1)
+assert(raidInfoRequests == 5, "Leaving a dungeon must request a fresh reply")
+Fire("PLAYER_ENTERING_WORLD")
+Tick(5)
+assert(raidInfoRequests == 5, "Unrelated world transitions must not request a refresh")
+
+-- A chunked tracker update must be complete, and malformed or repeated
+-- updates must not schedule requests. Boss bursts still respect the cooldown.
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@ABCD\t001/002\tThe Stockade|0|0|0|0|0|0|0|")
+Tick(1)
+assert(raidInfoRequests == 5)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@ABCD\t002/002\tBoss~0~0")
+Tick(4)
+assert(raidInfoRequests == 6)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~bad~0")
+Tick(1)
+assert(raidInfoRequests == 6)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Tick(1)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|1|0|0|0|0|Boss~1~0")
+Tick(3)
+assert(raidInfoRequests == 7, "Rapid boss updates must coalesce into one delayed refresh")
+Tick(5)
+assert(raidInfoRequests == 7)
+
+-- Individual deaths are live only; partial, ambiguous and stale replies cannot
+-- claim a kill, and leaving or a hide/raid reply clears the observation.
+instanceType = "party"
+Fire("PLAYER_ENTERING_WORLD")
+local currentName, currentKind = Data.GetCurrentInstance()
+assert(currentName == "The Stockade" and currentKind == "party")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0;Alive~0~0")
+local liveName, liveZone = Data.GetLiveDungeonName()
+assert(liveName == "The Stockade" and liveZone == "The Stockade")
+assert(Data.IsLiveDungeonBossSlayed("Boss") and not Data.IsLiveDungeonBossSlayed("Alive"))
+assert(not Data.ExportCurrentAccount().account.liveDungeonTracker)
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0| Boss ~1~0")
+assert(Data.IsLiveDungeonBossSlayed("Boss"), "Tracker names may include surrounding spaces.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0; Boss ~0~0")
+assert(not Data.IsLiveDungeonBossSlayed("Boss"), "Duplicate trimmed names must remain ambiguous.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0;Boss~0~0")
+assert(not Data.IsLiveDungeonBossSlayed("Boss"))
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~bad~0")
+assert(not Data.GetLiveDungeonName() and errors[#errors]:find("invalid instance tracker boss", 1, true))
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@invalid")
+assert(not Data.GetLiveDungeonName() and errors[#errors]:find("invalid chunked instance tracker", 1, true))
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t")
+assert(not Data.GetLiveDungeonName())
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tTest Raid|1|0|0|0|0|0|0|Boss~1~0")
+assert(not Data.GetLiveDungeonName())
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@1234\t001/002\tThe Stockade|0|0|0|0|0|0|0|")
+Fire("PLAYER_ENTERING_WORLD")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@1234\t002/002\tBoss~1~0")
+assert(not Data.GetLiveDungeonName(), "A pre-zone partial reply must not apply after zoning.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+instanceType = "none"
+Fire("PLAYER_ENTERING_WORLD")
+assert(not Data.GetLiveDungeonName())
+assert(not Data.GetCurrentInstance(), "Leaving must clear the current instance.")
+Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
+assert(not Data.GetLiveDungeonName(), "A late reply outside a dungeon must not apply.")
+instanceType, instanceName = "raid", "Test Raid"
+Fire("ZONE_CHANGED_NEW_AREA")
+currentName, currentKind = Data.GetCurrentInstance()
+assert(currentName == "Test Raid" and currentKind == "raid")
+instanceType = "none"
+Fire("ZONE_CHANGED_NEW_AREA")
+assert(not Data.GetCurrentInstance(), "Zone changes must clear the focused raid.")
+print("Live raid collector and watchlist checks passed.")

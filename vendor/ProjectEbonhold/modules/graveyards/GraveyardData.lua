@@ -49,6 +49,7 @@ ProjectEbonhold.GraveyardData = {
         { id = 94, x = 1882.94, y = 1629.11, name = "Tirisfal Glades, Deathknell", faction = 67 },
         { id = 96, x = 1822.61, y = 214.67, name = "Tirisfal Glades, Undercity", faction = 67 },
         { id = 289, x = 2348.67, y = 492.03, name = "Tirisfal Glades, Brill", faction = 67 },
+        { id = 429, x = 2604.52, y = -543.39, name = "Tirisfal Glades, Faol's Rest", faction = 0 },
         { id = 569, x = 1750.34, y = -669.79, name = "Western Plaguelands, Bulwark", faction = 67 },
         { id = 1409, x = 1773.33, y = 768.81, name = "Undercity - Alliance - Wrath Gate", faction = 469 },
     } },

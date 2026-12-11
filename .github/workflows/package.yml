@@ -1,44 +1,84 @@
 name: Package addon
 
 on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
 
+concurrency:
+  group: ashoholic-stable-release
+  cancel-in-progress: false
+
 jobs:
   package:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Read addon version
+      - name: Check release revision and version
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          version="$(sed -n 's/^## Version:[[:space:]]*//p' Ashoholic.toc | tr -d '\r')"
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$RELEASE_SHA" ]; then
+            echo "::notice::A newer commit is on main; skipping this release."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          version="$(sed -n 's/^## Version:[[:space:]]*//p' AddOns/Ashoholic/Ashoholic.toc | tr -d '\r')"
           if [ -z "$version" ]; then
             echo "Version missing from Ashoholic.toc" >&2
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_ENV"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "::notice::Tag v$version already exists; published versions are not replaced."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "Could not check the existing release tag." >&2
+              exit "$status"
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Build Ashoholic.zip
+        if: steps.release.outputs.publish == 'true'
         run: python3 tools/check_package.py --zip Ashoholic.zip
 
       - name: Publish Ashoholic.zip
+        if: steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
-          notes="Extract Ashoholic.zip into Interface/AddOns. The archive contains an Ashoholic folder, a FastSwap folder, and a SharedMedia folder."
-          if gh release view "v$version" >/dev/null 2>&1; then
-            gh release upload "v$version" Ashoholic.zip --clobber
-            gh release edit "v$version" --notes "$notes"
-          else
-            gh release create "v$version" Ashoholic.zip \
-              --title "Ashoholic v$version" \
-              --latest \
-              --notes "$notes"
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$RELEASE_SHA" ]; then
+            echo "::notice::A newer commit is on main; skipping this release."
+            exit 0
           fi
+          notes="Extract Ashoholic.zip into Interface/AddOns. The archive contains Ashoholic and FastSwap folders."
+          git push origin "$RELEASE_SHA:refs/tags/v$VERSION"
+          gh release create "v$VERSION" Ashoholic.zip \
+            --verify-tag \
+            --title "Ashoholic v$VERSION" \
+            --latest \
+            --notes "$notes"

@@ -1,72 +1,75 @@
-# 🍷 Ashoholic - Ebonhold Roster
+# 🍷 Ashoholic
 
-[![Download Latest Release](https://img.shields.io/github/v/release/CrimsonDC143C/Ashoholic?label=Download&style=for-the-badge&color=blue)](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip)
+### Your Ebonhold characters, all in one place.
 
-**A highly customizable character, gold, and Soul Ash tracker for Project Ebonhold (WotLK 3.3.5).**
+Ashoholic helps you keep track of your characters, currencies, items,
+activities, and encounters—without logging into every character to check.
 
-Tired of logging into 10 different alts just to check your gold, Soul Ash, or raid lockouts? Ashoholic gives you a beautiful, unified dashboard of your entire account's progress in one single window.
+[![Download Ashoholic](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FCrimsonDC143C%2FAshoholic%2Fmain%2FAddOns%2FAshoholic%2FAshoholic.toc&search=%23%23%20Version%3A%5B%20%5D%2A%28%5B%5E%5Cr%5Cn%5D%2B%29&replace=%241&label=Download%20Ashoholic&color=blue&style=for-the-badge)](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip)
 
-Whether you are a hardcore prestige grinder, an altoholic, or someone who multiboxes across multiple accounts, this addon was built for you.
+## Your entire roster at a glance
 
-## Special Thanks & Credits
+See your characters' gold, Soul Ash, location, and more in one customizable
+dashboard. Choose the columns, layout, and appearance that work for you.
 
-Ashoholic was originally a fork of [Altoholic](https://www.wowace.com/projects/altoholic) by Thaoky, modified for Ebonhold by Crimson, with contributions and large UI overhaul courtesy of MarkusLastu.
+![Ashoholic roster](images/roster.png)
 
-## Key Features
+## Find your items
 
-*   **Comprehensive Character Tracking**
-    *   **Soul Ash Breakdown:** Tracks your *Run*, *Unspent*, and *Committed* Soul Ash separately. Hover over the Soul Ash column to see a detailed breakdown.
-    *   **World Tour Lockouts:** Instantly see if your characters are locked to 10-man or 25-man raids (Naxxramas, Obsidian Sanctum, Eye of Eternity) with clear icons and detailed tooltips.
-    *   **Reset Costs & Gold:** Automatically scrapes your current Raid Reset Cost from the game client and tracks total gold across all characters.
-    *   **Location & Last Seen:** Know exactly where you left your alts and how long ago you played them.
-*   **Multi-Account Sync:** Includes custom PowerShell scripts to merge the SavedVariables of multiple WoW accounts before launch. See all your characters, across all your accounts, in one list.
-*   **Fully Customizable UI:** 
-    *   15+ built-in themes.
-    *   Full RGBA color picker for every element.
-    *   Font choices for the title, column headers, and roster row types. 
-    *   Drag-and-drop column reordering and resizing.
-    *   Save your own custom themes.
-*   **Prestige Automation:** Hooks into the Ebonhold Prestige Service to automatically wipe your active Soul Ash tracking the moment you prestige.
+Browse saved inventories and search across your characters. Organize items
+with categories and your own custom groups.
 
-## Screenshots
+![Inventory window](images/inventory.png)
 
-![Main Roster UI](images/main-roster.jpg)
+![Item search results](images/item-search.png)
 
-*The main dashboard with class-colored names, account grouping, and totals.*
+## Follow your progress
 
-![Theme Options](images/themes-tab.jpg)
-![Customization Options](images/customize-tab.jpg)
+Keep track of activities, Torment, Prestige, raids, and dungeons across your
+characters.
 
-*Pick between preset themes or customize your own, featuring full color pickers and opacity sliders.*
+![Progression view](images/progression.png)
 
-![Multi-Account Sync](images/sync-tab.jpg)
+![Activities view](images/activities.png)
 
-*The Sync tab, which explains how to set up multi-account merging.*
+Keep the Dungeon and Encounter widgets on screen to see relevant information
+without opening the dashboard.
+![Raids and Dungeons view](images/raids-dungeons.png)
 
-## Installation
+## Make it yours
 
-1.  Download [Ashoholic.zip](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip) from the button above.
-2.  Extract it into `Ebonhold\Interface\AddOns\`. The zip contains three addon folders: `Ashoholic`, `FastSwap`, and `SharedMedia`. Each has its own `.toc` file.
-3.  Launch Ebonhold with `Ashoholic.bat` at least once to install the FastSwap character-selection hook. FastSwap will not switch characters until the hook has been synced. Launch with the batch file again after Ebonhold updates.
-4.  Make sure you have the **ProjectEbonhold** addon enabled.
-5.  Log in and type `/ash` or `/ashoholic`, or left-click on the minimap icon, to open the roster!
+Choose a theme, customize colors and layouts, and save profiles. Share profiles
+with others or sync character data between trusted accounts.
 
-## Multi-Account Syncing (Optional)
+![Appearance settings](images/appearance.png)
 
-If you play on multiple WoW accounts and want to see all your characters in one list:
-1. Log into each account once and play briefly so the addon generates/updates the `SavedVariables/Ashoholic.lua` file for that account.
-2. Locate the `Ashoholic.bat` file in the addon folder.
-3. Use it to launch the game instead of `Wow.exe`. It will automatically merge all your account data before launching.
+## Getting started
 
-## Commands
+1. Download **Ashoholic** using the button above.
+2. Extract the ZIP into your game's `Interface\AddOns` folder.
+3. Log in and type `/ash` to open the dashboard.
+4. Log in to your other characters to start collecting their information.
 
-*   `/ash` or `/ashoholic` - Toggles the main roster window.
-*   `/ash config` or `/ashoholic config` - Opens the settings menu directly.
-*   `/ash memory` - Collects Lua garbage and reports addon memory before and after collection. Run between repeated test batches to check whether retained memory keeps growing; this does not measure the game client's native memory or font cache.
+Some information is updated when you open the relevant game or Ebonhold
+window.
 
-## Feedback & Issues
+## Guides
 
-If you find any bugs, have feature requests, or want to share your custom themes, please open an **Issue** here on GitHub! 
+- [Getting started and features](USER_GUIDE.md#getting-started)
+- [Settings and profiles](USER_GUIDE.md#customize-and-share-profiles)
+- [Account sharing](USER_GUIDE.md#share-data-between-accounts)
+- [FastSwap setup](USER_GUIDE.md#fastswap-setup)
+- [Troubleshooting](USER_GUIDE.md#troubleshooting)
+- [Detailed reference](TECHNICAL_REFERENCE.md)
+- [Developer information](DEVELOPMENT.md)
 
-**Hope you enjoy!** 
-— ML
+## Feedback
+
+Found a bug or have an idea? Open an **Issue** here on GitHub. Screenshots and
+steps to reproduce are appreciated!
+
+## Credits
+
+Ashoholic began as a fork of [Altoholic](https://www.wowace.com/projects/altoholic)
+by Thaoky, modified for Ebonhold by Crimson, with contributions and a UI
+overhaul by MarkusLastu.

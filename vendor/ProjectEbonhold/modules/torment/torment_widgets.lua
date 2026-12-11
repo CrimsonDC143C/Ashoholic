@@ -265,3 +265,281 @@ function W.CreateItemRow(parent, width)
   row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return row
 end
+
+-- ==============================================================================
+-- The demonic progress bar, shared by the Torment tier selector (tier_selector.lua) and the
+-- Skill Tree's Soul Ashes milestone bar (skillTree.lua). The owner's "sober" pick (2026-11-26),
+-- drawn with the CLIENT's own textures so it reads Blizzlike (hand-drawn art "faisait trop AI"):
+--   * the frame is the achievement progress bar's dark iron border,
+--   * the fill is the unit-frame status bar tinted red, a streaked spell texture (Streak2) flowing
+--     slowly through it like molten metal, a streak of light sliding across it,
+--   * the empty part has a faint smoke (T_VFX_Smoke) drifting at the back,
+--   * the cast bar's red spark rides the fill's edge,
+--   * optional rested-XP ticks, turning red with a small glow once the fill passes them.
+-- No beat, no shake, no particles, no flash on change (owner's calls, one by one).
+--
+--   local bar = ProjectEbonhold.DemonBar.Create(parent, width, height)
+--   bar:SetPoint(...)              -- the bar's inner channel; the iron frame overhangs it by 7 px
+--   bar:SetProgress(p, snap)       -- 0..1, eases unless snap
+--   bar:AddTicks({ f1, f2, ... })  -- tick positions as fractions of the width
+--   bar:SetTickLit(i, lit, snap)
+--   bar:SetLockFrom(f)             -- shade the bar from fraction f to the end (nil = none)
+--   bar:XAt(f)                     -- x offset of fraction f from the bar's left edge
+--   bar.overlay                    -- frame above everything, for the caller's markers
+--   bar:OnSheen(fn)                -- fn(s) each frame, s = 0..1 position of the light (>= 1 resting)
+-- Runs its OnUpdate only while shown.
+-- ==============================================================================
+-- Lives in this file (already in the .toc) so a /reload picks it up: a new .toc entry needs a
+-- client restart.
+local DB = {}
+ProjectEbonhold.DemonBar = DB
+
+local TEX_FRAME  = "Interface\\AchievementFrame\\UI-Achievement-ProgressBar-Border"   -- 256x32, art 224x25
+local TEX_FILL    = "Interface\\TargetingFrame\\UI-StatusBar"
+local TEX_STREAK  = "Spells\\Streak2"
+local TEX_SMOKE   = "Spells\\T_VFX_Smoke"
+local TEX_TICK    = "Interface\\MainMenuBar\\UI-ExhaustionTickNormal"                  -- 32x32, art 8-24 x 4-28
+local TEX_TICK_HL = "Interface\\MainMenuBar\\UI-ExhaustionTickHighlight"
+local TEX_SHEEN   = ART .. "torment_bar_sheen"
+
+-- Colour themes: red for the Torment, blue for the Soul Ashes (owner, 2026-11-26: the Skill Tree
+-- bar "doit être en bleu"). The spark is the cast bar's red one, or its plain one tinted.
+DB.THEMES = {
+  red = {
+    well = { 0.055, 0.016, 0.016 }, fill = { 0.95, 0.12, 0.08 }, streak = { 1, 0.55, 0.35 },
+    smoke = { 0.55, 0.5, 0.5 }, spark = "Interface\\CastingBar\\UI-CastingBar-SparkRed",
+    tick = { 1, 0.45, 0.35 }, tickGlow = { 1, 0.16, 0.06 },
+  },
+  blue = {
+    well = { 0.012, 0.03, 0.065 }, fill = { 0.12, 0.42, 1 }, streak = { 0.45, 0.75, 1 },
+    smoke = { 0.45, 0.5, 0.6 }, spark = "Interface\\CastingBar\\UI-CastingBar-Spark", sparkColor = { 0.5, 0.8, 1 },
+    tick = { 0.45, 0.75, 1 }, tickGlow = { 0.1, 0.45, 1 },
+  },
+}
+
+local FRAME_OUT = 7                     -- the iron frame overhangs the channel by this much
+local SHEEN_W, SHEEN_PERIOD, SHEEN_RUN = 40, 3.2, 0.55
+local STREAK_TILE, STREAK_SPEED = 128, 14   -- px per texture repeat, px per second (flows left)
+local SMOKE_TILE, SMOKE_SPEED   = 90, 7
+
+--- The achievement border 3-sliced around the channel: 10 px caps.
+local function IronFrame(parent, w, h)
+  local box = { 0, 224 / 256, 0, 25 / 32 }
+  local capU = 10 / 256
+  local fw, fh = w + 2 * FRAME_OUT, h + 2 * FRAME_OUT
+  local parts = {
+    { box[1], box[1] + capU, 0, 10 },
+    { box[1] + capU, box[2] - capU, 10, fw - 20 },
+    { box[2] - capU, box[2], fw - 10, 10 },
+  }
+  for _, p in ipairs(parts) do
+    local t = parent:CreateTexture(nil, "OVERLAY")
+    t:SetTexture(TEX_FRAME)
+    t:SetTexCoord(p[1], p[2], box[3], box[4])
+    t:SetPoint("TOPLEFT", parent, "TOPLEFT", -FRAME_OUT + p[3], FRAME_OUT)
+    t:SetSize(p[4], fh)
+  end
+end
+
+--- theme: "red" (default) or "blue", see DB.THEMES.
+function DB.Create(parent, width, height, theme)
+  local C = DB.THEMES[theme or "red"] or DB.THEMES.red
+  local bar = CreateFrame("Frame", nil, parent)
+  bar:SetSize(width, height)
+  local level = bar:GetFrameLevel()
+
+  -- Level 0: the dark well, the smoke drifting through the empty part.
+  local well = bar:CreateTexture(nil, "BACKGROUND")
+  well:SetTexture(C.well[1], C.well[2], C.well[3], 1)
+  well:SetAllPoints(bar)
+  local smoke = {}
+  for i = 1, math.ceil(width / SMOKE_TILE) + 1 do
+    local t = bar:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(TEX_SMOKE)
+    t:SetBlendMode("ADD")
+    t:SetVertexColor(C.smoke[1], C.smoke[2], C.smoke[3])
+    t:SetAlpha(0.35)
+    t:SetHeight(height)
+    smoke[i] = t
+  end
+
+  -- Level 1: the fill, the molten streaks, the light, the locked shade.
+  local fillFrame = CreateFrame("Frame", nil, bar)
+  fillFrame:SetAllPoints(bar)
+  fillFrame:SetFrameLevel(level + 1)
+  local fill = fillFrame:CreateTexture(nil, "BACKGROUND")
+  fill:SetTexture(TEX_FILL)
+  fill:SetVertexColor(C.fill[1], C.fill[2], C.fill[3])
+  fill:SetPoint("TOPLEFT", fillFrame, "TOPLEFT", 0, 0)
+  fill:SetHeight(height)
+  fill:Hide()
+  local streaks = {}
+  for i = 1, math.ceil(width / STREAK_TILE) + 1 do
+    local t = fillFrame:CreateTexture(nil, "BORDER")
+    t:SetTexture(TEX_STREAK)
+    t:SetBlendMode("ADD")
+    t:SetVertexColor(C.streak[1], C.streak[2], C.streak[3])
+    t:SetAlpha(0.55)
+    t:SetHeight(height)
+    streaks[i] = t
+  end
+  local sheen = fillFrame:CreateTexture(nil, "ARTWORK")
+  sheen:SetTexture(TEX_SHEEN)
+  sheen:SetBlendMode("ADD")
+  sheen:SetHeight(height)
+  sheen:Hide()
+  local lockShade = fillFrame:CreateTexture(nil, "OVERLAY")
+  lockShade:SetTexture(0, 0, 0, 0.6)
+  lockShade:SetHeight(height)
+  lockShade:Hide()
+
+  -- Level 2: the spark and the iron frame.
+  local fxFrame = CreateFrame("Frame", nil, bar)
+  fxFrame:SetAllPoints(bar)
+  fxFrame:SetFrameLevel(level + 2)
+  local spark = fxFrame:CreateTexture(nil, "ARTWORK")
+  spark:SetTexture(C.spark)
+  spark:SetBlendMode("ADD")
+  if C.sparkColor then spark:SetVertexColor(C.sparkColor[1], C.sparkColor[2], C.sparkColor[3]) end
+  spark:SetSize(22, height + 14)
+  spark:Hide()
+  IronFrame(fxFrame, width, height)
+
+  -- Level 3: the ticks and the caller's markers, on top of the frame (under it, its inner
+  -- channel dimmed them).
+  local overlay = CreateFrame("Frame", nil, bar)
+  overlay:SetAllPoints(bar)
+  overlay:SetFrameLevel(level + 3)
+  bar.overlay = overlay
+
+  local shown, target = 0, 0
+  local sheenT, streakPhase, smokePhase = 0, 0, 0
+  local ticks = {}
+  local onSheen
+
+  function bar:XAt(f) return f * width end
+
+  -- Lays the `pool` textures side by side over [left, left + w) of the bar, the texture repeating
+  -- every `period` px and shifted by `phase` px (3.3.5 has no texture wrap nor clipping for this).
+  local function LayTiles(pool, owner, left, w, phase, period, v0, v1)
+    local used, x = 0, 0
+    local u = (phase % period) / period
+    while w - x >= 0.5 and used < #pool do
+      local seg = math.min((1 - u) * period, w - x)
+      used = used + 1
+      local t = pool[used]
+      t:ClearAllPoints()
+      t:SetPoint("TOPLEFT", owner, "TOPLEFT", left + x, 0)
+      t:SetWidth(seg)
+      t:SetTexCoord(u, u + seg / period, v0, v1)
+      t:Show()
+      x, u = x + seg, 0
+    end
+    for i = used + 1, #pool do pool[i]:Hide() end
+  end
+
+  local function Place()
+    local fw = shown * width
+    if fw < 1 then
+      fill:Hide(); spark:Hide()
+      fw = 0
+    else
+      fill:SetWidth(fw); fill:Show()
+      spark:ClearAllPoints()
+      spark:SetPoint("CENTER", fxFrame, "LEFT", fw, 0)
+      spark:Show()
+    end
+    LayTiles(streaks, fillFrame, 0, fw, streakPhase, STREAK_TILE, 0.25, 0.75)
+    LayTiles(smoke, bar, fw, width - fw, smokePhase, SMOKE_TILE, 0.3, 0.7)
+    return fw
+  end
+
+  local function PaintTick(k)
+    k.lit:SetAlpha(k.level)
+    k.glow:SetAlpha(0.8 * k.level)
+  end
+
+  bar:SetScript("OnUpdate", function(_, elapsed)
+    if shown ~= target then
+      local d = target - shown
+      if math.abs(d) < 0.002 then shown = target else shown = shown + d * math.min(1, elapsed * 6) end
+    end
+    streakPhase = (streakPhase + elapsed * STREAK_SPEED) % STREAK_TILE
+    smokePhase  = (smokePhase + elapsed * SMOKE_SPEED) % SMOKE_TILE
+    local fw = Place()
+
+    for _, k in ipairs(ticks) do
+      if k.level ~= k.target then
+        local step = elapsed * 2
+        if math.abs(k.target - k.level) <= step then k.level = k.target
+        elseif k.target > k.level then k.level = k.level + step else k.level = k.level - step end
+        PaintTick(k)
+      end
+    end
+
+    sheenT = (sheenT + elapsed) % SHEEN_PERIOD
+    local s = sheenT / (SHEEN_PERIOD * SHEEN_RUN)
+    if s < 1 then s = (s < 0.5) and (2 * s * s) or (1 - (2 - 2 * s) ^ 2 / 2) end   -- ease in-out
+    if onSheen then onSheen(s) end
+    if fw < 2 or s >= 1 then sheen:Hide() return end
+    local x = -SHEEN_W - 20 + s * (fw + 40 + SHEEN_W)
+    local l, r = math.max(x, 0), math.min(x + SHEEN_W, fw)
+    if r - l < 1 then sheen:Hide() return end
+    sheen:ClearAllPoints()
+    sheen:SetPoint("TOPLEFT", fillFrame, "TOPLEFT", l, 0)
+    sheen:SetWidth(r - l)
+    sheen:SetTexCoord((l - x) / SHEEN_W, (r - x) / SHEEN_W, 0, 1)
+    sheen:Show()
+  end)
+
+  function bar:SetProgress(p, snap)
+    target = math.max(0, math.min(1, p or 0))
+    if snap then shown = target end
+    Place()
+  end
+
+  function bar:AddTicks(fractions)
+    for _, f in ipairs(fractions) do
+      local base = overlay:CreateTexture(nil, "BACKGROUND")
+      base:SetTexture(TEX_TICK)
+      base:SetTexCoord(0.25, 0.75, 0.125, 0.875)
+      base:SetSize(10, height + 3)
+      base:SetPoint("TOP", overlay, "TOPLEFT", f * width, 3)
+      local lit = overlay:CreateTexture(nil, "ARTWORK")
+      lit:SetTexture(TEX_TICK)
+      lit:SetTexCoord(0.25, 0.75, 0.125, 0.875)
+      lit:SetVertexColor(C.tick[1], C.tick[2], C.tick[3])
+      lit:SetAllPoints(base)
+      local glow = overlay:CreateTexture(nil, "BORDER")
+      glow:SetTexture(TEX_TICK_HL)
+      glow:SetTexCoord(0.25, 0.75, 0.125, 0.875)
+      glow:SetBlendMode("ADD")
+      glow:SetVertexColor(C.tickGlow[1], C.tickGlow[2], C.tickGlow[3])
+      glow:SetSize(14, height + 7)
+      glow:SetPoint("CENTER", base, "CENTER", 0, 0)
+      local k = { lit = lit, glow = glow, level = 0, target = 0 }
+      PaintTick(k)
+      ticks[#ticks + 1] = k
+    end
+  end
+
+  function bar:SetTickLit(i, lit, snap)
+    local k = ticks[i]
+    if not k then return end
+    k.target = lit and 1 or 0
+    if snap then k.level = k.target end
+    PaintTick(k)
+  end
+
+  function bar:SetLockFrom(f)
+    if not f or f >= 1 then lockShade:Hide() return end
+    lockShade:ClearAllPoints()
+    lockShade:SetPoint("TOPLEFT", fillFrame, "TOPLEFT", f * width, 0)
+    lockShade:SetWidth((1 - f) * width)
+    lockShade:Show()
+  end
+
+  function bar:OnSheen(fn) onSheen = fn end
+
+  return bar
+end
