@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Parse tracked Ashoholic Lua files with Lua 5.1.
+"""Parse tracked addon and test Lua files with Lua 5.1.
 
-Ashoholic has no separate offline test suite. This is the syntax check the
-offline-suite job runs. Vendored companion source is excluded. luac -p only
-parses; it does not execute addon code.
+This is the syntax check the offline-suite job runs. Archived and vendored
+reference sources are excluded. luac -p only parses; it does not execute code.
 """
 
 from __future__ import annotations
@@ -30,13 +29,13 @@ def lua51_compiler() -> str:
 
 def tracked_lua() -> list[str]:
     result = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*.lua"],
+        ["git", "ls-files", "-z", "--", "AddOns", "tools"],
         cwd=ROOT,
         check=True,
         capture_output=True,
     )
     files = [item for item in result.stdout.decode("utf-8").split("\0") if item]
-    return [item for item in files if not item.startswith("vendor/ProjectEbonhold/")]
+    return [item for item in files if item.endswith(".lua")]
 
 
 def main() -> int:

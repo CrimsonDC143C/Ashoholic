@@ -46,7 +46,5 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get update && sudo apt-get install --yes lua5.1
 
-      - name: Parse every Lua file
-        # No offline gameplay suite is shipped with this addon. Lua 5.1
-        # syntax across the tracked .lua files is the check.
+      - name: Parse addon and test Lua files
         run: python3 tools/check_lua.py
