@@ -63,6 +63,10 @@ local closeWindow = false -- also close the main window once Settings closes
 local MIN_WIDTH = Data.Schema.SETTINGS_WINDOW_WIDTH
 local MIN_HEIGHT = Data.Schema.SETTINGS_WINDOW_HEIGHT
 local DEFAULT_WIDTH = MIN_WIDTH
+-- These pages keep the same control widths as the minimum-size window.
+local COMPACT_SECTIONS = {
+    ["Roster Columns"] = true, ["Accounts"] = true, ["Sync"] = true, ["Customize Theme"] = true,
+}
 local NAV_GROUPS = {
     { name = "Appearance", sections = { "Themes", "Customize Theme", "Icons" } },
     { name = "Dashboard", sections = { "Roster Columns", "Numbers & Currency", "Tabs & Views" } },
@@ -70,6 +74,13 @@ local NAV_GROUPS = {
     { name = "Alerts", sections = { "Alerts" } },
     { name = "Accounts & Sharing", sections = { "Accounts", "Profiles & Sharing", "Sync" } },
     { name = "Help", sections = { "Help" } },
+}
+-- These stay compact as the window grows, with extra room for longer labels.
+local SECTION_TAB_WIDTHS = {
+    ["Themes"] = 130, ["Customize Theme"] = 170, ["Icons"] = 110,
+    ["Roster Columns"] = 150, ["Numbers & Currency"] = 185, ["Tabs & Views"] = 140,
+    ["Inventory"] = 130, ["Item Groups"] = 140,
+    ["Accounts"] = 130, ["Profiles & Sharing"] = 175, ["Sync"] = 110,
 }
 local sectionGroups = {}
 for _, group in ipairs(NAV_GROUPS) do
@@ -129,6 +140,11 @@ function Settings.BodySize()
     return frame:GetWidth() - 236, frame:GetHeight() - (hasTabs and 190 or 180)
 end
 
+-- The scrollbar sits six pixels outside the viewport and is ten pixels wide.
+function Settings.ScrollWidth(width, contentHeight, viewportHeight)
+    return width - (contentHeight > viewportHeight and 16 or 0)
+end
+
 function Settings.SearchArea(parent, x, y, width, height, scroll, message)
     return { parent = parent, x = x, y = y, width = width, height = height, scroll = scroll, message = message }
 end
@@ -137,17 +153,19 @@ local function LayoutSearch()
     local results = frame.searchResults
     if not results then return end
     local width, height = Settings.BodySize()
-    results:SetSize(width - UI.SCROLLBAR_WIDTH, height)
-    results.list:SetWidth(width - UI.SCROLLBAR_WIDTH)
-    results.empty:SetWidth(width - 44)
+    local contentHeight = (results.count or 0) * 58
+    local scrollWidth = Settings.ScrollWidth(width, contentHeight, height)
+    results:SetSize(scrollWidth, height)
+    results.list:SetWidth(scrollWidth)
+    results.empty:SetWidth(scrollWidth - 18)
     for _, row in ipairs(results.rows) do
-        row:SetWidth(width - 34)
-        row.text:SetWidth(width - 54)
-        row.sectionText:SetWidth(width - 54)
+        row:SetWidth(scrollWidth)
+        row.text:SetWidth(scrollWidth - 18)
+        row.sectionText:SetWidth(scrollWidth - 18)
     end
-    local contentHeight = math.max(height, (results.count or 0) * 58)
-    results.list:SetHeight(contentHeight)
+    results.list:SetHeight(math.max(height, contentHeight))
     UI.ClampScroll(results, contentHeight, height)
+    results.ClipRows()
 end
 
 -- Only the visible page needs reflowing during a drag. Hidden pages adopt
@@ -168,6 +186,7 @@ function Settings.Layout()
     frame.searchBackground:SetWidth(navWidth)
     frame.search:SetWidth(navWidth - 38)
     frame.searchHint:SetWidth(frame.search:GetWidth())
+    UI.FitFooter(frame.searchClear.text, 20)
     for _, button in pairs(frame.nav) do
         button:SetWidth(navWidth)
         button.text:SetWidth(navWidth - 18)
@@ -180,13 +199,15 @@ function Settings.Layout()
     frame.status:SetWidth(frame:GetWidth() - 560)
     local group = sectionGroups[Settings.current]
     if group and #group.sections > 1 and not frame.searching then
-        local tabWidth = (width - (#group.sections - 1) * 8) / #group.sections
+        local x = 222
         for index = 1, #group.sections do
             local tab = frame.sectionTabs[index]
+            local tabWidth = SECTION_TAB_WIDTHS[group.sections[index]]
             tab:ClearAllPoints()
-            tab:SetPoint("TOPLEFT", 222 + (index - 1) * (tabWidth + 8), -96)
+            tab:SetPoint("TOPLEFT", x, -96)
             tab:SetWidth(tabWidth)
             tab.text:SetWidth(tabWidth - 18)
+            x = x + tabWidth + 8
             local active = tab.section == Settings.current
             tab:SetBackdropBorderColor(unpack(active and GOLD or BUTTON_BORDER))
             UI.Paint(tab.text, active and GOLD or STYLE.buttonText)
@@ -196,8 +217,9 @@ function Settings.Layout()
     LayoutSearch()
     local body = Settings.current and Settings.bodies[Settings.current]
     if body then
-        body:SetSize(width, height)
-        if body.Layout then body.Layout(width, height) end
+        local bodyWidth = COMPACT_SECTIONS[Settings.current] and math.min(width, MIN_WIDTH - 236) or width
+        body:SetSize(bodyWidth, height)
+        if body.Layout then body.Layout(bodyWidth, height) end
         if not frame.searching and body.Refresh then body.Refresh() end
     end
     for _, handle in ipairs(frame.resizeHandles) do
@@ -391,7 +413,7 @@ end
 -- to finish closing.
 function Settings.SaveCustomTheme(onSaved)
     UI.Dialog("Save custom preset", "Save colors, fonts and row layout as a custom preset on this installation.", {
-        box = "My Ashoholic theme",
+        box = "My Ashoholic theme", singleLine = true,
         primary = "Save",
         validate = function(value)
             local _, problem = Settings.CheckThemeName(value)
@@ -474,7 +496,9 @@ function Settings.ShowSection(name)
         body = CreateFrame("Frame", nil, frame)
         Settings.bodies[name] = body
         body:SetPoint("TOPLEFT", 222, group and #group.sections > 1 and -136 or -126)
-        body:SetSize(Settings.BodySize())
+        local width, height = Settings.BodySize()
+        if COMPACT_SECTIONS[name] then width = math.min(width, MIN_WIDTH - 236) end
+        body:SetSize(width, height)
         Settings.sections[name].build(body)
     end
     for sectionName, sectionBody in pairs(Settings.bodies) do
@@ -592,6 +616,17 @@ local function SearchSettings(query)
         scroll:EnableMouseWheel(true)
         scroll:SetScript("OnMouseWheel", UI.ScrollBy)
         scroll.list, scroll.rows = list, {}
+        -- Scroll frames hide drawing outside the viewport, but in 3.3.5
+        -- hidden parts of child buttons can otherwise still receive clicks.
+        scroll.ClipRows = function()
+            local top = scroll:GetVerticalScroll()
+            for index, row in ipairs(scroll.rows) do
+                if row:IsShown() then
+                    UI.ClipScrollMouse(row, (index - 1) * 58, 52, top, top + scroll:GetHeight())
+                end
+            end
+        end
+        scroll:HookScript("OnVerticalScroll", scroll.ClipRows)
         scroll.empty = UI.Label(list, "No matching options. Try another word, such as font, gold or profile.",
             8, 12, 620, 11, MUTED)
         frame.searchResults = scroll
@@ -601,6 +636,9 @@ local function SearchSettings(query)
         local row = results.rows[index]
         if not row then
             row = UI.Button(results.list, "", 0, (index - 1) * 58, 630, 52)
+            -- The result's section is a second line below its title.
+            row.text:ClearAllPoints()
+            row.text:SetPoint("LEFT", row, "TOPLEFT", 9, -14)
             row.text:SetWidth(610)
             UI.NoWrap(row.text)
             row.sectionText = UI.Label(row, "", 9, 31, 610, 10, MUTED)
@@ -858,11 +896,14 @@ local function BuildWindow()
         frame.search:SetText("")
         frame.search:ClearFocus()
     end)
+    frame.searchClear.text:ClearAllPoints()
+    frame.searchClear.text:SetPoint("CENTER", frame.searchClear, "CENTER", 0, 0)
+    frame.searchClear.text:SetWidth(22)
+    frame.searchClear.text:SetJustifyH("CENTER")
     frame.search:SetScript("OnTextChanged", function(self)
         if not frame.updatingSearch then SearchSettings(self:GetText()) end
     end)
     frame.search:SetScript("OnEscapePressed", function(self)
-        self:SetText("")
         self:ClearFocus()
     end)
     frame.nav = {}

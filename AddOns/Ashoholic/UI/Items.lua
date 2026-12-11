@@ -1015,7 +1015,7 @@ local function BuildInventoryWindow()
     end
     frame.createGroup = ItemButton(frame, "New group", 478, 12, 150, 28, function()
         UI.Dialog("New item group", "Choose a name for the custom group.", {
-            box = "", primary = "Create", validate = function(name) return ValidateGroupName(name) end,
+            box = "", singleLine = true, primary = "Create", validate = function(name) return ValidateGroupName(name) end,
             onAccept = function(name)
                 Groups.Create(name, false)
             end,
@@ -1717,7 +1717,7 @@ local function BuildInventoryWindow()
                         if mouseButton ~= "RightButton" and AssignCursorToCategory(headingCategory) then return end
                         if mouseButton == "RightButton" and UI.state.itemCustomGroups[headingCategory] then
                             UI.Dialog("Manage item group", "Rename this group, or enter DELETE to remove it.", {
-                                box = headingCategory, primary = "Apply",
+                                box = headingCategory, singleLine = true, primary = "Apply",
                                 validate = function(name)
                                     if name == "DELETE" then return nil end
                                     return ValidateGroupName(name, headingCategory)

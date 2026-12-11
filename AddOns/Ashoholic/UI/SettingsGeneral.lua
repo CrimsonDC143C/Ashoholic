@@ -107,11 +107,12 @@ local function BuildColumns(body)
             positions[column.key] = y
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", 0, -y)
+            button:SetWidth(scroll:GetWidth() - 84)
             button.text:SetText((selected and selected .. ". " or "") .. column.title)
             UI.SetCheckbox(button, selected ~= nil)
             for index, arrow in ipairs({ button.moveUp, button.moveDown }) do
                 arrow:ClearAllPoints()
-                arrow:SetPoint("TOPLEFT", index == 1 and 428 or 466, -y)
+                arrow:SetPoint("TOPLEFT", scroll:GetWidth() - (index == 1 and 76 or 38), -y)
                 UI.SetVisible(arrow, selected ~= nil)
                 local canMove = selected and (index == 1 and selected > 1
                     or index == 2 and selected < #UI.columnOrder)
@@ -152,9 +153,11 @@ local function BuildColumns(body)
     local detail = Settings.Toggle(body, "Show parked-run detail panel", 0, 0, 420,
         function() return state.detail end, function(value) state.detail = value; UI.Refresh() end)
     local hint = UI.Label(body, "Hiding the detail panel gives the roster the full width.", 0, 0, 660, 10, MUTED)
-    body.Layout = function(_, height)
+    body.Layout = function(width, height)
         local viewport = math.max(28, height - 102)
-        scroll:SetHeight(viewport)
+        local scrollWidth = Settings.ScrollWidth(width, rowCount * rowHeight - 4, viewport)
+        scroll:SetSize(scrollWidth, viewport)
+        list:SetWidth(scrollWidth)
         list:SetHeight(math.max(viewport, rowCount * rowHeight - 4))
         UI.ClampScroll(scroll, rowCount * rowHeight - 4, viewport)
         detail:ClearAllPoints()
@@ -311,7 +314,7 @@ local function BuildAccounts(body)
             if not account then return end
             local id = account.id
             UI.Dialog("Rename account", "Chosen aliases are shared with trusted sync partners.", {
-                box = account.name, primary = "Rename", validate = ValidateName,
+                box = account.name, singleLine = true, primary = "Rename", validate = ValidateName,
                 onAccept = function(name)
                     -- Rows can be reused while a dialog is open; look up the
                     -- original account rather than relying on the row.
@@ -395,13 +398,17 @@ local function BuildAccounts(body)
 
     body.Refresh = function()
         local accounts = UI.ReadModel().accounts
-        local rowWidth = scroll:GetWidth() - 6
-        local extraWidth = rowWidth - 628
         local selected
         for _, account in ipairs(accounts) do
             if account.id == selectedAccountId then selected = account; break end
         end
         if selectedAccountId and not selected then selectedAccountId = nil end
+        local contentHeight = selected and #selected.characters * 46 or #accounts * 80
+        local scrollWidth = Settings.ScrollWidth(body:GetWidth(), contentHeight, viewportHeight)
+        scroll:SetWidth(scrollWidth)
+        list:SetWidth(scrollWidth)
+        local rowWidth = scrollWidth
+        local extraWidth = rowWidth - 628
         UI.SetVisible(back, selected ~= nil)
         UI.SetVisible(empty, selected ~= nil and #selected.characters == 0)
         local count
@@ -467,7 +474,7 @@ local function BuildAccounts(body)
     end
     body.Layout = function(width, height)
         viewportHeight = height - 80
-        scroll:SetSize(width - 4 - UI.SCROLLBAR_WIDTH, viewportHeight)
+        scroll:SetSize(width, viewportHeight)
         list:SetWidth(scroll:GetWidth())
         heading:SetWidth(width - 194)
         back:ClearAllPoints()
@@ -649,7 +656,7 @@ local function BuildProfiles(body)
         0, 148, 648, 10, MUTED)
     UI.Button(body, "New profile...", 0, 196, 210, 30, function()
         UI.Dialog("New profile", "Copies your current settings; changes save automatically.", {
-            box = "", primary = "Create",
+            box = "", singleLine = true, primary = "Create",
             validate = function(value)
                 local name = Settings.Trim(value)
                 if name == "" or #name > 40 or name:find("[%c|]") then return "Use a plain profile name of 1-40 characters." end
@@ -731,7 +738,7 @@ local function BuildProfiles(body)
             end,
             onAccept = function()
                 UI.Dialog("Name imported profile", "Choose a new name. Existing profiles will not be overwritten.", {
-                    box = imported.name, primary = "Import",
+                    box = imported.name, singleLine = true, primary = "Import",
                     validate = function(value)
                         local name = Settings.Trim(value)
                         if name == "" or #name > 40 or name:find("[%c|]") then
@@ -892,6 +899,11 @@ local function BuildSync(body)
         full = false
         RefreshSummary()
     end)
+    -- Center each title in its own line, above the explanatory text.
+    for _, button in ipairs({ fullButton, customButton }) do
+        button.text:ClearAllPoints()
+        button.text:SetPoint("LEFT", button, "TOPLEFT", 9, -14)
+    end
     UI.Label(fullButton, "Exchange all supported shared data.", 9, 32, 296, 10, MUTED)
     UI.Label(customButton, "Choose the categories to exchange.", 9, 32, 296, 10, MUTED)
     local custom = UI.Surface(body, 0, 410, 636, 354)
@@ -921,7 +933,7 @@ local function BuildSync(body)
     local reviewHeading = UI.Label(body, "5. REVIEW AND START", 0, 0, 640, 11, GOLD)
     local summary = UI.Surface(body, 0, 0, 636, 230)
     UI.Label(summary, "Exchange summary", 14, 12, 440, 13, GOLD)
-    UI.Label(summary, "BOTH DIRECTIONS", 490, 14, 140, 10, TEAL)
+    local summaryDirection = UI.Label(summary, "BOTH DIRECTIONS", 490, 14, 140, 10, TEAL)
     UI.Label(summary, "With", 14, 42, 105, 11, MUTED)
     local summaryRecipient = UI.Label(summary, "", 124, 42, 500, 11)
     local recipientDetails = UI.Button(summary, "Show selected characters", 14, 0, 260, 26, function()
@@ -1358,7 +1370,11 @@ local function BuildSync(body)
         RefreshStatus()
         Settings.Say("See sync status and chat for updates.")
     end
-    UI.Button(body, "Trust", 350, 42, 100, 28, function() Run(Sync.Trust, input:GetText()) end)
+    local function TrustInput()
+        Run(Sync.Trust, input:GetText())
+    end
+    input:SetScript("OnEnterPressed", TrustInput)
+    UI.Button(body, "Trust", 350, 42, 100, 28, TrustInput)
     startButton = UI.Button(body, "Start sync", 0, 0, 160, 32, function() Run(StartSelected) end)
     UI.Paint(startButton.text, UI.BACKGROUND)
     local manageButton = UI.Button(body, "Manage sync characters...", 376, 184, 260, 30, function()
@@ -1650,12 +1666,43 @@ local function BuildSync(body)
     end)
     UI.Tip(openMonitorButton, "Open transfer monitor",
         "View wider progress cards and actions in a separate, resizable window.")
-    RefreshSummary = function()
+    RefreshSummary = function(narrow)
+        -- Measure with the full width first. If the page overflows, reflow it
+        -- once more with room for the scrollbar at the right edge.
+        local width = page:GetWidth() - (narrow and 16 or 0)
+        pageScroll:SetWidth(width)
+        body:SetWidth(width)
+        trustPanel:SetWidth(width)
+        reciprocal:SetWidth(width - 24)
+        Position(manageButton, width - 260, 184)
+        local optionWidth = (width - 12) / 2
+        fullButton:SetWidth(optionWidth)
+        fullButton.text:SetWidth(optionWidth - 18)
+        customButton:SetWidth(optionWidth)
+        customButton.text:SetWidth(optionWidth - 18)
+        Position(customButton, optionWidth + 12, 344)
+        custom:SetWidth(width)
+        Position(toggleAll, width - 164, 6)
+        identityHelp:SetWidth(width - 24)
+        local categoryWidth = (width - 34) / 2
+        for _, description in ipairs(categoryDescriptions) do
+            description:SetWidth(categoryWidth - 10)
+        end
+        summary:SetWidth(width)
+        Position(summaryDirection, width - 146, 14)
+        for _, label in ipairs({ summaryRecipient, summaryIncludes, summaryNames }) do
+            label:SetWidth(width - 136)
+        end
+        for _, label in ipairs({ recipientList, categoryList, aliasHelp, preservation }) do
+            label:SetWidth(width - 28)
+        end
+        actionHint:SetWidth(width)
+        progress:SetWidth(width)
         UI.SetVisible(custom, not full)
-        fullButton.text:SetText((full and "(o) " or "( ) ") .. "Full sync")
-        customButton.text:SetText((full and "( ) " or "(o) ") .. "Custom")
-        UI.Paint(fullButton.text, full and GOLD or UI.TEXT)
-        UI.Paint(customButton.text, full and UI.TEXT or GOLD)
+        fullButton.text:SetText("Full sync")
+        customButton.text:SetText("Custom")
+        UI.Paint(fullButton.text, full and GOLD or UI.STYLE.buttonText)
+        UI.Paint(customButton.text, full and UI.STYLE.buttonText or GOLD)
         fullButton:SetBackdropBorderColor(unpack(full and GOLD or UI.BUTTON_BORDER))
         customButton:SetBackdropBorderColor(unpack(full and UI.BUTTON_BORDER or GOLD))
         startButton:SetBackdropColor(unpack(GOLD))
@@ -1726,8 +1773,9 @@ local function BuildSync(body)
             for column = 0, 1 do
                 local button, description = categoryButtons[index + column], categoryDescriptions[index + column]
                 if button then
-                    local x = 12 + column * 310
+                    local x = 12 + column * (categoryWidth + 10)
                     Position(button, x, categoryY)
+                    button:SetWidth(categoryWidth)
                     Position(description, x + 8, categoryY + 28)
                     description:SetHeight(descriptionHeight)
                 end
@@ -1782,11 +1830,15 @@ local function BuildSync(body)
         Position(startButton, 0, y)
         y = y + 54
         Position(progressHeading, 0, y)
-        Position(openMonitorButton, 492, y - 8)
+        Position(openMonitorButton, width - 140, y - 8)
         transferTop = y + 30
         Position(transferScroll, 0, transferTop)
         Position(progress, 0, y + 192)
         local height = y + 238
+        if not narrow and height > pageScroll:GetHeight() then
+            RefreshSummary(true)
+            return
+        end
         body:SetHeight(height)
         UI.ClampScroll(pageScroll, height, pageScroll:GetHeight())
         RefreshTransferHitRects()
@@ -1806,8 +1858,7 @@ local function BuildSync(body)
         if picker and picker:IsShown() then RefreshPicker() end
     end
     page.Layout = function(width, height)
-        pageScroll:SetSize(width - UI.SCROLLBAR_WIDTH, height)
-        body:SetWidth(pageScroll:GetWidth())
+        pageScroll:SetHeight(height)
         RefreshSummary()
     end
     page.SearchTarget = function(label)
@@ -1817,7 +1868,7 @@ local function BuildSync(body)
             target = recipientButton
             if label == "Sync all trusted" then message = "Choose characters, then use Select all." end
         elseif label == "Full or Custom sync" then
-            return Settings.SearchArea(body, 0, 322, 636, 76, pageScroll)
+            return Settings.SearchArea(body, 0, 322, body:GetWidth(), 76, pageScroll)
         elseif label == "Start sync" then target = startButton
         elseif label == "Sync progress" or label == "Cancel sync" or label == "Retry sync" then
             target = transferScroll
@@ -1974,16 +2025,27 @@ local function BuildHelp(body)
     body.Refresh = function()
         local addonStatus, hookStatus = addon.Integrations.FastSwap.GetStatus()
         swapStatus:SetText("FastSwap: " .. addonStatus .. "\nHook: " .. hookStatus)
-        local height = math.max(scroll:GetHeight(), math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
-            + diagnosticsHeading:GetStringHeight() + diagnosticsText:GetStringHeight() + generate:GetHeight() + 52
-            + swapStatus:GetStringHeight() + 14
-            + heading:GetStringHeight() + text:GetStringHeight()
-            + syncHeading:GetStringHeight() + syncText:GetStringHeight() + 92))
+        local function Measure(width)
+            scroll:SetWidth(width)
+            content:SetWidth(width)
+            for _, label in ipairs({ diagnosticsHeading, diagnosticsText, swapHeading, swapStatus, swapText,
+                heading, text, syncHeading, syncText }) do
+                label:SetWidth(width)
+            end
+            return math.ceil(swapHeading:GetStringHeight() + swapText:GetStringHeight()
+                + diagnosticsHeading:GetStringHeight() + diagnosticsText:GetStringHeight() + generate:GetHeight() + 52
+                + swapStatus:GetStringHeight() + 14
+                + heading:GetStringHeight() + text:GetStringHeight()
+                + syncHeading:GetStringHeight() + syncText:GetStringHeight() + 92)
+        end
+        local height = Measure(body:GetWidth())
+        if height > scroll:GetHeight() then height = Measure(body:GetWidth() - 16) end
+        height = math.max(scroll:GetHeight(), height)
         content:SetHeight(height)
         UI.ClampScroll(scroll, height, scroll:GetHeight())
     end
     body.Layout = function(width, height)
-        scroll:SetSize(width - 4 - UI.SCROLLBAR_WIDTH, height)
+        scroll:SetSize(width, height)
         content:SetWidth(scroll:GetWidth())
         for _, label in ipairs({ diagnosticsHeading, diagnosticsText, swapHeading, swapStatus, swapText,
             heading, text, syncHeading, syncText }) do

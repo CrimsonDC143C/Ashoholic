@@ -448,6 +448,7 @@ function UI.EditBox(parent, name, x, y, width, height)
     box:SetFontObject(ChatFontNormal)
     box:SetTextInsets(6, 6, 0, 0)
     box:SetAutoFocus(false)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     return box
 end
 
@@ -462,7 +463,10 @@ function UI.Button(parent, text, x, y, width, height, onClick)
     button:SetHighlightTexture(WHITE)
     button:GetHighlightTexture():SetVertexColor(unpack(STYLE.buttonHover))
     button.text = UI.Label(button, text, 9, 7, width - 18, 11, STYLE.buttonText, "button")
+    button.text:ClearAllPoints()
+    button.text:SetPoint("LEFT", button, "LEFT", 9, 0)
     button.text:SetHeight(14)
+    button.text:SetJustifyV("MIDDLE")
     UI.NoWrap(button.text)
     if onClick then
         button:SetScript("OnClick", onClick)
@@ -1172,6 +1176,7 @@ end
     UI.Dialog(title, text, options) shows a message, optionally with a text box.
     options (all optional):
       box       - starting text; shows the text box when not nil
+      singleLine - Enter accepts a short text input instead of adding a line
       readOnly  - display the scrollable text box without editing or focusing
       largeBox  - larger window and text area for long theme strings
       primary   - main button text; also shows a Cancel button
@@ -1203,14 +1208,16 @@ function UI.Dialog(title, text, options)
     dialog.boxScroll:SetSize(width - 70, boxHeight - 16)
     dialog.box:SetSize(width - 70, boxHeight - 16)
     dialog.primary:ClearAllPoints()
-    dialog.primary:SetPoint("TOPLEFT", 18, -(height - 46))
+    dialog.primary:SetPoint("TOPLEFT", 14, -(height - 46))
     dialog.secondary:ClearAllPoints()
-    dialog.secondary:SetPoint("TOPLEFT", width - 218, -(height - 46))
+    dialog.secondary:SetPoint("TOPLEFT", width - 214, -(height - 46))
     dialog.title:SetText(title)
     dialog.text:SetText(text)
     UI.SetVisible(dialog.boxBg, options.box ~= nil)
     dialog.box:EnableMouse(not options.readOnly)
     dialog.box:EnableKeyboard(not options.readOnly)
+    dialog.box:SetMultiLine(not options.singleLine)
+    dialog.box:SetScript("OnEnterPressed", options.singleLine and DialogAccept or nil)
     dialog.box:SetText(options.box or "")
     dialog.boxScroll:SetVerticalScroll(0)
     dialog.primary.text:SetText(options.primary or "OK")

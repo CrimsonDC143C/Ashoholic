@@ -116,6 +116,7 @@ function methods:SetBackdropColor(...) self.backdropColor = { ... } end
 function methods:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
 function methods:SetVertexColor(...) self.vertexColor = { ... } end
 function methods:SetTextColor(...) self.textColor = { ... } end
+function methods:SetJustifyH(value) self.justifyH = value end
 function methods:SetJustifyV(value) self.justifyV = value end
 function methods:SetText(text) self.textValue = text end
 function methods:GetText() return self.textValue or "" end
@@ -163,7 +164,7 @@ function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 for _, name in ipairs({
-    "SetJustifyH", "SetShadowColor", "SetShadowOffset",
+    "SetShadowColor", "SetShadowOffset",
     "SetWordWrap", "SetFontObject", "SetClampedToScreen",
     "EnableMouseWheel", "SetMovable",
     "SetOrientation", "SetValueStep", "StartMoving",
@@ -1179,6 +1180,13 @@ if arg[1] == "--item-groups" then
     assert(body.itemsPanel:GetWidth() == body.editor:GetWidth()
         and body.insert:GetWidth() <= body.treeScroll:GetWidth() + UI.SCROLLBAR_WIDTH,
         "Both editor panels must fit the small Settings window.")
+    for _, entry in ipairs({ { body.treeScroll, body.tree, body.treeAvailable },
+        { body.editorScroll, body.editor, body.editorAvailable } }) do
+        local scroll, child, available = unpack(entry)
+        local gutter = child:GetHeight() > scroll:GetHeight() and 16 or 0
+        assert(scroll:GetWidth() == available - gutter and child:GetWidth() == scroll:GetWidth(),
+            "Each Item Groups panel must reserve a scrollbar lane only when needed.")
+    end
     local nav = settingsFrame.navScroll
     local bottom = math.max(0, settingsFrame.navList:GetHeight() - nav:GetHeight())
     nav:SetVerticalScroll(bottom); settingsFrame.ClipNavigation()
@@ -2012,6 +2020,15 @@ frame = assert(env.AshoholicInventoryFrame)
         "Search must not retain the old selectors or character step buttons.")
     assert(frame.settingsButton and frame.searchAll.points[2] == frame.settingsButton,
         "Settings and current-location controls must share the title bar.")
+    for _, box in ipairs({ frame.query, frame.minLevel, frame.maxLevel }) do
+        local previous = box:GetText()
+        box:SetText("12")
+        box:SetFocus()
+        box.scripts.OnEscapePressed(box)
+        assert(not box:HasFocus() and box:GetText() == "12",
+            "Escape must leave Search All input unchanged and release focus.")
+        box:SetText(previous)
+    end
     frame.query:SetFocus()
     frame.query.scripts.OnTabPressed(frame.query)
     assert(frame.minLevel:HasFocus() and not frame.query:HasFocus(), "Tab must focus minimum item level.")
@@ -3852,19 +3869,33 @@ if arg[1] == "--settings-resize" then
     local point, _, relativePoint, x, y = frame:GetPoint()
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
     local corner = frame.resizeHandles[4]
+    local tabWidths, nextTabX = {}, 222
+    for index, tab in ipairs(frame.sectionTabs) do
+        tabWidths[index] = tab:GetWidth()
+        assert(tab.points[2] == nextTabX, "Primary tabs must start at the content edge with even spacing.")
+        nextTabX = nextTabX + tab:GetWidth() + 8
+    end
+    assert(tabWidths[2] > tabWidths[1] and tabWidths[2] > tabWidths[3],
+        "Longer primary tab labels must have more room.")
     local theme, fontSize = UI.CaptureTheme(), UI.state.fontDelta
     local scale = frame:GetScale()
     corner.scripts.OnMouseDown(corner, "LeftButton")
     assert(frame.sizingCorner == "BOTTOMRIGHT")
     frame:SetSize(1220, 820)
     local accounts = env.AshoholicSettingsAccounts
-    assert(accounts:GetHeight() == 550 and accounts:GetWidth() == 954,
-        "Resizing must expand the account viewport in both dimensions")
+    assert(accounts:GetHeight() == 550 and accounts:GetWidth() == 664,
+        "Resizing must keep account rows compact while expanding the viewport vertically")
+    nextTabX = 222
+    for index, tab in ipairs(frame.sectionTabs) do
+        assert(tab:GetWidth() == tabWidths[index] and tab.points[2] == nextTabX,
+            "Resizing must keep primary tabs fixed and left-aligned.")
+        nextTabX = nextTabX + tab:GetWidth() + 8
+    end
     local current
     for _, object in ipairs(objects) do
         if object.account and object.account.isCurrent and object.characters then current = object end
     end
-    assert(current and current:GetWidth() == 948 and current.name:GetWidth() == 465)
+    assert(current and current:GetWidth() == 664 and current.name:GetWidth() == 181)
     corner.scripts.OnMouseUp(corner, "LeftButton")
     assert(not frame.sizing and not frame.sizingCorner)
     assert(settingsGeometry.width == 1220 and settingsGeometry.height == 820)
@@ -3890,7 +3921,8 @@ if arg[1] == "--settings-resize" then
     for _, object in ipairs(objects) do
         if object.value == UI.THEMES[3].name and object.parent == gallery.child then thirdCard = object end
     end
-    assert(thirdCard and thirdCard.points[2] == 640,
+    local columns = math.max(2, math.floor((gallery:GetWidth() + 10) / 320))
+    assert(thirdCard and math.abs(thirdCard.points[2] - 2 * (gallery:GetWidth() + 10) / columns) < 0.001,
         "A wider gallery must use more than the original two columns")
     Click(maximize)
     assert(frame:GetWidth() == 1220 and frame:GetHeight() == 820)
@@ -3898,6 +3930,21 @@ if arg[1] == "--settings-resize" then
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
 
     UI.ShowSettings("Customize Theme")
+    local customizeBody = UI.Settings.bodies["Customize Theme"]
+    assert(frame.sectionTabs[1].points[2] == customizeBody.points[2]
+        and frame.sectionTabs[2]:GetWidth() > frame.sectionTabs[1]:GetWidth(),
+        "Appearance tabs must align with the editor and leave room for Customize Theme.")
+    local secondaryTabs = 0
+    for _, object in ipairs(objects) do
+        if object.parent == customizeBody and object.text
+            and (object.text:GetText() == "Colors" or object.text:GetText() == "Fonts"
+                or object.text:GetText() == "Layout") then
+            secondaryTabs = secondaryTabs + 1
+            assert(object:GetWidth() < frame.sectionTabs[1]:GetWidth() and object:GetHeight() == 24,
+                "Appearance sub-tabs must be smaller than the primary tabs.")
+        end
+    end
+    assert(secondaryTabs == 3, "All three Appearance sub-tabs must remain available.")
     assert(UI.Settings.bodies["Customize Theme"].points[3] == -136,
         "Tabbed settings content must have space below the tabs")
     UI.UpdateScrollBarVisibility(gallery, 100)
@@ -3913,15 +3960,72 @@ if arg[1] == "--settings-resize" then
     UI.ShowSettings("Help")
     for _, tab in ipairs(frame.sectionTabs) do assert(not tab:IsShown()) end
     assert(env.AshoholicSettingsHelp:GetHeight() == 640)
-    assert(env.AshoholicSettingsHelp.child:GetWidth() == 954)
+    assert(env.AshoholicSettingsHelp.child:GetWidth() == 984)
     UI.ShowSettings("Themes")
+    frame:SetSize(900, 600)
+    assert(gallery.child:GetHeight() > gallery:GetHeight()
+        and gallery:GetWidth() == frame:GetWidth() - 236 - 16
+        and env.AshoholicThemeGalleryScrollBar:IsShown(),
+        "A scrolling gallery must reserve space for its right-aligned scrollbar.")
+    local appearance = UI.CaptureTheme()
+    for index = 1, 12 do
+        UI.customThemes[index] = { id = index, name = "Test " .. index, appearance = UI.Clone(appearance) }
+    end
+    UI.Settings.bodies.Themes.Refresh()
+    local customCard
+    for _, object in ipairs(objects) do
+        if object.parent == gallery.child and object.theme and object.theme.id == 1 then customCard = object end
+    end
+    assert(customCard and not customCard.mouseEnabled and not customCard.star.mouseEnabled,
+        "Off-screen theme cards and their action buttons must not capture clicks.")
+    gallery:SetVerticalScroll(customCard.scrollTop + 50)
+    gallery.scripts.OnVerticalScroll(gallery, gallery:GetVerticalScroll())
+    assert(customCard.mouseEnabled and customCard.hitInsets[3] == 50
+        and customCard.star.mouseEnabled and customCard.star.hitInsets[3] == 8,
+        "Partially visible cards and their actions must clip independently.")
+    assert(not thirdCard.mouseEnabled, "Default cards scrolled out of view must not capture clicks.")
+    gallery:SetVerticalScroll(0)
+    gallery.scripts.OnVerticalScroll(gallery, 0)
+    assert(thirdCard.mouseEnabled and not customCard.star.mouseEnabled,
+        "Scrolling back must restore visible card interaction.")
+    for index = 1, 12 do UI.customThemes[index] = nil end
+    UI.Settings.bodies.Themes.Refresh()
+    frame:SetSize(900, 1200)
+    assert(gallery.child:GetHeight() <= gallery:GetHeight()
+        and gallery:GetWidth() == frame:GetWidth() - 236
+        and not env.AshoholicThemeGalleryScrollBar:IsShown(),
+        "The gallery must reclaim the scrollbar lane when all cards fit.")
+    frame:SetSize(1220, 820)
+    UI.ShowSettings("Roster Columns")
+    local columnsScroll = env.AshoholicRosterColumnsScroll
+    local needsScroll = columnsScroll.child:GetHeight() > columnsScroll:GetHeight()
+    assert(columnsScroll:GetWidth() == 664 - (needsScroll and 16 or 0),
+        "The roster column list must retain its compact width.")
     UI.ShowSettings("Alerts")
     for _, tab in ipairs(frame.sectionTabs) do assert(not tab:IsShown()) end
     UI.ShowSettings("Sync")
     assert(env.AshoholicSyncPage:GetHeight() == 630)
+    assert(env.AshoholicSyncPage:GetWidth() + 16 == 664,
+        "A scrolling Sync page must retain its compact width and reserve the scrollbar lane.")
+    for _, section in ipairs({ "Roster Columns", "Accounts", "Sync", "Customize Theme" }) do
+        frame:SetSize(900, 820)
+        UI.ShowSettings(section)
+        local body = UI.Settings.bodies[section]
+        assert(body:GetWidth() == 664, section .. " must use the minimum-window content width.")
+        local scroll = section == "Roster Columns" and env.AshoholicRosterColumnsScroll
+            or section == "Accounts" and env.AshoholicSettingsAccounts
+            or section == "Sync" and env.AshoholicSyncPage
+            or env.AshoholicThemeEditor
+        local compactWidth = scroll:GetWidth()
+        frame:SetSize(1220, 820)
+        assert(body:GetWidth() == 664 and scroll:GetWidth() == compactWidth,
+            section .. " must not widen its controls when Settings gets wider.")
+    end
+    UI.ShowSettings("Sync")
     frame.search:SetText("font")
     frame.search.scripts.OnTextChanged(frame.search)
-    assert(frame.searchResults:GetHeight() == 640 and frame.searchResults.rows[1]:GetWidth() == 950)
+    assert(frame.searchResults:GetHeight() == 640
+        and frame.searchResults.rows[1]:GetWidth() == frame.searchResults:GetWidth())
     local pooled = #objects
     frame:SetSize(1320, 900)
     frame:SetSize(1220, 820)
@@ -4114,7 +4218,7 @@ if arg[1] == "--sync-scroll" then
     for _, object in ipairs(objects) do
         if object.target == "First" and object.sendBar then first = object end
         if object.target == "Second" and object.sendBar then second = object end
-        if object.text and object.text:GetText() == "( ) Custom" then custom = object end
+        if object.text and object.text:GetText() == "Custom" then custom = object end
     end
     assert(first and second and custom)
     local equipmentDescription, identityHelp, reviewHeading, fullButton
@@ -4122,7 +4226,7 @@ if arg[1] == "--sync-scroll" then
         if object.textValue == "Last-observed equipped items and character stats" then equipmentDescription = object end
         if object.textValue and object.textValue:find("Character exchanges include identity", 1, true) then identityHelp = object end
         if object.textValue == "5. REVIEW AND START" then reviewHeading = object end
-        if object.text and object.text:GetText() == "(o) Full sync" then fullButton = object end
+        if object.text and object.text:GetText() == "Full sync" then fullButton = object end
     end
     assert(equipmentDescription and identityHelp and reviewHeading and fullButton)
     local customPanel = equipmentDescription.parent
@@ -4420,7 +4524,7 @@ if arg[1] == "--sync-settings" then
             if object:GetText() == "Enter the online character's name, then click Trust." then
                 trustInstruction = object
             end
-            if object:GetText() == "On the other account, open Settings > Sync, enter Hero and click Trust. Both must stay online." then
+            if object:GetText() == "On the other account, open Settings > Accounts & Sharing > Sync, enter Hero and click Trust. Both must stay online." then
                 reciprocalInstruction = object
             end
             if object.text and object.text:GetText() == "Choose characters..." then choose = object end
@@ -4430,6 +4534,27 @@ if arg[1] == "--sync-settings" then
     end
     assert(choose and manage and start and start.disabled)
     assert(trustInstruction and reciprocalInstruction, "Sync instructions should show character names without realms")
+    local trustInput, trustButton
+    for _, object in ipairs(objects) do
+        if object.kind == "EditBox" and object.parent and object.parent.parent == env.AshoholicSyncPage.child then
+            trustInput = object
+        elseif object.text and object.text:GetText() == "Trust" and object.parent == env.AshoholicSyncPage.child then
+            trustButton = object
+        end
+    end
+    assert(trustInput and trustButton and trustInput.scripts.OnEnterPressed)
+    trustInput:SetText("Newfriend")
+    trustInput:SetFocus()
+    trustInput.scripts.OnEnterPressed(trustInput)
+    assert(trustedPeers["newfriend-realm"] == "Newfriend" and not trustInput:HasFocus(),
+        "Enter must trust the typed character and clear focus just like the button.")
+    local oldTrust = addon.Sync.Trust
+    addon.Sync.Trust = function() error("Invalid test character") end
+    trustInput:SetFocus()
+    trustInput.scripts.OnEnterPressed(trustInput)
+    assert(trustInput:HasFocus() and UI.settingsFrame.status:GetText():find("Invalid test character", 1, true),
+        "Enter must retain focus and show the same trust errors.")
+    addon.Sync.Trust = oldTrust
     syncTransfers[1] = { target = "Friend-OtherRealm", send = "Sending", sent = 2, sendTotal = 4,
         receive = "Receiving", received = 1, receiveTotal = 3, active = true,
         diagnostic = "Peer reported matching protocol and data schema." }
@@ -4503,7 +4628,15 @@ if arg[1] == "--sync-settings" then
         end
         error("Missing sync button: " .. text)
     end
-    Button("( ) Custom").scripts.OnClick()
+    local fullOption, customOption = Button("Full sync"), Button("Custom")
+    assert(UI.labels[fullOption.text].color == UI.GOLD and UI.labels[customOption.text].color == UI.STYLE.buttonText,
+        "Full sync must use the standard selected-choice colors.")
+    customOption.scripts.OnClick()
+    assert(UI.labels[fullOption.text].color == UI.STYLE.buttonText and UI.labels[customOption.text].color == UI.GOLD,
+        "Custom must use the standard selected-choice colors.")
+    UI.ApplyAppearance()
+    assert(UI.labels[customOption.text].color == UI.GOLD,
+        "Theme repaint must preserve the selected Sync choice.")
     Button("Clear selection").scripts.OnClick()
     assert(Button("Start sync").disabled, "An empty Custom selection must not start")
     local notesButton = Button("Character notes")
@@ -4520,7 +4653,7 @@ if arg[1] == "--sync-settings" then
         end
     end
     assert(not hasNames and excludedNames, "Unchecked account names must be shown as excluded")
-    Button("( ) Full sync").scripts.OnClick()
+    Button("Full sync").scripts.OnClick()
     Button("Start sync").scripts.OnClick()
     assert(lastSelection == nil, "Full sync must retain the full export path")
     print("In-game sync settings checks passed.")
@@ -5599,6 +5732,8 @@ if arg[1] == "--currency-icons" then
     assert(toggle and slider and #cards == 5 and toggle.checkboxState and slider:GetValue() == 24)
     assert(minimapToggle and -minimapToggle.points[3] + minimapToggle:GetHeight() <= body:GetHeight(),
         "All icon controls must fit the minimum Settings window")
+    assert(minimapToggle:GetWidth() == 200 and body.SearchTarget("Show minimap icon").width == 200,
+        "The minimap toggle and its search highlight must use the compact width.")
     local scheduled = UI.NextFrame
     UI.NextFrame = function(work) work() end
     local valueTop, titleTop, height = cards[1].value.points[3], cards[1].title.points[3], cards[1]:GetHeight()
@@ -5843,6 +5978,16 @@ if arg[1] == "--settings-search-profiles" then
     UI.ShowSettings("Profiles & Sharing")
     assert(frame.searchHint:GetParent() == frame.search and frame.searchHint:IsVisible(),
         "The empty-input hint must render above the search background")
+    local clearText, originalDelta = frame.searchClear.text, UI.state.fontDelta
+    for _, delta in ipairs({ -1, 0, 1, 2 }) do
+        UI.state.fontDelta = delta
+        UI.ApplyAppearance()
+        assert(clearText.points[1] == "CENTER" and clearText.justifyH == "CENTER"
+            and clearText:GetStringWidth() <= clearText:GetWidth() and clearText.font[2] <= 20,
+            "The clear-search X must remain centered and fit at every text size.")
+    end
+    UI.state.fontDelta = originalDelta
+    UI.ApplyAppearance()
     Click(Button(body, "Copy from..."))
     local empty
     for _, object in ipairs(objects) do
@@ -5877,6 +6022,26 @@ if arg[1] == "--settings-search-profiles" then
     assert(not UI.Settings.bodies["Customize Theme"])
     local savedCount, saveProfiles = 0, Data.SaveUIProfiles
     Data.SaveUIProfiles = function(value) savedCount = savedCount + 1; saveProfiles(value) end
+    local results = Search("color")
+    assert(results.count > 8, "The color search must provide enough results to scroll")
+    frame.search:SetFocus()
+    frame.search.scripts.OnEscapePressed(frame.search)
+    assert(not frame.search:HasFocus() and frame.search:GetText() == "color" and results:IsShown(),
+        "Escape must release Settings search focus without clearing the search.")
+    local first, last = results.rows[1], results.rows[results.count]
+    assert(first.mouseEnabled and not last.mouseEnabled,
+        "Only search results inside the viewport should accept mouse input")
+    results:SetVerticalScroll(20)
+    results.scripts.OnVerticalScroll(results, 20)
+    assert(first.mouseEnabled and first.hitInsets[3] == 20,
+        "Partially visible search results must clip their mouse area")
+    results:SetVerticalScroll(58)
+    results.scripts.OnVerticalScroll(results, 58)
+    assert(not first.mouseEnabled and results.rows[2].mouseEnabled,
+        "Scrolling must disable hidden results and keep visible results interactive")
+    Search("color")
+    assert(first.mouseEnabled and first.hitInsets[3] == 0,
+        "A new search must restore mouse interaction to visible reused results")
     Search("  GLOBAL font ")
     assert(not frame.searchHint:IsShown(), "Typing must hide the search hint")
     assert(Result("Global font").section == "Customize Theme")
@@ -5948,7 +6113,7 @@ if arg[1] == "--settings-search-profiles" then
     RunNextFrame()
     assert(frame.status:GetText():find("Choose Custom", 1, true), "Hidden sync categories must explain the next step")
     local custom = UI.Settings.bodies.Sync.SearchTarget("Character notes").parent
-    assert(custom.text:GetText() == "( ) Custom",
+    assert(custom.text:GetText() == "Custom",
         "Searching must not change Full sync into Custom")
     Click(custom)
     Search("character notes")
@@ -6074,11 +6239,27 @@ if arg[1] == "--settings-search-profiles" then
 end
 if arg[1] == "--dialog" then
     local cancelled, accepted = 0, nil
+    local alignedButton = UI.Button(UI.frame, "Action", 0, 0, 120, 24)
+    assert(alignedButton.text.points[1] == "LEFT" and alignedButton.text.points[3] == "LEFT"
+        and alignedButton.text.points[4] == 9 and alignedButton.text.points[5] == 0
+        and alignedButton.text.justifyH == "LEFT" and alignedButton.text.justifyV == "MIDDLE",
+        "Button labels must be vertically centered without changing horizontal alignment.")
+    UI.ApplyAppearance()
+    assert(alignedButton.text.points[1] == "LEFT" and alignedButton.text.points[5] == 0,
+        "Theme and font changes must preserve vertical alignment.")
     local code = "ASHT1:" .. string.rep("a1", 10000)
     UI.Dialog("Export theme", "Copy this string.", {
         box = code, onCancel = function() cancelled = cancelled + 1 end,
     })
     local dialog = assert(env.AshoholicLiveDialog)
+    local function CheckButtonAlignment()
+        local left = dialog.boxBg.points[2]
+        local right = left + dialog.boxBg:GetWidth()
+        assert(dialog.primary.points[2] == left
+            and dialog.secondary.points[2] + dialog.secondary:GetWidth() == right,
+            "Dialog buttons must align with the input area's outer edges.")
+    end
+    CheckButtonAlignment()
     assert(dialog.boxScroll.child == dialog.box and dialog.box.multiline)
     assert(dialog.boxScroll:GetHeight() == 62 and dialog.box:GetText() == code)
     assert(dialog.box.focused and dialog.box.highlighted)
@@ -6106,11 +6287,28 @@ if arg[1] == "--dialog" then
     assert(accepted == code and not dialog:IsShown() and cancelled == 1)
     UI.Dialog("Export theme", "Copy this string.", { box = code, largeBox = true })
     assert(dialog:GetWidth() == 740 and dialog:GetHeight() == 480)
+    CheckButtonAlignment()
     assert(dialog.boxScroll:GetWidth() == 670 and dialog.boxScroll:GetHeight() == 308)
     assert(dialog.box:GetText() == code and dialog.box.focused and dialog.box.highlighted)
     UI.Dialog("New profile", "Enter a name.", { box = "Example" })
     assert(dialog:GetWidth() == 460 and dialog.boxScroll:GetHeight() == 62,
         "Ordinary dialogs must return to the compact layout")
+    UI.Dialog("New profile", "Enter a name.", {
+        box = "", singleLine = true, primary = "Create",
+        validate = function(value) if value == "" then return "Name required" end end,
+        onAccept = function(value) accepted = value end,
+    })
+    assert(not dialog.box.multiline and dialog.box.scripts.OnEnterPressed)
+    dialog.box.scripts.OnEnterPressed(dialog.box)
+    assert(dialog:IsShown() and dialog.text:GetText() == "Name required" and dialog.box:HasFocus(),
+        "Enter must honor validation and keep an invalid dialog open.")
+    dialog.box:SetText("Example")
+    dialog.box.scripts.OnEnterPressed(dialog.box)
+    assert(not dialog:IsShown() and accepted == "Example",
+        "Enter must accept a valid short-name dialog.")
+    UI.Dialog("Edit note", "Enter a note.", { box = "", primary = "Save" })
+    assert(dialog.box.multiline and not dialog.box.scripts.OnEnterPressed,
+        "Reused multiline dialogs must keep their normal Enter behavior.")
     UI.Dialog("Replace profile settings", "Confirm a longer message.", { primary = "Replace" })
     assert(dialog.text:GetHeight() == 158, "Messages without an editor need the full text area")
     UI.ShowSettings("Profiles & Sharing")

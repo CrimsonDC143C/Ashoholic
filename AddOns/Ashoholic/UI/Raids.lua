@@ -1282,7 +1282,7 @@ local function BuildRaids(parent)
     end
     local function AskPresetName(title, oldName, accept)
         UI.Dialog(title, "Enter a name for this local watchlist preset.", {
-            box = oldName or "", primary = oldName and "Rename" or "Save",
+            box = oldName or "", singleLine = true, primary = oldName and "Rename" or "Save",
             validate = function(value)
                 local _, problem = ValidPresetName(value, oldName)
                 return problem

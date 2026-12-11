@@ -48,7 +48,7 @@ end
 -- Ask for a new name for a custom preset.
 local function RenameTheme(target)
     UI.Dialog("Rename preset", "Rename this saved custom preset. Default presets cannot be renamed.", {
-        box = target.name,
+        box = target.name, singleLine = true,
         primary = "Rename",
         validate = function(value)
             local _, problem = Settings.CheckThemeName(value, target.id)
@@ -114,13 +114,18 @@ local function BuildThemes(body)
                 UI.ApplyPreset(preset)
                 Settings.Persist()
             end)
-        UI.Label(card, preset.description, 9, 27, 200, 10, MUTED)
+        -- Preset cards have a separate description below their title.
+        card.text:ClearAllPoints()
+        card.text:SetPoint("LEFT", card, "TOPLEFT", 9, -14)
+        card.description = UI.Label(card, preset.description, 9, 27, 200, 10, MUTED)
+        card.swatches = {}
         for swatchIndex, color in ipairs({ preset.background, preset.panel, preset.border, preset.accent }) do
             local swatch = card:CreateTexture(nil, "OVERLAY")
             swatch:SetTexture(UI.WHITE)
             swatch:SetVertexColor(color[1], color[2], color[3], 1)
-            swatch:SetPoint("TOPLEFT", 214 + (swatchIndex - 1) * 24, -22)
+            swatch:SetPoint("TOPRIGHT", card, "TOPRIGHT", -76 + (swatchIndex - 1) * 24, -22)
             swatch:SetSize(20, 28)
+            card.swatches[swatchIndex] = swatch
         end
         card.value = preset.name
         cards[index] = card
@@ -148,12 +153,14 @@ local function BuildThemes(body)
             UI.ApplyCustomTheme(card.theme)
             Settings.Persist()
         end)
+        card.text:ClearAllPoints()
+        card.text:SetPoint("LEFT", card, "TOPLEFT", 9, -14)
         card.text:SetWidth(170)
         card.swatches = {}
         for index = 1, 4 do
             local swatch = card:CreateTexture(nil, "OVERLAY")
             swatch:SetTexture(UI.WHITE)
-            swatch:SetPoint("TOPLEFT", 214 + (index - 1) * 24, -9)
+            swatch:SetPoint("TOPRIGHT", card, "TOPRIGHT", -76 + (index - 1) * 24, -9)
             swatch:SetSize(20, 20)
             card.swatches[index] = swatch
         end
@@ -169,20 +176,52 @@ local function BuildThemes(body)
             UI.TipTitle(card.theme.starred and "Unstar preset" or "Star preset")
             UI.TipLine("Starred presets appear first.")
         end)
-        UI.Button(card, "Edit", 73, 42, 55, 26, function()
+        local edit = UI.Button(card, "Edit", 73, 42, 55, 26, function()
             UI.ApplyCustomTheme(card.theme)
             Settings.ShowSection("Customize Theme")
         end)
-        UI.Button(card, "Rename", 134, 42, 76, 26, function()
+        local rename = UI.Button(card, "Rename", 134, 42, 76, 26, function()
             RenameTheme(card.theme)
         end)
-        UI.Button(card, "Delete", 216, 42, 86, 26, function()
+        local delete = UI.Button(card, "Delete", 216, 42, 86, 26, function()
             DeleteTheme(card.theme)
         end)
+        card.actions = { card.star, edit, rename, delete }
         return card
     end
 
+    -- Cards and their nested action buttons need separate mouse clipping.
+    local function ClipCards()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for _, card in ipairs(cards) do
+            if card.scrollTop then UI.ClipScrollMouse(card, card.scrollTop, 72, top, bottom) end
+        end
+        for _, card in ipairs(rows) do
+            if card:IsShown() then
+                UI.ClipScrollMouse(card, card.scrollTop, 76, top, bottom)
+                for _, action in ipairs(card.actions) do
+                    UI.ClipScrollMouse(action, card.scrollTop + 42, 26, top, bottom)
+                end
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", ClipCards)
+
     body.Refresh = function()
+        -- First try the whole width; only reserve a lane when the gallery
+        -- needs to scroll, then recalculate its columns in that narrower space.
+        local width, viewport = body:GetWidth(), scroll:GetHeight()
+        local function GalleryHeight(available)
+            local count = math.max(2, math.floor((available + 10) / 320))
+            local top = 24 + math.ceil(#UI.THEMES / count) * 82
+            return top + 28 + math.max(1, math.ceil(#UI.customThemes / count)) * 86
+        end
+        local scrollWidth = Settings.ScrollWidth(width, GalleryHeight(width), viewport)
+        scroll:SetWidth(scrollWidth)
+        gallery:SetWidth(scrollWidth)
+        columns = math.max(2, math.floor((scrollWidth + 10) / 320))
+        local cardWidth = (scrollWidth - (columns - 1) * 10) / columns
         customY = 24 + math.ceil(#UI.THEMES / columns) * 82
         customHeading:ClearAllPoints()
         customHeading:SetPoint("TOPLEFT", 0, -customY)
@@ -190,9 +229,13 @@ local function BuildThemes(body)
         empty:SetPoint("TOPLEFT", 0, -(customY + 28))
         empty:SetWidth(gallery:GetWidth())
         for index, card in ipairs(cards) do
+            card.scrollTop = 24 + math.floor((index - 1) / columns) * 82
             card:ClearAllPoints()
-            card:SetPoint("TOPLEFT", ((index - 1) % columns) * 320,
-                -(24 + math.floor((index - 1) / columns) * 82))
+            card:SetPoint("TOPLEFT", ((index - 1) % columns) * (cardWidth + 10),
+                -card.scrollTop)
+            card:SetWidth(cardWidth)
+            card.text:SetWidth(cardWidth - 116)
+            card.description:SetWidth(cardWidth - 116)
         end
         wipe(sorted)
         for index, theme in ipairs(UI.customThemes) do
@@ -206,9 +249,12 @@ local function BuildThemes(body)
                 rows[index] = row
             end
             row.theme = theme
+            row.scrollTop = customY + 28 + math.floor((index - 1) / columns) * 86
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", ((index - 1) % columns) * 320,
-                -(customY + 28 + math.floor((index - 1) / columns) * 86))
+            row:SetPoint("TOPLEFT", ((index - 1) % columns) * (cardWidth + 10),
+                -row.scrollTop)
+            row:SetWidth(cardWidth)
+            row.text:SetWidth(cardWidth - 116)
             row.text:SetText(theme.name)
             row:SetBackdropBorderColor(unpack(state.customTheme == theme.id and GOLD or BUTTON_BORDER))
             row.star.icon:SetVertexColor(1, 1, 1, theme.starred and 1 or 0.3)
@@ -227,6 +273,7 @@ local function BuildThemes(body)
         local height = customY + 28 + math.max(1, math.ceil(#sorted / columns)) * 86
         gallery:SetHeight(height)
         UI.ClampScroll(scroll, height, scroll:GetHeight())
+        ClipCards()
     end
 
     local customize = UI.Button(body, "Customize...", 0, 360, 180, 30, function()
@@ -245,10 +292,10 @@ local function BuildThemes(body)
     body.Layout = function(width, height)
         footer:SetWidth(width - 4)
         local footerHeight = math.max(10, footer:GetStringHeight())
-        scroll:SetSize(width - 4 - UI.SCROLLBAR_WIDTH, height - footerHeight - 60)
+        scroll:SetSize(width, height - footerHeight - 60)
         gallery:SetWidth(scroll:GetWidth())
-        columns = math.max(2, math.floor((gallery:GetWidth() + 10) / 320))
-        for _, placement in ipairs({ { customize, 0 }, { save, 188 }, { import, 406 } }) do
+        local gap = (width - 600) / 2
+        for _, placement in ipairs({ { customize, 0 }, { save, 180 + gap }, { import, width - 210 } }) do
             placement[1]:ClearAllPoints()
             placement[1]:SetPoint("BOTTOMLEFT", placement[2], footerHeight + 20)
         end
@@ -389,7 +436,8 @@ local function FontMenu()
             Settings.Persist()
         end)
         UI.labels[row.text] = nil
-        row.text:SetPoint("TOPLEFT", 7, -5)
+        row.text:ClearAllPoints()
+        row.text:SetPoint("LEFT", row, "LEFT", 7, 0)
         menu.rows[index] = row
     end
     local function UpdateRows()
@@ -530,10 +578,10 @@ local function BuildColors(editor)
             local row = UI.Surface(colorBody, ((index - 1) % 2) * 320, 0, 310, 44)
             entry.rows[#entry.rows + 1] = row
             targets[title .. " color"] = { group = entry, row = row }
-            UI.Label(row, title, 9, 15, 143, 11)
+            row.label = UI.Label(row, title, 9, 15, 143, 11)
             local swatch = row:CreateTexture(nil, "OVERLAY")
             swatch:SetTexture(UI.WHITE)
-            swatch:SetPoint("TOPLEFT", 204, -9)
+            swatch:SetPoint("TOPRIGHT", row, "TOPRIGHT", -82, -9)
             swatch:SetSize(24, 26)
             swatches[#swatches + 1] = { texture = swatch, color = target }
 
@@ -544,21 +592,29 @@ local function BuildColors(editor)
                 UI.NextFrame(UI.ApplyAppearance)
                 Settings.Say(title .. " changed. Save or update your custom preset to keep this draft.")
             end
-            UI.Button(row, "Change", 236, 8, 70, 28, function()
+            row.change = UI.Button(row, "Change", 236, 8, 70, 28, function()
                 UI.PickColor(SetColor, target)
             end)
+            row.change:ClearAllPoints()
+            row.change:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -8)
         end
     end
     colorBody.Reflow = function()
-        local y = 0
+        local y, width = 0, colorBody:GetWidth()
+        local rowWidth = (width - 10) / 2
         for _, group in ipairs(groups) do
             group.heading:ClearAllPoints()
             group.heading:SetPoint("TOPLEFT", 0, -y)
+            group.heading:SetWidth(width)
+            group.heading.text:SetWidth(width - 18)
             group.heading.text:SetText((group.expanded and "- " or "+ ") .. group.title)
             y = y + 32
             for index, row in ipairs(group.rows) do
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", ((index - 1) % 2) * 320, -(y + math.floor((index - 1) / 2) * 52))
+                row:SetPoint("TOPLEFT", ((index - 1) % 2) * (rowWidth + 10),
+                    -(y + math.floor((index - 1) / 2) * 52))
+                row:SetWidth(rowWidth)
+                row.label:SetWidth(rowWidth - 115)
                 UI.SetVisible(row, group.expanded)
             end
             if group.expanded then y = y + math.ceil(#group.rows / 2) * 52 end
@@ -637,6 +693,7 @@ local function BuildFonts(editor)
         textBody.Reflow()
         if textBody.OnLayout then textBody.OnLayout() end
     end)
+    textBody.toggle = toggle
     textBody.Reflow = function()
         UI.SetVisible(advanced, textBody.advancedOpen)
         toggle.text:SetText((textBody.advancedOpen and "- " or "+ ") .. "Advanced text styling")
@@ -756,6 +813,15 @@ local function BuildCustomize(body)
     local selected, tabs = "Colors", {}
     local bar = _G[scroll:GetName() .. "ScrollBar"]
     local function UpdateLayout()
+        local width = Settings.ScrollWidth(body:GetWidth(), bodies[selected]:GetHeight(), scroll:GetHeight())
+        scroll:SetWidth(width)
+        editor:SetWidth(width)
+        colorBody:SetWidth(width)
+        colorBody.Reflow()
+        textBody:SetWidth(width)
+        textBody.toggle:SetWidth(width)
+        textBody.toggle.text:SetWidth(width - 18)
+        textBody.advanced:SetWidth(width)
         editor:SetHeight(math.max(1, bodies[selected]:GetHeight()))
         UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
     end
@@ -772,7 +838,7 @@ local function BuildCustomize(body)
         end
     end
     for index, name in ipairs({ "Colors", "Fonts", "Layout" }) do
-        tabs[name] = UI.Button(body, name, (index - 1) * 218, 0, 210, 28, function()
+        tabs[name] = UI.Button(body, name, (index - 1) * 133, 0, 125, 24, function()
             SelectTab(name)
         end)
     end
@@ -806,18 +872,18 @@ local function BuildCustomize(body)
     body.Layout = function(width, height)
         footer:SetWidth(width - 4)
         local footerHeight = math.max(10, footer:GetStringHeight())
-        local scrollWidth = width - 4 - UI.SCROLLBAR_WIDTH
         local scrollHeight = height - footerHeight - 114
-        if scroll:GetWidth() ~= scrollWidth or scroll:GetHeight() ~= scrollHeight then
+        if scroll:GetHeight() ~= scrollHeight or body.layoutWidth ~= width then
             CloseFontMenu()
         end
-        scroll:SetSize(scrollWidth, scrollHeight)
-        editor:SetWidth(scroll:GetWidth())
-        for _, placement in ipairs({ { save, 0 }, { update, 198 }, { revert, 416 } }) do
+        body.layoutWidth = width
+        scroll:SetHeight(scrollHeight)
+        local gap = (width - 610) / 2
+        for _, placement in ipairs({ { save, 0 }, { update, 190 + gap }, { revert, width - 210 } }) do
             placement[1]:ClearAllPoints()
             placement[1]:SetPoint("BOTTOMLEFT", placement[2], footerHeight + 20)
         end
-        UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
+        UpdateLayout()
     end
     body.SearchTarget = function(label)
         local colorTarget = colorTargets[label]
@@ -826,7 +892,7 @@ local function BuildCustomize(body)
             colorTarget.group.expanded = true
             colorBody.Reflow()
             UpdateLayout()
-            return Settings.SearchArea(colorTarget.row, 0, 0, 310, 44, scroll)
+            return Settings.SearchArea(colorTarget.row, 0, 0, colorTarget.row:GetWidth(), 44, scroll)
         end
         if label == "Global font" or label == "Text size" then
             SelectTab("Fonts")
@@ -888,7 +954,7 @@ end
 
 local function AskCustomLogo()
     UI.Dialog("Custom icon", "Enter an existing game icon path, such as Interface\\Icons\\INV_Misc_QuestionMark.", {
-        box = "Interface\\Icons\\INV_Misc_QuestionMark",
+        box = "Interface\\Icons\\INV_Misc_QuestionMark", singleLine = true,
         primary = "Use icon",
         validate = function(value)
             local path = Settings.Trim(value)
@@ -950,14 +1016,14 @@ local function BuildIcons(body)
         end
     end
     Settings.AddGroup(logoButtons)
-    UI.Button(body, "Use custom icon path...", 0, 351, 240, 30, AskCustomLogo)
-    Settings.Toggle(body, "Show minimap icon", 0, 389, 320, MinimapShown, SetMinimapShown)
+    UI.Button(body, "Use custom icon path...", 0, 347, 240, 30, AskCustomLogo)
+    Settings.Toggle(body, "Show minimap icon", 0, 381, 200, MinimapShown, SetMinimapShown)
     local targets = {
         ["Currency icons"] = { 0, 0, 540, 98 }, ["Show currency icons"] = { 0, 22, 320, 28 },
         ["Currency icon size"] = { 0, 56, 540, 42 }, ["Show class icons beside names"] = { 0, 127, 320, 28 },
         ["Class icon size"] = { 0, 161, 540, 42 }, ["Raid loot status"] = { 0, 213, 640, 50 },
         ["Ashoholic logo & minimap icon"] = { 0, 273, 400, 70 },
-        ["Use custom icon path"] = { 0, 351, 240, 30 }, ["Show minimap icon"] = { 0, 389, 320, 28 },
+        ["Use custom icon path"] = { 0, 347, 240, 30 }, ["Show minimap icon"] = { 0, 381, 200, 28 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]

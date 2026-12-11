@@ -292,7 +292,7 @@ local function ReviewImport(packet)
                                 ChangeChoices(function() self.decisions.groups[conflict.name] = { action = "replace" } end)
                             else
                                 UI.Dialog("Rename imported group", "Use a globally unique name.", {
-                                    box = conflict.name, primary = "Rename",
+                                    box = conflict.name, singleLine = true, primary = "Rename",
                                     validate = function(name) return Groups.CheckName(name) end,
                                     onAccept = function(name)
                                         ChangeChoices(function() self.decisions.groups[conflict.name] = { action = "rename", name = name } end)
@@ -460,7 +460,7 @@ local function Build(body)
     local function CreateGroup(folder)
         UI.Dialog(folder and "New parent group" or "New item category",
             folder and "A parent folder contains categories, not items or rules." or "Choose a unique category name.", {
-            box = "", primary = "Create", validate = Groups.CheckName,
+            box = "", singleLine = true, primary = "Create", validate = Groups.CheckName,
             onAccept = function(name)
                 if Attempt(function() Groups.Create(name, folder) end) then
                     body.selected = name
@@ -652,8 +652,8 @@ local function Build(body)
         local top = menu.scroll:GetVerticalScroll()
         for _, row in ipairs(menu.rows) do UI.ClipScrollMouse(row, row.scrollTop, 26, top, top + menu.scroll:GetHeight()) end
     end)
-    body.Refresh = function()
-        local value, entries, width = Groups.Read(), {}, body.editor:GetWidth()
+    body.Refresh = function(narrow)
+        local value, entries = Groups.Read(), {}
         for _, group in ipairs(Groups.LayoutTree(value)) do
             local ancestor, hidden = group.parent, false
             while ancestor do
@@ -662,6 +662,12 @@ local function Build(body)
             end
             if not hidden then entries[#entries + 1] = group end
         end
+        local treeWidth = Settings.ScrollWidth(body.treeAvailable, #entries * 30 + 36, body.treeScroll:GetHeight())
+        body.treeScroll:SetWidth(treeWidth)
+        body.tree:SetWidth(treeWidth)
+        local width = body.editorAvailable - (narrow == true and 16 or 0)
+        body.editorScroll:SetWidth(width)
+        body.editor:SetWidth(width)
         if not body.selected or not (value.groups[body.selected] or Groups.IsBuiltin(body.selected)) then
             body.selected = entries[1].name
         end
@@ -907,7 +913,12 @@ local function Build(body)
         body.help:SetText(folder and "Parent group: organize categories here; items and rules belong to its children."
             or "Drop held items into Items. Right-click an icon to remove its assignment.\n"
             .. "Manual items win over custom rules. Specific built-in categories precede Miscellaneous.")
-        body.editor:SetHeight(math.max(body.editorScroll:GetHeight(), not showItems and 210 or inputY + 94))
+        local editorHeight = not showItems and 210 or inputY + 94
+        if narrow ~= true and editorHeight > body.editorScroll:GetHeight() then
+            body.Refresh(true)
+            return
+        end
+        body.editor:SetHeight(math.max(body.editorScroll:GetHeight(), editorHeight))
         UI.ClampScroll(body.editorScroll, body.editor:GetHeight(), body.editorScroll:GetHeight())
         body:Clip()
     end
@@ -935,11 +946,13 @@ local function Build(body)
     end)
     body.Layout = function(width, height)
         local treeWidth = math.min(280, math.floor(width * 0.36))
+        body.treeAvailable = treeWidth
         body.insert:SetWidth(treeWidth)
         body.treeScroll:SetWidth(treeWidth - UI.SCROLLBAR_WIDTH)
         body.treeScroll:SetHeight(math.max(100, height - 78))
         body.tree:SetWidth(body.treeScroll:GetWidth())
         local editorX = treeWidth + 22
+        body.editorAvailable = width - editorX
         Position(body.editorScroll, editorX, 0, math.max(220, width - editorX - UI.SCROLLBAR_WIDTH))
         body.editorScroll:SetHeight(math.max(100, height - 8))
         body.editor:SetWidth(body.editorScroll:GetWidth())
