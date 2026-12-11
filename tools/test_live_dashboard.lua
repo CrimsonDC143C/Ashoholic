@@ -2287,9 +2287,36 @@ frame = assert(env.AshoholicInventoryFrame)
             end
         end
     end
-    assert(equipment.statsPanel:IsShown() and equipment.statsToggle.text:GetText() == "Hide stats",
+    assert(equipment.statsPanel:IsShown() and equipment.statsToggle.text:GetText() == ">",
         "Equipment should open with the agreed expandable stats panel visible.")
+    assert(equipment.statsToggle.points[1] == "BOTTOMRIGHT"
+        and equipment.statsToggle.points[2] == equipment.slotPanel
+        and equipment.statsToggle.points[3] == "TOPRIGHT"
+        and equipment.inventoryButton.points[2] == equipment.settingsButton,
+        "The stats chevron must sit above the equipment panel, separate from the header buttons.")
     local statsCharacter = equipment.selectedCharacter
+    local oldLevel, oldSource, oldTime = statsCharacter.itemLevel, statsCharacter.itemLevelSource,
+        statsCharacter.itemLevelUpdatedAt
+    statsCharacter.itemLevel, statsCharacter.itemLevelSource, statsCharacter.itemLevelUpdatedAt =
+        259, "Call Board", 90000
+    equipment:Refresh()
+    assert(equipment.itemLevelLabel:GetText() == "Equipped item level: 259"
+        and equipment.gearUpdated:GetText():find("Gear last observed", 1, true),
+        "Equipment should show the gear observation and item level without inline item-level details.")
+    equipment.itemLevelTip.scripts.OnEnter(equipment.itemLevelTip)
+    local itemLevelTip = table.concat(env.GameTooltip.lines, "\n")
+    assert(itemLevelTip:find("Call Board", 1, true)
+        and itemLevelTip:find(UI.FormatLastSeen(90000), 1, true),
+        "The item-level tooltip must show its own source and observation time.")
+    statsCharacter.itemLevel, statsCharacter.itemLevelSource, statsCharacter.itemLevelUpdatedAt = nil, nil, nil
+    equipment:Refresh()
+    assert(equipment.itemLevelLabel:GetText() == "Equipped item level: Unknown"
+        and table.concat(env.GameTooltip.lines, "\n"):find("No item level has been observed", 1, true),
+        "Refreshing an open item-level tooltip must replace stale details for unknown values.")
+    equipment.itemLevelTip.scripts.OnLeave(equipment.itemLevelTip)
+    statsCharacter.itemLevel, statsCharacter.itemLevelSource, statsCharacter.itemLevelUpdatedAt =
+        oldLevel, oldSource, oldTime
+    equipment:Refresh()
     local previousStats = statsCharacter.stats
     statsCharacter.stats = { kind = "latest", updatedAt = 90000, values = {
         Base = { Strength = 123 }, Defenses = { Versatility = 296, Mastery = 263 },
@@ -2463,18 +2490,43 @@ frame = assert(env.AshoholicInventoryFrame)
     equipment.maximizeButton.scripts.OnClick(equipment.maximizeButton)
     assert(equipment.maximizeButton.IsMaximized() and not corner.mouseEnabled,
         "Maximizing Equipment must disable its resize handles.")
+    local maximizedPanelWidth = equipment.slotPanel:GetWidth()
     equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
-    assert(itemGeometry.equipment.width == equipmentWidth and not itemGeometry.equipment.statsVisible,
-        "Changing stats visibility while maximized must preserve normal geometry.")
+    assert(itemGeometry.equipment.width == equipmentWidth - 420 and not itemGeometry.equipment.statsVisible
+        and equipment.slotPanel:GetWidth() == maximizedPanelWidth,
+        "Maximized collapse must retain the equipment layout and save the collapsed normal width.")
     equipment.maximizeButton.scripts.OnClick(equipment.maximizeButton)
-    assert(equipment:GetWidth() == equipmentWidth and equipment:GetHeight() == equipmentHeight
-        and corner.mouseEnabled, "Restoring Equipment must recover its normal size and resize handles.")
+    assert(equipment:GetWidth() == equipmentWidth - 420 and equipment:GetHeight() == equipmentHeight
+        and corner.mouseEnabled, "Restoring Equipment must recover its collapsed size and resize handles.")
+    local panelWidth, rightSlot = equipment.slotPanel:GetWidth(), equipmentSlots[10].points[2]
     equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    assert(equipment:GetWidth() == equipmentWidth and equipment.slotPanel:GetWidth() == panelWidth
+        and equipmentSlots[10].points[2] == rightSlot,
+        "Expanding stats must grow the window without moving equipment slots.")
     equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
-    assert(not equipment.statsPanel:IsShown() and equipment.statsToggle.text:GetText() == "Show stats",
-        "The stats panel should collapse on request.")
+    assert(not equipment.statsPanel:IsShown() and equipment.statsToggle.text:GetText() == "<"
+        and equipment:GetWidth() == equipmentWidth - 420 and equipment.slotPanel:GetWidth() == panelWidth
+        and equipmentSlots[10].points[2] == rightSlot, "Collapsing stats must keep the equipment layout.")
     equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
     assert(equipment.statsPanel:IsShown(), "The stats panel should expand again.")
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    local edgePanelWidth = equipment.slotPanel:GetWidth()
+    local edgeX = env.UIParent:GetWidth() - equipment:GetWidth() - 10
+    equipment:ClearAllPoints()
+    equipment:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", edgeX, -20)
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    assert(itemGeometry.equipment.x < edgeX
+        and itemGeometry.equipment.x + equipment:GetWidth() <= env.UIParent:GetWidth()
+        and equipment.slotPanel:GetWidth() == edgePanelWidth,
+        "Expanding near the right screen edge must move the window, not resize equipment.")
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    equipment:SetSize(480, 560)
+    local smallestPanel = equipment.slotPanel:GetWidth()
+    assert(equipment.itemLevelLabel:GetWidth() <= smallestPanel - equipment.statsToggle:GetWidth() - 6,
+        "The item-level label must leave room for the stats chevron.")
+    equipment.statsToggle.scripts.OnClick(equipment.statsToggle)
+    assert(equipment:GetWidth() == 900 and equipment.slotPanel:GetWidth() == smallestPanel,
+        "The narrowest collapsed window must expand without changing the equipment panel.")
     equipment.inventoryButton.scripts.OnClick(equipment.inventoryButton)
     assert(frame:IsShown() and not frame.searchMode
         and frame.characterLabel:GetText():find(equipment.selectedCharacter.name, 1, true),

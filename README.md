@@ -338,6 +338,9 @@ Observed empty slots use the game's native slot artwork; unobserved equipment
 uses question marks. Clicking an equipped item with missing details requests
 the same bounded item-cache lookup used by Inventory.
 Character stats are last-observed values and can include temporary effects.
+The chevron above the equipment panel collapses or expands the stats panel without
+rearranging equipment. The window shrinks or grows on the right; if it is
+maximized, the collapsed panel leaves empty space instead.
 The Defenses section uses Ebonhold's Versatility and Mastery ratings; older
 observations show these as unknown until refreshed or synced from updated addons.
 Custom sync requires matching data schema versions on both installations.

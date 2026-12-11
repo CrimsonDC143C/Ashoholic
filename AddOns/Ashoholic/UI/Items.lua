@@ -714,8 +714,12 @@ function UI.MakeSavedItemButton(parent, onDetails)
 end
 
 -- Both item windows use pointer deltas, avoiding the native resize jump.
-local function ConfigureItemResize(frame, kind, minWidth, minHeight, defaultWidth, defaultHeight)
+local function ConfigureItemResize(frame, kind, minWidth, minHeight, defaultWidth, defaultHeight, widthLimits)
     local resize
+    local function Widths()
+        if widthLimits then return widthLimits() end
+        return minWidth, defaultWidth, 0
+    end
     local function StopResize()
         if not resize then return end
         resize = nil
@@ -732,7 +736,8 @@ local function ConfigureItemResize(frame, kind, minWidth, minHeight, defaultWidt
             if frame.maximizeButton.IsMaximized() then return end
             if button == "RightButton" then
                 StopResize()
-                frame:SetSize(math.min(defaultWidth, math.max(minWidth, UIParent:GetWidth() - 32)),
+                local minimum, normal, reserved = Widths()
+                frame:SetSize(math.min(normal, math.max(minimum, UIParent:GetWidth() - 32 - reserved)),
                     math.min(defaultHeight, math.max(minHeight, UIParent:GetHeight() - 32)))
                 SaveItemWindowGeometry(frame, kind)
             elseif button == "LeftButton" then
@@ -775,9 +780,10 @@ local function ConfigureItemResize(frame, kind, minWidth, minHeight, defaultWidt
         local scale, frameScale = frame:GetEffectiveScale(), frame:GetScale()
         local dx, dy = x / scale - resize.x, y / scale - resize.y
         if dx == 0 and dy == 0 then return end
-        local maxW = math.max(minWidth, (UIParent:GetWidth() - 32) / frameScale)
+        local minimum, _, reserved = Widths()
+        local maxW = math.max(minimum, (UIParent:GetWidth() - 32) / frameScale - reserved)
         local maxH = math.max(minHeight, (UIParent:GetHeight() - 32) / frameScale)
-        local width = math.max(minWidth, math.min(maxW, resize.width + (resize.movingLeft and -dx or dx)))
+        local width = math.max(minimum, math.min(maxW, resize.width + (resize.movingLeft and -dx or dx)))
         local height = math.max(minHeight, math.min(maxH, resize.height + (resize.movingTop and dy or -dy)))
         if width ~= frame:GetWidth() or height ~= frame:GetHeight() then
             frame:ClearAllPoints()
@@ -922,6 +928,8 @@ local function BuildInventoryWindow()
     frame:SetBackdropColor(unpack(UI.BACKGROUND))
     frame:SetBackdropBorderColor(unpack(UI.BORDER))
     UI.surfaces[frame] = UI.BACKGROUND
+    UI.windowSurfaces[frame] = { "inventoryBackgroundOpacity", "inventoryBorderOpacity" }
+    UI.PaintSurface(frame)
     frame:SetMovable(true)
     frame:SetResizable(true)
     frame:SetMinResize(900, 480)
@@ -1944,13 +1952,40 @@ local function FormatStat(value, key)
     return string.format("%.2f", value)
 end
 
+local EQUIPMENT_STATS_WIDTH = 420
+
+-- Keep the left edge fixed when possible. If expansion would go off-screen,
+-- move the whole window left without changing the equipment panel's width.
+local function ResizeEquipmentGeometry(geometry, showing)
+    local function HorizontalAnchor(point)
+        if string.find(point, "LEFT", 1, true) then return 0 end
+        if string.find(point, "RIGHT", 1, true) then return 1 end
+        return 0.5
+    end
+    local screenWidth = UIParent:GetWidth()
+    local anchor = HorizontalAnchor(geometry.point)
+    local relativeAnchor = HorizontalAnchor(geometry.relativePoint)
+    local left = screenWidth * relativeAnchor + geometry.x - geometry.width * anchor
+    local width = geometry.width + (showing and EQUIPMENT_STATS_WIDTH or -EQUIPMENT_STATS_WIDTH)
+    width = math.min(width, screenWidth - 32)
+    left = math.max(0, math.min(left, screenWidth - width))
+    geometry.x = left - screenWidth * relativeAnchor + width * anchor
+    geometry.width, geometry.statsVisible = width, showing
+    return geometry
+end
+
 BuildEquipmentWindow = function()
     local frame = CreateFrame("Frame", "AshoholicEquipmentFrame", UIParent)
     local savedGeometry = Data.GetItemWindow("equipment")
     LoadItemWindowGeometry(frame, "equipment", 1120, 710)
     frame.statsVisible = not savedGeometry or savedGeometry.statsVisible ~= false
     local maxWidth, maxHeight = math.max(900, UIParent:GetWidth() - 32), math.max(560, UIParent:GetHeight() - 32)
-    frame:SetSize(math.max(900, math.min(frame:GetWidth(), maxWidth)),
+    local function EquipmentWidths()
+        if frame.statsVisible then return 900, 1120, 0 end
+        return 480, 700, EQUIPMENT_STATS_WIDTH
+    end
+    local minimum, _, reserved = EquipmentWidths()
+    frame:SetSize(math.max(minimum, math.min(frame:GetWidth(), math.max(minimum, maxWidth - reserved))),
         math.max(560, math.min(frame:GetHeight(), maxHeight)))
     frame:SetFrameStrata("DIALOG")
     frame:SetFrameLevel(40)
@@ -1960,9 +1995,11 @@ BuildEquipmentWindow = function()
     frame:SetBackdropColor(unpack(UI.BACKGROUND))
     frame:SetBackdropBorderColor(unpack(UI.BORDER))
     UI.surfaces[frame] = UI.BACKGROUND
+    UI.windowSurfaces[frame] = { "equipmentBackgroundOpacity", "equipmentBorderOpacity" }
+    UI.PaintSurface(frame)
     frame:SetMovable(true)
     frame:SetResizable(true)
-    frame:SetMinResize(900, 560)
+    frame:SetMinResize(480, 560)
     frame:SetMaxResize(maxWidth, maxHeight)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
@@ -1997,22 +2034,34 @@ BuildEquipmentWindow = function()
     end)
     frame.settingsButton:ClearAllPoints()
     frame.settingsButton:SetPoint("RIGHT", frame.maximizeButton, "LEFT", -6, 0)
-    frame.statsToggle = ItemButton(frame, "", 0, 0, 86, 25, function()
-        frame.statsVisible = not frame.statsVisible
-        if frame.statsVisible then frame.statsPanel:Show() else frame.statsPanel:Hide() end
-        frame.statsToggle.text:SetText(frame.statsVisible and "Hide stats" or "Show stats")
+    frame.statsToggle = ItemButton(frame, "", 0, 0, 26, 25, function()
+        local showing = not frame.statsVisible
         if frame.maximizeButton.IsMaximized() then
             local geometry = Data.GetItemWindow("equipment")
             if not geometry then error("Ashoholic cannot update Equipment preferences without normal geometry.") end
-            geometry.statsVisible = frame.statsVisible
-            Data.SaveItemWindow("equipment", geometry)
+            Data.SaveItemWindow("equipment", ResizeEquipmentGeometry(geometry, showing))
         else
             SaveItemWindowGeometry(frame, "equipment")
+            local geometry = ResizeEquipmentGeometry(Data.GetItemWindow("equipment"), showing)
+            frame:ClearAllPoints()
+            frame:SetPoint(geometry.point, UIParent, geometry.relativePoint, geometry.x, geometry.y)
+            frame.statsVisible = showing
+            frame:SetWidth(geometry.width)
+            SaveItemWindowGeometry(frame, "equipment")
         end
+        frame.statsVisible = showing
+        if showing then frame.statsPanel:Show() else frame.statsPanel:Hide() end
+        frame.statsToggle.text:SetText(showing and ">" or "<")
+        UI.RefreshTip(frame.statsToggle)
         frame:Refresh()
     end)
-    frame.statsToggle:ClearAllPoints()
-    frame.statsToggle:SetPoint("RIGHT", frame.settingsButton, "LEFT", -6, 0)
+    frame.statsToggle.text:ClearAllPoints()
+    frame.statsToggle.text:SetPoint("CENTER", frame.statsToggle, "CENTER", 0, 0)
+    frame.statsToggle.text:SetWidth(18)
+    frame.statsToggle.text:SetJustifyH("CENTER")
+    UI.TipProvider(frame.statsToggle, function()
+        UI.TipTitle(frame.statsVisible and "Collapse stats" or "Expand stats")
+    end)
     frame.inventoryButton = ItemButton(frame, "Inventory", 0, 0, 100, 25, function()
         inventoryFrame = inventoryFrame or BuildInventoryWindow()
         selectedInventory = selectedEquipment
@@ -2024,8 +2073,16 @@ BuildEquipmentWindow = function()
         inventoryFrame:Raise()
     end)
     frame.inventoryButton:ClearAllPoints()
-    frame.inventoryButton:SetPoint("RIGHT", frame.statsToggle, "LEFT", -6, 0)
-    StopResize, UpdateResize = ConfigureItemResize(frame, "equipment", 900, 560, 1120, 710)
+    frame.inventoryButton:SetPoint("RIGHT", frame.settingsButton, "LEFT", -6, 0)
+    StopResize, UpdateResize = ConfigureItemResize(frame, "equipment", 900, 560, 1120, 710, EquipmentWidths)
+    frame.maximizeButton:HookScript("OnClick", function()
+        if frame.maximizeButton.IsMaximized() then return end
+        local geometry = Data.GetItemWindow("equipment")
+        if not geometry then error("Ashoholic cannot restore Equipment without normal geometry.") end
+        frame:ClearAllPoints()
+        frame:SetPoint(geometry.point, UIParent, geometry.relativePoint, geometry.x, geometry.y)
+        frame:SetSize(geometry.width, geometry.height)
+    end)
     frame.characterButton = ItemButton(frame, "", 18, 44, 340, 26, function()
         local characters = Characters()
         ChooseItemOption(frame, frame.characterButton, CharacterOptions(characters, false), selectedEquipment,
@@ -2039,7 +2096,21 @@ BuildEquipmentWindow = function()
     UI.AddDropdownArrow(frame.characterButton)
     frame.gearUpdated = UI.Label(frame, "", 18, 84, 450, 12, UI.MUTED)
     frame.itemLevelLabel = UI.Label(frame, "", 18, 101, 450, 12, UI.TEXT)
+    frame.itemLevelTip = CreateFrame("Frame", nil, frame)
+    frame.itemLevelTip:SetPoint("TOPLEFT", frame.itemLevelLabel, "TOPLEFT")
+    UI.TipProvider(frame.itemLevelTip, function()
+        local character = frame.selectedCharacter
+        UI.TipTitle("Equipped item level")
+        if character and character.itemLevel then
+            UI.TipLine("Source", character.itemLevelSource or "observed")
+            UI.TipLine("Last observed", UI.FormatLastSeen(character.itemLevelUpdatedAt))
+        else
+            UI.TipLine("No item level has been observed for this character.")
+        end
+    end)
     frame.slotPanel = UI.Surface(frame, 18, 126, 704, 530)
+    frame.statsToggle:ClearAllPoints()
+    frame.statsToggle:SetPoint("BOTTOMRIGHT", frame.slotPanel, "TOPRIGHT", 0, 4)
     -- The surface backdrop occupies BACKGROUND; draw the faded icon above it.
     frame.classIcon = frame.slotPanel:CreateTexture(nil, "ARTWORK")
     frame.classIcon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
@@ -2197,9 +2268,10 @@ BuildEquipmentWindow = function()
     end
     local function LayoutEquipment()
         local width, height = frame:GetWidth(), frame:GetHeight()
-        local panelWidth = width - (frame.statsVisible and 456 or 36)
+        local panelWidth = width - ((frame.statsVisible or frame.maximizeButton.IsMaximized()) and 456 or 36)
         local panelHeight = height - 144
         frame.slotPanel:SetSize(panelWidth, panelHeight)
+        frame.itemLevelLabel:SetWidth(math.min(450, panelWidth - 32))
         local iconSize = math.min(280, math.max(80, panelWidth - 300), panelHeight - 120)
         frame.classIcon:SetSize(iconSize, iconSize)
         frame.statsPanel:ClearAllPoints()
@@ -2263,12 +2335,13 @@ BuildEquipmentWindow = function()
         self.gearUpdated:SetText(gear and ("Gear last observed " .. UI.FormatLastSeen(gear.updatedAt))
             or "Gear has not been observed for this character.")
         if character and character.itemLevel then
-            self.itemLevelLabel:SetText("Equipped item level: " .. character.itemLevel .. " ("
-                .. (character.itemLevelSource or "observed") .. ", "
-                .. UI.FormatLastSeen(character.itemLevelUpdatedAt) .. ")")
+            self.itemLevelLabel:SetText("Equipped item level: " .. character.itemLevel)
         else
             self.itemLevelLabel:SetText("Equipped item level: Unknown")
         end
+        UI.FitFooter(self.itemLevelLabel, 14)
+        self.itemLevelTip:SetSize(math.min(self.itemLevelLabel:GetWidth(), self.itemLevelLabel:GetStringWidth()), 14)
+        UI.RefreshTip(self.itemLevelTip)
         local bySlot = {}
         for _, item in ipairs(gear and gear.slots or {}) do bySlot[item.slot] = item end
         for slot, button in pairs(equipmentSlots) do
@@ -2309,7 +2382,7 @@ BuildEquipmentWindow = function()
     frame:SetScript("OnSizeChanged", function()
         if frame:IsShown() then frame:Refresh() end
     end)
-    frame.statsToggle.text:SetText(frame.statsVisible and "Hide stats" or "Show stats")
+    frame.statsToggle.text:SetText(frame.statsVisible and ">" or "<")
     if not frame.statsVisible then frame.statsPanel:Hide() end
     for _, section in ipairs(STAT_SECTIONS) do frame.statsExpanded[section.key] = true end
     frame:Hide()
