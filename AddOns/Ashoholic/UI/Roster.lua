@@ -151,13 +151,6 @@ end
 local function BuildRoster(parent)
     local page = UI.Page(parent, "Your next adventure", "")
 
-    page.focusButton = UI.Button(page, "Focus roster", UI.CONTENT_WIDTH - 140, 0, 140, 26, function()
-        state.rosterFocus = not state.rosterFocus
-        UI.Refresh()
-    end)
-    UI.Tip(page.focusButton, "Roster Focus view", "Temporarily hide the currency cards and use compact rows "
-        .. "for more characters. Exit Focus restores your normal layout and density.")
-
     -- The header row scrolls sideways together with the rows below it.
     local headerScroll = CreateFrame("ScrollFrame", nil, page)
     headerScroll:SetPoint("TOPLEFT", 0, -57)
@@ -551,6 +544,7 @@ local function BuildRoster(parent)
     end
 
     local scroll, body = UI.Scroll(page, "AshoholicLiveRosterScroll", 0, 84, 716, NORMAL_VIEWPORT)
+    local scrollBar = _G[scroll:GetName() .. "ScrollBar"]
 
     -- Horizontal scroll bar, shown only when the columns are wider than the list.
     hbar = CreateFrame("Slider", nil, page)
@@ -721,14 +715,38 @@ local function BuildRoster(parent)
         local viewport = page:GetHeight() + UI.PAGE_CONTENT_BOTTOM - 84
         local windowWidth = page:GetWidth() + 48
         local density = focus and "compact" or state.density
-        page.focusButton.text:SetText(focus and "Exit Focus" or "Focus roster")
-        page.focusButton:ClearAllPoints()
-        page.focusButton:SetPoint("TOPLEFT", page:GetWidth() - 140, 0)
+        -- Row height follows the density, unless Customize Layout set one.
+        -- It always leaves room for the character font.
+        local rowHeight = focus and 30 or state.rowHeight
+            or (density == "compact" and 30 or (density == "spacious" and 54 or 44))
+        local _, characterSize = UI.FontFor("character", 11)
+        local _, accountSize = UI.FontFor("account", 11)
+        local iconHeight = state.classIcons and state.classIconSize or 0
+        local cellHeight = math.max(characterSize + 3, iconHeight)
+        rowHeight = math.max(rowHeight, cellHeight + 8, 28)
+        local cellY = (rowHeight - cellHeight) / 2
+        local indent = state.indentRoster and ROW_INDENT or 0
+
+        -- Count visible rows to decide whether the full-width list needs a scrollbar.
+        local contentHeight = 0
+        for _, account in ipairs(model.accounts) do
+            if account.visible then
+                contentHeight = contentHeight + 28
+                if not account.collapsed then
+                    contentHeight = contentHeight + #account.characters * (rowHeight + state.rowGap)
+                end
+            end
+        end
         scroll:SetHeight(viewport)
         hbar:ClearAllPoints()
         hbar:SetPoint("TOPLEFT", 0, -(84 + viewport + 4))
         local selected = UI.SelectedCharacter()
-        local width = windowWidth - (state.detail and 430 or 74)
+        local width = state.detail and windowWidth - 380 - 12 or page:GetWidth()
+        -- Keep the detail panel clear even if the client shows its scrollbar
+        -- while recalculating the scroll range.
+        if state.detail or contentHeight > viewport then
+            width = width - 6 - scrollBar:GetWidth()
+        end
         scroll:SetWidth(width)
         headerScroll:SetWidth(width)
         hbar:SetWidth(width)
@@ -809,18 +827,6 @@ local function BuildRoster(parent)
             end
         end
         UpdateHeaderHitRects()
-
-        -- Row height follows the density, unless Customize Layout set one.
-        -- It always leaves room for the character font.
-        local rowHeight = focus and 30 or state.rowHeight
-            or (density == "compact" and 30 or (density == "spacious" and 54 or 44))
-        local _, characterSize = UI.FontFor("character", 11)
-        local _, accountSize = UI.FontFor("account", 11)
-        local iconHeight = state.classIcons and state.classIconSize or 0
-        local cellHeight = math.max(characterSize + 3, iconHeight)
-        rowHeight = math.max(rowHeight, cellHeight + 8, 28)
-        local cellY = (rowHeight - cellHeight) / 2
-        local indent = state.indentRoster and ROW_INDENT or 0
 
         local y, rowCount, labelCount, selectedY, selectedAccountY = 0, 0, 0, nil, nil
         local hasCharacters = false

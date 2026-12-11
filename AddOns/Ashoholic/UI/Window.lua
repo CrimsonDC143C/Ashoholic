@@ -7,8 +7,13 @@ local state = UI.state
 local GOLD, MUTED, TEAL, STYLE = UI.GOLD, UI.MUTED, UI.TEAL, UI.STYLE
 local WIDTH = UI.WINDOW_WIDTH
 local frame, accountMenu, accountButton, maximizeButton, title, sidebar, collapseButton
+local settingsButton, closeButton, focusButton
 local windowBuilt, FitWindow, StopSizing, LayoutWindow
 local pages, tabs, cards, checks = {}, {}, {}, {}
+local FOCUS_KEYS = {
+    Roster = "rosterFocus", Raids = "raidsFocus", Activities = "activitiesFocus",
+    Progression = "progressionFocus", Trials = "trialsFocus", Items = "itemsFocus",
+}
 
 local SIDEBAR_EXPANDED, SIDEBAR_COLLAPSED = 188, 62
 local BADGE_STRIPS = 18
@@ -114,9 +119,9 @@ end
 
 function UI.PaintWindow()
     if not frame then return end
-    frame:SetBackdrop(UI.Backdrop(state.borderSize))
+    frame:SetBackdrop(UI.Backdrop(state.windowBorderSize))
     frame:SetBackdropColor(unpack(UI.BACKGROUND))
-    frame:SetBackdropBorderColor(GOLD[1] * 0.6, GOLD[2] * 0.6, GOLD[3] * 0.6, 1)
+    frame:SetBackdropBorderColor(GOLD[1] * 0.6, GOLD[2] * 0.6, GOLD[3] * 0.6, state.mainWindowBorderOpacity)
     frame.logo:SetTexture(state.logo)
 end
 
@@ -342,6 +347,13 @@ function UI.Refresh()
     local right = state.sidebarSide == "right"
     local contentX = right and 24 or sidebarWidth + 24
     local contentWidth = frame:GetWidth() - sidebarWidth - 48
+    local contentRight = contentX + contentWidth
+    for _, placement in ipairs({
+        { closeButton, 0 }, { maximizeButton, 36 }, { settingsButton, 79 }, { accountButton, 202 },
+    }) do
+        placement[1]:ClearAllPoints()
+        placement[1]:SetPoint("TOPRIGHT", frame, "TOPLEFT", contentRight - placement[2], -14)
+    end
     sidebar:ClearAllPoints()
     sidebar:SetPoint(right and "TOPRIGHT" or "TOPLEFT", right and -12 or 12, -UI.TAB_TOP)
     sidebar:SetSize(sidebarWidth, frame:GetHeight() - UI.TAB_TOP - UI.SIDEBAR_BOTTOM)
@@ -369,9 +381,18 @@ function UI.Refresh()
         card.value:SetPoint("TOPLEFT", textX, -(textTop + titleHeight + 2))
         card.value:SetSize(math.max(1, cardWidth - textX - 10), valueHeight)
     end
-    local focused = (state.tab == "Roster" and state.rosterFocus)
-        or (state.tab == "Raids" and state.raidsFocus)
+    local focused = state[FOCUS_KEYS[state.tab]]
     for _, card in ipairs(cards) do UI.SetVisible(card, not focused) end
+    focusButton:ClearAllPoints()
+    focusButton:SetPoint("TOPLEFT", contentRight - 26, -(focused and UI.FOCUS_PAGE_TOP or pageTop))
+    for index, pixel in ipairs(focusButton.chevron) do
+        local step = (index - 1) % 5
+        local side = index <= 5 and -1 or 1
+        pixel:ClearAllPoints()
+        pixel:SetPoint("CENTER", focusButton, "CENTER", side * step, (focused and -1 or 1) * (2 - step))
+        pixel:SetVertexColor(unpack(STYLE.buttonText))
+    end
+    UI.RefreshTip(focusButton)
     local tabY = 8
     for _, name in ipairs(UI.TAB_NAMES) do
         local tab = tabs[name]
@@ -480,18 +501,22 @@ local function BuildWindow()
     frame:SetSize(WIDTH, UI.WINDOW_HEIGHT)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:SetResizable(true)
     frame:SetMinResize(WIDTH, UI.WINDOW_HEIGHT)
     frame:EnableMouse(true)
+    frame:SetScript("OnMouseDown", function(self) self:Raise() end)
     frame:SetBackdrop(UI.Backdrop(1))
     title = CreateFrame("Frame", nil, frame)
     title:SetPoint("TOPLEFT")
     title:SetSize(WIDTH - 460, 58)
     title:EnableMouse(true)
     title:RegisterForDrag("LeftButton")
+    title:SetScript("OnMouseDown", function() frame:Raise() end)
     title:SetScript("OnDragStart", function()
+        frame:Raise()
         if not state.window.lockWindow and not maximizeButton.IsMaximized() then
             if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach() end
             title.moving = true
@@ -508,7 +533,7 @@ local function BuildWindow()
     frame.logo:SetPoint("TOPLEFT", 24, -12)
     frame.logo:SetSize(30, 30)
     UI.Label(title, "ASHOHOLIC", 62, 15, 230, 24, GOLD)
-    local settingsButton = UI.Button(frame, "Settings", WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
+    settingsButton = UI.Button(frame, "Settings", WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
     settingsButton:ClearAllPoints()
     settingsButton:SetPoint("TOPRIGHT", -95, -14)
     maximizeButton = UI.MaximizeButton(frame, WIDTH - 80, 14, 28,
@@ -525,10 +550,10 @@ local function BuildWindow()
     maximizeButton:SetPoint("TOPRIGHT", -52, -14)
     maximizeButton:HookScript("OnClick", function() FitWindow(); LayoutWindow() end)
     frame.maximizeButton = maximizeButton
-    local close = UI.Button(frame, "X", WIDTH - 44, 14, 28, 28, function() frame:Hide() end)
-    close:ClearAllPoints()
-    close:SetPoint("TOPRIGHT", -16, -14)
-    UI.Tip(close, "Close window")
+    closeButton = UI.Button(frame, "X", WIDTH - 44, 14, 28, 28, function() frame:Hide() end)
+    closeButton:ClearAllPoints()
+    closeButton:SetPoint("TOPRIGHT", -16, -14)
+    UI.Tip(closeButton, "Close window")
     accountButton = UI.Button(frame, "", WIDTH - 450, 14, 232, 28, function()
         UI.SetVisible(accountMenu, not accountMenu:IsShown())
     end)
@@ -544,6 +569,26 @@ local function BuildWindow()
     UI.Label(accountMenu, "SHOW ACCOUNTS", 12, 12, 270, 11, GOLD)
     accountMenu.done = UI.Button(accountMenu, "Done", 178, 45, 106, 28, function() accountMenu:Hide() end)
     accountMenu:Hide()
+    focusButton = UI.Button(frame, "", 0, 0, 26, 26, function()
+        local key = FOCUS_KEYS[state.tab]
+        state[key] = not state[key]
+        UI.Refresh()
+        UI.SaveSettings()
+    end)
+    frame.focusButton = focusButton
+    focusButton:SetFrameLevel(frame:GetFrameLevel() + 8)
+    focusButton.chevron = {}
+    for index = 1, 10 do
+        local pixel = focusButton:CreateTexture(nil, "OVERLAY")
+        pixel:SetTexture(UI.WHITE)
+        pixel:SetSize(2, 2)
+        UI.themeTextures[pixel] = STYLE.buttonText
+        focusButton.chevron[index] = pixel
+    end
+    UI.TipProvider(focusButton, function()
+        UI.TipTitle(state[FOCUS_KEYS[state.tab]] and "Show currency cards" or "Hide currency cards")
+        UI.TipLine("The choice is remembered separately for each tab.")
+    end)
     sidebar = UI.Surface(frame, 12, UI.TAB_TOP, SIDEBAR_EXPANDED,
         UI.WINDOW_HEIGHT - UI.TAB_TOP - UI.SIDEBAR_BOTTOM)
     for index, name in ipairs(UI.TAB_NAMES) do
@@ -604,6 +649,7 @@ local function BuildWindow()
         handle:SetFrameLevel(frame:GetFrameLevel() + 5)
         handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         handle:SetScript("OnMouseDown", function(_, button)
+            frame:Raise()
             if maximizeButton.IsMaximized() then return end
             if addon.Integrations.Nexus then addon.Integrations.Nexus.Detach(true) end
             if button == "RightButton" then

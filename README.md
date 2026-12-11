@@ -80,11 +80,13 @@ Ashoholic was originally a fork of [Altoholic](https://www.wowace.com/projects/a
 Use `/ash` or `/ashoholic` to open the live window.
 
 - **Navigation:** use the sidebar to switch pages. Its bottom button toggles
-  icon-only mode; **Settings > Tabs & Views** moves it left or right. Both
-  choices are remembered locally across profiles. Hover an icon for its name
+  icon-only mode; **Settings > Dashboard > Tabs & Views** moves it left or right.
+  Position belongs to the active profile; icon-only mode is local across profiles.
+  Hover an icon for its name
   and, except on Raids & Dungeons, alert count, a short explanation, and where
   to look. Currency cards resize with the available page width. The account
-  filter sits beside Settings.
+  filter sits beside Settings. The chevron hides currency cards independently
+  for each dashboard tab and remembers each tab's choice locally.
 - **Roster:** saved character basics, run Ash/Shards, and account currency
   cards. The Soul Ash card adds the current account's known spendable Ash
   and its characters' last-observed Run Ash; unknown amounts are omitted
@@ -99,8 +101,8 @@ Use `/ash` or `/ashoholic` to open the live window.
   Hover that value for an explanation; log in to the character to refresh.
   Time-based roster information and reminders are checked every 30 seconds,
   including while the dashboard is closed, without recopying unchanged items.
-  **Settings > Tabs & Views** can indent character rows beneath account headers.
-  **Settings > Roster Columns** lists selected columns in display order; use
+  **Settings > Dashboard > Tabs & Views** can indent character rows beneath account headers.
+  **Settings > Dashboard > Roster Columns** lists selected columns in display order; use
   the up/down arrows to reorder them. Unselected columns follow alphabetically.
   First-time users see Level, Item level, Run Ash, Run Shards, Gold, Notes,
   Location, and Last seen by default.
@@ -137,23 +139,41 @@ Use `/ash` or `/ashoholic` to open the live window.
   local watchlist presets and load them to replace the current selection.
   Clearing the watchlist or updating or deleting a preset requires confirmation. Sort order and
   optional collapsible expansion grouping are remembered across reloads.
+  Raid expansion totals count all bosses in raids with at least one watched
+  encounter; dungeon expansions do not claim individual boss loot status.
   Selection is saved across reloads. Above each account's characters, **Dng**
   shows the last-observed hourly dungeon count and limit; hover for the next
   observed slot expiry and observation age. An asterisk reminds you that later
   activity may not be included. Ashoholic requests updates at login, on dungeon
   entry or exit, after observed dungeon tracker changes, and after confirmed
   instance resets. Opening the game's **Raid Info** also requests an update.
-  Dungeon headers show the last-observed
-  Normal dungeon save when its English server name matches the catalogue
-  unambiguously; Unknown does not mean unsaved. Individual dungeon boss rows
+  Dungeon headers show the last-observed Normal dungeon save when its English
+  server name matches the catalogue unambiguously. **Not saved** means the
+  last complete reply listed no saved Normal dungeons; Unknown does not mean
+  unsaved. Individual dungeon boss rows
   still say **Tracked**, a planning reference, not a kill or loot claim. These
   snapshots can be outdated after a reset or further activity.
-  **Show counter** opens a small floating counter for the current account,
+  **Dungeon widget** toggles a small floating counter for the current account,
   even when the dashboard is closed. Drag it to move it; right-click to lock
-  or unlock it. The button hides it again. Its position and visibility are
+  or unlock it. Its position and visibility are
   saved locally. The countdown runs locally, but new activity requires a fresh
   Dungeon Info reply; hover for the observation time. The widget also lists
   the current character's last-observed Normal dungeon saves and boss counts.
+  Use the +/- button to hide or show those dungeon rows. The next three
+  observed slot timers are shown on the widget; hover for every active timer.
+  Its opacity can be adjusted under **Appearance > Customize Theme > Layout**.
+  **Encounter widget** opens a separate draggable watchlist for the current
+  character. Click its filter to show both categories, raids, or dungeons;
+  click a category or instance to expand or collapse it. Instance rows start
+  collapsed. Raid statuses are loot locks, while individual dungeon bosses
+  are tracking entries only. Right-click the widget background to lock or
+  unlock its position; drag its bottom-right corner to resize it, or right-click
+  the corner to restore its default width and automatic height. The top-left
+  stays fixed when its contents change; long lists scroll with the mouse wheel.
+  The +/- button switches between normal rows and shorter compact rows with
+  abbreviated statuses; hover entries for their full details. Its opacity
+  can be adjusted separately under **Appearance > Customize Theme > Layout**. Both widget
+  sliders affect the background and border, not the text.
   Nearby automatic refreshes are combined and spaced at least five seconds
   apart; the last observation remains visible until a complete reply arrives.
 - **Activities:** the latest Hero's Call Board snapshots, rewards and reset
@@ -218,7 +238,7 @@ locations. The physical-container layout displays occupied items and reports
 free slots per container without showing empty-slot icons. Its initially expanded,
 collapsible sections are Carried bags, Personal Bank, Extended Bank and
 Warband Bank, with used/total slot counts. The keyring follows the carried
-containers without a separate location button. Settings > Inventory can hide
+containers without a separate location button. Settings > Inventory > Inventory can hide
 keyring items from Inventory and Search All without changing saved data or
 ownership totals. Container icons show compact free counts; hover them for names and
 capacity, or section headings for observation times. In the category
@@ -228,7 +248,7 @@ heading to rename or delete it, or an assigned item to restore its automatic
 category. Empty custom categories and folders appear only in Settings until
 they contain matching items. These choices are local to UI profiles, not
 character-data sync.
-Settings > Item Groups provides a two-pane editor, also accessible through
+Settings > Inventory > Item Groups provides a two-pane editor, also accessible through
 Manage groups in Inventory's Categories view. Use Insert to create an item
 category or a parent-only folder. Custom names carry a `(*)` marker in the
 collapsible category tree. Click a move icon, then click the new position;
@@ -300,13 +320,13 @@ Use Tab or Shift+Tab to move between Search All's name and item-level fields.
 Items missing filter information
 appear separately as unresolved. Ownership tooltip counts use saved observations
 and can be enabled independently inside Ashoholic or on game-wide item tooltips
-from the Items page or Settings > Inventory.
+from the Items page or Settings > Inventory > Inventory.
 Shift-click and Control-click use complete item links when available; bank
 snapshots with incomplete variants cannot provide an exact link or preview.
 Bank refreshes preserve resolved metadata for matching links, including
 removal/re-addition through a bounded session-only metadata cache. Load details also
 authorizes paced loading of newly observed bank items until logout, with bounded
-retries and a 1000-link session limit. Stop this session in Settings > Inventory;
+retries and a 1000-link session limit. Stop this session in Settings > Inventory > Inventory;
 unresolved items can still be retried manually. Inventory/Search All provide
 an Equipment button, maximize/restore and dropdown choices for layouts, sorting
 and search filters. Equipment opened from Inventory shows its selected character.
@@ -347,7 +367,7 @@ it. If another choice is needed first, Settings highlights the next step
 instead of changing that choice. X or Escape clears the search.
 The muted **Search** hint is shown inside the empty field and disappears while typing.
 
-In **Settings > Accounts**, choose **Characters** beside an account to see its
+In **Settings > Accounts & Sharing > Accounts**, choose **Characters** beside an account to see its
 saved members. Use **Remove** beside an offline character on the current account
 to delete its saved Ashoholic record after confirmation. This does not delete
 the WoW character or remove trust. The deletion travels with that account's
@@ -355,15 +375,28 @@ next sync; older snapshots cannot restore it. Playing the
 character again creates a fresh record. To remove a character from another
 account, log in to that account first.
 
+Removing another account also removes trust for characters uniquely associated
+with it. Trust is preserved for identities also present on another saved
+account and for trusted characters whose account is unknown. A later sync can
+import the removed account again.
+
 Use **Note** beside a character to write or clear a note of up to 256
 characters on the current account, or view notes from other accounts. Notes
 are shared with trusted sync partners. They
 remain saved if a character is removed and return for the same character
 identity. Hover a roster row to read its full note; the **Notes** column
-shows a short preview and can be hidden in **Settings > Roster Columns**.
+shows a short preview and can be hidden in **Settings > Dashboard > Roster Columns**.
 
-In **Customize Theme**, colors are grouped into Windows & Panels, Buttons,
-Text & Accents, Roster, Tabs and Alerts. The font dropdowns preview each font
+Settings groups related pages into sidebar categories with tabs. Search still
+finds options across every category, and Reset section resets only the active
+tab. In **Appearance > Customize Theme**, use the Colors, Fonts and Layout tabs.
+Colors are grouped into collapsible Windows & Panels, Buttons, Text & Accents,
+Roster, Tabs and Alerts sections. Advanced text styling contains individual
+font roles. Layout includes separate background and border opacity sliders for
+Settings, Inventory and Equipment, the main window's border opacity, and
+independent widget opacity. Window, panel and button border thicknesses can
+also be adjusted separately; window thickness includes both floating widgets.
+The font dropdowns preview each font
 by name. Scroll the list with the mouse wheel or its scrollbar; enable
 SharedMedia for its additional fonts. Role fonts can also inherit the global
 font. Themes do not
@@ -402,7 +435,7 @@ groups retain their existing readable widths. Other windows are not resizable.
 Ashoholic's vertical scrollbars match the themed horizontal bars and appear
 only when there is more content to scroll.
 
-In **Settings > Accounts**, use **Rename** beside any account to choose an
+In **Settings > Accounts & Sharing > Accounts**, use **Rename** beside any account to choose an
 alias, including accounts received through sync. Chosen aliases are shared
 with trusted sync partners; automatically detected login names remain local.
 The card marked **(current)** also has **Restore default** to restore its
@@ -430,7 +463,11 @@ Choose profiles and copy sources from scrollable lists; copying requires
 confirmation before replacing the active profile's settings. Character
 assignments override the account default. Editing a shared profile affects
 other characters assigned to that same profile on this installation.
-Export/import `ASHT1:` theme strings to share appearance; account-data sync
+Export/import `ASHT1:` theme strings to share appearance, or `ASHP1:` profile
+strings to share profile settings, including item groups, sidebar position and
+minimap visibility. Importing creates and applies a newly named profile; it
+does not overwrite an existing one. Window positions and the temporary
+bank-detail loading session remain local and are not included. Account-data sync
 intentionally does not copy profiles or other UI preferences. Older theme
 strings can still be imported, but their icon choices are ignored. Update
 other installations before sharing account data or new theme strings with them.
@@ -442,7 +479,7 @@ Left-click the minimap icon to toggle the roster, right-click for Settings, or
 Shift-left-click for Search All. Shift-right-click toggles Equipment, and
 Alt-left-drag moves the icon. **Swap** is shown
 only for characters on the current account and calls the separate FastSwap addon
-only for another character on the current realm. **Settings > Tabs & Views**
+only for another character on the current realm. **Settings > Dashboard > Tabs & Views**
 can hide the Swap buttons without disabling FastSwap. FastSwap's own
 character-selection hook lives in `ebonhold_glue.lua` in the game folder.
 **Ebonhold launcher updates replace that file with a stock
@@ -459,23 +496,34 @@ beside its panel; drag the roster to detach it.
 ### Sharing accounts in game
 
 Both WoW accounts must be online with compatible Ashoholic versions. Follow
-the steps under **Settings > Sync**: on **each** account, enter the other online
+the steps under **Settings > Accounts & Sharing > Sync**: on **each** account, enter the other online
 character's name and click **Trust**, then start the exchange on one account.
 Use `Character-Realm` when necessary (realm spaces are removed); a plain name
 means the current realm. Same-realm whispers use bare names, including peers
 previously saved with a realm suffix. Use **Choose characters** to select one,
 several, or all trusted characters, then review the summary and click **Start
-sync**. You can also start a single exchange from **Manage sync characters**.
+sync**.
 The picker marks characters **Online** when the client's friend or guild
-roster reports them online. An unmarked character may still be online, and
-the badge does not confirm mutual trust or sync compatibility. Presence is
-session-only; Ashoholic does not request roster updates or share this status.
+roster reports them online. Opening the picker refreshes these existing roster
+observations and checks them again while it remains open. For other trusted
+characters, the picker sends a small availability check at most once per
+character every ten seconds while open. A compatible, mutually trusted
+Ashoholic client can reply without starting a sync. The **Online** badge from
+a reply remains until the picker closes, even if the character logs off in the
+meantime. Closing also cancels unsent checks and ignores outstanding replies.
+The matching "player not found" chat message is hidden for ten seconds after
+an availability check, including if you manually whisper the same character
+during that time.
+An unmarked character may still be online; addon
+whispers, mutual trust or compatible versions may be unavailable. Presence is
+session-only and is not included in account snapshots. Ashoholic does not use
+`/who` or request friend or guild roster updates.
 Keep both characters online until receiving has finished and sending has been
 confirmed.
 
 Choose **Full sync** to exchange all supported shared data, or **Custom** to
 show category checkboxes. Custom exchanges the selected categories in **both
-directions**, including when starting from **Manage sync characters**.
+directions**.
 Selecting only Character notes exchanges notes and
 cleared notes without sending Call Board, raid or currency snapshots.
 Full is the default when the UI is first built; these choices are session-only.

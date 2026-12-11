@@ -12,7 +12,7 @@ local function NewObject(kind, name, parent)
         end
     end
     local object = setmetatable({
-        kind = kind, name = name, parent = parent, shown = true, scripts = {},
+        kind = kind, name = name, parent = parent, frameParent = parent, shown = true, scripts = {},
         width = 100, height = 100, value = 0, scale = 1, font = { "font", 12 },
     }, { __index = index })
     objects[#objects + 1] = object
@@ -28,8 +28,8 @@ end
 function methods:RegisterEvent(event) self.events = self.events or {}; self.events[event] = true end
 function methods:UnregisterEvent(event) if self.events then self.events[event] = nil end end
 function methods:GetName() return self.name end
-function methods:GetParent() return self.parent end
-function methods:SetParent(parent) self.parent = parent end
+function methods:GetParent() return self.frameParent end
+function methods:SetParent(parent) self.parent, self.frameParent = parent, parent end
 function methods:SetPoint(...)
     self.points = { ... }
     self.anchors = self.anchors or {}
@@ -66,8 +66,8 @@ function methods:GetRight() return self:GetWidth() end
 function methods:GetBottom() return 0 end
 function methods:GetTop()
     local point = self.points
-    if not point or not point[1] then return self.parent and self.parent:GetTop() or 1000 end
-    local relative, relativePoint, y = self.parent, point[1], 0
+    if not point or not point[1] then return self.frameParent and self.frameParent:GetTop() or 1000 end
+    local relative, relativePoint, y = self.frameParent, point[1], 0
     if type(point[2]) == "table" then
         relative, relativePoint, y = point[2], point[3], point[5] or 0
     elseif type(point[2]) == "number" then
@@ -83,6 +83,7 @@ function methods:GetScale() return self.scale end
 function methods:GetEffectiveScale() return self.scale end
 function methods:GetFrameLevel() return self.frameLevel or 1 end
 function methods:SetFrameLevel(value) self.frameLevel = value end
+function methods:SetFrameStrata(value) self.frameStrata = value end
 function methods:SetToplevel(value) self.toplevel = value end
 function methods:Raise() self.raiseCount = (self.raiseCount or 0) + 1 end
 function methods:Show()
@@ -96,7 +97,7 @@ function methods:Hide()
     if changed and self.scripts.OnHide then self.scripts.OnHide(self) end
 end
 function methods:IsShown() return self.shown end
-function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+function methods:IsVisible() return self.shown and (not self.frameParent or self.frameParent:IsVisible()) end
 function methods:CreateTexture(name, layer)
     local texture = NewObject("Texture", name, self)
     texture.layer = layer
@@ -109,6 +110,7 @@ function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) 
 function methods:GetThumbTexture() return self.thumb end
 function methods:SetFont(path, size) self.font = { path, size } end
 function methods:SetTexture(value) self.texture = value end
+function methods:SetBackdrop(value) self.backdrop = value end
 function methods:SetTexCoord(...) self.texCoord = { ... } end
 function methods:SetBackdropColor(...) self.backdropColor = { ... } end
 function methods:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
@@ -161,8 +163,8 @@ function methods:EnableKeyboard(value) self.keyboardEnabled = value end
 function methods:Enable() self.disabled = false end
 function methods:Disable() self.disabled = true end
 for _, name in ipairs({
-    "SetBackdrop", "SetJustifyH", "SetShadowColor", "SetShadowOffset",
-    "SetWordWrap", "SetFontObject", "SetFrameStrata", "SetClampedToScreen",
+    "SetJustifyH", "SetShadowColor", "SetShadowOffset",
+    "SetWordWrap", "SetFontObject", "SetClampedToScreen",
     "EnableMouseWheel", "SetMovable",
     "SetOrientation", "SetValueStep", "StartMoving",
     "SetAutoFocus", "SetMaxLetters", "SetNumeric", "SetBlendMode", "SetTextInsets",
@@ -300,12 +302,15 @@ function Data.SaveEncounterWatchlist(value) watchlist = value end
 local encounterPresets = {}
 function Data.GetEncounterPresets() return encounterPresets end
 function Data.SaveEncounterPresets(value) encounterPresets = value end
-function Data.GetMinimapSettings() return { angle = 225, hidden = false } end
-function Data.SaveMinimapSettings() end
-local trustedPeers, onlinePeers, syncTargets, syncFailure = {}, {}, {}, false
+local minimapSettings = { angle = 225, hidden = false }
+function Data.GetMinimapSettings() return { angle = minimapSettings.angle, hidden = minimapSettings.hidden } end
+function Data.SaveMinimapSettings(angle, hidden) minimapSettings = { angle = angle, hidden = hidden } end
+local trustedPeers, onlinePeers, responsivePeers, syncTargets = {}, {}, {}, {}
+local presenceChecks, presenceCancels, presenceRosterRefreshes = 0, 0, 0
 local syncTransfers, cancelledTarget, fallbackTarget = {}, nil, nil
 function Data.GetTrustedPeers() return trustedPeers end
 function Data.IsSyncPeerOnline(key) return onlinePeers[key] == true end
+function Data.IsSyncPeerResponsive(key) return responsivePeers[key] == true end
 function Data.GetSharedAccountNames()
     return { one = { name = "Main" }, two = { name = "Gathering" } }
 end
@@ -324,6 +329,7 @@ local addon = {
     Data = Data,
     Collectors = {
         Currencies = { RequestBalancesIfNeeded = Noop },
+        Presence = { Refresh = function() presenceRosterRefreshes = presenceRosterRefreshes + 1 end },
         Items = {
             MAX_DETAIL_BATCH = 20,
             GetAuctionCategories = function()
@@ -342,10 +348,11 @@ local addon = {
         return "Loaded.", "Marker not detected; the hook may still work."
     end } },
     Sync = { PeerKey = PeerKey, DisplayPeer = function(name) return name:match("^[^%-]+") or name end,
+        CheckPresence = function() presenceChecks = presenceChecks + 1; return true end,
+        CancelPresenceChecks = function() presenceCancels = presenceCancels + 1 end,
         Trust = function(name) trustedPeers[PeerKey(name)] = name end,
         Untrust = function(name) trustedPeers[PeerKey(name)] = nil end,
         Start = function(name, selection)
-            if syncFailure then error("Cannot start sync") end
             lastSelection = selection
             syncTargets[#syncTargets + 1] = name
         end,
@@ -367,7 +374,7 @@ local addon = {
 }
 env.Ashoholic = addon
 setfenv(assert(loadfile("AddOns\\Ashoholic\\Data\\Schema.lua")), env)("Ashoholic")
-if arg[1] == "--item-groups" then
+if arg[1] == "--item-groups" or arg[1] == "--widget-opacity" or arg[1] == "--profile-sharing" then
     setfenv(assert(loadfile("AddOns\\Ashoholic\\Sync\\Codec.lua")), env)("Ashoholic")
 end
 
@@ -414,7 +421,17 @@ if arg[1] == "--items-search" then
     } }
 end
 if arg[1] == "--dungeon-counter-restore" then
-    dashboard = { raidView = { dungeonCounter = { shown = true, locked = true, x = 50, y = 80 } } }
+    dashboard = { raidView = { dungeonCounter = { shown = true, locked = true, compact = true, x = 50, y = 80 } } }
+end
+if arg[1] == "--widget-opacity" then
+    roster[1].characters[1].guid = "hero-guid"
+    roster[2].characters[1].guid = "alt-guid"
+end
+if arg[1] == "--encounter-tracker-restore" then
+    dashboard = { raidView = { encounterTracker = {
+        shown = true, locked = true, filter = "Dungeons", x = 80, y = 40,
+        collapsed = { Dungeons = true }, expanded = { [dungeonInstance.key] = true },
+    } } }
 end
 if arg[1] == "--swap-visibility" or arg[1] == "--remove-character" then
     local alt = UI.Clone(roster[1].characters[1])
@@ -440,6 +457,125 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--profile-sharing" then
+    local function Button(parent, text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.parent == parent and object.text
+                and object.text:GetText() == text then return object end
+        end
+        error("Missing button: " .. text)
+    end
+    local function Click(button) button.scripts.OnClick(button) end
+    UI.state.sidebarSide = "right"
+    UI.state.showKeyringItems = false
+    UI.state.alerts.cache = false
+    UI.state.numberFormats.ash = "full"
+    UI.state.itemCustomGroups = { Crafting = true }
+    UI.state.itemCategoryOverrides = { [12345] = "Crafting" }
+    UI.state.itemGroupConfig = { order = { "Crafting" }, parents = {}, rules = {} }
+    Data.SaveMinimapSettings(135, true)
+    UI.SaveSettings()
+    UI.ShowSettings("Profiles & Sharing")
+    local body = UI.Settings.bodies["Profiles & Sharing"]
+    Click(Button(body, "Export profile..."))
+    local dialog = assert(env.AshoholicLiveDialog)
+    local code = dialog.box:GetText()
+    assert(code:sub(1, 6) == "ASHP1:")
+    local decoded = UI.Profiles.DecodeShare(code)
+    assert(decoded.profile.options.sidebarSide == "right" and decoded.profile.minimapHidden
+        and not decoded.profile.options.showKeyringItems and not decoded.profile.options.alerts.cache
+        and decoded.profile.options.itemCategoryOverrides[12345] == "Crafting")
+    assert(decoded.profile.window == nil and decoded.profile.account == nil)
+    UI.HideDialog()
+    local bad = addon.Sync.Codec.Decode(code:sub(7))
+    bad.profile.options.sidebarSide = "invalid"
+    assert(not pcall(UI.Profiles.DecodeShare, "ASHP1:" .. addon.Sync.Codec.Encode(bad)))
+    bad.profile.options.sidebarSide = "right"
+    bad.profile.columnOrder = { "level", "level" }
+    assert(not pcall(UI.Profiles.DecodeShare, "ASHP1:" .. addon.Sync.Codec.Encode(bad)))
+    assert(not pcall(UI.Profiles.DecodeShare, "ASHP1:broken"))
+    UI.state.sidebarSide = "left"
+    Data.SaveMinimapSettings(135, false)
+    UI.SaveSettings()
+    Click(Button(body, "Import profile..."))
+    dialog.box:SetText(code)
+    Click(dialog.primary)
+    assert(dialog.title:GetText() == "Name imported profile")
+    Click(dialog.primary)
+    assert(dialog:IsShown(), "A duplicate name must not overwrite an existing profile")
+    dialog.box:SetText("Imported")
+    Click(dialog.primary)
+    assert(UI.state.profile == "Imported" and UI.state.sidebarSide == "right"
+        and not UI.state.showKeyringItems and not UI.state.alerts.cache
+        and UI.state.numberFormats.ash == "full" and Data.GetMinimapSettings().hidden
+        and Data.GetMinimapSettings().angle == 135
+        and UI.state.itemCategoryOverrides[12345] == "Crafting")
+    UI.Profiles.Use("Default")
+    assert(UI.state.sidebarSide == "left" and not Data.GetMinimapSettings().hidden)
+    UI.Profiles.Use("Imported")
+    assert(UI.state.sidebarSide == "right" and Data.GetMinimapSettings().hidden
+        and Data.GetMinimapSettings().angle == 135)
+    UI.SaveSettings()
+    UI.state.sidebarSide = "left"
+    Data.SaveMinimapSettings(135, false)
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.profile == "Imported" and UI.state.sidebarSide == "right"
+        and Data.GetMinimapSettings().hidden and Data.GetMinimapSettings().angle == 135,
+        "Imported profile choices must survive a settings reload")
+    local legacy = UI.Profiles.Capture()
+    legacy.options.sidebarSide, legacy.minimapHidden = nil, nil
+    UI.Profiles.store.saved.Legacy = legacy
+    UI.state.sidebarSide = "left"
+    Data.SaveMinimapSettings(135, false)
+    UI.Profiles.Use("Legacy")
+    assert(UI.state.sidebarSide == "left" and not Data.GetMinimapSettings().hidden,
+        "Legacy profiles must retain existing local choices")
+    print("Profile sharing and legacy preference checks passed.")
+    return
+end
+if arg[1] == "--focus-all-tabs" then
+    local focus = UI.frame.focusButton
+    local card, lastCard, close
+    for _, object in ipairs(objects) do
+        if object.definition then card, lastCard = card or object, object end
+        if object.parent == UI.frame and object.text and object.text:GetText() == "X" then close = object end
+    end
+    assert(card and lastCard and close)
+    for _, side in ipairs({ "left", "right" }) do
+        UI.state.sidebarSide = side
+        UI.Refresh()
+        assert(math.abs(close.points[4] - lastCard.points[2] - lastCard:GetWidth()) < 0.00001,
+            "The close button must align with the currency card edge on either sidebar side")
+    end
+    UI.state.sidebarSide = "left"
+    UI.Refresh()
+    local keys = { Roster = "rosterFocus", Raids = "raidsFocus", Activities = "activitiesFocus",
+        Progression = "progressionFocus", Trials = "trialsFocus", Items = "itemsFocus" }
+    local x
+    for _, tab in ipairs(UI.TAB_NAMES) do
+        UI.state.tab = tab
+        UI.Refresh()
+        assert(not UI.state[keys[tab]] and card:IsShown())
+        x = x or focus.points[2]
+        assert(focus.points[2] == x, "Focus control must have the same horizontal position on every tab")
+        focus.scripts.OnClick(focus)
+        assert(UI.state[keys[tab]] and not card:IsShown())
+    end
+    UI.state.tab = "Roster"
+    UI.Refresh()
+    focus.scripts.OnClick(focus)
+    UI.state.tab = "Activities"
+    UI.Refresh()
+    assert(not card:IsShown() and UI.state.activitiesFocus and not UI.state.rosterFocus)
+    UI.SaveSettings()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.activitiesFocus and not UI.state.rosterFocus and UI.state.itemsFocus,
+        "Each tab's focus choice must survive a settings reload")
+    print("Independent tab focus checks passed.")
+    return
+end
 if arg[1] == "--model-time-refresh" then
     local now, reads, messages = 1000000, 0, {}
     env.time = function() return now end
@@ -1035,7 +1171,7 @@ if arg[1] == "--item-groups" then
         and body.insert:GetWidth() <= body.treeScroll:GetWidth() + UI.SCROLLBAR_WIDTH,
         "Both editor panels must fit the small Settings window.")
     local nav = settingsFrame.navScroll
-    local bottom = settingsFrame.navList:GetHeight() - nav:GetHeight()
+    local bottom = math.max(0, settingsFrame.navList:GetHeight() - nav:GetHeight())
     nav:SetVerticalScroll(bottom); settingsFrame.ClipNavigation()
     assert(settingsFrame.nav[UI.SECTIONS[#UI.SECTIONS].name].mouseEnabled,
         "The last Settings section must remain accessible by scrolling at minimum size.")
@@ -2493,7 +2629,8 @@ if arg[1] == "--sidebar" then
     right.scripts.OnClick(right)
     assert(UI.state.sidebarSide == "right" and sidebar.points[1] == "TOPRIGHT")
     assert(page.points[2] == 24 and frame:GetWidth() == originalWidth)
-    assert(accountButton.points[2] == -218 and accountMenu.points[2] == accountButton)
+    assert(accountButton.points[4] == frame:GetWidth() - sidebar:GetWidth() - 24 - 202
+        and accountMenu.points[2] == accountButton)
     assert(dashboard.state.sidebarSide == "right")
     UI.Profiles.Use("Default")
     assert(UI.state.sidebarSide == "right" and UI.state.sidebarCollapsed)
@@ -2701,15 +2838,383 @@ if arg[1] == "--dashboard-alignment" then
     print("Dashboard content and sidebar bottom alignment checks passed.")
     return
 end
+if arg[1] == "--widget-opacity" then
+    UI.state.dungeonWidgetOpacity = 0.37
+    UI.StartDungeonCounter()
+    UI.StartEncounterTracker()
+    local counter = assert(env.AshoholicDungeonCounter)
+    local tracker = assert(env.AshoholicEncounterTracker)
+    assert(counter.backdropColor[4] == (UI.PANEL[4] or 1) * 0.37,
+        "A newly created widget must use the current theme opacity")
+    assert(counter.backdropBorderColor[4] == (UI.BORDER[4] or 1) * 0.37)
+    UI.ToggleItemsWindow("inventory")
+    UI.ToggleItemsWindow("equipment")
+    local inventory, equipment = assert(env.AshoholicInventoryFrame), assert(env.AshoholicEquipmentFrame)
+    UI.NextFrame = function(work) work() end
+    UI.ShowSettings("Customize Theme")
+    local settings = assert(UI.settingsFrame)
+    local function FindSlider(title)
+        local label
+        for _, object in ipairs(objects) do
+            if object.kind == "FontString" and object:GetText() == string.upper(title) then
+                label = object
+                break
+            end
+        end
+        assert(label, "Missing opacity control: " .. title)
+        for _, object in ipairs(objects) do
+            if object.kind == "Slider" and object.parent == label.parent and object.points
+                and object.points[3] == label.points[3] - 24 then return object end
+        end
+        error("Missing slider: " .. title)
+    end
+    local textColor = UI.Clone(counter.count.textColor)
+    local panel = UI.Clone(UI.PANEL)
+    local slider = FindSlider("Dungeon widget opacity")
+    assert(slider.low == 0 and slider.high == 1)
+    slider:SetValue(0)
+    assert(counter.backdropColor[4] == 0 and counter.backdropBorderColor[4] == 0)
+    assert(UI.SameTheme(counter.count.textColor, textColor))
+    local unsaved = false
+    for _, object in ipairs(objects) do
+        if object.kind == "FontString" and object:IsVisible()
+            and object:GetText():find("Unsaved changes", 1, true) then unsaved = true end
+    end
+    assert(unsaved, "Editing a layout slider must update the unsaved status")
+    assert(tracker.backdropColor[4] == (UI.PANEL[4] or 1), "The two widget sliders must be independent")
+    assert(UI.SameTheme(UI.PANEL, panel), "Widget opacity must not change the shared panel color")
+    slider:SetValue(0.42)
+    assert(counter.backdropColor[4] == (UI.PANEL[4] or 1) * 0.42)
+    FindSlider("Encounter widget opacity"):SetValue(0.73)
+    assert(tracker.backdropColor[4] == (UI.PANEL[4] or 1) * 0.73
+        and tracker.backdropBorderColor[4] == (UI.BORDER[4] or 1) * 0.73)
+    FindSlider("Settings window background opacity"):SetValue(0.21)
+    FindSlider("Main window border opacity"):SetValue(0.11)
+    FindSlider("Settings window border opacity"):SetValue(0.31)
+    FindSlider("Inventory window background opacity"):SetValue(0.41)
+    FindSlider("Inventory window border opacity"):SetValue(0.51)
+    FindSlider("Equipment window background opacity"):SetValue(0.61)
+    FindSlider("Equipment window border opacity"):SetValue(0.71)
+    assert(settings.backdropColor[4] == 0.21 and settings.backdropBorderColor[4] == 0.31)
+    assert(inventory.backdropColor[4] == 0.41 and inventory.backdropBorderColor[4] == 0.51)
+    assert(equipment.backdropColor[4] == 0.61 and equipment.backdropBorderColor[4] == 0.71)
+    assert(UI.frame.backdropBorderColor[4] == 0.11)
+    FindSlider("Window border thickness"):SetValue(4)
+    FindSlider("Panel border thickness"):SetValue(3)
+    FindSlider("Button border thickness"):SetValue(2)
+    assert(UI.frame.backdrop.edgeSize == 4 and settings.backdrop.edgeSize == 4
+        and inventory.backdrop.edgeSize == 4 and equipment.backdrop.edgeSize == 4
+        and counter.backdrop.edgeSize == 4 and tracker.backdrop.edgeSize == 4)
+    assert(slider.backdrop.edgeSize == 3, "Slider tracks must follow panel border thickness")
+    assert(settings.navigation.backdrop.edgeSize == 3 and settings.nav.Appearance.backdrop.edgeSize == 2)
+
+    local appearance = UI.CaptureTheme()
+    local packet = addon.Sync.Codec.Decode(addon.Sync.Codec.Encode({ name = "Test", appearance = appearance }))
+    local imported = UI.ValidAppearance(packet.appearance)
+    assert(imported.options.dungeonWidgetOpacity == 0.42 and imported.options.encounterTrackerOpacity == 0.73
+        and imported.options.inventoryBorderOpacity == 0.51 and imported.options.mainWindowBorderOpacity == 0.11
+        and imported.options.windowBorderSize == 4 and imported.options.borderSize == 3
+        and imported.options.buttonBorderSize == 2)
+    local legacy = UI.Clone(appearance)
+    for _, key in ipairs({ "dungeonWidgetOpacity", "encounterTrackerOpacity", "settingsBackgroundOpacity",
+        "settingsBorderOpacity", "inventoryBackgroundOpacity", "inventoryBorderOpacity",
+        "equipmentBackgroundOpacity", "equipmentBorderOpacity", "mainWindowBorderOpacity",
+        "windowBorderSize", "buttonBorderSize" }) do legacy.options[key] = nil end
+    legacy.options.widgetOpacity = 0.25
+    local converted = UI.ValidAppearance(legacy)
+    assert(converted.options.dungeonWidgetOpacity == 0.25 and converted.options.encounterTrackerOpacity == 0.25)
+    assert(converted.options.inventoryBackgroundOpacity == legacy.colors[1][4])
+    assert(converted.options.settingsBackgroundOpacity == 0.99 and converted.options.inventoryBorderOpacity == 1)
+    assert(converted.options.mainWindowBorderOpacity == 1 and converted.options.windowBorderSize == 3
+        and converted.options.buttonBorderSize == 3)
+    legacy.options.widgetOpacity = 0
+    converted = UI.ValidAppearance(legacy)
+    assert(converted.options.dungeonWidgetOpacity == 0 and converted.options.encounterTrackerOpacity == 0)
+    legacy.options.widgetOpacity = 1.01
+    assert(not pcall(UI.ValidAppearance, legacy))
+
+    UI.Profiles.store.saved.WidgetOpacity = UI.Profiles.Capture()
+    UI.ApplyPreset(UI.THEMES[1])
+    assert(counter.backdropColor[4] == (UI.PANEL[4] or 1))
+    UI.Profiles.Use("WidgetOpacity")
+    assert(UI.state.dungeonWidgetOpacity == 0.42 and counter.backdropColor[4] == (UI.PANEL[4] or 1) * 0.42)
+    UI.SaveSettings()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.dungeonWidgetOpacity == 0.42 and UI.state.encounterTrackerOpacity == 0.73
+        and UI.state.equipmentBorderOpacity == 0.71 and UI.state.mainWindowBorderOpacity == 0.11
+        and UI.state.windowBorderSize == 4 and UI.state.borderSize == 3 and UI.state.buttonBorderSize == 2,
+        "Opacity and border values must survive settings reload")
+    print("Widget opacity checks passed.")
+    return
+end
 if arg[1] == "--dungeon-counter-restore" then
     UI.StartDungeonCounter()
     local counter = assert(env.AshoholicDungeonCounter)
     local point, parent, relativePoint, x, y = counter:GetPoint()
     assert(counter:IsShown() and point == "CENTER" and parent == env.UIParent
         and relativePoint == "CENTER" and x == 50 and y == 80)
+    assert(counter:GetHeight() == 47 and counter.compact.text:GetText() == "+")
     counter.scripts.OnDragStart(counter)
     assert(not counter.dragging, "The saved lock must be restored")
+    UI.state.tab = "Raids"
+    UI.Refresh()
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Dungeon widget"
+            and object:IsVisible() then toggle = object end
+    end
+    assert(toggle and toggle.checkboxState, "The checkbox must reflect the restored widget state")
     print("Floating dungeon counter restore checks passed.")
+    return
+end
+if arg[1] == "--encounter-tracker-restore" then
+    UI.StartEncounterTracker()
+    local tracker = assert(env.AshoholicEncounterTracker)
+    local point, parent, relativePoint, x, y = tracker:GetPoint()
+    assert(tracker:IsShown() and point == "TOPLEFT" and parent == env.UIParent
+        and relativePoint == "CENTER" and x == 80 - 142 and y == 40 + tracker:GetHeight() / 2)
+    assert(tracker.filter.text:GetText() == "Dungeons")
+    assert(tracker.rows[1].category.key == "Dungeons" and not tracker.rows[2])
+    assert(UI.raidView.encounterTracker.expanded[dungeonInstance.key])
+    tracker.scripts.OnDragStart(tracker)
+    assert(not tracker.dragging, "Tracker lock must be restored")
+    tracker.scripts.OnClick(tracker, "RightButton")
+    local originalHeight, originalWidth = tracker:GetHeight(), tracker:GetWidth()
+    cursorX, cursorY, mouseDown = 300, 300, true
+    tracker.resize.scripts.OnMouseDown(tracker.resize, "LeftButton")
+    cursorX = 301
+    tracker.scripts.OnUpdate(tracker, 0.1)
+    mouseDown = false
+    tracker.resize.scripts.OnMouseUp(tracker.resize, "LeftButton")
+    assert(originalHeight == 71 and tracker:GetHeight() == 71 and tracker:GetWidth() == originalWidth + 1,
+        "Resizing a short widget must not jump to the old minimum height")
+    dashboard = UI.Clone(dashboard)
+    UI.raidView.encounterTracker.height = nil
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.raidView.encounterTracker.height == 71, "Short widget heights must survive settings reload")
+    print("Encounter tracker restore checks passed.")
+    return
+end
+if arg[1] == "--encounter-tracker" then
+    roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
+    UI.ReadModel(true)
+    UI.state.tab = "Raids"
+    UI.Refresh()
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.kind == "Button" and object.text and object.text:GetText() == "Encounter widget"
+            and object:IsVisible() then toggle = object end
+    end
+    assert(toggle and not toggle.checkboxState)
+    toggle.scripts.OnClick(toggle)
+    local tracker = assert(env.AshoholicEncounterTracker)
+    local anchorX, anchorY = tracker.points[4], tracker.points[5]
+    assert(toggle.checkboxState and tracker:IsShown())
+    assert(tracker.rows[1].category.key == "Raids")
+    assert(tracker.rows[2].instance == raidInstance and tracker.rows[2].status:GetText() == "1/2 looted")
+    assert(tracker.rows[3].category.key == "Dungeons")
+    assert(tracker.rows[4].status:GetText():find("Not saved", 1, true))
+    local normalHeight = tracker:GetHeight()
+    assert(tracker.compact:GetWidth() == 24 and tracker.compact:GetHeight() == 20
+        and tracker.compact.text:GetText() == "-" and tracker.filter:GetHeight() == tracker.compact:GetHeight())
+    assert(tracker.compact.points[1] == "TOPRIGHT" and tracker.compact.points[2] == -32
+        and tracker.filter.points[2] == tracker.compact and tracker.filter.points[3] == "LEFT",
+        "The compact button must align with the rows, with the filter to its left.")
+    tracker.compact.scripts.OnClick(tracker.compact)
+    assert(tracker.compact.text:GetText() == "+" and dashboard.raidView.encounterTracker.compact
+        and tracker.rows[1]:GetHeight() == 20 and tracker.rows[2].offset == 21
+        and tracker.rows[2].status:GetText() == "1/2" and tracker:GetHeight() < normalHeight)
+    tracker.rows[2].scripts.OnClick(tracker.rows[2])
+    assert(tracker.rows[3].boss == raidBoss, "Compact rows must remain expandable")
+    env.time = function() return 110001 end
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[3].status:GetText():find("Available", 1, true),
+        "Compact mode must show the full Available status")
+    env.time = function() return 100000 end
+    UI.RefreshEncounterTracker()
+    tracker.rows[2].scripts.OnClick(tracker.rows[2])
+    tracker.compact.scripts.OnClick(tracker.compact)
+    assert(not dashboard.raidView.encounterTracker.compact and tracker.rows[1]:GetHeight() == 24
+        and tracker.rows[2].status:GetText() == "1/2 looted" and tracker:GetHeight() == normalHeight)
+    tracker.rows[2].scripts.OnClick(tracker.rows[2])
+    assert(tracker.rows[3].boss == raidBoss and tracker.rows[3].status:GetText():find("Looted", 1, true))
+    assert(tracker.rows[4].category.key == "Dungeons", "Unwatched raid bosses must remain hidden")
+    tracker.rows[5].scripts.OnClick(tracker.rows[5])
+    assert(tracker.rows[6].boss == dungeonBoss and tracker.rows[6].status:GetText():find("Tracked", 1, true))
+    tracker.filter.scripts.OnClick(tracker.filter)
+    assert(tracker.filter.text:GetText() == "Raids" and not tracker.rows[4]:IsShown())
+    tracker.filter.scripts.OnClick(tracker.filter)
+    assert(tracker.filter.text:GetText() == "Dungeons" and tracker.rows[1].category.key == "Dungeons")
+    assert(tracker.points[4] == anchorX and tracker.points[5] == anchorY,
+        "Changing the filter must keep the widget's top-left corner fixed")
+    tracker.rows[1].scripts.OnClick(tracker.rows[1])
+    assert(not tracker.rows[2]:IsShown() and dashboard.raidView.encounterTracker.collapsed.Dungeons)
+    tracker.rows[1].scripts.OnClick(tracker.rows[1])
+    assert(tracker.rows[3].boss == dungeonBoss)
+    tracker.filter.scripts.OnClick(tracker.filter)
+    UI.frame:Hide()
+    assert(tracker:IsVisible(), "The tracker must remain visible when the dashboard closes")
+    roster[1].characters[1].raids = nil
+    UI.ReadModel(true)
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[2].status:GetText() == "Unknown")
+    assert(tracker.rows[3].status:GetText():find("Unknown", 1, true))
+    tracker.compact.scripts.OnClick(tracker.compact)
+    assert(tracker.rows[2].status:GetText() == "?"
+        and tracker.rows[3].status:GetText():find("?", 1, true),
+        "Compact rows must abbreviate unknown statuses")
+    UI.state.statusStyle = "icons"
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[3].status:GetText():find("ReadyCheck%-Waiting"),
+        "Compact mode must preserve the selected icon status style")
+    UI.state.statusStyle = "words"
+    tracker.compact.scripts.OnClick(tracker.compact)
+    tracker.scripts.OnClick(tracker, "RightButton")
+    tracker.scripts.OnDragStart(tracker)
+    assert(not tracker.dragging and dashboard.raidView.encounterTracker.locked)
+    tracker.resize.scripts.OnMouseDown(tracker.resize, "LeftButton")
+    assert(not tracker.resizing, "A locked widget must not be resizable")
+    local lockedWidth = tracker:GetWidth()
+    tracker.resize.scripts.OnMouseDown(tracker.resize, "RightButton")
+    assert(tracker:GetWidth() == lockedWidth, "A locked widget must not reset its size")
+    tracker.scripts.OnClick(tracker, "RightButton")
+    env.UIParent.GetCenter = function() return 960, 540 end
+    tracker.GetCenter = function() return 1040, 580 end
+    tracker.scripts.OnDragStart(tracker)
+    tracker.scripts.OnDragStop(tracker)
+    assert(dashboard.raidView.encounterTracker.x == 80 - tracker:GetWidth() / 2
+        and dashboard.raidView.encounterTracker.y == 40 + tracker:GetHeight() / 2
+        and dashboard.raidView.encounterTracker.anchor == "TOPLEFT")
+    UI.state.encounterTrackerOpacity = 0.3
+    UI.ApplyAppearance()
+    assert(tracker.backdropColor[4] == (UI.PANEL[4] or 1) * 0.3)
+    for index = 1, 12 do
+        local boss = { key = "extra:" .. index, id = 1000 + index, name = "Boss " .. index }
+        local instance = { key = "extra-instance:" .. index, kind = "Raids",
+            name = "Extra raid " .. index, bosses = { boss } }
+        catalog[1].children[1].children[#catalog[1].children[1].children + 1] = instance
+        catalog[1].bosses[#catalog[1].bosses + 1] = boss
+        watchlist[boss.key] = true
+    end
+    UI.RefreshEncounterTracker()
+    assert(tracker.scroll:GetHeight() == 250 and tracker.body:GetHeight() > 250)
+    tracker.scroll:SetVerticalScroll(75)
+    tracker.scroll.scripts.OnVerticalScroll(tracker.scroll, 75)
+    assert(not tracker.rows[1].mouseEnabled and tracker.rows[4].mouseEnabled)
+    UI.RefreshEncounterTracker()
+    assert(tracker.scroll:GetVerticalScroll() == 75, "Refresh must preserve the tracker scroll position")
+    local startWidth, startHeight = tracker:GetWidth(), tracker:GetHeight()
+    cursorX, cursorY, mouseDown = 300, 300, true
+    tracker.resize.scripts.OnMouseDown(tracker.resize, "LeftButton")
+    tracker.scripts.OnUpdate(tracker, 0.1)
+    assert(tracker:GetWidth() == startWidth and tracker:GetHeight() == startHeight
+        and not UI.raidView.encounterTracker.height, "Clicking without movement must not resize the widget")
+    cursorX = 330
+    tracker.scripts.OnUpdate(tracker, 0.1)
+    cursorX = 300
+    tracker.scripts.OnUpdate(tracker, 0.1)
+    tracker.resize.scripts.OnMouseUp(tracker.resize, "LeftButton")
+    assert(tracker:GetWidth() == startWidth and tracker:GetHeight() == startHeight
+        and not UI.raidView.encounterTracker.height, "Returning to the start must preserve automatic sizing")
+    tracker.resize.scripts.OnMouseDown(tracker.resize, "LeftButton")
+    cursorX, cursorY = 300 + 400 - startWidth, 300 - (350 - startHeight)
+    tracker.scripts.OnUpdate(tracker, 0.1)
+    mouseDown = false
+    tracker.resize.scripts.OnMouseUp(tracker.resize, "LeftButton")
+    assert(dashboard.raidView.encounterTracker.width == 400
+        and dashboard.raidView.encounterTracker.height == 350 and tracker.scroll:GetHeight() == 304)
+    assert(tracker.rows[1]:GetWidth() == tracker.scroll:GetWidth() - 8)
+    tracker.compact.scripts.OnClick(tracker.compact)
+    assert(tracker:GetHeight() == 350 and tracker.scroll:GetHeight() == 304
+        and tracker.rows[1]:GetHeight() == 20,
+        "Compact mode must retain a manually resized viewport")
+    dashboard = UI.Clone(dashboard)
+    UI.raidView.encounterTracker.width, UI.raidView.encounterTracker.height = nil, nil
+    UI.raidView.encounterTracker.compact = false
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.raidView.encounterTracker.width == 400 and UI.raidView.encounterTracker.height == 350
+        and UI.raidView.encounterTracker.anchor == "TOPLEFT" and UI.raidView.encounterTracker.compact,
+        "Widget dimensions, anchor and compact choice must survive a settings reload")
+    local pointX, pointY = tracker.points[4], tracker.points[5]
+    tracker.resize.scripts.OnMouseDown(tracker.resize, "RightButton")
+    assert(tracker:GetWidth() == 284 and tracker.scroll:GetHeight() == 250
+        and UI.raidView.encounterTracker.width == nil and UI.raidView.encounterTracker.height == nil
+        and tracker.points[4] == pointX and tracker.points[5] == pointY,
+        "Reset must restore default width and automatic height without moving the widget")
+    dashboard = UI.Clone(dashboard)
+    UI.raidView.encounterTracker.width, UI.raidView.encounterTracker.height = 400, 350
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(not UI.raidView.encounterTracker.width and not UI.raidView.encounterTracker.height,
+        "Default automatic sizing must survive a settings reload")
+    print("Encounter tracker checks passed.")
+    return
+end
+if arg[1] == "--raid-expansion-controls" then
+    UI.state.tab = "Raids"
+    UI.raidView.groupByExpansion = true
+    UI.Refresh()
+    local function Button(text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.text and object.text:GetText() == text
+                and object:IsVisible() then return object end
+        end
+        error("Missing button: " .. text)
+    end
+    local function Group(node)
+        for _, object in ipairs(objects) do
+            if object.group == node and object:IsVisible() then return object end
+        end
+        error("Missing expansion: " .. node.name)
+    end
+    local raids = Group(catalog[1].children[1])
+    assert(raids.cells[1]:GetText() == "1/2",
+        "A watched raid's expansion must include its unwatched bosses")
+    assert(raids.cells[2]:GetText() == "Unknown", "Missing raid snapshots must not look like zero")
+    local dungeons = Group(catalog[2].children[1])
+    assert(not dungeons.cells[1] or not dungeons.cells[1]:IsShown(), "Dungeon groups must not claim loot")
+    raids.scripts.OnClick(raids)
+    assert(Group(catalog[1].children[1]).cells[1]:GetText() == "1/2")
+    env.time = function() return 110001 end
+    UI.Refresh()
+    assert(Group(catalog[1].children[1]).cells[1]:GetText() == "0/2", "Expired loot locks must stop counting")
+
+    local groupButton, sort = Button("Group by expansion"), Button("Sort: Name")
+    local scroll = assert(env.AshoholicLiveRaidMatrix)
+    local function CheckAlignment()
+        assert(groupButton.points[2] + groupButton:GetWidth() == scroll:GetWidth(),
+            "The controls must end at the watched-character header's right edge")
+    end
+    assert(groupButton.checkboxState and sort:GetWidth() < 152 and #sort.arrow == 6)
+    for index, strip in ipairs(sort.arrow) do
+        assert(strip.points[1] == "CENTER" and strip:GetWidth() == index * 2 - 1,
+            "The sort arrow must be a centered, filled triangle")
+    end
+    local nameY = sort.arrow[1].points[5]
+    sort.scripts.OnClick(sort)
+    assert(sort.text:GetText() == "Sort: iLvl" and sort.arrow[1].points[5] ~= nameY)
+    sort.scripts.OnClick(sort)
+    assert(sort.arrow[1].points[5] == nameY)
+    CheckAlignment()
+    Button("Hide selection").scripts.OnClick(Button("Hide selection"))
+    CheckAlignment()
+    UI.frame:SetSize(1520, 920)
+    CheckAlignment()
+    groupButton.scripts.OnClick(groupButton)
+    assert(not groupButton.checkboxState)
+    local focus = UI.frame.focusButton
+    local initialY = focus.chevron[1].points[5]
+    focus.scripts.OnClick(focus)
+    assert(UI.state.raidsFocus and focus.chevron[1].points[5] ~= initialY,
+        "The compact focus control must change direction when cards are hidden")
+    focus.scripts.OnEnter(focus)
+    assert(table.concat(env.GameTooltip.lines, " "):find("Show currency cards", 1, true))
+    focus.scripts.OnClick(focus)
+    assert(not UI.state.raidsFocus and focus.chevron[1].points[5] == initialY)
+    print("Raid expansion and control checks passed.")
     return
 end
 if arg[1] == "--dungeon-counter" then
@@ -2717,7 +3222,9 @@ if arg[1] == "--dungeon-counter" then
     env.time = function() return now end
     roster[1].dungeonHour = {
         cap = 10, updatedAt = now - 20,
-        entries = { { endsAt = now + 65, cleared = true }, { endsAt = now - 1, cleared = true } },
+        entries = { { endsAt = now + 245, cleared = true }, { endsAt = now + 65, cleared = true },
+            { endsAt = now + 185, cleared = true }, { endsAt = now + 125, cleared = true },
+            { endsAt = now - 1, cleared = true } },
     }
     roster[2].dungeonHour = { cap = 5, updatedAt = now, entries = {} }
     roster[1].characters[1].dungeons = { updatedAt = now - 10, entries = {
@@ -2729,33 +3236,72 @@ if arg[1] == "--dungeon-counter" then
     UI.Refresh()
     local toggle
     for _, object in ipairs(objects) do
-        if object.kind == "Button" and object.text and object.text:GetText() == "Show counter"
+        if object.kind == "Button" and object.text and object.text:GetText() == "Dungeon widget"
             and object:IsVisible() then toggle = object end
     end
     assert(toggle, "The Raids tab must offer the counter")
+    assert(toggle.checkbox and not toggle.checkboxState and toggle.parent.subtitle:GetText() == "",
+        "The widget toggle must show its disabled state without a subtitle")
+    local function CheckControls()
+        local names = { "Encounter widget", "Dungeon widget", "Compact columns", "Hide selection" }
+        local controls = {}
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.text and object:IsVisible() then
+                for index, name in ipairs(names) do
+                    if object.text:GetText() == name then controls[index] = object end
+                end
+            end
+        end
+        for index = 1, #names do
+            local button = assert(controls[index], names[index] .. " must be visible")
+            assert(button:GetWidth() == 164 and button.text:GetStringWidth() <= button.text:GetWidth(),
+                names[index] .. " must fit inside the shared button width")
+            if index > 1 then
+                assert(button.points[2] == controls[index - 1].points[2] + 172,
+                    "Raid controls must follow the requested order with equal spacing")
+            end
+        end
+        assert(toggle.parent.heading:GetStringWidth() <= controls[1].points[2] - 8,
+            "The heading must not overlap the controls")
+        local focus = UI.frame.focusButton
+        assert(focus:IsVisible() and focus:GetWidth() == 26
+            and focus.points[2] == toggle.parent.points[2] + controls[4].points[2] + 172)
+    end
+    CheckControls()
     UI.state.fontDelta = 20
     UI.ApplyAppearance()
     UI.Refresh()
-    assert(toggle.parent.heading:GetStringWidth() <= toggle.points[2] - 8,
-        "The heading must not overlap the counter button with larger fonts")
-    assert(toggle.text:GetStringWidth() <= toggle.text:GetWidth())
-    assert(toggle.parent.subtitle.points[3] == -32 and toggle.parent.subtitle:GetStringHeight() <= 16,
-        "The subtitle must leave space below the top buttons and above the next row")
+    CheckControls()
+    UI.frame:SetSize(1520, 920)
+    CheckControls()
+    UI.state.sidebarCollapsed = true
+    UI.Refresh()
+    CheckControls()
+    UI.state.sidebarCollapsed = false
+    UI.frame:SetSize(1320, 720)
     UI.state.fontDelta = 0
     UI.ApplyAppearance()
     UI.Refresh()
     toggle.scripts.OnClick(toggle)
+    assert(toggle.checkboxState, "The widget toggle must show its enabled state")
     local counter = assert(env.AshoholicDungeonCounter)
-    assert(counter:IsShown() and counter.count:GetText() == "Dungeons: 1/10*")
-    assert(counter.nextSlot:GetText() == "Next slot: 1m")
+    assert(counter:IsShown() and counter.count:GetText() == "Dungeons: 4/10*")
+    assert(counter.nextSlot:GetText() == "Next slots: 1m, 2m, 3m")
     assert(counter.bossRows[1]:GetText() == "The Stockade - 1/5")
     assert(counter.bossRows[2]:GetText() == "Gnomeregan - Cleared")
-    assert(counter:GetHeight() == 98)
+    assert(counter:GetHeight() == 81)
+    counter.scripts.OnEnter(counter)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Slot 4: 4m", 1, true))
+    counter.compact.scripts.OnClick(counter.compact)
+    assert(not counter.bossRows[1]:IsShown() and counter:GetHeight() == 47)
+    assert(dashboard.raidView.dungeonCounter.compact)
+    counter.compact.scripts.OnClick(counter.compact)
+    assert(counter.bossRows[1]:IsShown() and counter:GetHeight() == 81)
     UI.frame:Hide()
     assert(counter:IsVisible(), "The counter must remain visible after closing the dashboard")
-    now = now + 66
+    now = now + 246
     counter.scripts.OnUpdate(counter, 1)
-    assert(counter.count:GetText() == "Dungeons: 0/10*" and counter.nextSlot:GetText() == "Next slot: --")
+    assert(counter.count:GetText() == "Dungeons: 0/10*" and counter.nextSlot:GetText() == "Next slots: --")
     counter.scripts.OnEnter(counter)
     assert(table.concat(env.GameTooltip.lines, "\n"):find("Dungeon saves received", 1, true))
     counter.scripts.OnClick(counter, "RightButton")
@@ -2775,13 +3321,13 @@ if arg[1] == "--dungeon-counter" then
     UI.RefreshDungeonCounter()
     assert(counter.count:GetText() == "Dungeons: Unknown")
     assert(counter.bossRows[1]:GetText() == "None" and not counter.bossRows[2]:IsShown())
-    assert(counter:GetHeight() == 81)
+    assert(counter:GetHeight() == 64)
     roster[1].characters[1].dungeons = nil
     UI.ReadModel(true)
     UI.RefreshDungeonCounter()
     assert(counter.bossRows[1]:GetText() == "Unknown")
     toggle.scripts.OnClick(toggle)
-    assert(not counter:IsShown() and not dashboard.raidView.dungeonCounter.shown)
+    assert(not counter:IsShown() and not dashboard.raidView.dungeonCounter.shown and not toggle.checkboxState)
     print("Floating dungeon counter checks passed.")
     return
 end
@@ -2815,6 +3361,22 @@ if arg[1] == "--dungeon-info" then
     UI.ReadModel(true)
     UI.Refresh()
     assert(header.cells[1]:GetText() == "Unknown", "Ambiguous names must not claim dungeon progress")
+    roster[1].characters[1].dungeons.entries = {}
+    UI.ReadModel(true)
+    UI.Refresh()
+    assert(header.cells[1]:GetText() == UI.GREEN .. "Not saved|r",
+        "A complete empty list must show Not saved in green")
+    roster[1].characters[1].dungeons.entries = {
+        { name = "Another dungeon", dead = 1, total = 3, cleared = false },
+        { dead = 0, total = 3, cleared = false },
+    }
+    UI.ReadModel(true)
+    UI.Refresh()
+    assert(header.cells[1]:GetText() == "Unknown", "An unmatched or unnamed save must remain unknown")
+    roster[1].characters[1].dungeons = nil
+    UI.ReadModel(true)
+    UI.Refresh()
+    assert(header.cells[1]:GetText() == "Unknown", "Missing observations must remain unknown")
     print("Dungeon account and character display checks passed.")
     return
 end
@@ -2901,6 +3463,27 @@ if arg[1] == "--roster-detail-resize" then
         assert(button:GetHeight() == 25 and button.anchors.BOTTOMLEFT and not button.anchors.TOPLEFT,
             label .. " must retain one bottom anchor and its normal height after resizing.")
     end
+    local detail = detailButtons.Inventory.parent
+    local scroll = env.AshoholicLiveRosterScroll
+    local bar = env.AshoholicLiveRosterScrollScrollBar
+    local page = scroll.parent
+    local contentHeight = 0
+    for _, account in ipairs(UI.model.accounts) do
+        if account.visible then
+            contentHeight = contentHeight + 28
+            if not account.collapsed then
+                contentHeight = contentHeight + #account.characters * (page.rows[1]:GetHeight() + UI.state.rowGap)
+            end
+        end
+    end
+    page:SetHeight(84 - UI.PAGE_CONTENT_BOTTOM + contentHeight)
+    page.Refresh()
+    assert(detail:GetWidth() == 332 and scroll:GetWidth() + 6 + bar:GetWidth() == detail.points[2] - 12,
+        "The detail panel must retain scrollbar clearance even when the content exactly fits.")
+    page:SetHeight(page:GetHeight() - 1)
+    page.Refresh()
+    assert(detail:GetWidth() == 332 and scroll:GetWidth() + 6 + bar:GetWidth() == detail.points[2] - 12,
+        "With scrolling, the scrollbar should end 12 pixels before the unchanged detail panel.")
     print("Roster detail button resize checks passed.")
     return
 end
@@ -2916,7 +3499,7 @@ if arg[1] == "--dashboard-resize" then
     assert(rosterGeometry.width == 1520 and rosterGeometry.height == 920)
     assert(frame:GetScale() == scale)
     assert(env.AshoholicLiveRosterScroll:GetHeight() == 684)
-    assert(env.AshoholicLiveRosterScroll:GetWidth() == 902)
+    assert(env.AshoholicLiveRosterScroll:GetWidth() == 924)
     local viewports = {
         { "Activities", "AshoholicActivityScroll", 677, 1258 },
         { "Progression", "AshoholicProgressionScroll", 711, 619 },
@@ -2991,11 +3574,32 @@ if arg[1] == "--settings-resize" then
     local function Near(a, b) assert(math.abs(a - b) < 0.00001) end
     UI.ShowSettings("Accounts")
     local frame = UI.settingsFrame
+    local main = UI.frame
+    assert(main.frameStrata == "DIALOG" and frame.frameStrata == "DIALOG"
+        and main.toplevel and frame.toplevel,
+        "The dashboard and Settings must share a layer and raise on interaction.")
+    local title
+    for _, object in ipairs(objects) do
+        if object.parent == main and object.scripts.OnDragStart and object.scripts.OnDragStop then
+            title = object
+            break
+        end
+    end
+    assert(title, "The dashboard title drag handle must exist.")
+    for _, entry in ipairs({ { main, title }, { frame, frame.dragHandle } }) do
+        local window, drag = entry[1], entry[2]
+        local raised = window.raiseCount or 0
+        window.scripts.OnMouseDown(window)
+        drag.scripts.OnMouseDown(drag)
+        drag.scripts.OnDragStart(drag)
+        assert(window.raiseCount == raised + 3, "Clicking or dragging a window must raise it.")
+        drag.scripts.OnDragStop(drag)
+    end
     local navigationBar = env.AshoholicSettingsNavigationScrollBar
     local _, relative, relativePoint, barX = navigationBar:GetPoint()
     assert(relative == frame.navScroll and (relativePoint == "TOPRIGHT" or relativePoint == "BOTTOMRIGHT"))
     local searchRight = frame.searchBackground.points[2] + frame.searchBackground:GetWidth()
-    local buttonRight = frame.navScroll.points[2] + frame.nav.Themes:GetWidth()
+    local buttonRight = frame.navScroll.points[2] + frame.nav.Appearance:GetWidth()
     Near(searchRight, buttonRight)
     local clearLeft = searchRight - 1 - frame.searchClear:GetWidth()
     assert(frame.search.points[2] + frame.search:GetWidth() <= clearLeft,
@@ -3005,15 +3609,15 @@ if arg[1] == "--settings-resize" then
     assert(not navigationBar:IsShown() and frame.navScroll:GetWidth() == frame.navigation:GetWidth() - 16,
         "When scrolling is unnecessary, navigation controls must fill the sidebar with equal padding.")
     frame:SetSize(1040, 600)
-    assert(navigationBar:IsShown()
-        and frame.navScroll:GetWidth() == frame.navigation:GetWidth() - 16 - 6 - navigationBar:GetWidth()
-        and frame.nav.Themes:GetWidth() == frame.navScroll:GetWidth()
-        and frame.nav.Themes.text:GetWidth() == frame.navScroll:GetWidth() - 18
+    assert(not navigationBar:IsShown()
+        and frame.navScroll:GetWidth() == frame.navigation:GetWidth() - 16
+        and frame.nav.Appearance:GetWidth() == frame.navScroll:GetWidth()
+        and frame.nav.Appearance.text:GetWidth() == frame.navScroll:GetWidth() - 18
         and frame.searchBackground:GetWidth() == frame.navScroll:GetWidth(),
-        "The search and buttons must narrow together to leave room for the scrollbar.")
+        "The shorter grouped navigation must fit even at minimum height.")
     frame:SetSize(1040, 720)
-    assert(not navigationBar:IsShown() and frame.nav.Themes:GetWidth() == frame.navigation:GetWidth() - 16
-        and frame.searchBackground:GetWidth() == frame.nav.Themes:GetWidth(),
+    assert(not navigationBar:IsShown() and frame.nav.Appearance:GetWidth() == frame.navigation:GetWidth() - 16
+        and frame.searchBackground:GetWidth() == frame.nav.Appearance:GetWidth(),
         "The search and buttons must expand again after the scrollbar disappears.")
     local point, _, relativePoint, x, y = frame:GetPoint()
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
@@ -3024,7 +3628,7 @@ if arg[1] == "--settings-resize" then
     assert(frame.sizingCorner == "BOTTOMRIGHT")
     frame:SetSize(1220, 820)
     local accounts = env.AshoholicSettingsAccounts
-    assert(accounts:GetHeight() == 560 and accounts:GetWidth() == 954,
+    assert(accounts:GetHeight() == 550 and accounts:GetWidth() == 954,
         "Resizing must expand the account viewport in both dimensions")
     local current
     for _, object in ipairs(objects) do
@@ -3051,7 +3655,7 @@ if arg[1] == "--settings-resize" then
     UI.ShowSettings("Themes")
     assert(maximize.IsMaximized())
     local gallery = env.AshoholicThemeGallery
-    assert(gallery:GetHeight() == frame:GetHeight() - 250)
+    assert(gallery:GetHeight() == frame:GetHeight() - 260)
     local thirdCard
     for _, object in ipairs(objects) do
         if object.value == UI.THEMES[3].name and object.parent == gallery.child then thirdCard = object end
@@ -3064,18 +3668,27 @@ if arg[1] == "--settings-resize" then
     assert(point == "TOPLEFT" and relativePoint == "TOPLEFT" and x == 48 and y == -40)
 
     UI.ShowSettings("Customize Theme")
-    assert(env.AshoholicThemeEditor:GetHeight() == 536)
+    assert(UI.Settings.bodies["Customize Theme"].points[3] == -136,
+        "Tabbed settings content must have space below the tabs")
+    UI.UpdateScrollBarVisibility(gallery, 100)
+    assert(not env.AshoholicThemeGalleryScrollBar:IsShown(),
+        "A hidden section's scrollbar must not intercept clicks")
+    assert(env.AshoholicThemeEditor:GetHeight() == 506)
     UI.state.fontDelta = 2
     UI.ApplyAppearance()
-    assert(env.AshoholicThemeEditor:GetHeight() == 534,
+    assert(env.AshoholicThemeEditor:GetHeight() == 504,
         "Larger footer text must reserve space instead of overlapping the editor buttons")
     UI.state.fontDelta = fontSize
     UI.ApplyAppearance()
     UI.ShowSettings("Help")
+    for _, tab in ipairs(frame.sectionTabs) do assert(not tab:IsShown()) end
     assert(env.AshoholicSettingsHelp:GetHeight() == 640)
     assert(env.AshoholicSettingsHelp.child:GetWidth() == 954)
+    UI.ShowSettings("Themes")
+    UI.ShowSettings("Alerts")
+    for _, tab in ipairs(frame.sectionTabs) do assert(not tab:IsShown()) end
     UI.ShowSettings("Sync")
-    assert(env.AshoholicSyncPage:GetHeight() == 640)
+    assert(env.AshoholicSyncPage:GetHeight() == 630)
     frame.search:SetText("font")
     frame.search.scripts.OnTextChanged(frame.search)
     assert(frame.searchResults:GetHeight() == 640 and frame.searchResults.rows[1]:GetWidth() == 950)
@@ -3090,7 +3703,7 @@ if arg[1] == "--settings-resize" then
     assert(settingsGeometry.width == 1220, "Applying a theme must not replace window geometry")
     UI.RememberTheme()
     corner.scripts.OnMouseDown(corner, "RightButton")
-    local defaultHeight = #UI.SECTIONS * 38 + 180
+    local defaultHeight = math.max(600, 6 * 38 + 180)
     assert(frame:GetWidth() == 900 and frame:GetHeight() == defaultHeight)
     assert(settingsGeometry.width == 900 and settingsGeometry.height == defaultHeight)
     assert(frame.navScroll:GetHeight() >= frame.navList:GetHeight(),
@@ -3466,6 +4079,15 @@ if arg[1] == "--sync-picker" then
     assert(start.disabled, "No recipient must be selected by default")
     Button("Choose characters...").scripts.OnClick()
     local picker = assert(env.AshoholicSyncPicker)
+    assert(presenceChecks == 1 and presenceRosterRefreshes == 1,
+        "Opening the recipient picker must refresh the rosters and start availability checks.")
+    picker.scripts.OnUpdate(picker, 0.5)
+    assert(presenceChecks == 1, "Availability checks should not run every frame.")
+    picker.scripts.OnUpdate(picker, 0.5)
+    assert(presenceChecks == 2 and presenceRosterRefreshes == 1)
+    picker.scripts.OnUpdate(picker, 9)
+    assert(presenceChecks == 3 and presenceRosterRefreshes == 2,
+        "The open picker must keep checking and re-read friend and guild rosters every ten seconds.")
     assert(Row("Alt").peerAccount == "Account two")
     assert(Row("Ambiguous").peerAccount == "Unknown account")
     assert(Row("Stranger").peerAccount == "Unknown account")
@@ -3480,6 +4102,15 @@ if arg[1] == "--sync-picker" then
     assert(badge.backdropColor[2] == 0.11 and badge.backdropBorderColor[2] == 0.75,
         "Theme repaint must preserve the contrasting presence badge")
     onlinePeers[PeerKey("Alt")] = nil
+    responsivePeers[PeerKey("Alt")] = true
+    UI.Settings.bodies.Sync.Refresh()
+    assert(Row("Alt").onlineBadge:IsShown() and Row("Alt").onlineText:GetText() == "Online",
+        "A recent addon reply must show an Online badge.")
+    Row("Alt").scripts.OnEnter(Row("Alt"))
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Replied since this window opened", 1, true),
+        "The tooltip must explain that the online status can be stale.")
+    Row("Alt").scripts.OnLeave(Row("Alt"))
+    responsivePeers[PeerKey("Alt")] = nil
     UI.Settings.bodies.Sync.Refresh()
     assert(not Row("Alt").onlineBadge:IsShown(), "A departed peer must lose its online badge")
     local accountHeader
@@ -3494,6 +4125,7 @@ if arg[1] == "--sync-picker" then
     Row("Alt").scripts.OnClick(Row("Alt"))
     Row("Stranger").scripts.OnClick(Row("Stranger"))
     Button("Apply", picker).scripts.OnClick()
+    assert(presenceCancels == 1, "Closing the picker must cancel unsent availability checks.")
     assert(not start.disabled and HasText("Alt, Stranger"))
     start.scripts.OnClick(start)
     assert(#syncTargets == 2 and syncTargets[1] == "Alt" and syncTargets[2] == "Stranger")
@@ -3630,9 +4262,9 @@ if arg[1] == "--sync-settings" then
         end
     end
     assert(reviewRow and reviewRow.displayTarget == "Friend")
-    reviewRow.sync.scripts.OnClick()
-    assert(syncTargets[#syncTargets] == "Friend-OtherRealm")
-    assert(not env.AshoholicSyncReview:IsShown(), "Selecting a peer should reveal the exchange page")
+    assert(not reviewRow.sync and reviewRow.action.text:GetText() == "Remove",
+        "The manager should offer trust controls, not a separate sync button.")
+    env.AshoholicSyncReview:Hide()
     local function Button(text)
         for _, object in ipairs(objects) do
             if object.text and object.text:GetText() == text and object.scripts.OnClick and object:IsVisible() then
@@ -3755,7 +4387,30 @@ if arg[1] == "--account-cards" then
     local count = #objects
     UI.Settings.ShowSection("Accounts")
     assert(#objects == count, "Refreshing Accounts must reuse its cards")
-    print("Account card rename, restore and layout checks passed.")
+    local ambiguous = UI.Clone(roster[2].characters[1])
+    ambiguous.name = "Ambiguous"
+    roster[1].characters[#roster[1].characters + 1] = UI.Clone(ambiguous)
+    roster[2].characters[#roster[2].characters + 1] = ambiguous
+    trustedPeers[PeerKey("Alt")] = "Alt"
+    trustedPeers[PeerKey("Ambiguous")] = "Ambiguous"
+    trustedPeers[PeerKey("Stranger")] = "Stranger"
+    UI.ReadModel(true)
+    UI.Settings.ShowSection("Accounts")
+    local removedId
+    function Data.RemoveAccount(id)
+        removedId = id
+        for index, account in ipairs(roster) do
+            if account.id == id then table.remove(roster, index); break end
+        end
+        if listener then listener() end
+    end
+    AccountRow("two").remove.scripts.OnClick()
+    dialog.primary.scripts.OnClick(dialog.primary)
+    assert(removedId == "two" and not trustedPeers[PeerKey("Alt")],
+        "Removing an account must revoke trust for its uniquely associated characters.")
+    assert(trustedPeers[PeerKey("Ambiguous")] and trustedPeers[PeerKey("Stranger")],
+        "Removing an account must preserve ambiguous and unknown trust.")
+    print("Account card rename, restore, removal and layout checks passed.")
     return
 end
 if arg[1] == "--character-notes" then
@@ -4414,6 +5069,45 @@ if arg[1] == "--roster-hints" then
     UI.state.columnWidths.character = 150
     UI.Refresh()
     local page = player:GetParent():GetParent():GetParent()
+    local scroll = env.AshoholicLiveRosterScroll
+    local scrollBar = env.AshoholicLiveRosterScrollScrollBar
+    local oldDetail, oldSide = UI.state.detail, UI.state.sidebarSide
+    UI.state.detail = false
+    for _, side in ipairs({ "left", "right" }) do
+        UI.state.sidebarSide = side
+        UI.Refresh()
+        assert(scroll:GetWidth() == page:GetWidth() and player:GetWidth() == page:GetWidth()
+            and page.accountLabels[1]:GetWidth() == page:GetWidth()
+            and page.headerScroll:GetWidth() == page:GetWidth()
+            and page.horizontalBar:GetWidth() == page:GetWidth(),
+            "Without vertical scrolling, roster rows and headers must reach the content's right edge.")
+        local contentHeight = 0
+        for _, account in ipairs(UI.model.accounts) do
+            if account.visible then
+                contentHeight = contentHeight + 28
+                if not account.collapsed then
+                    contentHeight = contentHeight + #account.characters * (player:GetHeight() + UI.state.rowGap)
+                end
+            end
+        end
+        page:SetHeight(84 - UI.PAGE_CONTENT_BOTTOM + contentHeight)
+        page.Refresh()
+        assert(scroll:GetWidth() == page:GetWidth(),
+            "Rows should use the full width when the content exactly fits.")
+        page:SetHeight(page:GetHeight() - 1)
+        page.Refresh()
+        local expectedWidth = page:GetWidth() - 6 - scrollBar:GetWidth()
+        assert(scroll:GetWidth() == expectedWidth and player:GetWidth() == expectedWidth
+            and page.accountLabels[1]:GetWidth() == expectedWidth
+            and page.headerScroll:GetWidth() == expectedWidth
+            and page.horizontalBar:GetWidth() == expectedWidth,
+            "When scrolling is needed, rows must leave room for the scrollbar at the content edge.")
+        assert(scrollBar.points[2] == scroll and scrollBar.points[3] == "BOTTOMRIGHT"
+            and scrollBar.points[4] == 6 and expectedWidth + 6 + scrollBar:GetWidth() == page:GetWidth(),
+            "The roster scrollbar's right edge must align with the content on either sidebar side.")
+    end
+    UI.state.detail, UI.state.sidebarSide = oldDetail, oldSide
+    UI.Refresh()
     local nameWidth = player.cells[1]:GetWidth()
     local originalWidth = player:GetWidth()
     UI.ShowSettings("Tabs & Views")
@@ -4904,6 +5598,19 @@ if arg[1] == "--settings-search-profiles" then
     local function Click(button) button.scripts.OnClick(button) end
     UI.ShowSettings("Profiles & Sharing")
     local frame, body = UI.settingsFrame, UI.Settings.bodies["Profiles & Sharing"]
+    assert(frame.nav["Accounts & Sharing"] and frame.sectionTabs[2].section == "Profiles & Sharing")
+    Click(frame.nav.Inventory)
+    assert(UI.Settings.current == "Inventory" and frame.sectionTabs[2].section == "Item Groups")
+    Click(frame.sectionTabs[2])
+    assert(UI.Settings.current == "Item Groups" and UI.Settings.bodies["Item Groups"]:IsShown())
+    local groupsBefore = UI.Clone(UI.ItemGroups.Read().config)
+    Click(frame.sectionTabs[1])
+    UI.state.showKeyringItems = false
+    Click(frame.resetButton)
+    env.AshoholicLiveDialog.primary.scripts.OnClick(env.AshoholicLiveDialog.primary)
+    assert(UI.state.showKeyringItems and UI.SameTheme(UI.ItemGroups.Read().config, groupsBefore),
+        "Reset section must reset only the active tab")
+    UI.ShowSettings("Profiles & Sharing")
     assert(frame.searchHint:GetParent() == frame.search and frame.searchHint:IsVisible(),
         "The empty-input hint must render above the search background")
     Click(Button(body, "Copy from..."))
@@ -4951,7 +5658,7 @@ if arg[1] == "--settings-search-profiles" then
     local editorBar = env.AshoholicThemeEditorScrollBar
     editorBar:SetMinMaxValues(0, 0)
     RunNextFrame()
-    assert(env.AshoholicThemeEditor:GetVerticalScroll() > 0, "A search result must scroll to its control")
+    assert(env.AshoholicThemeEditor:GetVerticalScroll() == 0, "Global font is at the top of its own tab")
     assert(editorBar:GetValue() == env.AshoholicThemeEditor:GetVerticalScroll(),
         "A newly built page must synchronize its scrollbar with the search position")
     local marker = Highlight()
@@ -4963,11 +5670,12 @@ if arg[1] == "--settings-search-profiles" then
     assert(frame.search:GetText() == "" and not frame.searchResults:IsShown())
     assert(frame.searchHint:IsVisible(), "Clearing search must restore the hint")
     local appearance = UI.Settings.bodies["Customize Theme"]
-    local colorBody = appearance.SearchTarget("Window background color").parent
+    local colorBody = appearance.SearchTarget("Window background color").parent:GetParent()
     local headings, previousY = {}, -1
     for _, name in ipairs({ "WINDOWS & PANELS", "BUTTONS", "TEXT & ACCENTS", "ROSTER", "TABS", "ALERTS" }) do
         for _, object in ipairs(objects) do
-            if object.kind == "FontString" and object.parent == colorBody and object:GetText() == name then
+            if object.kind == "Button" and object.parent == colorBody and object.text
+                and object.text:GetText():find(name, 1, true) then
                 headings[name] = -object.points[3]
                 break
             end
@@ -4980,14 +5688,7 @@ if arg[1] == "--settings-search-profiles" then
         if label:match(" color$") then
             colors = colors + 1
             local target = assert(appearance.SearchTarget(label))
-            local row
-            for _, object in ipairs(objects) do
-                if object.kind == "Frame" and object.parent == colorBody and object.points
-                    and object.points[2] == target.x and object.points[3] == -target.y then
-                    row = object
-                    break
-                end
-            end
+            local row = target.parent
             local found
             for _, object in ipairs(objects) do
                 if object.kind == "FontString" and object.parent == row
@@ -5000,14 +5701,14 @@ if arg[1] == "--settings-search-profiles" then
     Search("alert badge number color")
     Click(Result("Alert badge number color"))
     RunNextFrame()
-    assert(Highlight().parent == colorBody and editorBar:GetValue() > 0,
+    assert(Highlight().parent:GetParent() == colorBody and editorBar:GetValue() > 0,
         "Searching for a grouped color must scroll to and highlight its row.")
+    local scaleTarget = appearance.SearchTarget("Window scale")
     Search("window scale")
     Click(Result("Window scale"))
     editorBar:SetMinMaxValues(0, 0)
     RunNextFrame()
     local editor = env.AshoholicThemeEditor
-    local scaleTarget = UI.Settings.bodies["Customize Theme"].SearchTarget("Window scale")
     local expected = editor.child:GetTop() - scaleTarget.parent:GetTop() + scaleTarget.y - 12
     assert(math.abs(editor:GetVerticalScroll() - math.min(expected, editor.child:GetHeight() - editor:GetHeight())) < 0.001,
         "Window scale must be brought into view regardless of the previous scroll position")
@@ -5290,6 +5991,7 @@ if arg[1] == "--windows-cards" then
 end
 if arg[1] == "--fonts-no-media" then
     UI.ShowSettings("Customize Theme")
+    UI.Settings.bodies["Customize Theme"].SearchTarget("Global font")
     for _, object in ipairs(objects) do
         if object.kind == "Button" and object.text and object.text:GetText() == "Friz Quadrata"
             and object:IsVisible() then
@@ -5309,6 +6011,7 @@ if arg[1] == "--fonts-no-media" then
 end
 if arg[1] == "--fonts" then
     UI.ShowSettings("Customize Theme")
+    UI.Settings.bodies["Customize Theme"].SearchTarget("Titles font")
     local function FindFontButton(text)
         for _, object in ipairs(objects) do
             if object.kind == "Button" and object.text and object.text:GetText() == text
@@ -5672,7 +6375,7 @@ local function ButtonWithText(text)
     end
     error("Button not found: " .. text)
 end
-local groupButton = ButtonWithText("Group: Off")
+local groupButton = ButtonWithText("Group by expansion")
 groupButton.scripts.OnClick(groupButton)
 assert(UI.raidView.groupByExpansion and dashboard.raidView.groupByExpansion)
 assert(Before(raidInstance, alpha))
@@ -5875,7 +6578,7 @@ local manage = FindVisibleButton("Manage sync characters...")
 manage.scripts.OnClick(manage)
 local function SyncRow(target)
     for _, object in ipairs(objects) do
-        if object.sync and object.target == target and object:IsVisible() then return object end
+        if object.action and object.displayTarget and object.target == target and object:IsVisible() then return object end
     end
 end
 local function Header(key)
@@ -5894,20 +6597,10 @@ header.scripts.OnClick(header)
 assert(not SyncRow("Beta-Realm"))
 header.scripts.OnClick(header)
 local row = SyncRow("Beta-Realm")
-assert(row and not row.sync:IsShown())
+assert(row and not row.sync and row.action.text:GetText() == "Trust")
 row.action.scripts.OnClick(row.action)
 row = SyncRow("Beta-Realm")
-assert(row.trusted and row.sync:IsShown())
-row.sync.scripts.OnClick(row.sync)
-assert(syncTargets[#syncTargets] == "Beta-Realm")
-syncFailure = true
-row.sync.scripts.OnClick(row.sync)
-syncFailure = false
-local foundError = false
-for _, object in ipairs(objects) do
-    if object:GetText():find("Error: Cannot start sync", 1, true) then foundError = true end
-end
-assert(foundError)
+assert(row.trusted and not row.sync and row.action.text:GetText() == "Remove")
 row.action.scripts.OnClick(row.action)
 assert(not trustedPeers[PeerKey("Beta")])
 originalOtherAccount.characters = originalOtherCharacters

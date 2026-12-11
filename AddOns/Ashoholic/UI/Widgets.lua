@@ -153,6 +153,10 @@ UI.STATE_DEFAULTS = {
     indentRoster = false,
     rosterFocus = false,
     raidsFocus = false,
+    activitiesFocus = false,
+    progressionFocus = false,
+    trialsFocus = false,
+    itemsFocus = false,
     font = UI.FONT,
     fontDelta = 0,
     density = "comfortable",
@@ -178,11 +182,22 @@ UI.STATE_DEFAULTS = {
     logo = "Interface\\Icons\\inv_soulash",
     scale = 1,
     opacity = 1,
+    settingsBackgroundOpacity = 0.99,
+    settingsBorderOpacity = 1,
+    inventoryBackgroundOpacity = UI.DEFAULT_BACKGROUND_OPACITY,
+    inventoryBorderOpacity = 1,
+    equipmentBackgroundOpacity = UI.DEFAULT_BACKGROUND_OPACITY,
+    equipmentBorderOpacity = 1,
+    dungeonWidgetOpacity = 1,
+    encounterTrackerOpacity = 1,
     columnWidths = {},
     rosterOffset = 0,
     fontRoles = {},
     rowGap = 3,
     borderSize = 1,
+    windowBorderSize = 1,
+    buttonBorderSize = 1,
+    mainWindowBorderOpacity = 1,
     rosterSort = {},
     openTab = "last",
     window = { openLogin = false, combatHide = false, lockWindow = false, escClose = true },
@@ -285,6 +300,8 @@ end
 
 UI.labels = {}        -- [fontString] = { color = table, size = number, role = string }
 UI.surfaces = {}      -- [frame] = background color table
+UI.widgetSurfaces = {} -- [frame] = theme option controlling background and border
+UI.windowSurfaces = {} -- [frame] = { background option, border option }
 UI.buttons = {}       -- [button] = true
 UI.checkboxes = {}    -- [button] = true
 UI.resizeGrips = {}   -- [corner handle] = true
@@ -439,7 +456,7 @@ function UI.Button(parent, text, x, y, width, height, onClick)
     local button = CreateFrame("Button", nil, parent)
     button:SetPoint("TOPLEFT", x, -y)
     button:SetSize(width, height)
-    button:SetBackdrop(UI.Backdrop())
+    button:SetBackdrop(UI.Backdrop(UI.state.buttonBorderSize))
     button:SetBackdropColor(unpack(BUTTON_BG))
     button:SetBackdropBorderColor(unpack(BUTTON_BORDER))
     button:SetHighlightTexture(WHITE)
@@ -660,7 +677,7 @@ end
 
 function UI.UpdateScrollBarVisibility(scroll, range)
     local bar = _G[scroll:GetName() .. "ScrollBar"]
-    local visible = range > 0
+    local visible = range > 0 and scroll:IsVisible()
     UI.SetVisible(bar, visible)
     UI.SetVisible(bar:GetThumbTexture(), visible)
 end
@@ -696,6 +713,10 @@ function UI.SkinScrollBar(scroll)
     scroll:HookScript("OnSizeChanged", SizeThumb)
     scroll:HookScript("OnScrollRangeChanged", function(self, _, range)
         UI.UpdateScrollBarVisibility(self, range or self:GetVerticalScrollRange())
+    end)
+    scroll:HookScript("OnHide", function() bar:Hide() end)
+    scroll:HookScript("OnShow", function(self)
+        UI.UpdateScrollBarVisibility(self, self:GetVerticalScrollRange())
     end)
     bar:EnableMouseWheel(true)
     bar:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
@@ -1044,8 +1065,12 @@ end
 
 function UI.PaintPopup(popup)
     local background = UI.BACKGROUND
-    popup:SetBackdropColor(background[1], background[2], background[3], 0.99)
-    popup:SetBackdropBorderColor(GOLD[1] * 0.6, GOLD[2] * 0.6, GOLD[3] * 0.6, 1)
+    local settings = popup == UI.settingsFrame
+    if settings then popup:SetBackdrop(UI.Backdrop(UI.state.windowBorderSize)) end
+    popup:SetBackdropColor(background[1], background[2], background[3],
+        settings and UI.state.settingsBackgroundOpacity or 0.99)
+    popup:SetBackdropBorderColor(GOLD[1] * 0.6, GOLD[2] * 0.6, GOLD[3] * 0.6,
+        settings and UI.state.settingsBorderOpacity or 1)
 end
 
 local dialog

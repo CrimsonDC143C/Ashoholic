@@ -63,7 +63,19 @@ local closeWindow = false -- also close the main window once Settings closes
 local MIN_WIDTH = Data.Schema.SETTINGS_WINDOW_WIDTH
 local MIN_HEIGHT = Data.Schema.SETTINGS_WINDOW_HEIGHT
 local DEFAULT_WIDTH = MIN_WIDTH
-local DEFAULT_HEIGHT = math.max(MIN_HEIGHT, #UI.SECTIONS * 38 + 180)
+local NAV_GROUPS = {
+    { name = "Appearance", sections = { "Themes", "Customize Theme", "Icons" } },
+    { name = "Dashboard", sections = { "Roster Columns", "Numbers & Currency", "Tabs & Views" } },
+    { name = "Inventory", sections = { "Inventory", "Item Groups" } },
+    { name = "Alerts", sections = { "Alerts" } },
+    { name = "Accounts & Sharing", sections = { "Accounts", "Profiles & Sharing", "Sync" } },
+    { name = "Help", sections = { "Help" } },
+}
+local sectionGroups = {}
+for _, group in ipairs(NAV_GROUPS) do
+    for _, name in ipairs(group.sections) do sectionGroups[name] = group end
+end
+local DEFAULT_HEIGHT = math.max(MIN_HEIGHT, #NAV_GROUPS * 38 + 180)
 local searchHighlight
 local searchGeneration = 0
 
@@ -112,7 +124,9 @@ function Settings.UpdateAll()
 end
 
 function Settings.BodySize()
-    return frame:GetWidth() - 236, frame:GetHeight() - 180
+    local group = sectionGroups[Settings.current]
+    local hasTabs = not frame.searching and group and #group.sections > 1
+    return frame:GetWidth() - 236, frame:GetHeight() - (hasTabs and 190 or 180)
 end
 
 function Settings.SearchArea(parent, x, y, width, height, scroll, message)
@@ -164,6 +178,21 @@ function Settings.Layout()
     frame.sectionTitle:SetWidth(width)
     frame.sectionText:SetWidth(width)
     frame.status:SetWidth(frame:GetWidth() - 560)
+    local group = sectionGroups[Settings.current]
+    if group and #group.sections > 1 and not frame.searching then
+        local tabWidth = (width - (#group.sections - 1) * 8) / #group.sections
+        for index = 1, #group.sections do
+            local tab = frame.sectionTabs[index]
+            tab:ClearAllPoints()
+            tab:SetPoint("TOPLEFT", 222 + (index - 1) * (tabWidth + 8), -96)
+            tab:SetWidth(tabWidth)
+            tab.text:SetWidth(tabWidth - 18)
+            local active = tab.section == Settings.current
+            tab:SetBackdropBorderColor(unpack(active and GOLD or BUTTON_BORDER))
+            UI.Paint(tab.text, active and GOLD or STYLE.buttonText)
+            UI.FitFooter(tab.text, 14)
+        end
+    end
     LayoutSearch()
     local body = Settings.current and Settings.bodies[Settings.current]
     if body then
@@ -411,9 +440,9 @@ end
 
 -- Gold border and text for the section shown now.
 local function PaintNav()
-    for _, entry in ipairs(UI.SECTIONS) do
-        local button = frame.nav[entry.name]
-        local active = not frame.searching and entry.name == Settings.current
+    for _, group in ipairs(NAV_GROUPS) do
+        local button = frame.nav[group.name]
+        local active = not frame.searching and sectionGroups[Settings.current] == group
         button:SetBackdropBorderColor(unpack(active and GOLD or BUTTON_BORDER))
         UI.Paint(button.text, active and GOLD or STYLE.buttonText)
     end
@@ -427,6 +456,8 @@ function Settings.ShowSection(name)
     end
     Settings.current = name
     frame.searching = false
+    local group = sectionGroups[name]
+    if group then group.last = name end
     frame.updatingSearch = true
     frame.search:SetText("")
     frame.updatingSearch = false
@@ -441,14 +472,25 @@ function Settings.ShowSection(name)
     local body = Settings.bodies[name]
     if not body then
         body = CreateFrame("Frame", nil, frame)
-        body:SetPoint("TOPLEFT", 222, -126)
-        body:SetSize(Settings.BodySize())
         Settings.bodies[name] = body
+        body:SetPoint("TOPLEFT", 222, group and #group.sections > 1 and -136 or -126)
+        body:SetSize(Settings.BodySize())
         Settings.sections[name].build(body)
     end
     for sectionName, sectionBody in pairs(Settings.bodies) do
         UI.SetVisible(sectionBody, sectionName == name)
     end
+    for index, tab in ipairs(frame.sectionTabs) do
+        local tabName = group and #group.sections > 1 and group.sections[index]
+        tab.section = tabName
+        UI.SetVisible(tab, type(tabName) == "string")
+        if tabName then
+            tab.text:SetText(tabName)
+            tab:SetBackdropBorderColor(unpack(tabName == name and GOLD or BUTTON_BORDER))
+            UI.Paint(tab.text, tabName == name and GOLD or STYLE.buttonText)
+        end
+    end
+    UI.SetVisible(frame.sectionText, not group or #group.sections == 1)
 
     PaintNav()
     for _, entry in ipairs(UI.SECTIONS) do
@@ -458,12 +500,7 @@ function Settings.ShowSection(name)
         end
     end
     Settings.UpdateAll()
-    local width, height = Settings.BodySize()
-    body:SetSize(width, height)
-    if body.Layout then body.Layout(width, height) end
-    if body.Refresh then
-        body.Refresh()
-    end
+    Settings.Layout()
     Settings.Persist()
 end
 
@@ -578,7 +615,9 @@ local function SearchSettings(query)
         row.section = match.section
         row.label = match.label
         row.text:SetText(match.label)
-        row.sectionText:SetText("Settings > " .. match.section)
+        local group = sectionGroups[match.section]
+        row.sectionText:SetText("Settings > " .. (group and #group.sections > 1 and (group.name .. " > ") or "")
+            .. match.section)
         row:Show()
     end
     for index = #matches + 1, #results.rows do
@@ -589,9 +628,11 @@ local function SearchSettings(query)
     UI.SetVisible(results.empty, #matches == 0)
     results.count = #matches
     results:SetVerticalScroll(0)
+    frame.searching = true
+    for _, tab in ipairs(frame.sectionTabs) do tab:Hide() end
+    frame.sectionText:Show()
     LayoutSearch()
     for _, body in pairs(Settings.bodies) do body:Hide() end
-    frame.searching = true
     frame.resetButton:Disable()
     frame.sectionTitle:SetText("SEARCH RESULTS")
     frame.sectionText:SetText(#matches .. " matching options. Select a result to open its section.")
@@ -607,7 +648,10 @@ local function ResetSection()
         Settings.Say("This section has no resettable preferences.")
         return
     end
-    UI.Dialog("Reset " .. name, "Restore the default settings for '" .. name .. "'?", {
+    local message = name == "Customize Theme"
+        and "Reset the entire theme to Ember & Ash, including colors, fonts and layout?"
+        or ("Restore the default settings for '" .. name .. "'?")
+    UI.Dialog("Reset " .. name, message, {
         primary = "Reset",
         onAccept = function()
             section.reset()
@@ -738,8 +782,12 @@ end
 
 local function BuildWindow()
     frame = UI.Popup("AshoholicLiveSettings", DEFAULT_WIDTH, DEFAULT_HEIGHT)
+    -- Settings and the dashboard share a layer so either can be raised.
+    frame:SetFrameStrata("DIALOG")
     frame:SetFrameLevel(40)
+    frame:SetScript("OnMouseDown", function(self) self:Raise() end)
     UI.settingsFrame = frame
+    UI.PaintPopup(frame)
     frame:SetResizable(true)
     frame:SetMinResize(MIN_WIDTH, MIN_HEIGHT)
     frame.resizeHandles = {}
@@ -778,7 +826,9 @@ local function BuildWindow()
     frame.dragHandle:SetHeight(58)
     frame.dragHandle:EnableMouse(true)
     frame.dragHandle:RegisterForDrag("LeftButton")
+    frame.dragHandle:SetScript("OnMouseDown", function() frame:Raise() end)
     frame.dragHandle:SetScript("OnDragStart", function()
+        frame:Raise()
         if not maximizeButton.IsMaximized() then frame:StartMoving() end
     end)
     frame.dragHandle:SetScript("OnDragStop", function()
@@ -822,22 +872,31 @@ local function BuildWindow()
     frame.searchHint:SetWidth(frame.search:GetWidth())
     frame.searchClear:ClearAllPoints()
     frame.searchClear:SetPoint("TOPRIGHT", frame.searchBackground, "TOPRIGHT", -1, -1)
-    frame.navList:SetHeight(#UI.SECTIONS * 38)
+    frame.navList:SetHeight(#NAV_GROUPS * 38)
     frame.ClipNavigation = function()
         local top = frame.navScroll:GetVerticalScroll()
-        for index, entry in ipairs(UI.SECTIONS) do
-            UI.ClipScrollMouse(frame.nav[entry.name], (index - 1) * 38, 34,
+        for index, group in ipairs(NAV_GROUPS) do
+            UI.ClipScrollMouse(frame.nav[group.name], (index - 1) * 38, 34,
                 top, top + frame.navScroll:GetHeight())
         end
     end
     frame.navScroll:HookScript("OnVerticalScroll", frame.ClipNavigation)
-    for index, entry in ipairs(UI.SECTIONS) do
-        local name = entry.name
-        frame.nav[name] = UI.Button(frame.navList, name, 0, (index - 1) * 38, frame.navList:GetWidth(), 34, function()
+    for index, entry in ipairs(NAV_GROUPS) do
+        local group = entry
+        frame.nav[group.name] = UI.Button(frame.navList, group.name, 0, (index - 1) * 38, frame.navList:GetWidth(), 34, function()
             frame.search:ClearFocus()
             Settings.Say("")
-            Settings.ShowSection(name)
+            Settings.ShowSection(group.last or group.sections[1])
         end)
+    end
+    frame.sectionTabs = {}
+    for index = 1, 3 do
+        local tab
+        tab = UI.Button(frame, "", 222, 126, 180, 28, function()
+            Settings.ShowSection(tab.section)
+        end)
+        tab:Hide()
+        frame.sectionTabs[index] = tab
     end
 
     frame.sectionTitle = UI.Label(frame, "", 222, 74, 660, 16, GOLD)
@@ -860,6 +919,7 @@ local function BuildWindow()
         handle:SetFrameLevel(frame:GetFrameLevel() + 5)
         handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         handle:SetScript("OnMouseDown", function(_, button)
+            frame:Raise()
             if maximizeButton.IsMaximized() then return end
             if button == "RightButton" then
                 StopSizing()

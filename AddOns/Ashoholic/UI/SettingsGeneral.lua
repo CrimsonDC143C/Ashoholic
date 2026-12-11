@@ -7,6 +7,14 @@ local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
 
 local ClipScrollMouse = UI.ClipScrollMouse
 
+-- Saved snapshots can contain invalid names; use the same identity rules for
+-- account removal and the sync-character list.
+local function CharacterPeerKey(character)
+    if character.name:find("[%s%-]") then return nil end
+    local ok, key = pcall(Sync.PeerKey, character.name .. "-" .. character.realm)
+    if ok then return key end
+end
+
 function UI.EditCharacterNote(account, character, onSaved)
     if not account or not character then return end
     local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
@@ -187,7 +195,6 @@ local function BuildTabs(body)
     Settings.Choices(body, { { "left", "Left" }, { "right", "Right" } }, 0, 224, 155, 2,
         function() return state.sidebarSide end,
         function(value) state.sidebarSide = value; UI.Refresh() end)
-    UI.Label(body, "Shared across profiles.", 330, 232, 320, 10, MUTED)
     UI.Label(body, "EXTRAS", 0, 268, 400, 11, GOLD)
     for index, entry in ipairs({ { "openLogin", "Open Ashoholic on login" },
         { "combatHide", "Hide automatically in combat" }, { "lockWindow", "Lock window position" },
@@ -222,6 +229,22 @@ end
 
 local function BuildAccounts(body)
     local viewportHeight = 340
+    local function AccountTrustToRemove(accountId)
+        local trusted, owned, elsewhere = Data.GetTrustedPeers(), {}, {}
+        -- Re-read at confirmation time: accounts may have changed while the
+        -- dialog was open. Ambiguous identities retain their existing trust.
+        for _, account in ipairs(UI.ReadModel(true).accounts) do
+            for _, character in ipairs(account.characters) do
+                local key = CharacterPeerKey(character)
+                if key and trusted[key] then
+                    if account.id == accountId then owned[key] = true
+                    else elsewhere[key] = true end
+                end
+            end
+        end
+        for key in pairs(elsewhere) do owned[key] = nil end
+        return owned
+    end
     local function ValidateName(name)
         name = Settings.Trim(name)
         if name == "" or #name > 32 or name:find("[%c|]") then
@@ -321,10 +344,13 @@ local function BuildAccounts(body)
             local id = account.id
             local name = account.name:gsub("|", "||")
             UI.Dialog("Remove account", "Remove " .. name .. " and its saved characters from this "
-                .. "installation? Trust stays in place, and a later sync can import it again.", {
+                .. "installation? Trust is removed for characters unique to this account; "
+                .. "shared or unknown identities stay trusted. A later sync can import it again.", {
                 primary = "Remove",
                 onAccept = function()
+                    local removeTrust = AccountTrustToRemove(id)
                     Data.RemoveAccount(id)
+                    for key in pairs(removeTrust) do Data.SetTrustedPeer(key, nil) end
                     UI.accountConfig[id] = nil
                     Settings.Persist()
                     UI.Refresh()
@@ -655,13 +681,14 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Label(body, "SHARE THEME APPEARANCE", 0, 250, 400, 11, GOLD)
-    UI.Button(body, "Export current theme...", 0, 274, 260, 30, function()
+    UI.Label(body, "SHARE THEME OR PROFILE", 0, 250, 400, 11, GOLD)
+    local exportTheme = UI.Button(body, "Export current theme...", 0, 274, 156, 30, function()
         local code = "ASHT1:" .. Sync.Codec.Encode({ name = state.theme or "Imported theme", appearance = UI.CaptureTheme() })
         UI.Dialog("Export theme", "Copy the complete string (Ctrl+C) and share it with friends."
             .. " It contains appearance only, not a full profile.", { box = code, largeBox = true })
     end)
-    UI.Button(body, "Import theme...", 268, 274, 260, 30, function()
+    UI.FitFooter(exportTheme.text, 14)
+    UI.Button(body, "Import theme...", 164, 274, 156, 30, function()
         local imported
         UI.Dialog("Import theme", "Paste a theme string (Ctrl+V).", {
             box = "", largeBox = true, primary = "Import",
@@ -687,16 +714,54 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Label(body, "Theme strings share colors, fonts and layout only."
-        .. "\nProfiles stay local; Sync shares character data, not UI preferences.",
+    UI.Button(body, "Export profile...", 328, 274, 156, 30, function()
+        local ok, code = pcall(Profiles.Export)
+        if not ok then Settings.Say(Settings.CleanError(code)); return end
+        UI.Dialog("Export profile", "Copy the complete string (Ctrl+C). It contains settings, not character data.",
+            { box = code, largeBox = true })
+    end)
+    UI.Button(body, "Import profile...", 492, 274, 156, 30, function()
+        local imported
+        UI.Dialog("Import profile", "Paste an ASHP1 profile string (Ctrl+V).", {
+            box = "", largeBox = true, primary = "Continue",
+            validate = function(code)
+                local ok, result = pcall(Profiles.DecodeShare, code)
+                if not ok then return Settings.CleanError(result) end
+                imported = result
+            end,
+            onAccept = function()
+                UI.Dialog("Name imported profile", "Choose a new name. Existing profiles will not be overwritten.", {
+                    box = imported.name, primary = "Import",
+                    validate = function(value)
+                        local name = Settings.Trim(value)
+                        if name == "" or #name > 40 or name:find("[%c|]") then
+                            return "Use a plain profile name of 1-40 characters."
+                        end
+                        if Profiles.store.saved[name] then return "That profile already exists." end
+                    end,
+                    onAccept = function(value)
+                        local name = Settings.Trim(value)
+                        Profiles.store.saved[name] = imported.profile
+                        Profiles.Use(name)
+                        Settings.Persist()
+                        Settings.ShowSection("Profiles & Sharing")
+                        Settings.Say("Profile imported and applied.")
+                    end,
+                })
+            end,
+        })
+    end)
+    UI.Label(body, "Themes share appearance; profiles share settings, not character data."
+        .. "\nWindow positions stay local. Sync shares character data, not profiles.",
         0, 320, 648, 10, MUTED)
     body.Refresh = function() active:SetText(state.profile) end
     local targets = {
         ["Choose profile"] = { 438, 22, 210, 28 },
         ["Profile applies to this character or account"] = { 0, 88, 430, 50 },
         ["New profile"] = { 0, 196, 210, 30 }, ["Copy from profile"] = { 218, 196, 210, 30 },
-        ["Delete profile"] = { 436, 196, 210, 30 }, ["Export current theme"] = { 0, 274, 260, 30 },
-        ["Import theme"] = { 268, 274, 260, 30 },
+        ["Delete profile"] = { 436, 196, 210, 30 }, ["Export current theme"] = { 0, 274, 156, 30 },
+        ["Import theme"] = { 164, 274, 156, 30 }, ["Export profile"] = { 328, 274, 156, 30 },
+        ["Import profile"] = { 492, 274, 156, 30 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]
@@ -739,9 +804,8 @@ local function BuildSync(body)
             end
             for _, character in ipairs(account.characters) do
                 local target = character.name .. "-" .. character.realm
-                local ok, key = pcall(Sync.PeerKey, target)
-                if character.name:find("[%s%-]") then ok = false end
-                if ok then
+                local key = CharacterPeerKey(character)
+                if key then
                     local entry = entries[key]
                     if not entry then
                         entry = { key = key, owners = {}, ownerCount = 0 }
@@ -880,9 +944,6 @@ local function BuildSync(body)
     local actionHint = UI.Label(body, "", 0, 0, 640, 10, MUTED)
     local startButton, progressHeading, openMonitorButton
     local OpenTransferMonitor
-    local function StartOne(name)
-        Sync.Start(name, Selection())
-    end
     local function SelectedTargets()
         local targets, trusted = {}, Data.GetTrustedPeers()
         for key in pairs(recipients) do
@@ -1224,7 +1285,7 @@ local function BuildSync(body)
         for _, character in ipairs(UI.model.characters) do
             if character.isPlayer then current = character.name; break end
         end
-        reciprocal:SetText("On the other account, open Settings > Sync, enter "
+        reciprocal:SetText("On the other account, open Settings > Accounts & Sharing > Sync, enter "
             .. (current or "this character"):gsub("|", "||") .. " and click Trust. Both must stay online.")
         if RefreshSummary then RefreshSummary() end
     end
@@ -1305,8 +1366,7 @@ local function BuildSync(body)
             review = UI.Popup("AshoholicSyncReview", 660, 480)
             UI.Label(review, "MANAGE SYNC CHARACTERS", 18, 16, 620, 15, GOLD)
             local instructions = UI.Label(review, "Account groupings come from saved snapshots, not proof of ownership. "
-                .. "Only trust characters you recognize; both sides must trust each other. "
-                .. "Sync uses the Full/Custom choices on the Sync page.",
+                .. "Only trust characters you recognize; both sides must trust each other.",
                 18, 42, 620, 11, MUTED)
             instructions:SetHeight(40)
             local scroll, list = UI.Scroll(review, "AshoholicSyncReviewScroll", 18, 90, 624, 318)
@@ -1324,15 +1384,9 @@ local function BuildSync(body)
             end
             local function NewRow()
                 local row = UI.Surface(list, 0, 0, 590, 34)
-                row.text = UI.Label(row, "", 12, 8, 350, 11)
+                row.text = UI.Label(row, "", 12, 8, 465, 11)
                 row.text:SetHeight(20)
                 UI.NoWrap(row.text)
-                row.sync = UI.Button(row, "Sync", 390, 3, 90, 28, function()
-                    if row.target then
-                        review:Hide()
-                        Run(StartOne, row.target)
-                    end
-                end)
                 row.action = UI.Button(row, "", 490, 3, 92, 28, function()
                     if row.target then Run(row.trusted and Sync.Untrust or Sync.Trust, row.target) end
                 end)
@@ -1344,7 +1398,6 @@ local function BuildSync(body)
                     if not row.target then UI.TipLine("This name is not a valid sync target.", nil, MUTED) end
                 end
                 UI.TipProvider(row, ReviewTip)
-                UI.TipProvider(row.sync, ReviewTip)
                 UI.TipProvider(row.action, ReviewTip)
                 return row
             end
@@ -1375,12 +1428,10 @@ local function BuildSync(body)
                                     or (entry.trusted and "  (Trusted)" or "  (Not trusted)")))
                                 row.action.text:SetText(entry.trusted and "Remove" or "Trust")
                                 UI.SetVisible(row.action, row.target ~= nil)
-                                UI.SetVisible(row.sync, row.target ~= nil and entry.trusted)
                                 row:ClearAllPoints()
                                 row:SetPoint("TOPLEFT", 0, -y)
                                 row:Show()
                                 UI.RefreshTip(row)
-                                UI.RefreshTip(row.sync)
                                 UI.RefreshTip(row.action)
                                 y = y + 38
                             end
@@ -1403,6 +1454,16 @@ local function BuildSync(body)
         review:Raise()
     end)
     local draftRecipients = {}
+    local function CheckPickerAvailability()
+        local started, problem = Sync.CheckPresence()
+        if not started then
+            if picker.presenceProblem ~= problem then pickerNotice:SetText(problem) end
+            picker.presenceProblem = problem
+        elseif picker.presenceProblem then
+            if pickerNotice:GetText() == picker.presenceProblem then pickerNotice:SetText("") end
+            picker.presenceProblem = nil
+        end
+    end
     OpenRecipientPicker = function()
         draftRecipients = {}
         for key in pairs(recipients) do draftRecipients[key] = true end
@@ -1474,6 +1535,9 @@ local function BuildSync(body)
                     UI.TipTitle("Trusted character")
                     UI.TipLine("Character", row.peerTarget)
                     UI.TipLine("Account", row.peerAccount, MUTED)
+                    if Data.IsSyncPeerResponsive(row.peerKey) then
+                        UI.TipLine("Availability", "Replied since this window opened; may no longer be online.")
+                    end
                     UI.TipLine("Saved account groupings do not confirm ownership or online status.", nil, MUTED)
                 end)
                 return row
@@ -1510,7 +1574,9 @@ local function BuildSync(body)
                                     row.peerAccount = group.name:gsub("|", "||")
                                     row.text:SetText(entry.display:gsub("|", "||"))
                                     UI.SetCheckbox(row, draftRecipients[entry.key])
-                                    UI.SetVisible(row.onlineBadge, Data.IsSyncPeerOnline(entry.key))
+                                    local online = Data.IsSyncPeerOnline(entry.key)
+                                    local responsive = Data.IsSyncPeerResponsive(entry.key)
+                                    UI.SetVisible(row.onlineBadge, online or responsive)
                                     UI.FitFooter(row.onlineText, 16)
                                     Position(row, 0, y)
                                     row:Show()
@@ -1555,10 +1621,26 @@ local function BuildSync(body)
                 RefreshSummary()
             end)
             body:HookScript("OnHide", function() picker:Hide() end)
+            picker:HookScript("OnHide", function() Sync.CancelPresenceChecks() end)
+            picker:SetScript("OnUpdate", function(self, delta)
+                self.presenceElapsed = self.presenceElapsed + delta
+                self.rosterElapsed = self.rosterElapsed + delta
+                if self.rosterElapsed >= 10 then
+                    self.rosterElapsed = 0
+                    addon.Collectors.Presence.Refresh()
+                end
+                if self.presenceElapsed >= 1 then
+                    self.presenceElapsed = 0
+                    CheckPickerAvailability()
+                end
+            end)
         end
         pickerNotice:SetText("")
+        picker.presenceProblem, picker.presenceElapsed, picker.rosterElapsed = nil, 0, 0
         picker:SetScale(UI.settingsFrame:GetScale())
         picker:Show()
+        addon.Collectors.Presence.Refresh()
+        CheckPickerAvailability()
         RefreshPicker()
         picker:Raise()
     end
@@ -1868,16 +1950,16 @@ local function BuildHelp(body)
     syncHeading:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -20)
     local syncText = UI.Label(content, "1. Install the same Ashoholic version on both accounts and log in "
         .. "to one character on each account.\n\n"
-        .. "2. On each account, open Settings > Sync, enter the other online character's name and click Trust. "
+        .. "2. On each account, open Settings > Accounts & Sharing > Sync, enter the other online character's name and click Trust. "
         .. "Use Character-Realm if needed; a name alone means your current realm.\n\n"
         .. "3. Choose one or more trusted characters, then choose Full sync or Custom. Custom shows category "
         .. "checkboxes; the same categories are exchanged in both directions. Review the Exchange summary, "
-        .. "including the actual outgoing chosen account names, then click Start sync. You can also use Sync "
-        .. "in Manage sync characters to start one exchange with this page's Full/Custom choices. "
+        .. "including the actual outgoing chosen account names, then click Start sync. "
         .. "Each character is checked before sending. "
         .. "A peer that does not reply in 10 seconds is skipped. Custom requires updated peers and never "
         .. "falls back to Full; only Full offers a confirmed Send anyway option.\n\n"
-        .. "4. Keep both characters online until both transfers finish. Watch chat for confirmations or errors; "
+        .. "4. Keep both characters online until both transfers finish. Watch the sync monitor for progress "
+        .. "and confirmations; some errors also appear in chat. "
         .. "large transfers can take several minutes. Unchecked categories are not sent and do not clear "
         .. "previously received observations. Character identity and removal/restore records still travel "
         .. "with character exchanges to prevent mixing deleted or recreated characters.\n\n"
@@ -2037,7 +2119,7 @@ for _, option in ipairs(UI.ALERT_OPTIONS) do
 end
 Settings.sections["Profiles & Sharing"].search = {
     "Choose profile", "Profile applies to this character or account", "New profile", "Copy from profile",
-    "Delete profile", "Export current theme", "Import theme",
+    "Delete profile", "Export current theme", "Import theme", "Export profile", "Import profile",
 }
 Settings.sections.Sync.search = {
     { "Manage sync characters", "trust untrust known peers" },

@@ -89,7 +89,7 @@ UI.LOGOS = {
 
 UI.SECTIONS = {
     { name = "Themes", text = "Pick a complete look. Every preset recolors the whole window instantly." },
-    { name = "Customize Theme", text = "Colors, opacity, fonts and layout together. Jump to a group or scroll through every control." },
+    { name = "Customize Theme", text = "Adjust colors, fonts and layout." },
     { name = "Icons", text = "Currency icons, class icons, raid status symbols and the Ashoholic logo." },
     { name = "Roster Columns", text = "Choose which character details become columns, and in which order." },
     { name = "Numbers & Currency", text = "Choose full or compact currency values and gold denominations." },
@@ -119,6 +119,11 @@ local THEME_COLORS = UI.THEME_COLORS
 -- UI.state fields that belong to a theme (saved with it and shared with it).
 UI.THEME_OPTIONS = {
     "font", "fontDelta", "density", "opacity", "scale", "fontRoles", "rowHeight", "rowGap", "borderSize",
+    "settingsBackgroundOpacity", "settingsBorderOpacity",
+    "inventoryBackgroundOpacity", "inventoryBorderOpacity",
+    "equipmentBackgroundOpacity", "equipmentBorderOpacity",
+    "dungeonWidgetOpacity", "encounterTrackerOpacity",
+    "windowBorderSize", "buttonBorderSize", "mainWindowBorderOpacity",
 }
 local THEME_OPTIONS = UI.THEME_OPTIONS
 
@@ -137,7 +142,8 @@ UI.accountConfig = {}
 -- Raids page layout. The watchlist itself is saved separately through Data.
 UI.raidView = { compact = true, showPicker = true, matrixOffset = 0, sort = 1,
     groupByExpansion = false, expanded = { Raids = true, Dungeons = true }, collapsed = {},
-    dungeonCounter = { shown = false, locked = false } }
+    dungeonCounter = { shown = false, locked = false, compact = false },
+    encounterTracker = { shown = false, locked = false, compact = false, filter = "Both", collapsed = {}, expanded = {} } }
 
 -------------------------------------------------------------------------------
 -- Capturing and validating appearances
@@ -202,7 +208,15 @@ function UI.ValidAppearance(source, presetName)
     local ranges = {
         fontDelta = { -10, 20 }, scale = { 0.1, 3 }, opacity = { 0, 1 },
         rowHeight = { 20, 120 }, rowGap = { 0, 30 }, borderSize = { 0, 10 },
+        settingsBackgroundOpacity = { 0, 1 }, settingsBorderOpacity = { 0, 1 },
+        inventoryBackgroundOpacity = { 0, 1 }, inventoryBorderOpacity = { 0, 1 },
+        equipmentBackgroundOpacity = { 0, 1 }, equipmentBorderOpacity = { 0, 1 },
+        dungeonWidgetOpacity = { 0, 1 }, encounterTrackerOpacity = { 0, 1 },
+        windowBorderSize = { 0, 10 }, buttonBorderSize = { 0, 10 }, mainWindowBorderOpacity = { 0, 1 },
     }
+    if options.widgetOpacity ~= nil and not IsNumberBetween(options.widgetOpacity, 0, 1) then
+        error("Invalid theme widgetOpacity.")
+    end
     for key, range in pairs(ranges) do
         local value = options[key]
         if value ~= nil then
@@ -210,6 +224,18 @@ function UI.ValidAppearance(source, presetName)
                 error("Invalid theme " .. key .. ".")
             end
             result.options[key] = value
+        elseif key == "dungeonWidgetOpacity" or key == "encounterTrackerOpacity" then
+            result.options[key] = options.widgetOpacity or UI.STATE_DEFAULTS[key]
+        elseif key == "windowBorderSize" or key == "buttonBorderSize" then
+            result.options[key] = options.borderSize
+        elseif key == "mainWindowBorderOpacity" then
+            result.options[key] = UI.STATE_DEFAULTS[key]
+        elseif key == "inventoryBackgroundOpacity" or key == "equipmentBackgroundOpacity" then
+            -- Older themes used the main window's background alpha for both.
+            result.options[key] = result.colors[1][4]
+        elseif key == "settingsBackgroundOpacity" or key == "settingsBorderOpacity"
+            or key == "inventoryBorderOpacity" or key == "equipmentBorderOpacity" then
+            result.options[key] = UI.STATE_DEFAULTS[key]
         elseif key ~= "rowHeight" then
             -- rowHeight is optional: nil means "use the density's height".
             error("Missing theme " .. key .. ".")
@@ -322,12 +348,25 @@ end
 -------------------------------------------------------------------------------
 
 -- Repaint every registered widget. Safe to call before any window exists.
+function UI.PaintSurface(panel)
+    local color = UI.surfaces[panel]
+    local widgetOption, windowOptions = UI.widgetSurfaces[panel], UI.windowSurfaces[panel]
+    local backgroundAlpha, borderAlpha = color[4] or 1, BORDER[4] or 1
+    if widgetOption then
+        backgroundAlpha = backgroundAlpha * state[widgetOption]
+        borderAlpha = borderAlpha * state[widgetOption]
+    elseif windowOptions then
+        backgroundAlpha, borderAlpha = state[windowOptions[1]], state[windowOptions[2]]
+    end
+    panel:SetBackdrop(UI.Backdrop((widgetOption or windowOptions) and state.windowBorderSize or state.borderSize))
+    panel:SetBackdropColor(color[1], color[2], color[3], backgroundAlpha)
+    panel:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], borderAlpha)
+end
+
 function UI.ApplyAppearance()
-    local backdrop = UI.Backdrop(state.borderSize)
-    for panel, color in pairs(UI.surfaces) do
-        panel:SetBackdrop(backdrop)
-        panel:SetBackdropColor(unpack(color))
-        panel:SetBackdropBorderColor(unpack(BORDER))
+    local backdrop = UI.Backdrop(state.buttonBorderSize)
+    for panel in pairs(UI.surfaces) do
+        UI.PaintSurface(panel)
     end
     for button in pairs(UI.buttons) do
         button:SetBackdrop(backdrop)
@@ -511,7 +550,12 @@ local CHOICES = {
 }
 local NUMBER_RANGES = {
     fontDelta = { -10, 20 }, scale = { 0.1, 3 }, opacity = { 0, 1 }, rowGap = { 0, 30 },
+    settingsBackgroundOpacity = { 0, 1 }, settingsBorderOpacity = { 0, 1 },
+    inventoryBackgroundOpacity = { 0, 1 }, inventoryBorderOpacity = { 0, 1 },
+    equipmentBackgroundOpacity = { 0, 1 }, equipmentBorderOpacity = { 0, 1 },
+    dungeonWidgetOpacity = { 0, 1 }, encounterTrackerOpacity = { 0, 1 },
     borderSize = { 0, 10 }, rowHeight = { 20, 120 }, rosterOffset = { 0, 100000 },
+    windowBorderSize = { 0, 10 }, buttonBorderSize = { 0, 10 }, mainWindowBorderOpacity = { 0, 1 },
     classIconSize = { 10, 24 }, currencyIconSize = { 10, 24 },
 }
 local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true }
@@ -737,9 +781,27 @@ local function LoadRaidView(saved)
     if type(counter) == "table" then
         view.dungeonCounter.shown = counter.shown == true
         view.dungeonCounter.locked = counter.locked == true
+        view.dungeonCounter.compact = counter.compact == true
         if IsNumberBetween(counter.x, -10000, 10000) and IsNumberBetween(counter.y, -10000, 10000) then
             view.dungeonCounter.x, view.dungeonCounter.y = counter.x, counter.y
         end
+    end
+    local tracker = saved.encounterTracker
+    if type(tracker) == "table" then
+        view.encounterTracker.shown = tracker.shown == true
+        view.encounterTracker.locked = tracker.locked == true
+        view.encounterTracker.compact = tracker.compact == true
+        if tracker.filter == "Both" or tracker.filter == "Raids" or tracker.filter == "Dungeons" then
+            view.encounterTracker.filter = tracker.filter
+        end
+        view.encounterTracker.collapsed = LoadKeySet(tracker.collapsed)
+        view.encounterTracker.expanded = LoadKeySet(tracker.expanded)
+        if IsNumberBetween(tracker.x, -10000, 10000) and IsNumberBetween(tracker.y, -10000, 10000) then
+            view.encounterTracker.x, view.encounterTracker.y = tracker.x, tracker.y
+            if tracker.anchor == "TOPLEFT" then view.encounterTracker.anchor = "TOPLEFT" end
+        end
+        view.encounterTracker.width = IsNumberBetween(tracker.width, 220, 700) and tracker.width or nil
+        view.encounterTracker.height = IsNumberBetween(tracker.height, 71, 900) and tracker.height or nil
     end
     if IsNumberBetween(saved.matrixOffset, 0, 10000) then
         view.matrixOffset = math.floor(saved.matrixOffset)
@@ -782,7 +844,7 @@ local PROFILE_OPTIONS = {
     "currencyIcons", "currencyIconSize", "classIcons", "classIconSize", "statusStyle", "logo",
     "includeKeyring", "itemCollapsedCategories", "itemOneBag", "itemBagByBag", "combineEquipmentCategories",
     "itemTooltipOwnership", "gameTooltipOwnership", "itemCustomGroups", "itemCategoryOverrides", "showKeyringItems",
-    "itemGroupConfig",
+    "itemGroupConfig", "sidebarSide",
 }
 
 -- Older profiles kept these preferences inside their appearance.
@@ -795,8 +857,72 @@ function Profiles.Capture()
     for _, key in ipairs(PROFILE_OPTIONS) do
         profile.options[key] = Clone(state[key])
     end
+    profile.minimapHidden = Data.GetMinimapSettings().hidden
     profile.theme, profile.customTheme = state.theme, state.customTheme
     return profile
+end
+
+-- Profile strings contain configuration only. Validate every option before
+-- changing the active profile, including the relationships between item groups.
+function Profiles.ValidateShare(packet)
+    if type(packet) ~= "table" or type(packet.name) ~= "string" or packet.name == ""
+        or #packet.name > 40 or packet.name:find("[%c|]") then
+        error("Invalid profile name.")
+    end
+    local source = packet.profile
+    if type(source) ~= "table" or type(source.options) ~= "table"
+        or type(source.minimapHidden) ~= "boolean" or type(source.columnOrder) ~= "table" then
+        error("Invalid profile layout.")
+    end
+    local result = { appearance = UI.ValidAppearance(source.appearance), options = {},
+        columnOrder = {}, minimapHidden = source.minimapHidden, theme = "Custom" }
+    local seen, count = {}, 0
+    for key in pairs(source.columnOrder) do
+        if type(key) ~= "number" or key < 1 or key ~= math.floor(key) then
+            error("Invalid profile column order.")
+        end
+        count = count + 1
+    end
+    for index = 1, count do
+        local column = source.columnOrder[index]
+        if not UI.COLUMN_TITLES[column] or seen[column] then error("Invalid profile column order.") end
+        seen[column], result.columnOrder[index] = true, column
+    end
+    local allowed = {}
+    for _, key in ipairs(PROFILE_OPTIONS) do
+        allowed[key] = true
+        local clean = CleanStateValue(key, source.options[key])
+        if clean == nil or not UI.SameTheme(clean, source.options[key]) then
+            error("Invalid profile option " .. key .. ".")
+        end
+        result.options[key] = clean
+    end
+    for key in pairs(source.options) do
+        if not allowed[key] then error("Unsupported profile option " .. tostring(key) .. ".") end
+    end
+    UI.ItemGroups.Read(result.options)
+    return { name = packet.name, profile = result }
+end
+
+function Profiles.Export()
+    local profile = Profiles.Capture()
+    -- Clean the live settings into the canonical form expected by imports.
+    for _, key in ipairs(PROFILE_OPTIONS) do
+        local clean = CleanStateValue(key, profile.options[key])
+        if clean == nil then error("Cannot export invalid profile option " .. key .. ".") end
+        profile.options[key] = clean
+    end
+    profile.theme, profile.customTheme = nil, nil
+    local packet = Profiles.ValidateShare({ name = state.profile, profile = profile })
+    packet.profile.theme = nil
+    return "ASHP1:" .. addon.Sync.Codec.Encode(packet)
+end
+
+function Profiles.DecodeShare(code)
+    if type(code) ~= "string" then error("Expected an ASHP1 profile string.") end
+    code = code:gsub("%s+", "")
+    if code:sub(1, 6) ~= "ASHP1:" then error("Expected an ASHP1 profile string.") end
+    return Profiles.ValidateShare(addon.Sync.Codec.Decode(code:sub(7)))
 end
 
 -- Record where the active profile applies: this character, or the account.
@@ -845,9 +971,16 @@ function Profiles.Use(name)
         local clean = CleanStateValue(key, value)
         if clean ~= nil then
             state[key] = clean
-        else
+        elseif key ~= "sidebarSide" or value ~= nil then
             state[key] = Clone(UI.STATE_DEFAULTS[key])
         end
+    end
+    -- Legacy profiles did not own these choices; keep the installation's
+    -- current values until that profile is saved with the new fields.
+    if type(profile.minimapHidden) == "boolean" then
+        local minimap = Data.GetMinimapSettings()
+        Data.SaveMinimapSettings(minimap.angle, profile.minimapHidden)
+        if addon.Minimap then addon.Minimap.Refresh() end
     end
     UI.SetColumnOrder(profile.columnOrder)
     state.profile = name

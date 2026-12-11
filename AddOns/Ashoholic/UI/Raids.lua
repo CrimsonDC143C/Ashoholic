@@ -54,6 +54,12 @@ local STATUS_TEXT = {
         Available = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t",
     },
 }
+local COMPACT_STATUS_TEXT = {
+    Tracked = TRACKED,
+    Unknown = UI.DIM .. "?|r",
+    Looted = UI.DIM .. "Looted|r",
+    Available = UI.GREEN .. "Available|r",
+}
 
 -- The catalogue's item level is for Normal difficulty.
 local function RaidMetadata(instance)
@@ -62,7 +68,8 @@ local function RaidMetadata(instance)
     end
 end
 
-local SORT_LABELS = { "Name", "iLvl high to low", "iLvl low to high" }
+local SORT_LABELS = { "Name", "iLvl", "iLvl" }
+local SORT_DESCRIPTIONS = { "Name", "iLvl high to low", "iLvl low to high" }
 
 -- How many bosses of a catalogue group are on the watchlist.
 local function WatchedCount(node, watched)
@@ -123,28 +130,42 @@ local function DungeonEntrySummary(entry)
 end
 
 local function DungeonSummary(character, instance)
+    local snapshot = character.source.dungeons
+    -- An empty complete reply means every Normal dungeon starts fresh.
+    -- A nonempty list may contain unrecognized map names, so do not guess.
+    if snapshot and #snapshot.entries == 0 then return "Not saved" end
     return DungeonEntrySummary(DungeonObservation(character, instance))
 end
 
 local function DungeonSummaryTip(character, instance)
     UI.TipTitle(character.name .. " - " .. instance.name)
-    UI.TipLine("Normal dungeon", DungeonSummary(character, instance))
+    local status = DungeonSummary(character, instance)
+    UI.TipLine("Normal dungeon", status)
     UI.TipLine("Last received", UI.FormatLastSeen(character.source.dungeons
         and character.source.dungeons.updatedAt), MUTED)
+    if status == "Not saved" then
+        UI.TipLine("No saved Normal dungeons were reported in this snapshot.")
+    end
     UI.TipLine("A dungeon reset or new activity may have changed this since the observation.")
     UI.TipLine("Individual boss kills are not provided.")
 end
 
-local function DungeonHourValues(snapshot, now)
-    if not snapshot then return nil, nil end
-    local count, nextExpiry = 0, nil
+local function DungeonHourExpiries(snapshot, now)
+    local expiries = {}
+    if not snapshot then return expiries end
     for _, entry in ipairs(snapshot.entries) do
         if entry.endsAt > now then
-            count = count + 1
-            if not nextExpiry or entry.endsAt < nextExpiry then nextExpiry = entry.endsAt end
+            expiries[#expiries + 1] = entry.endsAt
         end
     end
-    return count, nextExpiry
+    table.sort(expiries)
+    return expiries
+end
+
+local function DungeonHourValues(snapshot, now)
+    if not snapshot then return nil, nil end
+    local expiries = DungeonHourExpiries(snapshot, now)
+    return #expiries, expiries[1]
 end
 
 local function DungeonHourSummary(account, now)
@@ -162,7 +183,7 @@ local function CurrentDungeonInfo()
         if account.isCurrent then
             for _, character in ipairs(account.characters) do
                 if character.isPlayer then
-                    return account.source.dungeonHour, character.source.dungeons
+                    return account.source.dungeonHour, character.source.dungeons, character
                 end
             end
             return account.source.dungeonHour, nil
@@ -174,20 +195,25 @@ function UI.RefreshDungeonCounter()
     if not counterFrame or not counterFrame:IsShown() then return end
     local snapshot, saved = CurrentDungeonInfo()
     local now = time()
-    local count, nextExpiry = DungeonHourValues(snapshot, now)
+    local expiries = DungeonHourExpiries(snapshot, now)
+    local count = #expiries
     counterFrame.count:SetText(snapshot and ("Dungeons: " .. count .. "/" .. snapshot.cap .. "*")
         or "Dungeons: Unknown")
-    counterFrame.nextSlot:SetText(nextExpiry and ("Next slot: " .. UI.RemainingTime(nextExpiry - now))
-        or "Next slot: --")
+    local timers = {}
+    for index = 1, math.min(3, #expiries) do
+        timers[#timers + 1] = UI.RemainingTime(expiries[index] - now)
+    end
+    counterFrame.nextSlot:SetText(#timers > 0 and ("Next slots: " .. table.concat(timers, ", "))
+        or "Next slots: --")
     UI.FitFooter(counterFrame.count, 15)
     UI.FitFooter(counterFrame.nextSlot, 13)
-    UI.FitFooter(counterFrame.bossTitle, 14)
     local entries = saved and saved.entries
-    local rowCount = entries and math.max(1, #entries) or 1
+    local rowCount = not view.dungeonCounter.compact and (entries and math.max(1, #entries) or 1) or 0
+    counterFrame.compact.text:SetText(view.dungeonCounter.compact and "+" or "-")
     for index = 1, rowCount do
         local row = counterFrame.bossRows[index]
         if not row then
-            row = UI.Label(counterFrame, "", 8, 59 + (index - 1) * 17, 264, 10, UI.TEXT)
+            row = UI.Label(counterFrame, "", 8, 42 + (index - 1) * 17, 264, 10, UI.TEXT)
             counterFrame.bossRows[index] = row
         end
         local entry = entries and entries[index]
@@ -200,7 +226,7 @@ function UI.RefreshDungeonCounter()
         row:Show()
     end
     for index = rowCount + 1, #counterFrame.bossRows do counterFrame.bossRows[index]:Hide() end
-    counterFrame:SetHeight(64 + rowCount * 17)
+    counterFrame:SetHeight(47 + rowCount * 17)
     UI.RefreshTip(counterFrame)
 end
 
@@ -209,7 +235,7 @@ function UI.StartDungeonCounter()
     local counter = view.dungeonCounter
     local frame = CreateFrame("Button", "AshoholicDungeonCounter", UIParent)
     counterFrame = frame
-    frame:SetSize(280, 81)
+    frame:SetSize(280, 64)
     frame:SetPoint("CENTER", UIParent, "CENTER", counter.x or 0, counter.y or 150)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
@@ -218,19 +244,33 @@ function UI.StartDungeonCounter()
     frame:RegisterForClicks("RightButtonUp")
     frame:RegisterForDrag("LeftButton")
     frame:SetBackdrop(UI.Backdrop())
-    frame:SetBackdropColor(unpack(UI.PANEL))
-    frame:SetBackdropBorderColor(unpack(UI.BORDER))
     UI.surfaces[frame] = UI.PANEL
-    frame.count = UI.Label(frame, "", 8, 5, 264, 12, UI.TEXT)
+    UI.widgetSurfaces[frame] = "dungeonWidgetOpacity"
+    UI.PaintSurface(frame)
+    frame.count = UI.Label(frame, "", 8, 5, 230, 12, UI.TEXT)
     frame.nextSlot = UI.Label(frame, "", 8, 24, 264, 10, MUTED)
-    frame.bossTitle = UI.Label(frame, "Bosses: *", 8, 42, 264, 10, MUTED)
     frame.bossRows = {}
+    frame.compact = UI.Button(frame, "-", 251, 3, 24, 20, function()
+        counter.compact = not counter.compact
+        UI.RefreshDungeonCounter()
+        UI.SaveSettings()
+    end)
+    frame.compact.text:ClearAllPoints()
+    frame.compact.text:SetPoint("CENTER", frame.compact, "CENTER", 0, 0)
+    frame.compact.text:SetWidth(14)
+    frame.compact.text:SetJustifyH("CENTER")
+    UI.Tip(frame.compact, "Compact dungeon widget", "Show or hide the observed dungeon list.")
     UI.NoWrap(frame.count)
     UI.NoWrap(frame.nextSlot)
-    UI.FitFooter(frame.bossTitle, 14)
     UI.TipProvider(frame, function()
         local snapshot, saved = CurrentDungeonInfo()
         UI.TipTitle("Dungeons this hour")
+        local now = time()
+        local expiries = DungeonHourExpiries(snapshot, now)
+        for index, expires in ipairs(expiries) do
+            UI.TipLine("Slot " .. index, UI.RemainingTime(expires - now))
+        end
+        if snapshot and #expiries == 0 then UI.TipLine("No observed slots are currently occupied.") end
         UI.TipLine("Hourly count received", UI.FormatLastSeen(snapshot and snapshot.updatedAt))
         UI.TipLine("Dungeon saves received", UI.FormatLastSeen(saved and saved.updatedAt))
         UI.TipLine("* Last observed; later activity may not be included.")
@@ -300,15 +340,348 @@ local function RaidSummaryTip(character, instance)
         UI.FormatLastSeen(character.source.raids and character.source.raids.updatedAt), MUTED)
 end
 
+-- Match the existing raid headers: include every boss in each watched raid.
+local function ExpansionSummary(character, group, watched, now)
+    if not character.source.raids then return "Unknown" end
+    local looted, total = 0, 0
+    for _, instance in ipairs(group.children) do
+        if WatchedCount(instance, watched) > 0 then
+            for _, boss in ipairs(instance.bosses) do
+                total = total + 1
+                if UI.RaidStatus(character.source, boss.id, now) == "Looted" then looted = looted + 1 end
+            end
+        end
+    end
+    return looted .. "/" .. total
+end
+
+-------------------------------------------------------------------------------
+-- Floating watchlist: the same encounter statuses, for the current character.
+-------------------------------------------------------------------------------
+
+local trackerFrame
+
+local function TrackerClipRows()
+    if not trackerFrame then return end
+    local top = trackerFrame.scroll:GetVerticalScroll()
+    local bottom = top + trackerFrame.scroll:GetHeight()
+    for _, row in ipairs(trackerFrame.rows) do
+        if row:IsShown() then UI.ClipScrollMouse(row, row.offset, row:GetHeight(), top, bottom) end
+    end
+end
+
+function UI.RefreshEncounterTracker()
+    if not trackerFrame or not trackerFrame:IsShown() then return end
+    local tracker = view.encounterTracker
+    local _, _, character = CurrentDungeonInfo()
+    local catalog, watched = UI.EncounterCatalog(), UI.Watchlist()
+    local now, count = time(), 0
+    local rowHeight = tracker.compact and 20 or 24
+    local rowStep = rowHeight + 1
+    local textTop = tracker.compact and 3 or 6
+    local scrollWidth = trackerFrame:GetWidth() - 28
+    trackerFrame.scroll:SetWidth(scrollWidth)
+    trackerFrame.body:SetWidth(scrollWidth)
+    trackerFrame.empty:SetWidth(scrollWidth - 10)
+    trackerFrame.heading:SetWidth(math.max(1, trackerFrame:GetWidth() - 160))
+    UI.FitFooter(trackerFrame.heading, 14)
+    trackerFrame.compact.text:SetText(tracker.compact and "+" or "-")
+
+    local function AddRow(text, depth, status, category, instance, boss)
+        count = count + 1
+        local row = trackerFrame.rows[count]
+        if not row then
+            row = UI.Button(trackerFrame.body, "", 0, 0, 248, 24, function(self)
+                local settings = view.encounterTracker
+                if self.category then
+                    local key = self.category.key
+                    settings.collapsed[key] = not settings.collapsed[key] or nil
+                elseif self.instance and not self.boss then
+                    local key = self.instance.key
+                    settings.expanded[key] = not settings.expanded[key] or nil
+                else
+                    return
+                end
+                UI.SaveSettings()
+                UI.RefreshEncounterTracker()
+            end)
+            row.status = UI.Label(row, "", 157, 6, 86, 10, UI.TEXT)
+            UI.NoWrap(row.status)
+            row:EnableMouseWheel(true)
+            row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(trackerFrame.scroll, delta) end)
+            UI.TipProvider(row, function(self)
+                local _, _, player = CurrentDungeonInfo()
+                if not player then
+                    UI.TipTitle(self.title)
+                    UI.TipLine("Current character data is not available yet.")
+                elseif self.boss then
+                    CellTip(player, self.boss)
+                elseif self.instance then
+                    if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance)
+                    else DungeonSummaryTip(player, self.instance) end
+                    UI.TipLine("Click to expand or collapse.")
+                else
+                    UI.TipTitle(self.title)
+                    UI.TipLine("Click to expand or collapse.")
+                end
+            end, "ANCHOR_CURSOR")
+            trackerFrame.rows[count] = row
+        end
+        row.offset = (count - 1) * rowStep
+        row.category, row.instance, row.boss = category, instance, boss
+        row.title = boss and boss.name or instance and instance.name or category.name
+        local rowWidth = trackerFrame.scroll:GetWidth() - 8
+        local statusX = rowWidth - 91
+        row:SetSize(rowWidth, rowHeight)
+        row.status:ClearAllPoints()
+        row.status:SetPoint("TOPLEFT", statusX, -textTop)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -row.offset)
+        row.text:ClearAllPoints()
+        row.text:SetPoint("TOPLEFT", 7 + depth * 12, -textTop)
+        row.text:SetWidth(statusX - 12 - depth * 12)
+        row.text:SetText(text)
+        UI.FitFooter(row.text, 14)
+        row.status:SetText(status or "")
+        UI.FitFooter(row.status, 14)
+        row:Show()
+        UI.RefreshTip(row)
+    end
+
+    if catalog and character then
+        for _, category in ipairs(catalog) do
+            if (tracker.filter == "Both" or tracker.filter == category.key) and WatchedCount(category, watched) > 0 then
+                local closed = tracker.collapsed[category.key]
+                AddRow((closed and "+ " or "- ") .. category.name, 0, nil, category)
+                if not closed then
+                    local instances = {}
+                    for _, group in ipairs(category.children) do
+                        for _, instance in ipairs(group.children) do
+                            if WatchedCount(instance, watched) > 0 then instances[#instances + 1] = instance end
+                        end
+                    end
+                    table.sort(instances, function(a, b)
+                        if a.name ~= b.name then return a.name < b.name end
+                        return a.key < b.key
+                    end)
+                    for _, instance in ipairs(instances) do
+                        local expanded = tracker.expanded[instance.key]
+                        local summary = instance.kind == "Raids" and RaidSummary(character, instance, now)
+                            or DungeonSummary(character, instance)
+                        if tracker.compact and summary == "Unknown" then
+                            summary = "?"
+                        elseif instance.kind == "Raids" and summary ~= "Unknown" and not tracker.compact then
+                            summary = summary .. " looted"
+                        end
+                        if summary == "Not saved" then summary = UI.GREEN .. summary .. "|r" end
+                        AddRow((expanded and "- " or "+ ") .. instance.name, 1, summary, nil, instance)
+                        if expanded then
+                            for _, boss in ipairs(instance.bosses) do
+                                if watched[boss.key] then
+                                    local status = UI.RaidStatus(character.source, boss.id, now)
+                                    local texts = tracker.compact and state.statusStyle ~= "icons"
+                                        and COMPACT_STATUS_TEXT or (STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words)
+                                    AddRow(boss.name, 2, texts[status], nil, instance, boss)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for index = count + 1, #trackerFrame.rows do trackerFrame.rows[index]:Hide() end
+    local empty = not catalog and "Encounter catalogue unavailable."
+        or not character and "Current character unavailable."
+        or "No tracked encounters for this filter."
+    trackerFrame.empty:SetText(empty)
+    UI.SetVisible(trackerFrame.empty, count == 0)
+    trackerFrame.filter.text:SetText(tracker.filter)
+    local contentHeight = math.max(rowStep, count * rowStep)
+    local viewportHeight = tracker.height and math.max(25, tracker.height - 46)
+        or math.max(25, math.min(250, contentHeight))
+    if trackerFrame.scroll:GetHeight() ~= viewportHeight then trackerFrame.scroll:SetHeight(viewportHeight) end
+    if trackerFrame.body:GetHeight() ~= contentHeight then trackerFrame.body:SetHeight(contentHeight) end
+    trackerFrame:SetHeight(38 + viewportHeight + 8)
+    if trackerFrame.legacyCenter then
+        -- Old positions described the center of the fully rendered widget.
+        -- Convert only after its content determines its original height.
+        tracker.x = trackerFrame.legacyCenter.x - trackerFrame:GetWidth() / 2
+        tracker.y = trackerFrame.legacyCenter.y + trackerFrame:GetHeight() / 2
+        tracker.anchor, trackerFrame.legacyCenter = "TOPLEFT", nil
+        trackerFrame:ClearAllPoints()
+        trackerFrame:SetPoint("TOPLEFT", UIParent, "CENTER", tracker.x, tracker.y)
+    end
+    UI.ClampScroll(trackerFrame.scroll, contentHeight, viewportHeight)
+    TrackerClipRows()
+end
+
+function UI.StartEncounterTracker()
+    if trackerFrame then return end
+    local tracker = view.encounterTracker
+    local frame = CreateFrame("Button", "AshoholicEncounterTracker", UIParent)
+    trackerFrame = frame
+    frame:SetSize(tracker.width or 284, tracker.height or 71)
+    local x, y = tracker.x or 300, tracker.y or 150
+    if tracker.anchor ~= "TOPLEFT" then
+        frame.legacyCenter = { x = x, y = y }
+        frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    else
+        frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, y)
+    end
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:SetResizable(true)
+    frame:SetMinResize(220, 71)
+    frame:SetMaxResize(700, 900)
+    frame:EnableMouse(true)
+    frame:RegisterForClicks("RightButtonUp")
+    frame:RegisterForDrag("LeftButton")
+    frame:SetBackdrop(UI.Backdrop())
+    UI.surfaces[frame], UI.widgetSurfaces[frame] = UI.PANEL, "encounterTrackerOpacity"
+    UI.PaintSurface(frame)
+    frame.heading = UI.Label(frame, "Encounters", 8, 10, 100, 11, GOLD)
+    frame.filter = UI.Button(frame, tracker.filter, 0, 0, 80, 20, function()
+        tracker.filter = tracker.filter == "Both" and "Raids"
+            or tracker.filter == "Raids" and "Dungeons" or "Both"
+        UI.SaveSettings()
+        UI.RefreshEncounterTracker()
+    end)
+    frame.filter.text:ClearAllPoints()
+    frame.filter.text:SetPoint("LEFT", frame.filter, "LEFT", 9, 0)
+    UI.Tip(frame.filter, "Encounter filter", "Click to cycle between raids, dungeons and both.")
+    frame.compact = UI.Button(frame, "-", 0, 0, 24, 20, function()
+        tracker.compact = not tracker.compact
+        UI.RefreshEncounterTracker()
+        UI.SaveSettings()
+    end)
+    frame.compact:ClearAllPoints()
+    frame.compact:SetPoint("TOPRIGHT", -32, -4)
+    frame.filter:ClearAllPoints()
+    frame.filter:SetPoint("RIGHT", frame.compact, "LEFT", -8, 0)
+    frame.compact.text:ClearAllPoints()
+    frame.compact.text:SetPoint("CENTER", frame.compact, "CENTER", 0, 0)
+    frame.compact.text:SetWidth(14)
+    frame.compact.text:SetJustifyH("CENTER")
+    UI.Tip(frame.compact, "Compact encounter widget", "Use shorter rows and abbreviated statuses.")
+    frame.rows = {}
+    frame.scroll, frame.body = UI.Scroll(frame, "AshoholicEncounterTrackerScroll", 4, 38, 274, 25)
+    frame.scroll:EnableMouseWheel(true)
+    frame.scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    frame.scroll:HookScript("OnVerticalScroll", TrackerClipRows)
+    frame.empty = UI.Label(frame.body, "", 5, 6, 235, 10, MUTED)
+    UI.TipProvider(frame, function()
+        UI.TipTitle("Encounter widget")
+        UI.TipLine("Shows watched encounters for the current character.")
+        UI.TipLine("Raid statuses are loot locks; dungeon bosses are tracking only.")
+        UI.TipLine(tracker.locked and "Right-click to unlock." or "Drag to move. Right-click to lock.")
+    end, "ANCHOR_CURSOR")
+    frame:SetScript("OnClick", function(_, button)
+        if button ~= "RightButton" then return end
+        tracker.locked = not tracker.locked
+        UI.SaveSettings()
+        UI.RefreshTip(frame)
+    end)
+    frame:SetScript("OnDragStart", function(self)
+        if tracker.locked then return end
+        self.dragging = true
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        if not self.dragging then return end
+        self.dragging = nil
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local parentX, parentY = UIParent:GetCenter()
+        if not x or not y or not parentX or not parentY then
+            error("Ashoholic could not save the encounter widget position.")
+        end
+        tracker.x, tracker.y = x - parentX - self:GetWidth() / 2, y - parentY + self:GetHeight() / 2
+        tracker.anchor = "TOPLEFT"
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT", UIParent, "CENTER", tracker.x, tracker.y)
+        UI.SaveSettings()
+    end)
+    frame.resize = CreateFrame("Button", nil, frame)
+    frame.resize:SetSize(16, 16)
+    frame.resize:SetPoint("BOTTOMRIGHT", -2, 2)
+    frame.resize:SetFrameLevel(frame:GetFrameLevel() + 5)
+    UI.ResizeGrip(frame.resize, "BOTTOMRIGHT")
+    UI.Tip(frame.resize, "Resize encounter widget",
+        "Drag to resize; right-click to restore the default size. Unlock the widget first if it is locked.")
+    local function UpdateResize()
+        local resize = frame.resizing
+        if not resize then return end
+        local x, y = GetCursorPosition()
+        local scale = frame:GetEffectiveScale()
+        local dx, dy = x / scale - resize.x, y / scale - resize.y
+        if dx == 0 and dy == 0 and not resize.changed then return end
+        local width = math.max(220, math.min(700, resize.width + dx))
+        local height = math.max(71, math.min(900, resize.height - dy))
+        if width ~= frame:GetWidth() or height ~= frame:GetHeight() then
+            resize.changed = true
+            frame:SetSize(width, height)
+        end
+    end
+    frame.resize:SetScript("OnMouseDown", function(_, button)
+        if tracker.locked then return end
+        if button == "RightButton" then
+            frame.resizing = nil
+            tracker.width, tracker.height = nil, nil
+            frame:SetWidth(284)
+            UI.RefreshEncounterTracker()
+            UI.SaveSettings()
+        elseif button == "LeftButton" then
+            local x, y = GetCursorPosition()
+            local scale = frame:GetEffectiveScale()
+            frame.resizing = { x = x / scale, y = y / scale, width = frame:GetWidth(), height = frame:GetHeight(),
+                savedWidth = tracker.width, savedHeight = tracker.height }
+        end
+    end)
+    local function StopResize()
+        if not frame.resizing then return end
+        UpdateResize()
+        local resize = frame.resizing
+        frame.resizing = nil
+        if resize.changed then
+            if frame:GetWidth() == resize.width and frame:GetHeight() == resize.height then
+                tracker.width, tracker.height = resize.savedWidth, resize.savedHeight
+                UI.RefreshEncounterTracker()
+            end
+            UI.SaveSettings()
+        end
+    end
+    frame.resize:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then StopResize() end
+    end)
+    frame:HookScript("OnHide", StopResize)
+    frame:SetScript("OnSizeChanged", function(self, width, height)
+        if not self.resizing then return end
+        tracker.width, tracker.height = width, height
+        UI.RefreshEncounterTracker()
+    end)
+    local elapsed = 0
+    frame:SetScript("OnUpdate", function(_, delta)
+        if frame.resizing then
+            UpdateResize()
+            if not IsMouseButtonDown("LeftButton") then StopResize() end
+        end
+        elapsed = elapsed + delta
+        if elapsed < 1 then return end
+        elapsed = 0
+        UI.RefreshEncounterTracker()
+    end)
+    if tracker.shown then frame:Show() else frame:Hide() end
+    UI.RefreshEncounterTracker()
+end
+
 -------------------------------------------------------------------------------
 -- Building the page (runs once, the first time the Raids tab is shown)
 -------------------------------------------------------------------------------
 
 local function BuildRaids(parent)
-    local page = UI.Page(parent, "Raid & dungeon watchlist",
-        "Select encounters to compare saved raid and dungeon observations.")
-    page.subtitle:ClearAllPoints()
-    page.subtitle:SetPoint("TOPLEFT", 0, -32)
+    local page = UI.Page(parent, "Raid & dungeon watchlist", "")
     -- nil when ProjectEbonhold did not supply its raid list (see UI/Model.lua).
     local catalog = UI.EncounterCatalog()
 
@@ -319,7 +692,7 @@ local function BuildRaids(parent)
     local shown = {}          -- the characters in the columns right now
     local refreshing = false  -- true while Refresh moves the slider itself
 
-    local counterToggle = UI.Button(page, "Show counter", PICKER_X - 300, 0, 128, 26, function()
+    local counterToggle = UI.Button(page, "Dungeon widget", PICKER_X - 348, 0, 164, 26, function()
         view.dungeonCounter.shown = not view.dungeonCounter.shown
         UI.StartDungeonCounter()
         if view.dungeonCounter.shown then counterFrame:Show() else counterFrame:Hide() end
@@ -327,18 +700,24 @@ local function BuildRaids(parent)
         UI.SaveSettings()
         page.Refresh()
     end)
-    UI.Tip(counterToggle, "Dungeon counter", "Show or hide the floating account dungeon counter.")
-    local focusButton = UI.Button(page, "Focus encounters", PICKER_X - 164, 0, 156, 26, function()
-        state.raidsFocus = not state.raidsFocus
-        UI.Refresh()
+    UI.AddCheckbox(counterToggle)
+    UI.Tip(counterToggle, "Dungeon widget", "Show a floating widget with the current account's hourly "
+        .. "dungeon count and your character's observed dungeon progress.")
+    local trackerToggle = UI.Button(page, "Encounter widget", PICKER_X - 520, 0, 164, 26, function()
+        view.encounterTracker.shown = not view.encounterTracker.shown
+        UI.StartEncounterTracker()
+        if view.encounterTracker.shown then trackerFrame:Show() else trackerFrame:Hide() end
+        UI.RefreshEncounterTracker()
+        UI.SaveSettings()
+        page.Refresh()
     end)
-    UI.Tip(focusButton, "Encounter Focus view", "Temporarily hide the currency cards to show more encounters "
-        .. "and tracking choices. Your watchlist, column settings and account filters are kept.")
-    local pickerToggle = UI.Button(page, "Hide selection", PICKER_X, 0, 160, 26, function()
+    UI.AddCheckbox(trackerToggle)
+    UI.Tip(trackerToggle, "Encounter widget", "Show a floating watchlist for the current character.")
+    local pickerToggle = UI.Button(page, "Hide selection", PICKER_X - 4, 0, 164, 26, function()
         view.showPicker = not view.showPicker
         page.Refresh()
     end)
-    local compactToggle = UI.Button(page, "Compact columns", PICKER_X + 168, 0, 164, 26, function()
+    local compactToggle = UI.Button(page, "Compact columns", PICKER_X - 176, 0, 164, 26, function()
         view.compact = not view.compact
         page.Refresh()
     end)
@@ -378,19 +757,33 @@ local function BuildRaids(parent)
     end)
     UI.Tip(expandAll, "Expand watched instances",
         "Show the boss rows for every watched raid and dungeon. Tracking selections are kept.")
-    local sortButton = UI.Button(page, "Sort: Name", 446, 54, 152, 22, function()
+    local sortButton = UI.Button(page, "Sort: Name", 446, 54, 112, 22, function()
         view.sort = view.sort % #SORT_LABELS + 1
         UI.SaveSettings()
         page.Refresh()
     end)
-    UI.Tip(sortButton, "Sort watched raids",
-        "Cycle name, highest Normal item level first, and lowest first. "
-        .. "Unknown item levels appear last; dungeons stay alphabetical.")
-    local groupingButton = UI.Button(page, "Group: Off", 606, 54, 138, 22, function()
+    UI.TipProvider(sortButton, function()
+        UI.TipTitle("Sort watched raids")
+        UI.TipLine("Current", SORT_DESCRIPTIONS[view.sort])
+        UI.TipLine("Click to cycle name, highest item level, and lowest item level.")
+        UI.TipLine("Unknown item levels appear last; dungeons stay alphabetical.")
+    end)
+    -- Centered solid strips make a filled triangle without depending on fonts.
+    sortButton.arrow = {}
+    for index = 1, 6 do
+        local strip = sortButton:CreateTexture(nil, "OVERLAY")
+        strip:SetTexture(UI.WHITE)
+        strip:SetSize(index * 2 - 1, 1)
+        UI.themeTextures[strip] = STYLE.buttonText
+        sortButton.arrow[index] = strip
+    end
+    sortButton.text:SetWidth(82)
+    local groupingButton = UI.Button(page, "Group by expansion", 606, 54, 160, 22, function()
         view.groupByExpansion = not view.groupByExpansion
         UI.SaveSettings()
         page.Refresh()
     end)
+    UI.AddCheckbox(groupingButton)
     UI.Tip(groupingButton, "Group by expansion",
         "Show collapsible expansion headings within raids and dungeons. Sorting still applies within each group.")
     local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 151,
@@ -541,6 +934,14 @@ local function BuildRaids(parent)
         elseif column and row.instance then
             if row.instance.kind == "Raids" then RaidSummaryTip(shown[column], row.instance)
             else DungeonSummaryTip(shown[column], row.instance) end
+            return
+        elseif column and row.group and row.groupKind == "Raids" then
+            local character = shown[column]
+            UI.TipTitle(character.name .. " - " .. row.group.name)
+            UI.TipLine("Looted", ExpansionSummary(character, row.group, UI.Watchlist(), time()))
+            UI.TipLine("Includes every boss in raids with at least one watched encounter.")
+            UI.TipLine("Last received", UI.FormatLastSeen(character.source.raids
+                and character.source.raids.updatedAt), MUTED)
             return
         end
         UI.TipTitle(row.title)
@@ -1031,14 +1432,15 @@ local function BuildRaids(parent)
     local instances = {}
 
     -- text is what the row shows; title is the plain name for its tooltip.
-    local function AddMatrixRow(text, title, category, instance, boss, group)
+    local function AddMatrixRow(text, title, category, instance, boss, group, groupKind)
         matrixCount = matrixCount + 1
         local row = MatrixRow(matrixCount)
         local metadata = instance and not boss and RaidMetadata(instance)
         local height = metadata and 34 or 28
         local indent = group and 14 or (instance and ((view.groupByExpansion and 28 or 14)
             + (boss and 14 or 0)) or 0)
-        row.category, row.instance, row.boss, row.group, row.title = category, instance, boss, group, title
+        row.category, row.instance, row.boss, row.group, row.groupKind, row.title =
+            category, instance, boss, group, groupKind, title
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -matrixY)
         row:SetSize(matrixWidth, height)
@@ -1059,7 +1461,7 @@ local function BuildRaids(parent)
         -- Raid headers summarize every boss; dungeon headers make no loot claim.
         -- Cell labels are pooled and reused for both headers and boss rows.
         local instanceHeader = instance and not boss
-        local cellCount = (boss or instanceHeader) and columnCount or 0
+        local cellCount = (boss or instanceHeader or (group and groupKind == "Raids")) and columnCount or 0
         for index = 1, cellCount do
             local cell = row.cells[index]
             if not cell then
@@ -1075,10 +1477,13 @@ local function BuildRaids(parent)
             if character then
                 if boss then
                     text = statusTexts[UI.RaidStatus(character.source, boss.id, now)]
+                elseif group then
+                    text = ExpansionSummary(character, group, UI.Watchlist(), now)
                 elseif instance.kind == "Raids" then
                     text = RaidSummary(character, instance, now)
                 else
                     text = DungeonSummary(character, instance)
+                    if text == "Not saved" then text = UI.GREEN .. text .. "|r" end
                 end
             end
             cell:SetText(text)
@@ -1101,15 +1506,17 @@ local function BuildRaids(parent)
             widget:ClearAllPoints()
             widget:SetPoint("TOPLEFT", x, -y)
         end
-        Place(counterToggle, pickerX - 300, 0)
-        counterToggle.text:SetText(view.dungeonCounter.shown and "Hide counter" or "Show counter")
-        UI.FitFooter(counterToggle.text, 14)
-        page.heading:SetWidth(math.max(1, pickerX - 308))
+        Place(counterToggle, pickerX - 210, 0)
+        Place(trackerToggle, pickerX - 382, 0)
+        UI.SetCheckbox(counterToggle, view.dungeonCounter.shown)
+        UI.SetCheckbox(trackerToggle, view.encounterTracker.shown)
+        page.heading:SetWidth(math.max(1, pickerX - 390))
         UI.FitFooter(page.heading, 26)
-        UI.FitFooter(page.subtitle, 16)
-        Place(focusButton, pickerX - 164, 0)
-        Place(pickerToggle, pickerX, 0)
-        Place(compactToggle, pickerX + 168, 0)
+        Place(compactToggle, pickerX - 38, 0)
+        Place(pickerToggle, pickerX + 134, 0)
+        for _, button in ipairs({ trackerToggle, counterToggle, compactToggle, pickerToggle }) do
+            UI.FitFooter(button.text, 14)
+        end
         Place(pickerTitle, pickerX, 61)
         Place(watchAll, pickerX, 84)
         Place(clear, pickerX + 127, 84)
@@ -1121,7 +1528,27 @@ local function BuildRaids(parent)
         if presetMenu then Place(presetMenu, pickerX, 182) end
     end
 
+    -- Keep these controls together and stay below Lua 5.1's upvalue limit.
+    local function LayoutMatrixControls(width)
+        sortButton.text:SetText("Sort: " .. SORT_LABELS[view.sort])
+        for index, strip in ipairs(sortButton.arrow) do
+            strip:ClearAllPoints()
+            strip:SetPoint("CENTER", sortButton, "RIGHT", -12, view.sort == 2 and (index - 4) or (3 - index))
+            strip:SetVertexColor(unpack(STYLE.buttonText))
+        end
+        UI.SetCheckbox(groupingButton, view.groupByExpansion)
+        local right = width
+        for _, button in ipairs({ groupingButton, sortButton, expandAll, collapseAll }) do
+            right = right - button:GetWidth()
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", right, -54)
+            UI.FitFooter(button.text, 14)
+            right = right - 8
+        end
+    end
+
     page.Refresh = function()
+        UI.RefreshEncounterTracker()
         local watched = UI.Watchlist()
         local gain = page:GetHeight() - PAGE_HEIGHT
         local extraWidth = page:GetWidth() - CONTENT_WIDTH
@@ -1132,12 +1559,9 @@ local function BuildRaids(parent)
         statusTexts = STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words
         now = time()
 
-        focusButton.text:SetText(state.raidsFocus and "Exit Focus" or "Focus encounters")
         pickerToggle.text:SetText(view.showPicker and "Hide selection" or "Show selection")
         compactToggle.text:SetText("Compact columns")
         UI.SetCheckbox(compactToggle, view.compact)
-        sortButton.text:SetText("Sort: " .. SORT_LABELS[view.sort])
-        groupingButton.text:SetText(view.groupByExpansion and "Group: Expansion" or "Group: Off")
         watchAll.text:SetText(query == "" and "Watch all" or "Watch results")
         clear.text:SetText(query == "" and "Clear" or "Clear results")
         UI.SetVisible(searchHint, search:GetText() == "")
@@ -1163,6 +1587,7 @@ local function BuildRaids(parent)
         -- The matrix fills the space the selection tree leaves free. Columns
         -- keep a compact (80) or wide (110) minimum width.
         matrixWidth = (showPicker and MATRIX_WITH_PICKER or UI.SCROLL_WIDTH) + extraWidth
+        LayoutMatrixControls(matrixWidth)
         columnCount = math.max(1, math.floor((matrixWidth - MATRIX_FIRST) / (view.compact and 80 or 110)))
         columnWidth = (matrixWidth - MATRIX_FIRST) / columnCount
         matrixScroll:SetWidth(matrixWidth)
@@ -1289,7 +1714,7 @@ local function BuildRaids(parent)
                                 if WatchedCount(group, watched) > 0 then
                                     local groupCollapsed = view.collapsed[group.key]
                                     AddMatrixRow((groupCollapsed and "+ " or "- ") .. group.name,
-                                        group.name, nil, nil, nil, group)
+                                        group.name, nil, nil, nil, group, category.key)
                                     if not groupCollapsed then
                                         wipe(instances)
                                         for _, instance in ipairs(group.children) do
@@ -1316,7 +1741,7 @@ local function BuildRaids(parent)
         for index = matrixCount + 1, #matrixRows do
             local row = matrixRows[index]
             row:Hide()
-            row.category, row.instance, row.boss, row.group = nil, nil, nil, nil
+            row.category, row.instance, row.boss, row.group, row.groupKind = nil, nil, nil, nil, nil
         end
         if not catalog then
             empty:SetText("The encounter catalogue is unavailable: ProjectEbonhold did not supply its raid list. "

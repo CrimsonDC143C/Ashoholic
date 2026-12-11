@@ -511,22 +511,25 @@ local function DensityHeight()
     return 44
 end
 
--- Returns the height used by the color rows.
+-- Groups can fold independently; search can open the group containing a match.
 local function BuildColors(editor)
     local colorBody = CreateFrame("Frame", nil, editor)
     colorBody:SetPoint("TOPLEFT", 0, 0)
     colorBody:SetWidth(634)
-    UI.Label(colorBody, "COLORS & OPACITY", 0, 0, 630, 11, GOLD)
-
-    local swatches, targets, y = {}, {}, 28
-    for _, group in ipairs(COLOR_GROUPS) do
-        UI.Label(colorBody, group[1], 0, y, 630, 11, GOLD)
-        y = y + 24
+    local swatches, targets, groups = {}, {}, {}
+    for groupIndex, group in ipairs(COLOR_GROUPS) do
+        local entry = { rows = {}, expanded = groupIndex == 1, title = group[1] }
+        groups[#groups + 1] = entry
+        entry.heading = UI.Button(colorBody, "", 0, 0, 630, 26, function()
+            entry.expanded = not entry.expanded
+            colorBody.Reflow()
+            if colorBody.OnLayout then colorBody.OnLayout() end
+        end)
         for index, slot in ipairs(group[2]) do
             local title, target = slot[1], slot[2]
-            local x, rowY = ((index - 1) % 2) * 320, y + math.floor((index - 1) / 2) * 52
-            local row = UI.Surface(colorBody, x, rowY, 310, 44)
-            targets[title .. " color"] = { x, rowY }
+            local row = UI.Surface(colorBody, ((index - 1) % 2) * 320, 0, 310, 44)
+            entry.rows[#entry.rows + 1] = row
+            targets[title .. " color"] = { group = entry, row = row }
             UI.Label(row, title, 9, 15, 143, 11)
             local swatch = row:CreateTexture(nil, "OVERLAY")
             swatch:SetTexture(UI.WHITE)
@@ -545,7 +548,23 @@ local function BuildColors(editor)
                 UI.PickColor(SetColor, target)
             end)
         end
-        y = y + math.ceil(#group[2] / 2) * 52 + 12
+    end
+    colorBody.Reflow = function()
+        local y = 0
+        for _, group in ipairs(groups) do
+            group.heading:ClearAllPoints()
+            group.heading:SetPoint("TOPLEFT", 0, -y)
+            group.heading.text:SetText((group.expanded and "- " or "+ ") .. group.title)
+            y = y + 32
+            for index, row in ipairs(group.rows) do
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", ((index - 1) % 2) * 320, -(y + math.floor((index - 1) / 2) * 52))
+                UI.SetVisible(row, group.expanded)
+            end
+            if group.expanded then y = y + math.ceil(#group.rows / 2) * 52 end
+            y = y + 8
+        end
+        colorBody:SetHeight(y)
     end
     Settings.AddGroup({ Update = function()
         for _, entry in ipairs(swatches) do
@@ -554,8 +573,8 @@ local function BuildColors(editor)
         end
     end })
 
-    colorBody:SetHeight(y)
-    return y, colorBody, targets
+    colorBody.Reflow()
+    return colorBody, targets
 end
 
 -- Font and size choices for one text role.
@@ -580,9 +599,9 @@ local function BuildRoleFont(parent, role, title, y)
 end
 
 -- Global font, text size and the six text roles. Returns the height used.
-local function BuildFonts(editor, top)
+local function BuildFonts(editor)
     local textBody = CreateFrame("Frame", nil, editor)
-    textBody:SetPoint("TOPLEFT", 0, -top)
+    textBody:SetPoint("TOPLEFT", 0, 0)
     textBody:SetWidth(634)
     local sharedMediaAvailable = CollectFonts()
     UI.Label(textBody, "GLOBAL FONT", 0, 0, 300, 11, GOLD)
@@ -606,23 +625,70 @@ local function BuildFonts(editor, top)
             state.fontDelta = value
             UI.ApplyAppearance()
         end)
+    local advanced = CreateFrame("Frame", nil, textBody)
+    advanced:SetPoint("TOPLEFT", 0, -190)
+    advanced:SetSize(634, #FONT_ROLES * 132)
     for index, entry in ipairs(FONT_ROLES) do
-        BuildRoleFont(textBody, entry[1], entry[2], 156 + (index - 1) * 132)
+        BuildRoleFont(advanced, entry[1], entry[2], (index - 1) * 132)
     end
-    local height = 156 + #FONT_ROLES * 132
-    textBody:SetHeight(height)
+    textBody.advanced, textBody.advancedOpen = advanced, false
+    local toggle = UI.Button(textBody, "+ Advanced text styling", 0, 150, 630, 26, function()
+        textBody.advancedOpen = not textBody.advancedOpen
+        textBody.Reflow()
+        if textBody.OnLayout then textBody.OnLayout() end
+    end)
+    textBody.Reflow = function()
+        UI.SetVisible(advanced, textBody.advancedOpen)
+        toggle.text:SetText((textBody.advancedOpen and "- " or "+ ") .. "Advanced text styling")
+        textBody:SetHeight(textBody.advancedOpen and (190 + #FONT_ROLES * 132) or 184)
+    end
+    textBody.Reflow()
     textBody:HookScript("OnHide", CloseFontMenu)
-    return height, textBody
+    return textBody
 end
 
--- Row density, window scale, opacity, row height and spacing, borders.
--- Returns the height used.
-local function BuildLayout(editor, top)
+-- Related settings stay together, even though all are saved with the theme.
+local function BuildLayout(editor)
     local layoutBody = CreateFrame("Frame", nil, editor)
-    layoutBody:SetPoint("TOPLEFT", 0, -top)
-    layoutBody:SetSize(634, 444)
-    UI.Label(layoutBody, "ROSTER ROW DENSITY", 0, 0, 300, 11, GOLD)
-    Settings.Choices(layoutBody, DENSITIES, 0, 22, 204, 3,
+    layoutBody:SetPoint("TOPLEFT", 0, 0)
+    layoutBody:SetWidth(634)
+    local y, targets = 0, {}
+    local function Heading(title)
+        UI.Label(layoutBody, title, 0, y, 630, 13, GOLD)
+        y = y + 28
+    end
+    local function Slider(title, low, high, step, get, set, format)
+        targets[title] = y
+        Settings.SliderRow(layoutBody, string.upper(title), 0, y, low, high, step, get, function(value)
+            set(value)
+            UI.NextFrame(Settings.UpdateAll)
+        end, format)
+        y = y + 60
+    end
+    local function Opacity(title, key)
+        Slider(title, 0, 1, 0.01,
+            function() return state[key] end,
+            function(value)
+                state[key] = value
+                UI.NextFrame(UI.ApplyAppearance)
+            end, Percent)
+    end
+    Heading("WINDOWS")
+    Slider("Window scale", 0.7, 1.2, 0.05, function() return state.scale end,
+        function(value) state.scale = value; UI.ApplyScale() end, Percent)
+    Slider("Main window background opacity", 0, 1, 0.01, function() return UI.BACKGROUND[4] end,
+        function(value) UI.BACKGROUND[4] = value; UI.PaintWindow() end, Percent)
+    Opacity("Main window border opacity", "mainWindowBorderOpacity")
+    Opacity("Settings window background opacity", "settingsBackgroundOpacity")
+    Opacity("Settings window border opacity", "settingsBorderOpacity")
+    Opacity("Inventory window background opacity", "inventoryBackgroundOpacity")
+    Opacity("Inventory window border opacity", "inventoryBorderOpacity")
+    Opacity("Equipment window background opacity", "equipmentBackgroundOpacity")
+    Opacity("Equipment window border opacity", "equipmentBorderOpacity")
+    Heading("ROSTER")
+    targets["Roster row density"] = y
+    UI.Label(layoutBody, "ROSTER ROW DENSITY", 0, y, 300, 11, GOLD)
+    Settings.Choices(layoutBody, DENSITIES, 0, y + 22, 204, 3,
         function()
             return state.density
         end,
@@ -631,25 +697,8 @@ local function BuildLayout(editor, top)
             state.density, state.rowHeight = value, nil
             UI.Refresh()
         end)
-    Settings.SliderRow(layoutBody, "WINDOW SCALE", 0, 74, 0.7, 1.2, 0.05,
-        function()
-            return state.scale
-        end,
-        function(value)
-            state.scale = value
-            UI.ApplyScale()
-        end, Percent)
-    Settings.SliderRow(layoutBody, "BACKGROUND OPACITY", 0, 134, 0, 1, 0.01,
-        function()
-            return UI.BACKGROUND[4]
-        end,
-        function(value)
-            UI.BACKGROUND[4] = value
-            UI.PaintWindow()
-        end, Percent)
-    UI.Label(layoutBody, "Scale and background opacity affect only the main window.",
-        0, 202, 630, 10, MUTED)
-    Settings.SliderRow(layoutBody, "ROSTER ROW HEIGHT (content minimum applies)", 0, 244, 30, 70, 1,
+    y = y + 74
+    Slider("Roster row height", 30, 70, 1,
         function()
             return state.rowHeight or DensityHeight()
         end,
@@ -657,7 +706,9 @@ local function BuildLayout(editor, top)
             state.rowHeight = value
             UI.NextFrame(UI.Refresh)
         end, Pixels)
-    Settings.SliderRow(layoutBody, "ROSTER ROW SPACING", 0, 306, 0, 12, 1,
+    UI.Label(layoutBody, "A content minimum applies to row height.", 0, y, 630, 10, MUTED)
+    y = y + 22
+    Slider("Roster row spacing", 0, 12, 1,
         function()
             return state.rowGap
         end,
@@ -665,15 +716,23 @@ local function BuildLayout(editor, top)
             state.rowGap = value
             UI.NextFrame(UI.Refresh)
         end, Pixels)
-    Settings.SliderRow(layoutBody, "PANEL & BUTTON BORDER THICKNESS", 0, 368, 1, 4, 1,
-        function()
-            return state.borderSize
-        end,
-        function(value)
-            state.borderSize = value
-            UI.NextFrame(UI.ApplyAppearance)
-        end, Pixels)
-    return 444, layoutBody
+    Heading("BORDERS")
+    for _, entry in ipairs({
+        { "Window border thickness", "windowBorderSize" },
+        { "Panel border thickness", "borderSize" },
+        { "Button border thickness", "buttonBorderSize" },
+    }) do
+        local title, key = entry[1], entry[2]
+        Slider(title, 1, 4, 1, function() return state[key] end,
+            function(value) state[key] = value; UI.NextFrame(UI.ApplyAppearance) end, Pixels)
+    end
+    Heading("FLOATING WIDGETS")
+    Opacity("Dungeon widget opacity", "dungeonWidgetOpacity")
+    Opacity("Encounter widget opacity", "encounterTrackerOpacity")
+    UI.Label(layoutBody, "Widget opacity affects backgrounds and borders, not text.", 0, y, 630, 10, MUTED)
+    y = y + 24
+    layoutBody:SetHeight(y)
+    return layoutBody, targets
 end
 
 -- "Revert to default": restore the default preset this look started from.
@@ -685,28 +744,49 @@ local function RevertToPreset()
 end
 
 local function BuildCustomize(body)
-    local scroll, editor = UI.Scroll(body, "AshoholicThemeEditor", 0, 34, 660, 316)
+    local scroll, editor = UI.Scroll(body, "AshoholicThemeEditor", 0, 54, 660, 296)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     scroll:HookScript("OnVerticalScroll", CloseFontMenu)
 
-    -- The three groups are stacked in one scrolling editor, 24 pixels apart.
-    local colorHeight, colorBody, colorTargets = BuildColors(editor)
-    local fontTop = colorHeight + 24
-    local fontHeight, textBody = BuildFonts(editor, fontTop)
-    local layoutTop = fontTop + fontHeight + 24
-    local layoutHeight, layoutBody = BuildLayout(editor, layoutTop)
-    editor:SetHeight(layoutTop + layoutHeight)
-
-    -- Jump buttons above the editor. Moving the scroll bar moves the view,
-    -- and the bar itself keeps the value inside the scrollable range.
+    local colorBody, colorTargets = BuildColors(editor)
+    local textBody = BuildFonts(editor)
+    local layoutBody, layoutTargets = BuildLayout(editor)
+    local bodies = { Colors = colorBody, Fonts = textBody, Layout = layoutBody }
+    local selected, tabs = "Colors", {}
     local bar = _G[scroll:GetName() .. "ScrollBar"]
-    for index, jump in ipairs({ { "Colors", 0 }, { "Fonts", fontTop }, { "Layout", layoutTop } }) do
-        local offset = jump[2]
-        UI.Button(body, jump[1], (index - 1) * 218, 0, 210, 28, function()
-            bar:SetValue(offset)
+    local function UpdateLayout()
+        editor:SetHeight(math.max(1, bodies[selected]:GetHeight()))
+        UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
+    end
+    colorBody.OnLayout, textBody.OnLayout = UpdateLayout, UpdateLayout
+    local function SelectTab(name)
+        if selected ~= name then CloseFontMenu() end
+        selected = name
+        for key, child in pairs(bodies) do UI.SetVisible(child, key == name) end
+        UpdateLayout()
+        bar:SetValue(0)
+        scroll:SetVerticalScroll(0)
+        for key, button in pairs(tabs) do
+            button:SetBackdropBorderColor(unpack(key == selected and GOLD or BUTTON_BORDER))
+        end
+    end
+    for index, name in ipairs({ "Colors", "Fonts", "Layout" }) do
+        tabs[name] = UI.Button(body, name, (index - 1) * 218, 0, 210, 28, function()
+            SelectTab(name)
         end)
     end
+    local status = UI.Label(body, "", 0, 34, 630, 10, MUTED)
+    Settings.AddGroup({ Update = function()
+        local checkpoint = UI.themeCheckpoint
+        local custom = state.customTheme and UI.FindCustomTheme(state.customTheme)
+        local name = custom and custom.name or (checkpoint and checkpoint.name) or state.theme or "Custom"
+        status:SetText("Editing: " .. name .. (UI.ThemeChanged() and "  -  Unsaved changes" or ""))
+        for key, button in pairs(tabs) do
+            button:SetBackdropBorderColor(unpack(key == selected and GOLD or BUTTON_BORDER))
+        end
+    end })
+    SelectTab("Colors")
 
     local save = UI.Button(body, "Save as new...", 0, 360, 190, 30, function()
         Settings.SaveCustomTheme()
@@ -714,8 +794,12 @@ local function BuildCustomize(body)
     local update = UI.Button(body, "Update selected", 198, 360, 210, 30, function()
         Settings.UpdateCustomTheme()
     end)
-    local revert = UI.Button(body, "Revert to default", 416, 360, 210, 30, RevertToPreset)
-    local footer = UI.Label(body, "Colors, fonts and row layout save together. Icon settings stay separate from themes.",
+    local revert = UI.Button(body, "Revert to base", 416, 360, 210, 30, RevertToPreset)
+    UI.TipProvider(revert, function()
+        UI.TipTitle("Revert to base preset")
+        UI.TipLine("Restore " .. (state.lastPreset or "Ember & Ash") .. " and its theme defaults.")
+    end)
+    local footer = UI.Label(body, "Themes include colors, fonts and layout. Icon settings stay separate.",
         0, 400, 660, 10, MUTED)
     footer:ClearAllPoints()
     footer:SetPoint("BOTTOMLEFT", 0, 10)
@@ -723,7 +807,7 @@ local function BuildCustomize(body)
         footer:SetWidth(width - 4)
         local footerHeight = math.max(10, footer:GetStringHeight())
         local scrollWidth = width - 4 - UI.SCROLLBAR_WIDTH
-        local scrollHeight = height - footerHeight - 94
+        local scrollHeight = height - footerHeight - 114
         if scroll:GetWidth() ~= scrollWidth or scroll:GetHeight() ~= scrollHeight then
             CloseFontMenu()
         end
@@ -738,27 +822,39 @@ local function BuildCustomize(body)
     body.SearchTarget = function(label)
         local colorTarget = colorTargets[label]
         if colorTarget then
-            return Settings.SearchArea(colorBody, colorTarget[1], colorTarget[2], 310, 44, scroll)
+            SelectTab("Colors")
+            colorTarget.group.expanded = true
+            colorBody.Reflow()
+            UpdateLayout()
+            return Settings.SearchArea(colorTarget.row, 0, 0, 310, 44, scroll)
         end
-        if label == "Global font" then return Settings.SearchArea(textBody, 0, 0, 310, 50, scroll) end
-        if label == "Text size" then return Settings.SearchArea(textBody, 0, 72, 630, 50, scroll) end
+        if label == "Global font" or label == "Text size" then
+            SelectTab("Fonts")
+            return Settings.SearchArea(textBody, 0, label == "Global font" and 0 or 72,
+                label == "Global font" and 310 or 630, 50, scroll)
+        end
         for index, role in ipairs(FONT_ROLES) do
-            local y = 156 + (index - 1) * 132
-            if label == role[2] .. " font" then return Settings.SearchArea(textBody, 0, y, 310, 50, scroll) end
-            if label == role[2] .. " size adjustment" then
-                return Settings.SearchArea(textBody, 0, y + 64, 540, 42, scroll)
+            if label == role[2] .. " font" or label == role[2] .. " size adjustment" then
+                SelectTab("Fonts")
+                textBody.advancedOpen = true
+                textBody.Reflow()
+                UpdateLayout()
+                local y = (index - 1) * 132
+                if label == role[2] .. " font" then
+                    return Settings.SearchArea(textBody.advanced, 0, y, 310, 50, scroll)
+                end
+                return Settings.SearchArea(textBody.advanced, 0, y + 64, 540, 42, scroll)
             end
         end
-        local layout = {
-            ["Roster row density"] = { 0, 630, 50 }, ["Window scale"] = { 74, 540, 42 },
-            ["Background opacity"] = { 134, 540, 42 }, ["Roster row height"] = { 244, 540, 42 },
-            ["Roster row spacing"] = { 306, 540, 42 }, ["Panel & button border thickness"] = { 368, 540, 42 },
-        }
-        local area = layout[label]
-        if area then return Settings.SearchArea(layoutBody, 0, area[1], area[2], area[3], scroll) end
+        local y = layoutTargets[label]
+        if y then
+            SelectTab("Layout")
+            return Settings.SearchArea(layoutBody, 0, y, label == "Roster row density" and 630 or 540,
+                label == "Roster row density" and 50 or 42, scroll)
+        end
         local button = label == "Save as new custom preset" and save
             or label == "Update selected custom preset" and update
-            or label == "Revert to default" and revert
+            or label == "Revert to base" and revert
         if button then return Settings.SearchArea(button, 0, 0, button:GetWidth(), button:GetHeight()) end
     end
 end
@@ -897,9 +993,15 @@ Settings.sections["Icons"] = { build = BuildIcons, reset = ResetIcons }
 -- Use the same names as the controls, including dynamically listed colors
 -- and text roles. No editor frames are needed to search these options.
 local appearanceSearch = {
-    "Global font", "Text size", "Roster row density", "Window scale", "Background opacity",
-    "Roster row height", "Roster row spacing", "Panel & button border thickness",
-    "Save as new custom preset", "Update selected custom preset", "Revert to default",
+    "Global font", "Text size", "Roster row density", "Window scale", "Main window background opacity",
+    "Main window border opacity",
+    "Settings window background opacity", "Settings window border opacity",
+    "Inventory window background opacity", "Inventory window border opacity",
+    "Equipment window background opacity", "Equipment window border opacity",
+    "Dungeon widget opacity", "Encounter widget opacity",
+    "Roster row height", "Roster row spacing",
+    "Window border thickness", "Panel border thickness", "Button border thickness",
+    "Save as new custom preset", "Update selected custom preset", "Revert to base",
 }
 for _, group in ipairs(COLOR_GROUPS) do
     for _, slot in ipairs(group[2]) do

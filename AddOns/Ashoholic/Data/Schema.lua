@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 35,             -- which version of this blueprint the data uses
+     schemaVersion = 44,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -588,7 +588,7 @@
                                relativePoint, x, y }; Equipment may also store
                                statsVisible. Anchors refer to UIParent.
                                minimums are Inventory 640 x 480 and Equipment
-                               600 x 440.
+                               480 x 440 (the narrower width permits collapsed stats).
                                This local placement is never included in sync.
      ui.dashboard.state.itemCollapsedCategories
                                table   { [category name] = true }; local
@@ -636,7 +636,9 @@
      ui.raids.presets    table   { [preset name] = { [encounter key] = true } }
                                local snapshots; never included in sync
      ui.minimap          table   { angle = number, hidden = boolean }
-                               local icon placement and visibility
+                               local icon placement; visibility is also a
+                               profile option. Older profiles retain the
+                               current visibility until they are saved.
      ui.accounts.hidden  table   account IDs hidden from live views and totals
      ui.defaultTab       string  initial live page, e.g. "Roster" or "Trials"
                                legacy preference; dashboard uses state.openTab
@@ -648,10 +650,30 @@
                                Appearance colors include sidebar alert badge
                                background and number; older appearances gain
                                compatible defaults when loaded.
+                               Appearance options include independent 0-1
+                               background and border opacity for Settings,
+                               Inventory and Equipment, and independent
+                               background-and-border opacity for each widget.
+                               Older themes and profiles derive both widget
+                               values from their shared widgetOpacity, and
+                               item-window backgrounds from the window color.
+                               Main window border opacity and window, panel and
+                               button border thicknesses are independent. Older
+                               appearances use their previous shared thickness.
      ui.dashboard.raidView.sort number 1-3; groupByExpansion boolean
      ui.dashboard.raidView.dungeonCounter
-                          table   { shown, locked, x, y } floating counter preferences;
+                          table   { shown, locked, compact, x, y } floating counter preferences;
                                   offsets are relative to the screen center
+     ui.dashboard.raidView.encounterTracker
+                          table   { shown, locked, compact, filter, collapsed, expanded, x, y,
+                                    anchor, width, height };
+                                  local floating watchlist preferences. New
+                                  positions use a TOPLEFT anchor; older x/y
+                                  positions use the widget's center. Filter is
+                                  Both, Raids or Dungeons; collapsed holds category
+                                  keys, expanded holds instance keys. Missing
+                                  compact means normal-height rows. Saved
+                                  height ranges from 71 to 900 UI units.
      ui.dashboard.state.window
                          table   window options, all booleans:
                                { openLogin  = open the window at login,
@@ -672,21 +694,28 @@
                                Both are also saved in profile options. Version
                                22 converts the old iconStyle preference.
      ui.dashboard.state.sidebarSide
-                         string  "left" or "right"; missing means "left"
+                         string  "left" or "right"; also saved in profiles.
+                               Older profiles retain the current position.
      ui.dashboard.state.sidebarCollapsed
                          boolean icon-only sidebar; missing means false.
-                               Both are local, shared across profiles, and
-                               never included in themes or character sync.
+                               Local, shared across profiles, and never
+                               included in themes or character sync.
+     ui.dashboard.state.*Focus boolean per dashboard tab; each tab remembers
+                               its own currency-card visibility locally.
      ui.profiles         table   saved appearance/view presets by name,
                                account default and character GUID assignments;
+                               profiles include minimapHidden and sidebarSide;
+                               missing values retain the current local choices.
                                a preset's options.window has the same shape
                                as state.window (renamed from options.mock);
                                options.showSwap also defaults to true. Icon
                                preferences are profile options, not themes.
    Dashboard state includes columns/sorting, tabs, window options and alert
    preferences. Alerts use saved lock end times, never a hardcoded reset day.
-   Profiles and theme presets are local; manual theme strings share only
-   appearance, not account identities or character observations.
+   Manual ASHP1 profile strings share appearance and profile options, including
+   sidebar position and minimap visibility, but not account identities,
+   character observations, window positions or temporary bank-detail requests.
+   ASHT1 theme strings share appearance only.
      sync.peers          table   { [lowercase character-realm] = whisper name }
                                trusted character names, local settings only
      sync.ashoholicOfflineExport
@@ -732,14 +761,14 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 35
+Schema.VERSION = 44
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
 Schema.ROSTER_WINDOW_HEIGHT = 720
 Schema.INVENTORY_WINDOW_WIDTH = 640
 Schema.INVENTORY_WINDOW_HEIGHT = 480
-Schema.EQUIPMENT_WINDOW_WIDTH = 600
+Schema.EQUIPMENT_WINDOW_WIDTH = 480
 Schema.EQUIPMENT_WINDOW_HEIGHT = 440
 
 -- The group names, so Data/ and Sync/ can loop over them instead of repeating
@@ -1241,6 +1270,33 @@ function Schema.Migrate(database)
         elseif version == 34 then
             -- The optional floating counter starts hidden until enabled.
             version = 35
+        elseif version == 35 then
+            -- Older appearances receive the default widget opacity on load.
+            version = 36
+        elseif version == 36 then
+            -- The tracker starts hidden; older counters start expanded.
+            version = 37
+        elseif version == 37 then
+            -- Older appearances gain separate opacity values when validated.
+            version = 38
+        elseif version == 38 then
+            -- Older appearances gain independent borders when validated.
+            version = 39
+        elseif version == 39 then
+            -- Additional tab focus choices default to showing currency cards.
+            version = 40
+        elseif version == 40 then
+            -- Older encounter widgets start with normal-height rows.
+            version = 41
+        elseif version == 41 then
+            -- Older profiles keep the current sidebar and minimap choices.
+            version = 42
+        elseif version == 42 then
+            -- Collapsing Equipment stats can save a narrower window.
+            version = 43
+        elseif version == 43 then
+            -- Encounter widgets can be resized below their old minimum height.
+            version = 44
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end
