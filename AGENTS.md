@@ -13,7 +13,6 @@ Ashoholic is a World of Warcraft addon for Project Ebonhold on WotLK 3.3.5. Its 
 - `AddOns/Ashoholic/Sync/` holds the bounded data-only codec and trusted in-game sharing; imports always go through the public `Data` API implemented by `Data/Store*.lua`.
 - `Archive/` contains the old Ashoholic implementation, offline merge, and design preview. They are references, not part of the active addon.
 - `AddOns/FastSwap/` is a separate addon and character-selection hook. Keep its installation helper separate from character-data syncing.
-- `AddOns/SharedMedia/` supplies the bundled media addon.
 
 ## Live Addon Architecture
 

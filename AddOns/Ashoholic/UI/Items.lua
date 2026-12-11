@@ -1243,8 +1243,9 @@ local function BuildInventoryWindow()
             UI.SaveSettings()
         end
         groupView = Groups.Read()
-        if self.choiceMenu and (self.choiceMenu.anchor ~= self.characterButton
-            or wasSearchMode ~= self.searchMode) then self.choiceMenu:Hide() end
+        -- Data can refresh while a filter is open; only a view change makes
+        -- its anchor inappropriate. Character choices are updated below.
+        if self.choiceMenu and wasSearchMode ~= self.searchMode then self.choiceMenu:Hide() end
         if wasSearchMode and not self.searchMode then expandedSearchKeys = {} end
         wasSearchMode = self.searchMode
         self.title:SetText(self.searchMode and "SEARCH ALL" or "INVENTORY")

@@ -203,20 +203,7 @@ env.ItemRefTooltip = NewObject("Tooltip")
 env.ChatFontNormal = {}
 env.DEFAULT_CHAT_FRAME = { AddMessage = Noop }
 env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
-local sharedFonts = {}
-for index = 1, 12 do
-    sharedFonts[string.format("Shared %02d", index)] = string.format("Fonts\\shared%02d.ttf", index)
-end
-if arg[1] == "--fonts" then
-    for _, name in ipairs({ "SWF!T", "Taurus", "Tellural Alt", "TGL" }) do
-        sharedFonts[name] = "Fonts\\" .. name .. ".ttf"
-    end
-end
 env.LibStub = function(name, silent)
-    if name == "LibSharedMedia-3.0" then
-        if arg[1] == "--fonts-no-media" then return nil end
-        return { HashTable = function(_, kind) return kind == "font" and sharedFonts or nil end }
-    end
     if not silent then error("Unknown library: " .. name) end
 end
 
@@ -1983,6 +1970,15 @@ frame = assert(env.AshoholicInventoryFrame)
     assert(characterMenu:IsShown() and characterMenu.offset == 0 and not characterMenu.slider:IsShown(),
         "A refreshed shorter roster must clamp the position and hide the scrollbar.")
     frame.characterButton.scripts.OnClick(frame.characterButton)
+    for _, button in ipairs({ frame.filterButtons.location, frame.filterButtons.quality,
+        frame.filterButtons.slot, frame.resultModeButton }) do
+        button.scripts.OnClick(button)
+        local menu = assert(frame.choiceMenu)
+        frame:Refresh()
+        assert(menu:IsShown() and menu.anchor == button,
+            "A Search All refresh must not close an open filter.")
+        button.scripts.OnClick(button)
+    end
     assert(frame.clearFilters:GetHeight() == frame.filterButtons.location:GetHeight()
         and frame.clearFilters.points[3] == frame.filterButtons.location.points[3],
         "Clear filters must align with the adjacent filter buttons.")
@@ -6417,27 +6413,7 @@ if arg[1] == "--windows-cards" then
     print("Window and custom preset checks passed.")
     return
 end
-if arg[1] == "--fonts-no-media" then
-    UI.ShowSettings("Customize Theme")
-    UI.Settings.bodies["Customize Theme"].SearchTarget("Global font")
-    for _, object in ipairs(objects) do
-        if object.kind == "Button" and object.text and object.text:GetText() == "Friz Quadrata"
-            and object:IsVisible() then
-            object.scripts.OnClick(object)
-            UI.RefreshSettings()
-            for _, row in ipairs(objects) do
-                if row.kind == "Button" and row.text and row.text:GetText() == "Morpheus"
-                    and row:IsVisible() then
-                    assert(row.text.font[1] == "Fonts\\MORPHEUS.TTF")
-                    print("Font dropdown fallback checks passed.")
-                    return
-                end
-            end
-        end
-    end
-    error("Built-in font choices were not shown.")
-end
-if arg[1] == "--fonts" then
+if arg[1] == "--fonts" or arg[1] == "--fonts-no-media" then
     UI.ShowSettings("Customize Theme")
     UI.Settings.bodies["Customize Theme"].SearchTarget("Titles font")
     local function FindFontButton(text)
@@ -6448,37 +6424,37 @@ if arg[1] == "--fonts" then
     end
     local globalFont = assert(FindFontButton("Friz Quadrata"))
     globalFont.scripts.OnClick(globalFont)
-    local firstShared = assert(FindFontButton("Shared 01"))
-    assert(firstShared.text.font[1] == sharedFonts["Shared 01"])
-    local menu = firstShared.parent
+    local morpheus = assert(FindFontButton("Morpheus"))
+    assert(morpheus.text.font[1] == "Fonts\\MORPHEUS.TTF")
+    local menu = morpheus.parent
+    assert(#menu.options == 4, "The font menu must offer the four built-in fonts")
     UI.RefreshSettings()
     assert(menu:IsVisible(), "A data refresh must not close an open font dropdown")
-    local positions = {}
-    for index, choice in ipairs(menu.options) do positions[choice[2]] = index end
-    assert(positions["SWF!T"] < positions.Taurus and positions.Taurus < positions["Tellural Alt"]
-        and positions["Tellural Alt"] < positions.TGL, "Font names must be sorted alphabetically")
-    firstShared.parent.scripts.OnMouseWheel(firstShared.parent, -100)
-    local lastShared = assert(FindFontButton("Shared 12"))
-    assert(lastShared.text.font[1] == sharedFonts["Shared 12"])
-    assert(menu.offset == menu.maximum and menu.slider:GetValue() == menu.maximum,
-        "Scrolling down must move the scrollbar down")
-    menu.rows[1].scripts.OnMouseWheel(menu.rows[1], 1)
-    assert(menu.offset == menu.maximum - 3 and menu.slider:GetValue() == menu.offset,
-        "Scrolling up over a row must move the scrollbar up")
-    menu.slider:SetValue(0)
-    assert(FindFontButton("Shared 01"))
-    menu.slider:SetValue(menu.maximum)
-    lastShared = assert(FindFontButton("Shared 12"))
-    lastShared.scripts.OnClick(lastShared)
-    assert(UI.state.font == sharedFonts["Shared 12"])
-    assert(globalFont.text:GetText() == "Shared 12" and globalFont.text.font[1] == sharedFonts["Shared 12"])
+    local editorScroll = assert(env.AshoholicThemeEditor)
+    local realHeight = editorScroll.GetHeight
+    editorScroll.GetHeight = function(self) return realHeight(self) - 0.0001 end
+    UI.RefreshSettings()
+    editorScroll.GetHeight = realHeight
+    assert(menu:IsVisible(), "Rounded frame dimensions must not close an open font dropdown")
+    local offset = editorScroll:GetVerticalScroll()
+    editorScroll.scripts.OnVerticalScroll(editorScroll, offset)
+    assert(menu:IsVisible(), "A scroll notification without movement must not close the font dropdown")
+    editorScroll:SetVerticalScroll(offset + 1)
+    editorScroll.scripts.OnVerticalScroll(editorScroll, offset + 1)
+    assert(not menu:IsVisible(), "Moving the editor must close the font dropdown")
+    editorScroll:SetVerticalScroll(offset)
+    editorScroll.scripts.OnVerticalScroll(editorScroll, offset)
+    globalFont.scripts.OnClick(globalFont)
+    morpheus.scripts.OnClick(morpheus)
+    assert(UI.state.font == "Fonts\\MORPHEUS.TTF")
+    assert(globalFont.text:GetText() == "Morpheus" and globalFont.text.font[1] == "Fonts\\MORPHEUS.TTF")
     local inheritFont = assert(FindFontButton("Global font"))
-    assert(inheritFont.text.font[1] == sharedFonts["Shared 12"])
+    assert(inheritFont.text.font[1] == "Fonts\\MORPHEUS.TTF")
     inheritFont.scripts.OnClick(inheritFont)
-    local override = assert(FindFontButton("Shared 01"))
+    local override = assert(FindFontButton("Skurri"))
     override.scripts.OnClick(override)
-    assert(UI.state.fontRoles.title.font == sharedFonts["Shared 01"])
-    assert(inheritFont.text.font[1] == sharedFonts["Shared 01"])
+    assert(UI.state.fontRoles.title.font == "Fonts\\skurri.ttf")
+    assert(inheritFont.text.font[1] == "Fonts\\skurri.ttf")
     inheritFont.scripts.OnClick(inheritFont)
     override.parent.scripts.OnMouseWheel(override.parent, 100)
     local inheritChoice
@@ -6490,7 +6466,7 @@ if arg[1] == "--fonts" then
     end
     assert(inheritChoice)
     inheritChoice.scripts.OnClick(inheritChoice)
-    assert(not UI.state.fontRoles.title and inheritFont.text.font[1] == sharedFonts["Shared 12"])
+    assert(not UI.state.fontRoles.title and inheritFont.text.font[1] == "Fonts\\MORPHEUS.TTF")
     print("Font dropdown checks passed.")
     return
 end

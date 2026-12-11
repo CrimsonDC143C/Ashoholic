@@ -21,10 +21,10 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Addon files live under AddOns/ in the repository. Strip that prefix so the
-# archive can be extracted directly into Interface/AddOns.
+# Package only our addon and FastSwap.
 PREFIXES = (
-    ("AddOns/", ""),
+    ("AddOns/Ashoholic/", "Ashoholic/"),
+    ("AddOns/FastSwap/", "FastSwap/"),
 )
 
 REQUIRED_ZIP_ENTRIES = (
@@ -33,7 +33,6 @@ REQUIRED_ZIP_ENTRIES = (
     "FastSwap/FastSwap_Glue.lua",
     "FastSwap/Sync-FastSwapGlue.ps1",
     "FastSwap/Repair-FastSwap.cmd",
-    "SharedMedia/SharedMedia.toc",
 )
 
 def git_files() -> list[str]:

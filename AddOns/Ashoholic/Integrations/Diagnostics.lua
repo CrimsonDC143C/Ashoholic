@@ -37,7 +37,7 @@ function Diagnostics.BuildReport()
             .. (type(build) == "string" and string.match(build, "^%d+$") and #build <= 10 and build or "unavailable")
             .. "; interface: " .. Number(interface),
     }
-    for _, name in ipairs({ "ProjectEbonhold", "FastSwap", "Nexus", "SharedMedia" }) do
+    for _, name in ipairs({ "ProjectEbonhold", "FastSwap", "Nexus" }) do
         lines[#lines + 1] = name .. ": " .. (IsAddOnLoaded(name) and "loaded" or "not_loaded")
             .. "; version: " .. Version(GetAddOnMetadata(name, "Version"))
     end

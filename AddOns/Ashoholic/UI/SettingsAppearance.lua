@@ -356,8 +356,6 @@ local FONTS = {
 }
 local TEXT_SIZES = { { -1, "Small" }, { 0, "Normal" }, { 1, "Large" }, { 2, "Larger" } }
 
--- Keep saved values as font paths. SharedMedia supplies display names and
--- files, while the four client fonts still work if the optional addon is off.
 local fontList, fontNames = {}, {}
 local function CollectFonts()
     local list, names = {}, {}
@@ -369,24 +367,11 @@ local function CollectFonts()
         end
     end
     for _, font in ipairs(FONTS) do Add(font[1], font[2]) end
-    local media = LibStub and LibStub("LibSharedMedia-3.0", true)
-    local registered = media and media:HashTable("font")
-    if registered then
-        local keys = {}
-        for name, path in pairs(registered) do
-            if type(name) == "string" and name ~= "" and type(path) == "string" and path ~= "" then
-                keys[#keys + 1] = name
-            end
-        end
-        table.sort(keys)
-        for _, name in ipairs(keys) do Add(registered[name], name) end
-    end
     table.sort(list, function(a, b)
         local left, right = string.lower(a[2]), string.lower(b[2])
         return left == right and a[1] < b[1] or left < right
     end)
     fontList, fontNames = list, names
-    return registered ~= nil
 end
 
 local FONT_MENU_ROWS, FONT_ROW_HEIGHT = 8, 24
@@ -659,7 +644,7 @@ local function BuildFonts(editor)
     local textBody = CreateFrame("Frame", nil, editor)
     textBody:SetPoint("TOPLEFT", 0, 0)
     textBody:SetWidth(634)
-    local sharedMediaAvailable = CollectFonts()
+    CollectFonts()
     UI.Label(textBody, "GLOBAL FONT", 0, 0, 300, 11, GOLD)
     FontDropdown(textBody, 0, 22,
         function()
@@ -669,9 +654,6 @@ local function BuildFonts(editor)
             state.font = value
             UI.ApplyAppearance()
         end)
-    if not sharedMediaAvailable then
-        UI.Label(textBody, "Enable SharedMedia for more fonts.", 328, 29, 300, 10, MUTED)
-    end
     UI.Label(textBody, "TEXT SIZE", 0, 72, 300, 11, GOLD)
     Settings.Choices(textBody, TEXT_SIZES, 0, 94, 152, 4,
         function()
@@ -804,7 +786,11 @@ local function BuildCustomize(body)
     local scroll, editor = UI.Scroll(body, "AshoholicThemeEditor", 0, 54, 660, 296)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    scroll:HookScript("OnVerticalScroll", CloseFontMenu)
+    local lastScroll = scroll:GetVerticalScroll()
+    scroll:HookScript("OnVerticalScroll", function(_, offset)
+        if offset ~= lastScroll then CloseFontMenu() end
+        lastScroll = offset
+    end)
 
     local colorBody, colorTargets = BuildColors(editor)
     local textBody = BuildFonts(editor)
@@ -873,10 +859,11 @@ local function BuildCustomize(body)
         footer:SetWidth(width - 4)
         local footerHeight = math.max(10, footer:GetStringHeight())
         local scrollHeight = height - footerHeight - 114
-        if scroll:GetHeight() ~= scrollHeight or body.layoutWidth ~= width then
+        -- Compare requested dimensions: scaled frames can report rounded sizes.
+        if body.layoutScrollHeight ~= scrollHeight or body.layoutWidth ~= width then
             CloseFontMenu()
         end
-        body.layoutWidth = width
+        body.layoutWidth, body.layoutScrollHeight = width, scrollHeight
         scroll:SetHeight(scrollHeight)
         local gap = (width - 610) / 2
         for _, placement in ipairs({ { save, 0 }, { update, 190 + gap }, { revert, width - 210 } }) do

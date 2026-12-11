@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="ptr-latest"
-          notes="Latest PTR build from PTR-main, commit ${GITHUB_SHA}. Extract Ashoholic-PTR.zip into Interface/AddOns. The archive contains Ashoholic, FastSwap, and SharedMedia addon folders. This rolling prerelease is replaced after each successful PTR publication."
+          notes="Latest PTR build from PTR-main, commit ${GITHUB_SHA}. Extract Ashoholic-PTR.zip into Interface/AddOns. The archive contains Ashoholic and FastSwap addon folders. This rolling prerelease is replaced after each successful PTR publication."
 
           git tag --force "$tag" "$GITHUB_SHA"
           git push origin "refs/tags/$tag" --force

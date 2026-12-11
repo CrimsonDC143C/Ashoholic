@@ -75,7 +75,7 @@ jobs:
             echo "::notice::A newer commit is on main; skipping this release."
             exit 0
           fi
-          notes="Extract Ashoholic.zip into Interface/AddOns. The archive contains an Ashoholic folder, a FastSwap folder, and a SharedMedia folder."
+          notes="Extract Ashoholic.zip into Interface/AddOns. The archive contains Ashoholic and FastSwap folders."
           git push origin "$RELEASE_SHA:refs/tags/v$VERSION"
           gh release create "v$VERSION" Ashoholic.zip \
             --verify-tag \
