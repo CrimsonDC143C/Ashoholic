@@ -27,8 +27,9 @@ local TAB_ICONS = {
 }
 
 local DEFINITIONS = {
-    { title = "SOUL ASH", field = "ash", icon = "inv_soulash" },
-    { title = "SOUL SHARDS", field = "shard", icon = "inv_10_jewelcrafting3_soulcage_frost" },
+    { title = "SOUL ASH", field = "ash", runField = "runAsh", runLabel = "Run Ash", icon = "inv_soulash" },
+    { title = "SOUL SHARDS", field = "shard", runField = "runShards", runLabel = "Run Shards",
+        icon = "inv_10_jewelcrafting3_soulcage_frost" },
     { title = "SOUL ESSENCE", field = "essence", icon = "inv_misc_supersoulash" },
     { title = "ARTISAN SOUL", field = "artisan", icon = "ability_argus_soulbombdebufflarge" },
     { title = "TOTAL GOLD", icon = "INV_Misc_Coin_02" },
@@ -181,11 +182,11 @@ local function FormatTotal(amount, known, missing, format)
     return format(amount) .. (missing > 0 and " *" or "")
 end
 
--- Run Ash is saved per character, not in the account's banked balance.
-local function RunAshTotals(account)
+-- Run currencies are saved per character, separately from account balances.
+local function RunTotals(account, field)
     local total, known, missing = 0, 0, 0
     for _, character in ipairs(account.characters) do
-        local amount = character.source.runAsh
+        local amount = character.source[field]
         if amount ~= nil then
             total, known = total + amount, known + 1
         else
@@ -213,16 +214,18 @@ local function CardTip(card)
                     UI.TipLine("  Banked", UI.FormatNumber(committed))
                     UI.TipLine("  Balance updated", UI.FormatLastSeen(balances.updatedAt), MUTED)
                 end
-                if definition.field == "ash" then
-                    local total, known, missingRuns = RunAshTotals(account)
-                    UI.TipLine("  Run Ash", FormatTotal(total, known, missingRuns, UI.FormatNumber))
+                if definition.runField then
+                    local total, known, missingRuns = RunTotals(account, definition.runField)
+                    UI.TipLine("  " .. definition.runLabel, FormatTotal(total, known, missingRuns, UI.FormatNumber))
                 end
             end
         end
         if missing > 0 then UI.TipLine("Partial total: some account balances are unknown.", nil, MUTED) end
-        if definition.field == "ash" then
-            UI.TipLine("The card adds known spendable and Run Ash; unknown amounts are omitted.", nil, MUTED)
-            UI.TipLine("Run Ash is unbanked and uses each character's last saved observation.", nil, MUTED)
+        if definition.runField then
+            UI.TipLine("The card adds known spendable and " .. definition.runLabel
+                .. "; unknown amounts are omitted.", nil, MUTED)
+            UI.TipLine(definition.runLabel .. " is unbanked and uses each character's last saved observation.",
+                nil, MUTED)
         else
             UI.TipLine("Run earnings are separate from shared account balances.", nil, MUTED)
         end
@@ -253,10 +256,10 @@ local function RefreshCards()
         if definition.field then
             local banked
             amount, banked, known, missing = CurrencyTotals(definition.field, "current")
-            if definition.field == "ash" then
+            if definition.runField then
                 for _, account in ipairs(UI.model.accounts) do
                     if IncludeAccount(account, "current") then
-                        local runAmount, runKnown = RunAshTotals(account)
+                        local runAmount, runKnown = RunTotals(account, definition.runField)
                         amount, known = amount + runAmount, known + runKnown
                     end
                 end
@@ -269,7 +272,7 @@ local function RefreshCards()
         end
         local format = definition.field and function(value) return UI.FormatCurrency(value, definition.field) end
             or UI.FormatGold
-        if definition.field == "ash" then
+        if definition.runField then
             card.value:SetText(known > 0 and format(amount) or "Unknown")
         else
             card.value:SetText(FormatTotal(amount, known, missing, format))

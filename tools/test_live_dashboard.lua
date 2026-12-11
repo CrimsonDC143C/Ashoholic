@@ -4695,6 +4695,51 @@ if arg[1] == "--soul-ash-card" then
     print("Soul Ash card known balances, account scope and unknown checks passed.")
     return
 end
+if arg[1] == "--soul-shards-card" then
+    local card
+    for _, object in ipairs(objects) do
+        if object.definition and object.definition.title == "SOUL SHARDS" then card = object end
+    end
+    assert(card, "Soul Shards card not found")
+    local account, other = roster[1], roster[2]
+    local first = account.characters[1]
+    local second, unknown = UI.Clone(first), UI.Clone(first)
+    first.runShards, second.runShards, unknown.runShards = 24, 7, nil
+    second.name, second.isPlayer = "Second", false
+    unknown.name, unknown.isPlayer = "Unknown", false
+    account.characters = { first, second, unknown }
+    account.currencies = { shardSpendable = 100, shardBanked = 200, updatedAt = 90000 }
+    other.characters[1].runShards = 900
+    other.currencies = { shardSpendable = 1000, shardBanked = 1000, updatedAt = 90000 }
+    local function Refresh()
+        UI.ReadModel(true)
+        UI.Refresh()
+    end
+    Refresh()
+    assert(card.value:GetText() == "131", "Card must add current account Run Shards and spendable Shards")
+    card.scripts.OnEnter(card)
+    local lines = table.concat(env.GameTooltip.lines, "\n")
+    assert(lines:find("  Run Shards: 31 *", 1, true), "Tooltip must mark unknown run observations")
+    assert(lines:find("  Run Shards: 900", 1, true), "Tooltip must show each visible account's runs")
+    assert(lines:find("All accounts / Spendable: 1,100", 1, true),
+        "Tooltip spendable totals must exclude run and banked balances")
+    account.currencies = nil
+    Refresh()
+    assert(card.value:GetText() == "31", "Known runs must show without a partial marker")
+    second.runShards = nil
+    first.runShards = nil
+    Refresh()
+    assert(card.value:GetText() == "Unknown", "Missing observations must not become zero")
+    first.runShards = 0
+    Refresh()
+    assert(card.value:GetText() == "0", "An observed zero must remain known")
+    first.runShards = nil
+    account.currencies = { shardSpendable = 0, shardBanked = 200, updatedAt = 90000 }
+    Refresh()
+    assert(card.value:GetText() == "0", "A known spendable zero must remain known")
+    print("Soul Shards card balances, account scope, tooltip and unknown checks passed.")
+    return
+end
 if arg[1] == "--account-cards" then
     UI.ShowSettings("Accounts")
     local body, scroll = UI.Settings.bodies.Accounts, env.AshoholicSettingsAccounts
