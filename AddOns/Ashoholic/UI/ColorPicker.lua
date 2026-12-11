@@ -5,31 +5,27 @@ local addon = _G[addonName]
 local WIDTH, HEIGHT = 420, 270
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local BUTTONS = "Interface\\Buttons\\UI-ColorPicker-Buttons"
-local BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 local copiedColor, picker
 
 local function BuildPicker()
+    -- This is built on first use, after the shared UI and theme are loaded.
+    local UI = addon.UI
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:SetClampedToScreen(true)
-    frame:SetBackdrop(BACKDROP)
-    frame:SetBackdropColor(0.035, 0.042, 0.058, 0.98)
-    frame:SetBackdropBorderColor(0.24, 0.26, 0.31, 1)
+    frame:SetBackdrop(UI.Backdrop(1))
+    UI.popups[frame] = true
+    UI.PaintPopup(frame)
     frame:EnableMouse(true)
     frame:EnableKeyboard(true)
     frame:RegisterForDrag("LeftButton")
     frame:Hide()
 
-    local function Label(text, x, y, width)
-        local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        label:SetPoint("TOPLEFT", x, -y)
-        label:SetWidth(width)
-        label:SetJustifyH("LEFT")
-        label:SetText(text)
-        return label
+    local function Label(text, x, y, width, color)
+        return UI.Label(frame, text, x, y, width, 10, color or UI.MUTED)
     end
-    Label("Color Picker", 16, 10, 200)
+    Label("Color Picker", 16, 10, 200, UI.GOLD)
     local status = Label("", 16, 218, 388)
 
     -- Move only inside the window that opened the picker. Coordinates and
@@ -102,22 +98,17 @@ local function BuildPicker()
     opacity:SetMinMaxValues(0, 1)
     -- This step represents both whole percentages and 8-bit hex alpha.
     opacity:SetValueStep(1 / 25500)
-    opacity:SetBackdrop(BACKDROP)
-    opacity:SetBackdropColor(0.02, 0.025, 0.035, 1)
-    opacity:SetBackdropBorderColor(0.24, 0.26, 0.31, 1)
+    UI.surfaces[opacity] = UI.BUTTON_BG
+    UI.PaintSurface(opacity)
     opacity:SetThumbTexture(WHITE)
     opacity:GetThumbTexture():SetSize(20, 8)
-    opacity:GetThumbTexture():SetVertexColor(1, 0.8, 0.3, 1)
+    opacity:GetThumbTexture():SetVertexColor(unpack(UI.GOLD))
+    UI.themeTextures[opacity:GetThumbTexture()] = UI.GOLD
     Label("+", 400, 32, 12)
     Label("-", 400, 143, 12)
 
     local function Swatch(x)
-        local background = CreateFrame("Frame", nil, frame)
-        background:SetPoint("TOPLEFT", x, -34)
-        background:SetSize(58, 25)
-        background:SetBackdrop(BACKDROP)
-        background:SetBackdropColor(0.25, 0.25, 0.25, 1)
-        background:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+        local background = UI.Surface(frame, x, 34, 58, 25)
         local texture = background:CreateTexture(nil, "ARTWORK")
         texture:SetPoint("TOPLEFT", 1, -1)
         texture:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -131,17 +122,14 @@ local function BuildPicker()
     local fields, backgrounds, buttons = {}, {}, {}
     local function Field(key, title, x, width, maxLetters)
         Label(title, x, 173, width)
-        local background = CreateFrame("Frame", nil, frame)
-        background:SetPoint("TOPLEFT", x, -188)
-        background:SetSize(width, 22)
-        background:SetBackdrop(BACKDROP)
-        background:SetBackdropColor(0.02, 0.025, 0.035, 1)
-        background:SetBackdropBorderColor(0.24, 0.26, 0.31, 1)
+        local background = UI.Surface(frame, x, 188, width, 22)
         backgrounds[#backgrounds + 1] = background
         local input = CreateFrame("EditBox", nil, background)
         input:SetPoint("TOPLEFT", 5, -2)
         input:SetPoint("BOTTOMRIGHT", -5, 2)
-        input:SetFontObject(GameFontHighlightSmall)
+        UI.ApplyFont(input, "body", 10)
+        UI.labels[input] = { color = UI.TEXT, size = 10, role = "body" }
+        UI.Paint(input, UI.TEXT)
         input:SetAutoFocus(false)
         input:SetMaxLetters(maxLetters)
         input:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -156,7 +144,7 @@ local function BuildPicker()
     Field("b", "B", 112, 42, 3)
     Field("hex", "# (RRGGBB or RRGGBBAA)", 160, 162, 9)
     Field("a", "A %", 330, 66, 3)
-    addon.UI.SetTabOrder({ fields.r, fields.g, fields.b, fields.hex, fields.a })
+    UI.SetTabOrder({ fields.r, fields.g, fields.b, fields.hex, fields.a })
 
     local function ClearFocus(discard)
         for _, input in pairs(fields) do
@@ -242,11 +230,9 @@ local function BuildPicker()
     end
 
     local function Button(text, x, y, width, action)
-        local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        button:SetPoint("TOPLEFT", x, -y)
-        button:SetSize(width, 24)
-        button:SetText(text)
-        button:SetScript("OnClick", function()
+        -- The picker is built after Widgets.lua loads, so its controls can
+        -- share the same live theme and repaint behavior as other buttons.
+        local button = UI.Button(frame, text, x, y, width, 24, function()
             ClearFocus(text == "Cancel")
             action()
         end)

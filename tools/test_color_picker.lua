@@ -1,7 +1,12 @@
 -- Focused interaction checks; the live client is still needed for UI testing.
 local env = setmetatable({}, { __index = _G })
 env._G = env
-env.Ashoholic = { UI = { SetTabOrder = function(fields) assert(#fields == 5) end } }
+env.Ashoholic = { UI = {
+    SetTabOrder = function(fields) assert(#fields == 5) end,
+    GOLD = { 1, 0.3, 0.4, 1 }, MUTED = { 0.5, 0.5, 0.5, 1 },
+    TEXT = { 0.9, 0.9, 0.9, 1 }, BUTTON_BG = { 0.1, 0.1, 0.1, 1 },
+    popups = {}, surfaces = {}, themeTextures = {}, labels = {},
+} }
 local objects, cursorX, cursorY = {}, 0, 0
 local methods = {}
 local function Noop() end
@@ -63,6 +68,34 @@ for _, name in ipairs({
     "SetMaxLetters",
 }) do methods[name] = Noop end
 function env.CreateFrame(kind, name, parent) return New(kind, parent) end
+local UI = env.Ashoholic.UI
+function UI.Backdrop() return {} end
+function UI.PaintPopup(frame) frame.paintedPopup = true end
+function UI.PaintSurface(frame) frame.paintedSurface = true end
+function UI.ApplyFont(input, role, size) input.fontRole, input.fontSize = role, size end
+function UI.Paint(input, color) input.themeColor = color end
+function UI.Label(parent, text, x, y, width, size, color)
+    local label = New("FontString", parent)
+    label:SetText(text)
+    label.themeColor = color
+    UI.labels[label] = { color = color, size = size }
+    return label
+end
+function UI.Surface(parent, x, y, width, height)
+    local surface = New("Frame", parent)
+    surface:SetPoint("TOPLEFT", x, -y)
+    surface:SetSize(width, height)
+    UI.surfaces[surface] = true
+    return surface
+end
+function env.Ashoholic.UI.Button(parent, text, x, y, width, height, onClick)
+    local button = New("Button", parent)
+    button:SetPoint("TOPLEFT", x, -y)
+    button:SetSize(width, height)
+    button.label, button.themed = text, true
+    button:SetScript("OnClick", onClick)
+    return button
+end
 function env.GetCursorPosition() return cursorX, cursorY end
 env.UIParent = New("Frame")
 env.UIParent:SetSize(1920, 1080)
@@ -88,9 +121,19 @@ for _, object in ipairs(objects) do
     if object.kind == "ColorSelect" then selector = object end
     if object.kind == "Slider" then slider = object end
     if object.kind == "EditBox" then fields[#fields + 1] = object end
-    if object.kind == "Button" then buttons[object.text] = object end
+    if object.kind == "Button" then buttons[object.label] = object end
 end
 assert(picker and selector and slider and #fields == 5)
+assert(UI.popups[picker] and picker.paintedPopup and UI.surfaces[slider] == UI.BUTTON_BG
+    and slider.paintedSurface and UI.themeTextures[slider:GetThumbTexture()] == UI.GOLD,
+    "The picker, slider and thumb must participate in theme repainting.")
+for _, input in ipairs(fields) do
+    assert(UI.surfaces[input:GetParent()] and UI.labels[input].color == UI.TEXT
+        and input.fontRole == "body", "Color fields must use the active theme.")
+end
+for _, label in ipairs({ "Copy", "Paste", "Class", "Okay", "Cancel" }) do
+    assert(buttons[label] and buttons[label].themed, "Color picker buttons must use the shared themed control.")
+end
 assert(changes == 0 and picker.x == 240 and picker.y == 165)
 assert(picker:GetFrameLevel() > owner:GetFrameLevel())
 for _, object in ipairs(objects) do
