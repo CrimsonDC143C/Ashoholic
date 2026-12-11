@@ -6203,6 +6203,14 @@ if arg[1] == "--activities" then
         error("Activity warning not found for " .. count .. " characters")
     end
     RefreshActivities()
+    local heroLine = assert(CacheLine("Hero"))
+    local iconExtra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
+    assert(heroLine:GetWidth() < 196 + 140 + 240, "This test needs the wrapped layout")
+    assert(heroLine.track.points[3] == -(20 + iconExtra)
+        and heroLine.rail.points[3] == -(29 + iconExtra),
+        "The contract bar must sit above the weekly rail in the wrapped layout")
+    assert(heroLine.rail.points[3] - heroLine.rail:GetHeight() >= -heroLine:GetHeight(),
+        "The weekly rail must fit inside its character's row")
     assert(VisibleText("READY TO CLAIM  /  FREE") and VisibleText("COMPLETED  /  CLAIM COSTS"))
     assert(CountRows("one", 1) == 2 and CountRows("one", 2) == 2,
         "Free and paid claims should appear in both overview and activity list")

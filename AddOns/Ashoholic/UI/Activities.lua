@@ -492,8 +492,8 @@ local function PlaceLine(panel, index, character, y, width, now)
     local board = character.source.activities
     local extra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
     local wrapRail = width < 196 + VALUE_WIDTH + RAIL_WIDTH
-    local railY = wrapRail and 18 + extra or 1
-    local barY = (wrapRail and 38 or 20) + extra
+    local railY = wrapRail and 29 + extra or 1
+    local barY = 20 + extra
     line.character = character
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", 16, -y)
