@@ -31,7 +31,7 @@ local function NewGlue(target, names, onSelect)
         end,
     }
     env.print = function() end
-    setfenv(assert(loadfile("AddOns\\FastSwap\\FastSwap_Glue.lua")), env)()
+    setfenv(assert(loadfile("AddOns/FastSwap/FastSwap_Glue.lua")), env)()
     local function Tick(seconds) frame.OnUpdate(frame, seconds) end
     return Tick, entries, notices
 end
@@ -96,9 +96,9 @@ env.Ashoholic = {}
 env.GetRealmName = function() return "Realm" end
 env.UnitName = function() return "Current" end
 -- Status text comes from the English dictionary.
-setfenv(assert(loadfile("AddOns\\Ashoholic\\Localization\\Locale.lua")), env)("Ashoholic")
-setfenv(assert(loadfile("AddOns\\Ashoholic\\Localization\\enUS.lua")), env)("Ashoholic")
-setfenv(assert(loadfile("AddOns\\Ashoholic\\Integrations\\FastSwap.lua")), env)("Ashoholic")
+setfenv(assert(loadfile("AddOns/Ashoholic/Localization/Locale.lua")), env)("Ashoholic")
+setfenv(assert(loadfile("AddOns/Ashoholic/Localization/enUS.lua")), env)("Ashoholic")
+setfenv(assert(loadfile("AddOns/Ashoholic/Integrations/FastSwap.lua")), env)("Ashoholic")
 local integration = env.Ashoholic.Integrations.FastSwap
 local addonStatus, hookStatus = integration.GetStatus()
 assert(string.find(addonStatus, "Not loaded", 1, true))

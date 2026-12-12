@@ -9,22 +9,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# When no -GameRoot is given, find it from this script's own location:
-# <GameRoot>\Interface\AddOns\FastSwap\Sync-FastSwapGlue.ps1 -> three folders up.
-# This avoids a hard-coded drive, because every installation lives elsewhere.
-if ([string]::IsNullOrWhiteSpace($GameRoot)) {
-    $candidate = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
-    if ($candidate -and (Test-Path (Join-Path $candidate "ebonhold.dll"))) {
-        $GameRoot = $candidate
-    } else {
-        throw "Could not find ebonhold.dll three folders above $PSScriptRoot. Run this script from the installed Interface\AddOns\FastSwap folder or pass -GameRoot."
-    }
-}
-
 $TaskName = "Ebonhold_FastSwap_GlueSync"
-$DllPath  = Join-Path $GameRoot "ebonhold.dll"
-$GlueOut  = Join-Path $GameRoot "ebonhold_glue.lua"
-$HookPath = Join-Path $GameRoot "Interface\AddOns\FastSwap\FastSwap_Glue.lua"
 $ScriptPath = $PSCommandPath
 $LauncherPath = Join-Path $env:LOCALAPPDATA "ebonhold\ebonhold.exe"
 $ShortcutPaths = @(
@@ -136,6 +121,21 @@ if ($UninstallTask) {
     Write-Host "[FastSwap] Removed scheduled task '$TaskName' and pointed Ebonhold shortcuts at the launcher."
     return
 }
+
+# When no -GameRoot is given, find it from this script's own location:
+# <GameRoot>\Interface\AddOns\FastSwap\Sync-FastSwapGlue.ps1 -> three folders up.
+# This avoids a hard-coded drive, because every installation lives elsewhere.
+if ([string]::IsNullOrWhiteSpace($GameRoot)) {
+    $candidate = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+    if ($candidate -and (Test-Path (Join-Path $candidate "ebonhold.dll"))) {
+        $GameRoot = $candidate
+    } else {
+        throw "Could not find ebonhold.dll three folders above $PSScriptRoot. Run this script from the installed Interface\AddOns\FastSwap folder or pass -GameRoot."
+    }
+}
+$DllPath  = Join-Path $GameRoot "ebonhold.dll"
+$GlueOut  = Join-Path $GameRoot "ebonhold_glue.lua"
+$HookPath = Join-Path $GameRoot "Interface\AddOns\FastSwap\FastSwap_Glue.lua"
 
 if ($InstallTask) {
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue

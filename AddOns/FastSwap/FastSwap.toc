@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: FastSwap |cff00ccff[Ebonhold]|r
-## Notes: Fast character swapping via /swap, alt list UI, and Game Menu integration.
+## Notes: Fast character swapping via /swap and the character list UI.
 ## Author: FastSwap
 ## Version: 1.0.0
 ## SavedVariables: FastSwapDB

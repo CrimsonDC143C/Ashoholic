@@ -165,29 +165,33 @@ end
 
 -- Record current character on PLAYER_ENTERING_WORLD / PLAYER_LEVEL_UP
 local function BackfillFromAshoholic(realmTable, realm)
-    if type(AshoholicDB) ~= "table" or type(AshoholicDB.global) ~= "table" then
+    local dataApi = Ashoholic and Ashoholic.Data
+    if type(dataApi) ~= "table" or type(dataApi.GetRoster) ~= "function" then
         return
     end
-    local chars = AshoholicDB.global.Characters
-    if type(chars) ~= "table" then
+    local ok, accounts = pcall(dataApi.GetRoster)
+    if not ok then
+        Log("could not read the Ashoholic roster for FastSwap: " .. tostring(accounts))
         return
     end
-    local prefix = realm .. "."
-    local prefixLen = string.len(prefix)
-    for key, data in pairs(chars) do
-        if type(key) == "string" and type(data) == "table" and string.sub(key, 1, prefixLen) == prefix then
-            local charName = data.name or string.sub(key, prefixLen + 1)
-            if charName and charName ~= "" and not realmTable[charName] then
-                local classFile = string.upper(tostring(data.class or "UNKNOWN"))
-                local locClass = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classFile]) or data.class or "Unknown"
-                realmTable[charName] = {
-                    name = charName,
-                    class = locClass,
-                    classFile = classFile,
-                    level = tonumber(data.level) or 1,
-                    realm = realm,
-                    lastSeen = tonumber(data.lastSeen) or 0,
-                }
+    if type(accounts) ~= "table" then return end
+    for _, account in ipairs(accounts) do
+        if account.isCurrent then
+            for _, data in ipairs(account.characters) do
+                if type(data) == "table" and data.realm == realm and type(data.name) == "string"
+                    and data.name ~= "" and not realmTable[data.name] then
+                    local classFile = string.upper(tostring(data.class or "UNKNOWN"))
+                    local locClass = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classFile])
+                        or data.class or "Unknown"
+                    realmTable[data.name] = {
+                        name = data.name,
+                        class = locClass,
+                        classFile = classFile,
+                        level = tonumber(data.level) or 1,
+                        realm = realm,
+                        lastSeen = tonumber(data.lastSeen) or 0,
+                    }
+                end
             end
         end
     end
@@ -266,7 +270,7 @@ local function PerformSwap(target)
     -- is missing, warn but still swap: the game can hide glue-registered CVars,
     -- so the check alone is not proof that selection will fail.
     if not FastSwap_IsHookReady() then
-        Print("|cffffd100Character-selection hook not detected. If you stay on character selection, run Sync-FastSwapGlue.ps1 from the installed FastSwap folder with WoW closed.|r")
+        Print("|cffffd100Character-selection hook not detected. If you stay on character selection, run Repair-FastSwap.cmd from the installed FastSwap folder with WoW closed.|r")
     end
 
     -- 1. Allocate a fresh RegisterCVar slot whose defaultValue is displayTarget
@@ -290,8 +294,8 @@ local function PerformSwap(target)
     if FastSwapFrame and FastSwapFrame:IsShown() then
         FastSwapFrame:Hide()
     end
-    if AshoholicFrame and AshoholicFrame:IsShown() then
-        AshoholicFrame:Hide()
+    if AshoholicRosterFrame and AshoholicRosterFrame:IsShown() then
+        AshoholicRosterFrame:Hide()
     end
     if GameMenuFrame and GameMenuFrame:IsShown() and HideUIPanel then
         HideUIPanel(GameMenuFrame)

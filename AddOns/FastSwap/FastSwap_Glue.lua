@@ -22,6 +22,7 @@ local fastSwapQueuedAt = nil
 local fastSwapConsumedSlots = {}
 local fastSwapConsumedTarget = false
 local fastSwapLastLoggedState = nil
+local fastSwapFailureNotice
 
 -- ============================================================================
 -- On-Screen GlueXML Live Diagnostic Monitor (Disabled by Default)
@@ -215,10 +216,12 @@ local function FastSwap_CancelPendingTarget()
     local message = "FastSwap could not safely select " .. target .. ". Please select manually."
     FastSwap_Trace(message, "|cffff4040" .. message .. "|r")
     if CharacterSelect and CharacterSelect.CreateFontString then
-        local notice = CharacterSelect:CreateFontString(nil, "OVERLAY", "GlueFontNormal")
-        notice:SetPoint("TOP", CharacterSelect, "TOP", 0, -80)
-        notice:SetWidth(500)
-        notice:SetText("|cffff4040" .. message .. "|r")
+        if not fastSwapFailureNotice then
+            fastSwapFailureNotice = CharacterSelect:CreateFontString(nil, "OVERLAY", "GlueFontNormal")
+            fastSwapFailureNotice:SetPoint("TOP", CharacterSelect, "TOP", 0, -80)
+            fastSwapFailureNotice:SetWidth(500)
+        end
+        fastSwapFailureNotice:SetText("|cffff4040" .. message .. "|r")
     end
 end
 
