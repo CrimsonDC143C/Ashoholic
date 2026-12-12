@@ -11,38 +11,70 @@
 
 local addonName = ...
 local addon = _G[addonName]
+local Text = addon.Locale.Text
 local UI, Data = addon.UI, addon.Data
 local ItemCollector = addon.Collectors.Items
 local Groups = UI.ItemGroups
 local groupView
 
 local locations = {
-    { key = "all", title = "All bags" },
-    { key = "bags", title = "Bags" },
-    { key = "keyring", title = "Keyring" },
-    { key = "personalBank", title = "Personal Bank" },
-    { key = "extendedBank", title = "Extended Bank" },
-    { key = "warbandItems", title = "Warband Bank" },
+    { key = "all", title = "All bags", localeKey = "locationAllBags" },
+    { key = "bags", title = "Bags", localeKey = "locationBags" },
+    { key = "keyring", title = "Keyring", localeKey = "locationKeyring" },
+    { key = "personalBank", title = "Personal Bank", localeKey = "locationPersonalBank" },
+    { key = "extendedBank", title = "Extended Bank", localeKey = "locationExtendedBank" },
+    { key = "warbandItems", title = "Warband Bank", localeKey = "locationWarbandBank" },
 }
 local searchLocations = {
-    { key = "bags", title = "Bags" },
-    { key = "keyring", title = "Keyring" },
-    { key = "personalBank", title = "Personal Bank" },
-    { key = "extendedBank", title = "Extended Bank" },
-    { key = "gear", title = "Equipment" },
-    { key = "warbandItems", title = "Warband Bank" },
+    { key = "bags", title = "Bags", localeKey = "locationBags" },
+    { key = "keyring", title = "Keyring", localeKey = "locationKeyring" },
+    { key = "personalBank", title = "Personal Bank", localeKey = "locationPersonalBank" },
+    { key = "extendedBank", title = "Extended Bank", localeKey = "locationExtendedBank" },
+    { key = "gear", title = "Equipment", localeKey = "equipment" },
+    { key = "warbandItems", title = "Warband Bank", localeKey = "locationWarbandBank" },
 }
+local locationLocaleKeys = {}
+for _, location in ipairs(locations) do locationLocaleKeys[location.key] = location.localeKey end
+for _, location in ipairs(searchLocations) do locationLocaleKeys[location.key] = location.localeKey end
+local function LocationLabel(location)
+    return Text(location.localeKey)
+end
+local function ObservedLocationTitle(key)
+    if key == "bags" then return Text("locationCarriedBags") end
+    local localeKey = locationLocaleKeys[key]
+    return localeKey and Text(localeKey) or key
+end
 local QUALITY_NAMES = {
-    [0] = "Poor", [1] = "Common", [2] = "Uncommon", [3] = "Rare",
-    [4] = "Epic", [5] = "Legendary", [6] = "Artifact", [7] = "Heirloom",
+    [0] = "qualityPoor", [1] = "qualityCommon", [2] = "qualityUncommon", [3] = "qualityRare",
+    [4] = "qualityEpic", [5] = "qualityLegendary", [6] = "qualityArtifact", [7] = "qualityHeirloom",
 }
 local EQUIPMENT_SLOT_NAMES = {
-    [1] = "Head", [2] = "Neck", [3] = "Shoulder", [4] = "Shirt",
-    [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
-    [9] = "Wrist", [10] = "Hands", [11] = "Finger", [12] = "Finger",
-    [13] = "Trinket", [14] = "Trinket", [15] = "Back",
-    [16] = "Main Hand", [17] = "Off Hand", [18] = "Ranged", [19] = "Tabard",
+    [1] = "slotHead", [2] = "slotNeck", [3] = "slotShoulder", [4] = "slotShirt",
+    [5] = "slotChest", [6] = "slotWaist", [7] = "slotLegs", [8] = "slotFeet",
+    [9] = "slotWrist", [10] = "slotHands", [11] = "slotFinger", [12] = "slotFinger",
+    [13] = "slotTrinket", [14] = "slotTrinket", [15] = "slotBack",
+    [16] = "slotMainHand", [17] = "slotOffHand", [18] = "slotRanged", [19] = "slotTabard",
 }
+local EQUIPMENT_SLOT_FILTER_NAMES = {
+    [1] = "Head", [2] = "Neck", [3] = "Shoulder", [4] = "Shirt", [5] = "Chest",
+    [6] = "Waist", [7] = "Legs", [8] = "Feet", [9] = "Wrist", [10] = "Hands",
+    [11] = "Finger", [12] = "Finger", [13] = "Trinket", [14] = "Trinket",
+    [15] = "Back", [16] = "Main Hand", [17] = "Off Hand", [18] = "Ranged", [19] = "Tabard",
+}
+local EQUIP_LOCATION_FILTER_NAMES = {
+    INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulder",
+    INVTYPE_BODY = "Shirt", INVTYPE_CHEST = "Chest", INVTYPE_ROBE = "Chest",
+    INVTYPE_WAIST = "Waist", INVTYPE_LEGS = "Legs", INVTYPE_FEET = "Feet",
+    INVTYPE_WRIST = "Wrist", INVTYPE_HAND = "Hands", INVTYPE_FINGER = "Finger",
+    INVTYPE_TRINKET = "Trinket", INVTYPE_CLOAK = "Back", INVTYPE_WEAPONMAINHAND = "Main Hand",
+    INVTYPE_WEAPONOFFHAND = "Off Hand", INVTYPE_RANGED = "Ranged", INVTYPE_TABARD = "Tabard",
+}
+local function QualityName(quality)
+    return Text(QUALITY_NAMES[quality] or "unknownQuality")
+end
+local function EquipmentSlotName(slot)
+    return Text(EQUIPMENT_SLOT_NAMES[slot] or "unknownSlot")
+end
 -- These are WoW's static slot identifiers, not a read of the player's gear.
 local EQUIPMENT_SLOT_TEXTURE_NAMES = {
     [1] = "HeadSlot", [2] = "NeckSlot", [3] = "ShoulderSlot", [4] = "ShirtSlot",
@@ -98,11 +130,19 @@ local ownershipIndex
 local renderingSavedTooltip = false
 
 local OWNERSHIP_LOCATIONS = {
-    { key = "bags", title = "Bags" },
-    { key = "keyring", title = "Keyring" },
-    { key = "personalBank", title = "Bank" },
-    { key = "extendedBank", title = "Extended Bank" },
-    { key = "gear", title = "Equipped" },
+    { key = "bags", localeKey = "locationBags" },
+    { key = "keyring", localeKey = "locationKeyring" },
+    { key = "personalBank", localeKey = "locationPersonalBank" },
+    { key = "extendedBank", localeKey = "locationExtendedBank" },
+    { key = "gear", localeKey = "equipment" },
+}
+local OWNERSHIP_LOCATION_ORDER = {
+    { key = "bags", localeKey = "locationBags" },
+    { key = "keyring", localeKey = "locationKeyring" },
+    { key = "personalBank", localeKey = "locationPersonalBank" },
+    { key = "extendedBank", localeKey = "locationExtendedBank" },
+    { key = "gear", localeKey = "equipment" },
+    { key = "warbandItems", localeKey = "locationWarbandBank" },
 }
 
 -- Build once per roster change, not once per tooltip hover.
@@ -124,7 +164,9 @@ local function BuildOwnershipIndex()
     for _, account in ipairs(Data.GetRoster()) do
         if not Data.IsAccountVisible or Data.IsAccountVisible(account.id) then
             for _, character in ipairs(account.characters) do
-                local owner = character.name .. " (" .. account.name .. ")"
+                local owner = Text("itemOwnerCharacterAccount", {
+                    character = character.name, account = account.name,
+                })
                 local ownerKey = account.id .. "\031" .. character.guid
                 for _, location in ipairs(OWNERSHIP_LOCATIONS) do
                     local snapshot = character[location.key]
@@ -132,12 +174,12 @@ local function BuildOwnershipIndex()
                         missing = missing + 1
                     elseif location.key == "gear" then
                         for _, item in ipairs(snapshot.slots) do
-                            Add(item.itemId, 1, ownerKey, owner, location.title, snapshot.updatedAt)
+                            Add(item.itemId, 1, ownerKey, owner, location.key, snapshot.updatedAt)
                         end
                     else
                         for _, container in ipairs(snapshot.containers) do
                             for _, item in ipairs(container.items) do
-                                Add(item.itemId, item.count, ownerKey, owner, location.title, snapshot.updatedAt)
+                                Add(item.itemId, item.count, ownerKey, owner, location.key, snapshot.updatedAt)
                             end
                         end
                     end
@@ -146,8 +188,9 @@ local function BuildOwnershipIndex()
             if account.warbandItems then
                 for _, container in ipairs(account.warbandItems.containers) do
                     for _, item in ipairs(container.items) do
-                        Add(item.itemId, item.count, account.id .. "\031warband", account.name .. " (account-wide)",
-                            "Warband Bank", account.warbandItems.updatedAt)
+                        Add(item.itemId, item.count, account.id .. "\031warband",
+                            Text("itemOwnerAccountWide", { account = account.name }),
+                            "warbandItems", account.warbandItems.updatedAt)
                     end
                 end
             else
@@ -169,14 +212,16 @@ local function AppendOwnership(tooltip, itemId)
     tooltip:AddLine(" ")
     for _, owner in ipairs(owners) do
         local entry, details = entries[owner], {}
-        for _, name in ipairs({ "Bags", "Keyring", "Bank", "Extended Bank", "Equipped", "Warband Bank" }) do
-            if entry.locations[name] then details[#details + 1] = name .. ": " .. entry.locations[name] end
+        for _, location in ipairs(OWNERSHIP_LOCATION_ORDER) do
+            if entry.locations[location.key] then
+                details[#details + 1] = Text(location.localeKey) .. ": " .. entry.locations[location.key]
+            end
         end
         tooltip:AddDoubleLine(entry.owner, entry.total .. " (" .. table.concat(details, ", ") .. ")",
             0.4, 0.8, 1, 1, 1, 1)
         total = total + entry.total
     end
-    tooltip:AddLine("Observed total: " .. total, 1, 0.82, 0)
+    tooltip:AddLine(Text("itemObservedTotal", { total = total }), 1, 0.82, 0)
 end
 
 local function ItemHyperlink(item)
@@ -192,20 +237,20 @@ local function HandleItemModifiedClick(item, button)
     if not control and not shift then return false end
     local link = ItemHyperlink(item)
     if not link then
-        print("Ashoholic: This item's complete link is unavailable; its exact variant cannot be linked or previewed.")
+        print(Text("itemCompleteLinkUnavailable"))
     elseif control then
         DressUpItemLink(link)
     elseif type(ChatEdit_InsertLink) ~= "function" or not ChatEdit_InsertLink(link) then
-        print("Ashoholic: Open a chat edit box before shift-clicking an item.")
+        print(Text("itemChatEditRequired"))
     end
     return true
 end
 
 local function LocationTitle(key)
     for _, location in ipairs(locations) do
-        if location.key == key then return location.title end
+        if location.key == key then return LocationLabel(location) end
     end
-    return "Unknown location"
+    return Text("itemUnknownLocation")
 end
 
 local function LoadItemWindowGeometry(frame, kind, width, height)
@@ -348,7 +393,7 @@ end
 
 local function AssignCategory(itemId, category)
     local ok, problem = pcall(Groups.Assign, itemId, category)
-    if not ok then print(problem); return false end
+    if not ok then print(addon.Locale.Message((tostring(problem):gsub("^.-:%d+: ", "")))); return false end
     return true
 end
 
@@ -421,22 +466,20 @@ local function FilterMatches(item, character, location)
             or searchFilters.maxLevel and item.itemLevel > searchFilters.maxLevel then return false end
     end
     if searchFilters.slot then
-        local slot = item.slotName
+        local slot = item.slot and EQUIPMENT_SLOT_FILTER_NAMES[item.slot]
         if not slot and item.equipLoc then
-            local slotNames = {
-                INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulder",
-                INVTYPE_BODY = "Shirt", INVTYPE_CHEST = "Chest", INVTYPE_ROBE = "Chest",
-                INVTYPE_WAIST = "Waist", INVTYPE_LEGS = "Legs", INVTYPE_FEET = "Feet",
-                INVTYPE_WRIST = "Wrist", INVTYPE_HAND = "Hands", INVTYPE_FINGER = "Finger",
-                INVTYPE_TRINKET = "Trinket", INVTYPE_CLOAK = "Back", INVTYPE_WEAPONMAINHAND = "Main Hand",
-                INVTYPE_WEAPONOFFHAND = "Off Hand", INVTYPE_RANGED = "Ranged", INVTYPE_TABARD = "Tabard",
-            }
-            slot = slotNames[item.equipLoc]
+            slot = EQUIP_LOCATION_FILTER_NAMES[item.equipLoc]
             if item.equipLoc == "INVTYPE_WEAPON" then
-                if searchFilters.slot == "Main Hand" or searchFilters.slot == "Off Hand" then slot = searchFilters.slot end
-            elseif item.equipLoc == "INVTYPE_2HWEAPON" then slot = "Main Hand"
-            elseif item.equipLoc == "INVTYPE_SHIELD" or item.equipLoc == "INVTYPE_HOLDABLE" then slot = "Off Hand"
-            elseif item.equipLoc == "INVTYPE_RANGEDRIGHT" or item.equipLoc == "INVTYPE_THROWN" then slot = "Ranged" end
+                if searchFilters.slot == "Main Hand" or searchFilters.slot == "Off Hand" then
+                    slot = searchFilters.slot
+                end
+            elseif item.equipLoc == "INVTYPE_2HWEAPON" then
+                slot = "Main Hand"
+            elseif item.equipLoc == "INVTYPE_SHIELD" or item.equipLoc == "INVTYPE_HOLDABLE" then
+                slot = "Off Hand"
+            elseif item.equipLoc == "INVTYPE_RANGEDRIGHT" or item.equipLoc == "INVTYPE_THROWN" then
+                slot = "Ranged"
+            end
             if not slot then return false end
         end
         if not slot then unresolved = true
@@ -447,7 +490,7 @@ end
 
 local function AllItems(query)
     local result, coverage, seen = {}, { observed = 0, missing = 0 }, {}
-    local needle = string.lower(query or "")
+    local needle = addon.Locale.Lower(query or "")
     local subjects, selectedAccounts = {}, {}
     for _, character in ipairs(Characters()) do
         if not searchCharacters or searchCharacters[CharacterKey(character)] then
@@ -460,7 +503,8 @@ local function AllItems(query)
         local representative = selectedAccounts[account.id]
         if Data.IsAccountVisible(account.id) and (representative or not searchCharacters) then
             subjects[#subjects + 1] = {
-                isAccountBank = true, name = "Account-wide", realm = representative and representative.realm or "",
+                isAccountBank = true, name = Text("itemAccountWideName"),
+                realm = representative and representative.realm or "",
                 guid = representative and representative.guid, accountId = account.id,
                 accountName = account.name, warbandItems = account.warbandItems,
             }
@@ -482,7 +526,7 @@ local function AllItems(query)
                                 local item = {}
                                 for key, value in pairs(savedItem) do item[key] = value end
                                 item.count = 1
-                                item.slotName = EQUIPMENT_SLOT_NAMES[item.slot] or "Unknown slot"
+                                item.slotName = EquipmentSlotName(item.slot)
                                 items[#items + 1] = item
                             end
                         else
@@ -492,11 +536,12 @@ local function AllItems(query)
                             item.locationKey = location.key
                             item.category = ItemCategory(item)
                             item.locationName = location.key == "gear"
-                                and ("Equipment - " .. (item.slotName or "Unknown slot")) or location.title
+                                and (Text("equipment") .. " - " .. (item.slotName or Text("unknownSlot")))
+                                or LocationLabel(location)
                             local matches, unresolved = FilterMatches(item, character, location)
                             if matches then
                                 local nameMatches = needle == "" or needle == tostring(item.itemId)
-                                    or item.name and MatchesSearch(string.lower(item.name), needle)
+                                    or item.name and MatchesSearch(addon.Locale.Lower(item.name), needle)
                                 if nameMatches or not item.name then
                                     if not nameMatches then unresolved = true end
                                     item.searchUnresolved = unresolved
@@ -561,7 +606,7 @@ local function AllItems(query)
 end
 
 local function SearchFilterOptions(name, characters)
-    local options = { { label = "All", value = nil } }
+    local options = { { label = Text("all"), value = nil } }
     if name == "category" then
         for _, category in ipairs(SEARCH_CATEGORIES) do
             local equipmentCategory = string.find(category, "Equipment", 1, true) == 1
@@ -573,19 +618,16 @@ local function SearchFilterOptions(name, characters)
         end
     elseif name == "quality" then
         for quality = 0, 7 do
-            options[#options + 1] = { label = QUALITY_NAMES[quality], value = quality }
+            options[#options + 1] = { label = QualityName(quality), value = quality }
         end
     elseif name == "slot" then
-        local slotNames, orderedNames = {}, {}
+        local seen = {}
         for slot = 1, 19 do
-            local slotName = EQUIPMENT_SLOT_NAMES[slot]
-            if slotName and not slotNames[slotName] then
-                slotNames[slotName] = true
-                orderedNames[#orderedNames + 1] = slotName
+            local slotName = EQUIPMENT_SLOT_FILTER_NAMES[slot]
+            if slotName and not seen[slotName] then
+                seen[slotName] = true
+                options[#options + 1] = { label = EquipmentSlotName(slot), value = slotName }
             end
-        end
-        for _, slotName in ipairs(orderedNames) do
-            options[#options + 1] = { label = slotName, value = slotName }
         end
     end
     return options
@@ -596,7 +638,7 @@ local function CurrentFilterLabel(name, characters)
     for _, option in ipairs(SearchFilterOptions(name, characters)) do
         if option.value == value then return option.label end
     end
-    return "All"
+    return Text("all")
 end
 
 local function ShowSavedItemTip(owner, item, slotName)
@@ -607,19 +649,26 @@ local function ShowSavedItemTip(owner, item, slotName)
         GameTooltip:SetHyperlink(item.summaryMixedVariants and ("item:" .. item.itemId) or item.link)
         renderingSavedTooltip = false
     else
-        GameTooltip:SetText(item.name or "Item details unresolved")
+        GameTooltip:SetText(item.name or Text("itemDetailsUnresolved"))
         if item.itemType then
             GameTooltip:AddLine(item.itemType .. (item.itemSubType and (": " .. item.itemSubType) or ""),
                 0.8, 0.8, 0.8)
         end
-        if item.quality ~= nil then GameTooltip:AddLine("Quality: " .. item.quality, 0.8, 0.8, 0.8) end
-        if item.itemLevel ~= nil then GameTooltip:AddLine("Item level: " .. item.itemLevel, 0.8, 0.8, 0.8) end
+        if item.quality ~= nil then
+            GameTooltip:AddLine(Text("itemTooltipQuality", { value = item.quality }), 0.8, 0.8, 0.8)
+        end
+        if item.itemLevel ~= nil then
+            GameTooltip:AddLine(Text("itemTooltipItemLevel", { value = item.itemLevel }), 0.8, 0.8, 0.8)
+        end
     end
-    if slotName then GameTooltip:AddLine("Saved slot: " .. slotName, 0.8, 0.8, 0.8) end
+    if slotName then
+        GameTooltip:AddLine(Text("itemTooltipSavedSlot", { slot = slotName }), 0.8, 0.8, 0.8)
+    end
     if item.affixName and not item.summaryMixedVariants then
-        GameTooltip:AddLine("Ebonhold affix: " .. item.affixName, 0.8, 0.65, 1)
+        GameTooltip:AddLine(Text("itemTooltipAffix", { affix = item.affixName }), 0.8, 0.65, 1)
     end
     if UI.state.itemTooltipOwnership then AppendOwnership(GameTooltip, item.itemId) end
+    UI.ApplyTooltipFont(GameTooltip)
     GameTooltip:Show()
 end
 
@@ -627,13 +676,13 @@ end
 local function RequestSavedItemDetails(button, item, onDetails, isEquipment)
     if not item or not item.link or not NeedsItemDetails(item, isEquipment) then return end
     if ItemCollector.IsItemDetailsLoading() then
-        print("Ashoholic: Item details are already loading; try again when loading finishes.")
+        print(Text("itemDetailsAlreadyLoading"))
         return
     end
     ItemCollector.RequestItemDetails({ item.link }, button, function(progress)
         if progress.done then
             if not progress.cancelled and progress.unresolved > 0 then
-                print("Ashoholic: Item details are still unavailable; try again later.")
+                print(Text("itemDetailsUnavailable"))
             end
             if inventoryFrame and inventoryFrame:IsShown() then inventoryFrame:Refresh() end
             if equipmentFrame and equipmentFrame:IsShown() then equipmentFrame:Refresh() end
@@ -761,7 +810,7 @@ local function ConfigureItemResize(frame, kind, minWidth, minHeight, defaultWidt
         handle:SetScript("OnMouseUp", function(_, button)
             if button == "LeftButton" then StopResize() end
         end)
-        UI.Tip(handle, "Resize " .. kind, "Drag to resize. Right-click to reset size.")
+        UI.Tip(handle, Text("resizeItemWindow", { kind = kind }), Text("resizeWindowTip"))
         UI.ResizeGrip(handle, corner)
         frame.resizeHandles[#frame.resizeHandles + 1] = handle
     end
@@ -799,7 +848,7 @@ local function CharacterOptions(characters, searchMode)
     local options, previousAccount = {}, nil
     if searchMode then
         options[#options + 1] = {
-            label = "All characters", value = "all", checked = function() return searchCharacters == nil end,
+            label = Text("allCharacters"), value = "all", checked = function() return searchCharacters == nil end,
         }
     end
     for _, character in ipairs(characters) do
@@ -949,7 +998,7 @@ local function BuildInventoryWindow()
         self:StopMovingOrSizing()
         if not self.maximizeButton.IsMaximized() then SaveItemWindowGeometry(self, "inventory") end
     end)
-    frame.title = UI.Label(frame, "INVENTORY", 18, 14, 460, 17, UI.GOLD)
+    frame.title = UI.Label(frame, addon.Locale.Upper(Text("inventory")), 18, 14, 460, 17, UI.GOLD)
     frame.closeButton = ItemButton(frame, "X", 810, 12, 24, 25, function() frame:Hide() end)
     frame.closeButton:ClearAllPoints()
     frame.closeButton:SetPoint("TOPRIGHT", -16, -12)
@@ -961,7 +1010,7 @@ local function BuildInventoryWindow()
         function() StopResize(); SaveItemWindowGeometry(frame, "inventory") end, true)
     frame.maximizeButton:ClearAllPoints()
     frame.maximizeButton:SetPoint("TOPRIGHT", -48, -12)
-    frame.settingsButton = ItemButton(frame, "Settings", 0, 0, 86, 25, function()
+    frame.settingsButton = ItemButton(frame, Text("settings"), 0, 0, 86, 25, function()
         UI.ShowSettings("Inventory")
     end)
     frame.settingsButton:ClearAllPoints()
@@ -1005,7 +1054,7 @@ local function BuildInventoryWindow()
     for _, location in ipairs(locations) do
       if location.key ~= "keyring" then
         locationIndex = locationIndex + 1
-        frame.locationButtons[location.key] = ItemButton(frame, location.title, 18 + (locationIndex - 1) * 122, 82,
+        frame.locationButtons[location.key] = ItemButton(frame, LocationLabel(location), 18 + (locationIndex - 1) * 122, 82,
             118, 28, function()
                 activeLocation = location.key
                 frame.returnToSearch = false
@@ -1013,9 +1062,9 @@ local function BuildInventoryWindow()
             end)
       end
     end
-    frame.createGroup = ItemButton(frame, "New group", 478, 12, 150, 28, function()
-        UI.Dialog("New item group", "Choose a name for the custom group.", {
-            box = "", singleLine = true, primary = "Create", validate = function(name) return ValidateGroupName(name) end,
+    frame.createGroup = ItemButton(frame, Text("newGroup"), 478, 12, 150, 28, function()
+        UI.Dialog(Text("newItemGroup"), Text("newItemGroupPrompt"), {
+            box = "", singleLine = true, primary = Text("create"), validate = function(name) return ValidateGroupName(name) end,
             onAccept = function(name)
                 Groups.Create(name, false)
             end,
@@ -1024,12 +1073,11 @@ local function BuildInventoryWindow()
     frame.createGroup:ClearAllPoints()
     frame.createGroup:SetPoint("TOPLEFT", 500, -44)
     frame.createGroup:SetWidth(115)
-    UI.Tip(frame.createGroup, "Custom item groups",
-        "Drag saved icons or a game-cursor item onto a heading. Right-click a custom heading to rename or delete it; right-click an assigned item to reset it.")
-    frame.manageGroups = ItemButton(frame, "Manage groups", 620, 44, 128, 28, function()
+    UI.Tip(frame.createGroup, Text("customItemGroups"), Text("customItemGroupsTip"))
+    frame.manageGroups = ItemButton(frame, Text("manageGroups"), 620, 44, 128, 28, function()
         UI.ShowSettings("Item Groups")
     end)
-    frame.searchAll = ItemButton(frame, "Search All", 0, 0, 120, 25, function()
+    frame.searchAll = ItemButton(frame, Text("searchAll"), 0, 0, 120, 25, function()
         if frame.returnToSearch then
             frame.returnToSearch = false
             frame.searchMode = true
@@ -1045,26 +1093,26 @@ local function BuildInventoryWindow()
     end)
     frame.searchAll:ClearAllPoints()
     frame.searchAll:SetPoint("RIGHT", frame.settingsButton, "LEFT", -6, 0)
-    frame.equipmentButton = ItemButton(frame, "Equipment", 0, 0, 100, 25, function()
+    frame.equipmentButton = ItemButton(frame, Text("equipment"), 0, 0, 100, 25, function()
         ShowEquipment(not frame.searchMode and selectedInventory or nil)
     end)
     frame.equipmentButton:ClearAllPoints()
     frame.equipmentButton:SetPoint("RIGHT", frame.searchAll, "LEFT", -6, 0)
     frame.filterButtons = {}
     local searchFilterControls = {
-        { key = "location", title = "Location" },
-        { key = "quality", title = "Min quality" },
-        { key = "slot", title = "Slot" },
+        { key = "location", title = "Location", localeKey = "location" },
+        { key = "quality", title = "Min quality", localeKey = "minQuality" },
+        { key = "slot", title = "Slot", localeKey = "slot" },
     }
     for index, filter in ipairs(searchFilterControls) do
         local control = filter
         local button = ItemButton(frame, "", 18 + (index - 1) * 132, 148, 128, 24, function()
             if control.key == "location" then
-                local options = { { label = "All locations", value = "all",
+                local options = { { label = Text("allLocations"), value = "all",
                     checked = function() return selectedLocations == nil end } }
                 for _, location in ipairs(searchLocations) do
                     local key = location.key
-                    options[#options + 1] = { label = location.title, value = key,
+                    options[#options + 1] = { label = LocationLabel(location), value = key,
                         checked = function() return not selectedLocations or selectedLocations[key] == true end }
                 end
                 Choose(frame.filterButtons.location, options, nil, function(value)
@@ -1090,13 +1138,14 @@ local function BuildInventoryWindow()
             end
         end)
         UI.AddDropdownArrow(button)
-        UI.Tip(button, control.title .. " filter", "Choose a value. Scroll long menus for more options.")
+        UI.Tip(button, Text(control.localeKey) .. " " .. Text("filter"), Text("chooseScrollable"))
         frame.filterButtons[control.key] = button
     end
-    frame.layoutButton = ItemButton(frame, "One bag", 370, 44, 120, 26, function()
+    frame.layoutButton = ItemButton(frame, Text("itemLayoutOneBag"), 370, 44, 120, 26, function()
         Choose(frame.layoutButton, {
-            { label = "Categories", value = "categories" }, { label = "One bag", value = "one" },
-            { label = "By bag", value = "bags" },
+            { label = Text("itemLayoutCategories"), value = "categories" },
+            { label = Text("itemLayoutOneBag"), value = "one" },
+            { label = Text("itemLayoutByBag"), value = "bags" },
         }, frame.bagByBag and "bags" or frame.oneBag and "one" or "categories", function(value)
             UI.state.itemBagByBag, UI.state.itemOneBag = value == "bags", value == "one"
             UI.SaveSettings()
@@ -1105,7 +1154,8 @@ local function BuildInventoryWindow()
     UI.AddDropdownArrow(frame.layoutButton)
     frame.equipmentCategoriesButton = ItemButton(frame, "", 690, 82, 138, 26, function()
         Choose(frame.equipmentCategoriesButton, {
-            { label = "Equipment: Split", value = false }, { label = "Equipment: Combined", value = true },
+            { label = Text("itemEquipmentSplit"), value = false },
+            { label = Text("itemEquipmentCombined"), value = true },
         }, UI.state.combineEquipmentCategories, function(value)
             UI.state.combineEquipmentCategories = value
             searchFilters.category = nil
@@ -1117,12 +1167,13 @@ local function BuildInventoryWindow()
     UI.AddDropdownArrow(frame.equipmentCategoriesButton)
     frame.resultModeButton = ItemButton(frame, "", 370, 44, 158, 26, function()
         Choose(frame.resultModeButton, {
-            { label = "Item", value = "items" }, { label = "Character", value = "characters" },
-            { label = "Location", value = "locations" },
+            { label = Text("itemSearchViewItems"), value = "items" },
+            { label = Text("itemSearchViewCharacters"), value = "characters" },
+            { label = Text("itemSearchViewLocations"), value = "locations" },
         }, searchResultMode, function(value) searchResultMode = value end)
     end)
     UI.AddDropdownArrow(frame.resultModeButton)
-    frame.clearFilters = ItemButton(frame, "Clear filters", 690, 82, 138, 24, function()
+    frame.clearFilters = ItemButton(frame, Text("clearFilters"), 690, 82, 138, 24, function()
         for key in pairs(searchFilters) do searchFilters[key] = nil end
         searchCharacters, selectedLocations, selectedClasses = nil, nil, nil
         searchResultMode = "items"
@@ -1132,7 +1183,7 @@ local function BuildInventoryWindow()
         frame.maxLevel:SetText("")
         frame:Refresh()
     end)
-    frame.loadDetails = ItemButton(frame, "Load details", 690, 44, 138, 26, function()
+    frame.loadDetails = ItemButton(frame, Text("loadDetails"), 690, 44, 138, 26, function()
         if frame.detailLoading then
             ItemCollector.SetBankDetailSessionEnabled(false)
             ItemCollector.CancelItemDetails()
@@ -1140,8 +1191,7 @@ local function BuildInventoryWindow()
         end
         local links = frame.unresolvedLinks or {}
         if #links > ItemCollector.MAX_DETAIL_BATCH then
-            print("Ashoholic: Filter the results to at most "
-                .. ItemCollector.MAX_DETAIL_BATCH .. " unresolved items before loading details.")
+            print("Ashoholic: " .. Text("detailBatchLimit", { count = ItemCollector.MAX_DETAIL_BATCH }))
             return
         end
         frame.detailLoading = true
@@ -1150,14 +1200,17 @@ local function BuildInventoryWindow()
         local requested = ItemCollector.RequestItemDetails(links, frame.loadDetails, function(progress)
             frame.detailLoading = not progress.done
             if progress.done then
-                local prefix = progress.cancelled and "Cancelled item detail loading." or "Item detail loading finished."
+                local prefix = progress.cancelled and Text("detailLoadingCancelled") or Text("detailLoadingFinished")
                 if frame:IsShown() then frame:Refresh() end
-                frame.status:SetText(prefix .. " Resolved " .. progress.resolved
-                    .. "; still unresolved " .. progress.unresolved .. ".")
+                frame.status:SetText(Text("detailLoadingSummary", {
+                    status = prefix, resolved = progress.resolved, unresolved = progress.unresolved,
+                }))
             else
-                frame.loadDetails.text:SetText("Cancel loading")
-                frame.status:SetText("Loading item details " .. progress.completed .. "/" .. progress.total
-                    .. " (resolved " .. progress.resolved .. ", unresolved " .. progress.unresolved .. ").")
+                frame.loadDetails.text:SetText(Text("cancelLoading"))
+                frame.status:SetText(Text("detailLoadingProgress", {
+                    completed = progress.completed, total = progress.total,
+                    resolved = progress.resolved, unresolved = progress.unresolved,
+                }))
             end
         end)
         if requested == 0 then
@@ -1169,15 +1222,15 @@ local function BuildInventoryWindow()
     frame.loadDetails:SetPoint("TOPRIGHT", -18, -44)
     frame.status = UI.Label(frame, "", 18, 120, 808, 11, UI.MUTED)
     frame.status:SetWordWrap(false)
-    frame.queryLabel = UI.Label(frame, "Name:", 18, 126, 54, 11, UI.MUTED)
+    frame.queryLabel = UI.Label(frame, Text("name") .. ":", 18, 126, 54, 11, UI.MUTED)
     frame.query = UI.EditBox(frame, nil, 80, 120, 808, 24)
     frame.query:SetScript("OnTextChanged", function(self)
-        pendingSearch = string.lower(self:GetText() or "")
+        pendingSearch = addon.Locale.Lower(self:GetText() or "")
         pendingSearchElapsed = 0
-        frame.status:SetText("Updating search...")
+        frame.status:SetText(Text("updatingSearch"))
     end)
     frame.query:Hide()
-    frame.levelLabel = UI.Label(frame, "Item level:", 18, 88, 85, 11, UI.MUTED)
+    frame.levelLabel = UI.Label(frame, Text("itemLevel") .. ":", 18, 88, 85, 11, UI.MUTED)
     local function LevelBox(x, filter)
         local box = UI.EditBox(frame, nil, x, 82, 48, 24)
         box:SetNumeric(true)
@@ -1248,7 +1301,7 @@ local function BuildInventoryWindow()
         if self.choiceMenu and wasSearchMode ~= self.searchMode then self.choiceMenu:Hide() end
         if wasSearchMode and not self.searchMode then expandedSearchKeys = {} end
         wasSearchMode = self.searchMode
-        self.title:SetText(self.searchMode and "SEARCH ALL" or "INVENTORY")
+        self.title:SetText(addon.Locale.Upper(Text(self.searchMode and "searchAll" or "inventory")))
         local characters = Characters()
         local width, height = self:GetWidth(), self:GetHeight()
         self.oneBag = UI.state.itemOneBag == true
@@ -1265,11 +1318,11 @@ local function BuildInventoryWindow()
                     if searchCharacters[CharacterKey(entry)] then selectedCharacterCount = selectedCharacterCount + 1 end
                 end
             end
-            self.characterLabel:SetText(not searchCharacters and "Characters: All"
-                or "Characters: " .. selectedCharacterCount .. " selected")
+            self.characterLabel:SetText(not searchCharacters and Text("charactersAllSelected")
+                or Text("selectedCharactersCount", { count = selectedCharacterCount }))
         else
-            self.characterLabel:SetText(character and ((character.accountName or "Account") .. " / "
-                .. character.name) or "No saved characters yet.")
+            self.characterLabel:SetText(character and ((character.accountName or Text("account")) .. " / "
+                .. character.name) or Text("noSavedCharacters"))
         end
         for key, button in pairs(self.locationButtons) do
             button:SetBackdropBorderColor(unpack(key == activeLocation and UI.GOLD or UI.BUTTON_BORDER))
@@ -1277,12 +1330,13 @@ local function BuildInventoryWindow()
         end
         UI.SetVisible(self.createGroup, not self.searchMode and not self.oneBag and not self.bagByBag)
         UI.SetVisible(self.manageGroups, not self.searchMode and not self.oneBag and not self.bagByBag)
-        self.layoutButton.text:SetText(self.bagByBag and "By bag" or self.oneBag and "One bag" or "Categories")
+        self.layoutButton.text:SetText(self.bagByBag and Text("byBag")
+            or self.oneBag and Text("oneBag") or Text("categories"))
         UI.SetVisible(self.equipmentCategoriesButton, not self.searchMode and not self.oneBag and not self.bagByBag)
-        self.resultModeButton.text:SetText(searchResultMode == "characters" and "Sort: Character"
-            or searchResultMode == "locations" and "Sort: Location" or "Sort: Item")
+        self.resultModeButton.text:SetText(searchResultMode == "characters" and Text("sortCharacter")
+            or searchResultMode == "locations" and Text("sortLocation") or Text("sortItem"))
         self.equipmentCategoriesButton.text:SetText(UI.state.combineEquipmentCategories
-            and "Equip: Combined" or "Equip: Split")
+            and Text("equipmentCombined") or Text("equipmentSplit"))
         UI.SetVisible(self.query, self.searchMode)
         UI.SetVisible(self.queryLabel, self.searchMode)
         UI.SetVisible(self.levelLabel, self.searchMode)
@@ -1319,17 +1373,17 @@ local function BuildInventoryWindow()
         for key, button in pairs(self.filterButtons) do
             local label
             for _, filter in ipairs(searchFilterControls) do
-                if filter.key == key then label = filter.title; break end
+                if filter.key == key then label = Text(filter.localeKey); break end
             end
             local choice
             if key == "location" and selectedLocations then
                 local count, last = 0, nil
                 for _, location in ipairs(searchLocations) do
-                    if selectedLocations[location.key] then count, last = count + 1, location.title end
+                    if selectedLocations[location.key] then count, last = count + 1, LocationLabel(location) end
                 end
-                choice = count == 1 and last or (count .. " selected")
+                choice = count == 1 and last or Text("selectedCount", { count = count })
             else
-                choice = key == "location" and "All" or CurrentFilterLabel(key, characters)
+                choice = key == "location" and Text("all") or CurrentFilterLabel(key, characters)
             end
             if #choice > 16 then choice = string.sub(choice, 1, 13) .. "..." end
             button.text:SetText(label .. ": " .. choice)
@@ -1342,7 +1396,7 @@ local function BuildInventoryWindow()
                 if not categories then error("Ashoholic: " .. problem) end
                 self.auctionCategories = categories
             end
-            local treeEntries = { { label = "All item classes" } }
+            local treeEntries = { { label = Text("allItemClasses") } }
             for _, category in ipairs(self.auctionCategories) do
                 treeEntries[#treeEntries + 1] = { label = category.name, class = category.name,
                     expandable = #category.subclasses > 0 }
@@ -1377,10 +1431,9 @@ local function BuildInventoryWindow()
                 UI.Paint(button.text, selected and UI.GOLD or entry.subclass and UI.MUTED or UI.STYLE.buttonText)
                 button:SetBackdropBorderColor(unpack(selected and UI.GOLD
                     or entry.subclass and UI.BACKGROUND or UI.BUTTON_BORDER))
-                UI.Tip(button, entry.label, entry.subclass and ("Item class: " .. entry.class
-                    .. ". Ctrl-click to select multiple classes.")
-                    or entry.class and "Click to filter; Ctrl-click to select multiple classes."
-                    or "Show all item classes.")
+                UI.Tip(button, entry.label, entry.subclass and Text("itemSubclassTip", { class = entry.class })
+                    or entry.class and Text("itemClassTip")
+                    or Text("allItemClassesTip"))
                 button:SetScript("OnClick", function()
                     local control = type(IsControlKeyDown) == "function" and IsControlKeyDown()
                     if not key then
@@ -1410,24 +1463,25 @@ local function BuildInventoryWindow()
             items, coverage = AllItems(searchText)
             self.selectionPrompt = nil
             if searchCharacters and selectedCharacterCount == 0 then
-                self.selectionPrompt = "Select at least one character to search."
+                self.selectionPrompt = Text("selectCharacterToSearch")
             elseif selectedLocations and not next(selectedLocations) then
-                self.selectionPrompt = "Select at least one location to search."
+                self.selectionPrompt = Text("selectLocationToSearch")
             elseif selectedClasses and not next(selectedClasses) then
-                self.selectionPrompt = "Select at least one item class to search."
+                self.selectionPrompt = Text("selectItemClassToSearch")
             end
             if self.selectionPrompt then
                 self.status:SetText(self.selectionPrompt)
             elseif searchFilters.minLevel and searchFilters.maxLevel
                 and searchFilters.minLevel > searchFilters.maxLevel then
-                self.status:SetText("Minimum item level exceeds the maximum.")
+                self.status:SetText(Text("minimumLevelExceedsMaximum"))
             else
-                self.status:SetText(#items .. " results | " .. coverage.observed
-                    .. " observed, " .. coverage.missing .. " unobserved")
+                self.status:SetText(Text("searchResultCoverage", {
+                    results = #items, observed = coverage.observed, unobserved = coverage.missing,
+                }))
             end
-            self.searchAll.text:SetText("Inventory")
+            self.searchAll.text:SetText(Text("inventory"))
         else
-            self.searchAll.text:SetText(self.returnToSearch and "Back to results" or "Search All")
+            self.searchAll.text:SetText(Text(self.returnToSearch and "backToResults" or "searchAll"))
             local snapshots = {}
             local missingLocations = {}
             for _, location in ipairs(locations) do
@@ -1438,10 +1492,10 @@ local function BuildInventoryWindow()
                     local snapshot = character and character[location.key]
                     if snapshot then
                         snapshots[#snapshots + 1] = {
-                            snapshot = snapshot, key = location.key, location = location.title,
+                            snapshot = snapshot, key = location.key, location = LocationLabel(location),
                         }
                     else
-                        missingLocations[#missingLocations + 1] = location.title
+                        missingLocations[#missingLocations + 1] = LocationLabel(location)
                     end
                 end
             end
@@ -1471,16 +1525,19 @@ local function BuildInventoryWindow()
                         end
                         if source.key ~= "keyring" then
                             section.text:SetText((collapsed and "+ " or "- ")
-                                .. (source.key == "bags" and "Carried bags" or source.location)
-                                .. " - " .. UI.FormatNumber(used) .. " / " .. UI.FormatNumber(total) .. " slots used")
+                                .. ObservedLocationTitle(source.key)
+                                .. " - " .. Text("itemSlotsUsed", {
+                                    used = UI.FormatNumber(used), total = UI.FormatNumber(total),
+                                }))
                             section:ClearAllPoints()
                             section:SetPoint("TOPLEFT", 4, -cursor)
                             section:SetWidth(self.list:GetWidth() - 8)
                             section.text:SetWidth(self.list:GetWidth() - 26)
                             section.scrollTop = cursor
-                            UI.Tip(section, source.key == "bags" and "Carried bags" or source.location,
-                                "Observed " .. UI.FormatLastSeen(source.snapshot.updatedAt)
-                                .. ". Click to " .. (collapsed and "expand." or "collapse."))
+                            UI.Tip(section, ObservedLocationTitle(source.key),
+                                Text(collapsed and "itemObservedExpandTip" or "itemObservedCollapseTip", {
+                                    time = UI.FormatLastSeen(source.snapshot.updatedAt),
+                                }))
                             section:Show()
                             cursor = cursor + 30
                         end
@@ -1503,17 +1560,28 @@ local function BuildInventoryWindow()
                                 heading.icon:SetPoint("TOPLEFT")
                                 self.bagHeadings[headingIndex] = heading
                             end
-                            local bagName = source.location == "Bags" and container.bag == 0 and "Backpack"
-                                or source.location == "Personal Bank" and container.bag == -1 and "Bank"
-                                or source.location == "Keyring" and "Keyring"
-                                or source.location == "Bags" and ("Container " .. container.bag)
-                                or source.location == "Personal Bank" and ("Bank container " .. (container.bag - 4))
-                                or (source.location .. " - Container " .. (container.bag + 1))
-                            local free = container.freeSlots ~= nil and (UI.FormatNumber(container.freeSlots) .. " free")
-                                or "Free: unknown"
+                            local bagName = source.key == "bags" and container.bag == 0
+                                and Text("itemBackpack")
+                                or source.key == "personalBank" and container.bag == -1
+                                and Text("itemBank")
+                                or source.key == "keyring" and Text("locationKeyring")
+                                or source.key == "bags" and Text("itemContainerName", {
+                                    number = container.bag,
+                                })
+                                or source.key == "personalBank" and Text("itemBankContainerName", {
+                                    number = container.bag - 4,
+                                })
+                                or Text("itemLocationContainerName", {
+                                    location = ObservedLocationTitle(source.key), number = container.bag + 1,
+                                })
                             heading.containerName = bagName
                             heading.text:SetText(container.freeSlots ~= nil and UI.FormatNumber(container.freeSlots) or "?")
-                            UI.Tip(heading, bagName, free .. " / " .. container.slots .. " slots")
+                            local slotTip = container.freeSlots ~= nil
+                                and Text("itemFreeSlots", {
+                                    free = UI.FormatNumber(container.freeSlots), total = container.slots,
+                                })
+                                or Text("itemFreeSlotsUnknown", { total = container.slots })
+                            UI.Tip(heading, bagName, slotTip)
                             heading:ClearAllPoints()
                             heading:SetPoint("TOPLEFT", 4, -cursor)
                             heading.scrollTop = cursor
@@ -1616,16 +1684,21 @@ local function BuildInventoryWindow()
                         end
                     end
                 end
-                local status = UI.FormatNumber(occupied) .. " / " .. UI.FormatNumber(capacity)
-                    .. " slots used  |  "
-                    .. (knownCapacity < capacity and "Free slots unknown" or UI.FormatNumber(freeSlots) .. " free")
+                local freeSummary = knownCapacity < capacity and Text("itemFreeCapacityUnknown")
+                    or Text("itemFreeCount", { count = UI.FormatNumber(freeSlots) })
+                local status = Text("itemCapacityUsed", {
+                    used = UI.FormatNumber(occupied), total = UI.FormatNumber(capacity),
+                }) .. "  |  " .. freeSummary
                 if #missingLocations > 0 then
-                    status = status .. " Unobserved: " .. table.concat(missingLocations, ", ") .. "."
+                    status = status .. " " .. Text("itemUnobservedLocations", {
+                        locations = table.concat(missingLocations, ", "),
+                    })
                 end
                 self.status:SetText(status)
             else
-                self.status:SetText(LocationTitle(activeLocation)
-                    .. " not observed yet. Open it in-game to collect a snapshot.")
+                self.status:SetText(Text("itemLocationNotObservedYet", {
+                    location = LocationTitle(activeLocation),
+                }))
             end
         end
         local unresolvedLinks, seenLinks = {}, {}
@@ -1644,10 +1717,11 @@ local function BuildInventoryWindow()
         end
         self.unresolvedLinks = unresolvedLinks
         if self.searchMode and not self.selectionPrompt then
-            self.status:SetText(self.status:GetText() .. " | " .. #unresolvedLinks .. " details unresolved")
+            self.status:SetText(self.status:GetText() .. " | "
+                .. Text("unresolvedDetailsCount", { count = #unresolvedLinks }))
         end
-        self.loadDetails.text:SetText(self.detailLoading and "Cancel loading"
-            or ("Load details (" .. #unresolvedLinks .. ")"))
+        self.loadDetails.text:SetText(self.detailLoading and Text("cancelLoading")
+            or Text("loadDetailsCount", { count = #unresolvedLinks }))
         UI.SetVisible(self.loadDetails, self.detailLoading or #unresolvedLinks > 0)
 
         local columns = math.max(1, math.floor((self.scroll:GetWidth() - 12) / ITEM_PITCH))
@@ -1662,7 +1736,7 @@ local function BuildInventoryWindow()
             if self.searchMode then
                 if item.searchUnresolved and not unresolvedHeadingShown then
                     if not self.unresolvedHeading then
-                        self.unresolvedHeading = UI.Label(self.list, "UNRESOLVED FILTER DETAILS", 4, 0,
+                        self.unresolvedHeading = UI.Label(self.list, Text("unresolvedFilterDetails"), 4, 0,
                             self.list:GetWidth() - 8, 11, UI.GOLD)
                     end
                     self.unresolvedHeading:ClearAllPoints()
@@ -1717,17 +1791,22 @@ local function BuildInventoryWindow()
                     heading:SetScript("OnClick", function(_, mouseButton)
                         if mouseButton ~= "RightButton" and AssignCursorToCategory(headingCategory) then return end
                         if mouseButton == "RightButton" and UI.state.itemCustomGroups[headingCategory] then
-                            UI.Dialog("Manage item group", "Rename this group, or enter DELETE to remove it.", {
-                                box = headingCategory, singleLine = true, primary = "Apply",
+                            local deleteKeyword = Text("itemGroupDeleteKeyword")
+                            UI.Dialog(Text("itemGroupManageTitle"), Text("itemGroupManagePrompt", {
+                                keyword = deleteKeyword,
+                            }), {
+                                box = headingCategory, singleLine = true, primary = Text("itemGroupApply"),
                                 validate = function(name)
-                                    if name == "DELETE" then return nil end
+                                    if name == deleteKeyword then return nil end
                                     return ValidateGroupName(name, headingCategory)
                                 end,
                                 onAccept = function(name)
-                                    if name == "DELETE" then
-                                        UI.Dialog("Delete item group", "Delete this group? Its subgroups move up one level; "
-                                            .. "manual assignments return to automatic grouping.", {
-                                            primary = "Delete", onAccept = function() Groups.Delete(headingCategory) end,
+                                    if name == deleteKeyword then
+                                        UI.Dialog(Text("itemGroupDeleteTitle"), Text("itemGroupDeletePrompt", {
+                                            name = Groups.Label(headingCategory),
+                                        }), {
+                                            primary = Text("delete"),
+                                            onAccept = function() Groups.Delete(headingCategory) end,
                                         })
                                     else Groups.Rename(headingCategory, name) end
                                 end,
@@ -1778,18 +1857,20 @@ local function BuildInventoryWindow()
                     button.qualityBorder:SetPoint("LEFT", 4, 0)
                     if not button.label then button.label = UI.Label(button, "", 58, 8, 620, 11, UI.TEXT) end
                     button.label:SetWidth(self.list:GetWidth() - 150)
-                    button.label:SetText((item.searchUnresolved and "[Unresolved] " or "")
-                        .. (item.name or ("Item " .. item.itemId)) .. "  x" .. item.count
+                    button.label:SetText((item.searchUnresolved and (Text("unresolvedPrefix") .. " ") or "")
+                        .. (item.name or Text("itemFallbackName", { id = item.itemId })) .. "  x" .. item.count
                         .. "  |  " .. item.accountName .. " / " .. item.characterName .. "  |  " .. item.locationName)
                     button.label:Show()
                     if searchExpanded then
                         local quality = item.quality ~= nil
-                            and (QUALITY_NAMES[item.quality] or tostring(item.quality)) or "Unknown quality"
-                        local details = Groups.Label(item.category) .. " | " .. quality .. " | Observed "
-                            .. UI.FormatLastSeen(item.updatedAt)
-                        if item.slotName then details = details .. " | Slot: " .. item.slotName end
-                        if NeedsItemDetails(item) then details = details .. " | Some item details are unresolved" end
-                        if item.variantComplete == false then details = details .. " | Variant details are incomplete" end
+                            and QualityName(item.quality) or Text("unknownQuality")
+                        local details = Text("itemSearchDetail", {
+                            category = Groups.Label(item.category), quality = quality,
+                            seen = UI.FormatLastSeen(item.updatedAt),
+                        })
+                        if item.slotName then details = details .. " | " .. Text("slotLabel", { slot = item.slotName }) end
+                        if NeedsItemDetails(item) then details = details .. " | " .. Text("someItemDetailsUnresolved") end
+                        if item.variantComplete == false then details = details .. " | " .. Text("variantDetailsIncomplete") end
                         if not button.detailLabel then
                             button.detailLabel = UI.Label(button, "", 58, 34, 610, 10, UI.MUTED)
                         end
@@ -1805,7 +1886,7 @@ local function BuildInventoryWindow()
                         frame:Refresh()
                     end)
                     if not button.openButton then
-                        button.openButton = ItemButton(button, "Open", self.list:GetWidth() - 76, 15, 62, 24, function()
+                        button.openButton = ItemButton(button, Text("open"), self.list:GetWidth() - 76, 15, 62, 24, function()
                             local result = button.item
                             if not result then return end
                             if result.locationKey == "gear" then
@@ -1839,8 +1920,8 @@ local function BuildInventoryWindow()
                         local item = self.item
                         if HandleItemModifiedClick(item, mouseButton) then return end
                         if mouseButton == "RightButton" and item and UI.state.itemCategoryOverrides[item.itemId] then
-                            UI.Dialog("Reset item category", "Return this item to its automatic category?", {
-                                primary = "Reset", onAccept = function()
+                            UI.Dialog(Text("resetItemCategory"), Text("resetItemCategoryPrompt"), {
+                                primary = Text("reset"), onAccept = function()
                                     Groups.Assign(item.itemId, nil)
                                 end,
                             })
@@ -1917,34 +1998,34 @@ local function BuildInventoryWindow()
 end
 
 local STAT_SECTIONS = {
-    { key = "Base", title = "BASE", side = 1, fields = {
-        { "Strength", "Strength" }, { "Agility", "Agility" }, { "Stamina", "Stamina" },
-        { "Intellect", "Intellect" }, { "Spirit", "Spirit" }, { "Armor", "Armor" },
+    { key = "Base", title = "statSectionBase", side = 1, fields = {
+        { "Strength", "statStrength" }, { "Agility", "statAgility" }, { "Stamina", "statStamina" },
+        { "Intellect", "statIntellect" }, { "Spirit", "statSpirit" }, { "Armor", "statArmor" },
     } },
-    { key = "Melee", title = "MELEE", side = 1, fields = {
-        { "Damage", "Damage" }, { "Speed", "Speed" }, { "Power", "Attack power" },
-        { "Hit", "Hit rating" }, { "Crit", "Crit" }, { "Expertise", "Expertise" },
+    { key = "Melee", title = "statSectionMelee", side = 1, fields = {
+        { "Damage", "statDamage" }, { "Speed", "statSpeed" }, { "Power", "statAttackPower" },
+        { "Hit", "statHitRating" }, { "Crit", "statCrit" }, { "Expertise", "statExpertise" },
     } },
-    { key = "Ranged", title = "RANGED", side = 1, fields = {
-        { "Damage", "Damage" }, { "Speed", "Speed" }, { "Power", "Attack power" },
-        { "Hit", "Hit rating" }, { "Crit", "Crit" },
+    { key = "Ranged", title = "statSectionRanged", side = 1, fields = {
+        { "Damage", "statDamage" }, { "Speed", "statSpeed" }, { "Power", "statAttackPower" },
+        { "Hit", "statHitRating" }, { "Crit", "statCrit" },
     } },
-    { key = "Spell", title = "SPELL", side = 2, fields = {
-        { "Damage", "Spell damage" }, { "Healing", "Healing" }, { "Hit", "Hit rating" },
-        { "Crit", "Crit" }, { "Haste", "Haste rating" }, { "ManaRegen", "Mana regen / 5 sec" },
+    { key = "Spell", title = "statSectionSpell", side = 2, fields = {
+        { "Damage", "statSpellDamage" }, { "Healing", "statHealing" }, { "Hit", "statHitRating" },
+        { "Crit", "statCrit" }, { "Haste", "statHasteRating" }, { "ManaRegen", "statManaRegen" },
     } },
-    { key = "Defenses", title = "DEFENSES", side = 2, fields = {
-        { "Armor", "Armor" }, { "Versatility", "Versatility" }, { "Dodge", "Dodge" },
-        { "Parry", "Parry" }, { "Block", "Block" }, { "Mastery", "Mastery" },
+    { key = "Defenses", title = "statSectionDefenses", side = 2, fields = {
+        { "Armor", "statArmor" }, { "Versatility", "statVersatility" }, { "Dodge", "statDodge" },
+        { "Parry", "statParry" }, { "Block", "statBlock" }, { "Mastery", "statMastery" },
     } },
-    { key = "Resistances", title = "RESISTANCES", side = 2, fields = {
-        { "Holy", "Holy" }, { "Fire", "Fire" }, { "Nature", "Nature" },
-        { "Frost", "Frost" }, { "Shadow", "Shadow" }, { "Arcane", "Arcane" },
+    { key = "Resistances", title = "statSectionResistances", side = 2, fields = {
+        { "Holy", "statHoly" }, { "Fire", "statFire" }, { "Nature", "statNature" },
+        { "Frost", "statFrost" }, { "Shadow", "statShadow" }, { "Arcane", "statArcane" },
     } },
 }
 
 local function FormatStat(value, key)
-    if value == nil then return "Unknown" end
+    if value == nil then return Text("unknown") end
     if type(value) == "string" then return value end
     if key == "Crit" or key == "Dodge" or key == "Parry" or key == "Block" then
         return string.format("%.2f%%", value)
@@ -2017,7 +2098,7 @@ BuildEquipmentWindow = function()
         self:StopMovingOrSizing()
         if not self.maximizeButton.IsMaximized() then SaveItemWindowGeometry(self, "equipment") end
     end)
-    UI.Label(frame, "EQUIPMENT", 18, 14, 460, 17, UI.GOLD)
+    UI.Label(frame, Text("equipment"), 18, 14, 460, 17, UI.GOLD)
     frame.closeButton = ItemButton(frame, "X", 0, 0, 24, 25, function() frame:Hide() end)
     frame.closeButton:ClearAllPoints()
     frame.closeButton:SetPoint("TOPRIGHT", -16, -12)
@@ -2030,7 +2111,7 @@ BuildEquipmentWindow = function()
         function() StopResize(); SaveItemWindowGeometry(frame, "equipment") end, true)
     frame.maximizeButton:ClearAllPoints()
     frame.maximizeButton:SetPoint("TOPRIGHT", -48, -12)
-    frame.settingsButton = ItemButton(frame, "Settings", 0, 0, 86, 25, function()
+    frame.settingsButton = ItemButton(frame, Text("settings"), 0, 0, 86, 25, function()
         UI.ShowSettings("Inventory")
     end)
     frame.settingsButton:ClearAllPoints()
@@ -2061,9 +2142,9 @@ BuildEquipmentWindow = function()
     frame.statsToggle.text:SetWidth(18)
     frame.statsToggle.text:SetJustifyH("CENTER")
     UI.TipProvider(frame.statsToggle, function()
-        UI.TipTitle(frame.statsVisible and "Collapse stats" or "Expand stats")
+        UI.TipTitle(Text(frame.statsVisible and "itemCollapseStats" or "itemExpandStats"))
     end)
-    frame.inventoryButton = ItemButton(frame, "Inventory", 0, 0, 100, 25, function()
+    frame.inventoryButton = ItemButton(frame, Text("inventory"), 0, 0, 100, 25, function()
         inventoryFrame = inventoryFrame or BuildInventoryWindow()
         selectedInventory = selectedEquipment
         inventoryFrame.searchMode = false
@@ -2101,12 +2182,15 @@ BuildEquipmentWindow = function()
     frame.itemLevelTip:SetPoint("TOPLEFT", frame.itemLevelLabel, "TOPLEFT")
     UI.TipProvider(frame.itemLevelTip, function()
         local character = frame.selectedCharacter
-        UI.TipTitle("Equipped item level")
+        UI.TipTitle(Text("equippedItemLevel"))
         if character and character.itemLevel then
-            UI.TipLine("Source", character.itemLevelSource or "observed")
-            UI.TipLine("Last observed", UI.FormatLastSeen(character.itemLevelUpdatedAt))
+            -- The roster stores the source as fixed English; show it translated.
+            local sourceKey = ({ ["Equipped gear"] = "itemLevelSourceEquipped",
+                ["Call Board"] = "itemLevelSourceCallBoard" })[character.itemLevelSource]
+            UI.TipLine(Text("source"), sourceKey and Text(sourceKey) or character.itemLevelSource or Text("observed"))
+            UI.TipLine(Text("lastObserved"), UI.FormatLastSeen(character.itemLevelUpdatedAt))
         else
-            UI.TipLine("No item level has been observed for this character.")
+            UI.TipLine(Text("noObservedItemLevel"))
         end
     end)
     frame.slotPanel = UI.Surface(frame, 18, 126, 704, 530)
@@ -2120,13 +2204,13 @@ BuildEquipmentWindow = function()
     frame.classIcon:Hide()
     frame.statsPanel = UI.Surface(frame, 744, 126, 398, 530)
     frame.statsPanel:SetFrameLevel(frame:GetFrameLevel() + 1)
-    UI.Label(frame.statsPanel, "CHARACTER STATS", 12, 10, 250, 13, UI.GOLD)
+    UI.Label(frame.statsPanel, Text("characterStats"), 12, 10, 250, 13, UI.GOLD)
     frame.statsUpdated = UI.Label(frame.statsPanel, "", 12, 29, 369, 11, UI.MUTED)
     frame.statsUpdatedTip = CreateFrame("Frame", nil, frame.statsPanel)
     frame.statsUpdatedTip:SetPoint("TOPLEFT", frame.statsUpdated, "TOPLEFT")
     frame.statsUpdatedTip:SetSize(369, 16)
-    UI.Tip(frame.statsUpdatedTip, "Latest observed stats",
-        "The game does not expose a reliable unbuffed baseline for every value. These values are marked ~ and may include temporary effects.")
+    UI.Tip(frame.statsUpdatedTip, Text("latestObservedStats"),
+    Text("observedStatsTip"))
     frame.statsScroll, frame.statsList = UI.Scroll(frame.statsPanel, "AshoholicEquipmentStatsScroll",
         8, 48, 382, 468)
     frame.statsScroll:EnableMouseWheel(true)
@@ -2171,13 +2255,13 @@ BuildEquipmentWindow = function()
         button.slot = slot
         button:SetScript("OnEnter", function(self)
             if self.item then
-                ShowSavedItemTip(self, self.item, EQUIPMENT_SLOT_NAMES[self.slot])
+                ShowSavedItemTip(self, self.item, EquipmentSlotName(self.slot))
             else
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(EQUIPMENT_SLOT_NAMES[self.slot])
-                GameTooltip:AddLine(self.hasSnapshot
-                    and "No item in this slot in the saved snapshot."
-                    or "No equipment snapshot has been observed.", 0.7, 0.7, 0.7)
+                GameTooltip:SetText(EquipmentSlotName(self.slot))
+                GameTooltip:AddLine(self.hasSnapshot and Text("emptySavedEquipmentSlot")
+                    or Text("noEquipmentSnapshot"), 0.7, 0.7, 0.7)
+                UI.ApplyTooltipFont(GameTooltip)
                 GameTooltip:Show()
             end
         end)
@@ -2199,8 +2283,8 @@ BuildEquipmentWindow = function()
 
     local function RefreshStats(character)
         local stats = character and character.stats
-        frame.statsUpdated:SetText(stats and ("~ Latest observed " .. UI.FormatLastSeen(stats.updatedAt))
-            or "Stats have not been observed.")
+        frame.statsUpdated:SetText(stats and ("~ " .. Text("latestObserved") .. " "
+            .. UI.FormatLastSeen(stats.updatedAt)) or Text("statsNotObserved"))
         for _, pair in pairs(frame.statsValueLabels) do
             pair.name:Hide()
             pair.value:Hide()
@@ -2221,7 +2305,7 @@ BuildEquipmentWindow = function()
             end
             header:ClearAllPoints()
             header:SetPoint("TOPLEFT", (section.side - 1) * 176, -column.y)
-            header.text:SetText((frame.statsExpanded[section.key] and "- " or "+ ") .. section.title)
+            header.text:SetText((frame.statsExpanded[section.key] and "- " or "+ ") .. Text(section.title))
             header:Show()
             column.y = column.y + 24
             if frame.statsExpanded[section.key] then
@@ -2241,13 +2325,12 @@ BuildEquipmentWindow = function()
                         pair.tip:SetSize(76, 16)
                         pair.tip:EnableMouseWheel(true)
                         pair.tip:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(frame.statsScroll, delta) end)
-                        UI.Tip(pair.tip, "Latest observed stat",
-                            "Marked ~ because temporary buffs or debuffs may affect this observation.")
+                        UI.Tip(pair.tip, Text("latestObservedStat"), Text("observedStatTip"))
                         frame.statsValueLabels[key] = pair
                     end
-                    pair.name:SetText(field[2])
+                    pair.name:SetText(Text(field[2]))
                     local value = values[field[1]]
-                    pair.value:SetText(value == nil and "Unknown" or ("~ " .. FormatStat(value, field[1])))
+                    pair.value:SetText(value == nil and Text("unknown") or ("~ " .. FormatStat(value, field[1])))
                     UI.Paint(pair.value, value == nil and UI.MUTED or UI.GOLD)
                     pair.name:ClearAllPoints()
                     pair.value:ClearAllPoints()
@@ -2323,8 +2406,8 @@ BuildEquipmentWindow = function()
         local character = Selected(selectedEquipment, characters)
         self.selectedCharacter = character
         self.characterLabel:SetText(character
-            and ((character.accountName or "Account") .. " / " .. character.name)
-            or "No saved characters yet.")
+            and ((character.accountName or Text("account")) .. " / " .. character.name)
+            or Text("noSavedCharacters"))
         local classCoords = character and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[character.class]
         if classCoords then
             self.classIcon:SetTexCoord(unpack(classCoords))
@@ -2333,12 +2416,12 @@ BuildEquipmentWindow = function()
             self.classIcon:Hide()
         end
         local gear = character and character.gear
-        self.gearUpdated:SetText(gear and ("Gear last observed " .. UI.FormatLastSeen(gear.updatedAt))
-            or "Gear has not been observed for this character.")
+        self.gearUpdated:SetText(gear and (Text("gearLastObserved") .. " " .. UI.FormatLastSeen(gear.updatedAt))
+            or Text("gearNotObserved"))
         if character and character.itemLevel then
-            self.itemLevelLabel:SetText("Equipped item level: " .. character.itemLevel)
+            self.itemLevelLabel:SetText(Text("equippedItemLevelValue", { value = character.itemLevel }))
         else
-            self.itemLevelLabel:SetText("Equipped item level: Unknown")
+            self.itemLevelLabel:SetText(Text("equippedItemLevelUnknown"))
         end
         UI.FitFooter(self.itemLevelLabel, 14)
         self.itemLevelTip:SetSize(math.min(self.itemLevelLabel:GetWidth(), self.itemLevelLabel:GetStringWidth()), 14)
@@ -2362,7 +2445,7 @@ BuildEquipmentWindow = function()
             else
                 button:SetBackdropBorderColor(unpack(UI.BUTTON_BORDER))
             end
-            button.affixLabel:SetText(item and item.affixState == "unknown" and "Affix unknown"
+            button.affixLabel:SetText(item and item.affixState == "unknown" and Text("affixUnknown")
                 or item and item.affixName or "")
             if item and item.affixState == "unknown" then
                 UI.Paint(button.affixLabel, UI.MUTED)
@@ -2436,11 +2519,11 @@ function UI.ToggleSearchWindow()
 end
 
 local function BuildItemsPage(parent)
-    local page = UI.Page(parent, "Items", "Saved, read-only views of observed items and equipment.")
-    ItemButton(page, "Inventory", 0, 66, 180, 34, function() UI.ToggleItemsWindow("inventory") end)
-    ItemButton(page, "Equipment", 194, 66, 180, 34, function() UI.ToggleItemsWindow("equipment") end)
-    ItemButton(page, "Search All", 388, 66, 180, 34, function() UI.ToggleItemsWindow("search") end)
-    UI.Label(page, "Bags and keyring are collected automatically. Open a bank to observe its contents.",
+    local page = UI.Page(parent, Text("items"), Text("itemsPageSubtitle"))
+    ItemButton(page, Text("inventory"), 0, 66, 180, 34, function() UI.ToggleItemsWindow("inventory") end)
+    ItemButton(page, Text("equipment"), 194, 66, 180, 34, function() UI.ToggleItemsWindow("equipment") end)
+    ItemButton(page, Text("searchAll"), 388, 66, 180, 34, function() UI.ToggleItemsWindow("search") end)
+    UI.Label(page, Text("inventoryCollectionNote"),
         0, 120, 760, 12, UI.MUTED)
     local inside = ItemButton(page, "", 0, 148, 280, 28, function()
         UI.state.itemTooltipOwnership = not UI.state.itemTooltipOwnership
@@ -2457,8 +2540,8 @@ local function BuildItemsPage(parent)
     UI.AddCheckbox(inside)
     UI.AddCheckbox(game)
     page.Refresh = function()
-        inside.text:SetText("Ashoholic tooltip counts")
-        game.text:SetText("Game tooltip counts")
+        inside.text:SetText(Text("ashoholicTooltipCounts"))
+        game.text:SetText(Text("gameTooltipCounts"))
         UI.SetCheckbox(inside, UI.state.itemTooltipOwnership)
         UI.SetCheckbox(game, UI.state.gameTooltipOwnership)
     end
@@ -2488,7 +2571,11 @@ local function HookOwnershipTooltip(tooltip)
         local _, link = self:GetItem()
         local itemId = link and tonumber(string.match(link, "item:(%d+)"))
         if itemId then
+            -- Only the lines Ashoholic adds below the game's item text need
+            -- the Cyrillic font; the item's own lines keep the client font.
+            local firstOwnershipLine = self:NumLines() + 1
             AppendOwnership(self, itemId)
+            UI.ApplyTooltipFont(self, firstOwnershipLine)
             self.ashoholicOwnershipAdded = true
         end
     end)

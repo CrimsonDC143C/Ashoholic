@@ -19,12 +19,18 @@ end
 local function Start()
     if started or not ready or not Data.GetCurrentCharacterKey() then return end
     started = true
+    local needsSetup = Data.NeedsSetup()
+    addon.Locale.Activate(Data.GetLanguage() or (needsSetup and addon.Locale.Suggested()) or "enUS")
     UI.LoadSettings()
     UI.ReadModel()
     UI.UpdateAlerts()
     UI.StartDungeonCounter()
     UI.StartEncounterTracker()
-    if UI.state.window.openLogin then addon:ShowRosterUI() end
+    if needsSetup then
+        UI.ShowSetup()
+    elseif UI.state.window.openLogin then
+        addon:ShowRosterUI()
+    end
 end
 
 Data.OnRosterChanged(function()

@@ -26,6 +26,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local UI = addon.UI
+local Text = addon.Locale.Text
 
 local GOLD, TEXT, MUTED = UI.GOLD, UI.TEXT, UI.MUTED
 local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
@@ -46,7 +47,7 @@ local PRESTIGE_STEP = 177
 local UNLOCKED_COLOR = UI.UNLOCKED_COLOR
 local LOCKED_COLOR = { 0.11, 0.12, 0.15, 1 }
 
-local LADDER_TITLE = "ACCOUNT TORMENT UNLOCKS"
+local LADDER_TITLE = "progressLadderTitle"
 
 -------------------------------------------------------------------------------
 -- Tooltips (written when the mouse enters, from the data on the widget)
@@ -61,13 +62,13 @@ local function PipTip(pip)
     local torment = account.source.torment
     UI.TipTitle(UI.TierName(pip.tier, UI.model.rules))
     if not torment then
-        UI.TipLine("Unknown. Log in to a character on this account to collect its Torment access.", nil, MUTED)
+        UI.TipLine(Text("progressUnknownTorment"), nil, MUTED)
     elseif torment.unlockedTiers[pip.tier] then
-        UI.TipLine("Unlocked account-wide.")
+        UI.TipLine(Text("progressUnlocked"))
     else
-        UI.TipLine("No saved unlock evidence on this account.")
+        UI.TipLine(Text("progressNoEvidence"))
     end
-    UI.TipLine("Updated", UI.FormatLastSeen(torment and torment.accessUpdatedAt), MUTED)
+    UI.TipLine(Text("updated"), UI.FormatLastSeen(torment and torment.accessUpdatedAt), MUTED)
 end
 
 -- One account's ladder row (outside the pips).
@@ -77,11 +78,10 @@ local function LadderTip(row)
         return
     end
     local torment = account.source.torment
-    UI.TipTitle(account.name .. " / Torment access")
-    UI.TipLine("Highest access", UI.TierName(torment and torment.highestUnlocked, UI.model.rules))
-    UI.TipLine("Updated", UI.FormatLastSeen(torment and torment.accessUpdatedAt))
-    UI.TipLine("Access is shared by every character on this account. The difficulty each character "
-        .. "has selected is shown in that character's Roster details.", nil, MUTED)
+    UI.TipTitle(Text("accountTorment", { account = account.name }))
+    UI.TipLine(Text("highestAccess"), UI.TierName(torment and torment.highestUnlocked, UI.model.rules))
+    UI.TipLine(Text("updated"), UI.FormatLastSeen(torment and torment.accessUpdatedAt))
+    UI.TipLine(Text("progressTormentShared"), nil, MUTED)
 end
 
 -- One account's Prestige panel: exact values and their age.
@@ -92,22 +92,19 @@ local function PrestigeTip(panel)
     end
     local prestige = account.source.prestige
     local rules = UI.model.rules
-    UI.TipTitle(account.name .. " / Prestige")
+    UI.TipTitle(Text("accountPrestige", { account = account.name }))
     if not prestige then
-        UI.TipLine("Ebonhold sends Prestige data when you log in or open its Prestige panel. "
-            .. "Log in to a character on this account to collect it.", nil, MUTED)
+        UI.TipLine(Text("progressNoPrestige"), nil, MUTED)
         return
     end
-    UI.TipLine("Prestiges done", UI.FormatNumber(prestige.count))
-    UI.TipLine("Committed Soul Ash", UI.FormatNumber(prestige.gateProgress))
-    UI.TipLine("Soul Ash gate", UI.FormatNumber(rules and rules.prestigeGate))
-    UI.TipLine("Banked Soul Shards", UI.FormatNumber(prestige.pendingShards))
-    UI.TipLine("Soul Essence on next Prestige", UI.FormatNumber(prestige.pendingEssence))
-    UI.TipLine("Updated", UI.FormatLastSeen(prestige.updatedAt), MUTED)
-    UI.TipLine("Prestige is shared by every character on this account. The banked Shards are the "
-        .. "amount in the last Prestige reply, so the Soul Shards card may be newer.", nil, MUTED)
-    UI.TipLine("Only the currency requirements are shown. The server can still refuse a Prestige, "
-        .. "for example while dead or in combat.", nil, MUTED)
+    UI.TipLine(Text("prestigesDone"), UI.FormatNumber(prestige.count))
+    UI.TipLine(Text("committedAsh"), UI.FormatNumber(prestige.gateProgress))
+    UI.TipLine(Text("ashGate"), UI.FormatNumber(rules and rules.prestigeGate))
+    UI.TipLine(Text("bankedShards"), UI.FormatNumber(prestige.pendingShards))
+    UI.TipLine(Text("nextPrestigeEssence"), UI.FormatNumber(prestige.pendingEssence))
+    UI.TipLine(Text("updated"), UI.FormatLastSeen(prestige.updatedAt), MUTED)
+    UI.TipLine(Text("progressPrestigeShared"), nil, MUTED)
+    UI.TipLine(Text("progressPrestigeRequirements"), nil, MUTED)
 end
 
 -------------------------------------------------------------------------------
@@ -170,11 +167,11 @@ local function FillLadderRow(row, account, rules, pipCount, inner)
     row.name:SetText(account.name)
     UI.Paint(row.name, account.color or TEXT)
     if not torment then
-        row.note:SetText("Not observed yet")
+        row.note:SetText(Text("progressNotObserved"))
     elseif not torment.highestUnlocked then
-        row.note:SetText("No unlock evidence saved")
+        row.note:SetText(Text("progressNoEvidence"))
     else
-        row.note:SetText("Highest access: " .. UI.TierName(torment.highestUnlocked, rules))
+        row.note:SetText(Text("highestAccess") .. ": " .. UI.TierName(torment.highestUnlocked, rules))
     end
     row:SetWidth(inner)
     row.note:SetWidth(inner - 155)
@@ -192,9 +189,9 @@ local function NewPrestigePanel(body)
     local panel = UI.Surface(body, 0, 0, HALF_PANEL_WIDTH, PRESTIGE_HEIGHT)
     panel.title = OneLineLabel(panel, 16, 15, INNER, 14, GOLD, 17)
     panel.status = OneLineLabel(panel, 16, 44, INNER, 13, TEXT, 16)
-    panel.gate = UI.DetailLine(panel, "Committed Ash / gate", "", 74)
-    panel.shards = UI.DetailLine(panel, "Banked Shards", "", 99)
-    panel.essence = UI.DetailLine(panel, "Next Prestige / Essence", "", 124)
+    panel.gate = UI.DetailLine(panel, Text("committedAshGate"), "", 74)
+    panel.shards = UI.DetailLine(panel, Text("bankedShards"), "", 99)
+    panel.essence = UI.DetailLine(panel, Text("nextPrestigeEssence"), "", 124)
     UI.TipProvider(panel, PrestigeTip)
     return panel
 end
@@ -202,31 +199,34 @@ end
 -- Whether the currency requirements are met, from the last Prestige reply.
 local function PrestigeStatus(prestige, rules)
     if not prestige then
-        return UI.DIM .. "Not received from Ebonhold yet.|r"
+        return UI.DIM .. Text("progressNotReceived") .. "|r"
     elseif not rules then
-        return UI.DIM .. "Soul Ash gate unknown|r"
+        return UI.DIM .. Text("progressAshGateUnknown") .. "|r"
     elseif prestige.gateProgress < rules.prestigeGate then
-        return UI.AMBER .. "Ash requirement not met|r"
+        return UI.AMBER .. Text("progressAshRequirementUnmet") .. "|r"
     elseif prestige.pendingEssence == nil then
         -- Older replies do not report the Shard reward.
-        return "Shard requirement unknown"
+        return Text("progressShardRequirementUnknown")
     elseif prestige.pendingEssence == 0 then
-        return UI.AMBER .. "Shard requirement not met|r"
+        return UI.AMBER .. Text("progressShardRequirementUnmet") .. "|r"
     end
-    return UI.GREEN .. "Currency requirements met|r"
+    return UI.GREEN .. Text("progressRequirementsMet") .. "|r"
 end
 
 local function FillPrestigePanel(panel, account, rules)
     local prestige = account.source.prestige
     panel.account = account
-    panel.title:SetText(account.name .. "  /  Prestige " .. UI.FormatNumber(prestige and prestige.count))
+    panel.title:SetText(Text("accountPrestigeCount", {
+        account = account.name, count = UI.FormatNumber(prestige and prestige.count),
+    }))
     UI.Paint(panel.title, account.color or GOLD)
     panel.status:SetText(PrestigeStatus(prestige, rules))
     panel.gate:SetText(UI.FormatCurrency(prestige and prestige.gateProgress, "ash") .. " / "
         .. UI.FormatCurrency(rules and rules.prestigeGate, "ash"))
     panel.shards:SetText(UI.FormatCurrency(prestige and prestige.pendingShards, "shard"))
     local essence = prestige and prestige.pendingEssence
-    panel.essence:SetText(essence and ("+" .. UI.FormatCurrency(essence, "essence") .. " Essence") or "Unknown")
+    panel.essence:SetText(essence and ("+" .. UI.FormatCurrency(essence, "essence") .. " " .. Text("essence"))
+        or Text("unknown"))
     UI.RefreshTip(panel)
 end
 
@@ -242,13 +242,12 @@ end
 -------------------------------------------------------------------------------
 
 local function BuildProgression(parent)
-    local page = UI.Page(parent, "Torment & Prestige",
-        "Account-wide Torment access, alongside account Prestige readiness.")
+    local page = UI.Page(parent, Text("progressPageTitle"), Text("progressPageSubtitle"))
 
     -- Left column: the ladder panel. Its rows sit in a scroll frame without
     -- a bar, which clips rows that do not fit.
     local ladder = UI.Surface(page, 0, 57, HALF_PANEL_WIDTH, VIEWPORT)
-    local ladderTitle = UI.Label(ladder, LADDER_TITLE, 16, 17, INNER, 11, GOLD)
+    local ladderTitle = UI.Label(ladder, Text(LADDER_TITLE), 16, 17, INNER, 11, GOLD)
     local ladderScroll = CreateFrame("ScrollFrame", nil, ladder)
     ladderScroll:SetPoint("TOPLEFT", 16, -LADDER_TOP)
     ladderScroll:SetPoint("BOTTOMRIGHT", -16, 8)
@@ -257,14 +256,14 @@ local function BuildProgression(parent)
     ladderScroll:SetScrollChild(ladderBody)
     ladderScroll:EnableMouseWheel(true)
     ladderScroll:SetScript("OnMouseWheel", LadderWheel)
-    local ladderEmpty = UI.Label(ladderBody, "No visible accounts.", 0, LADDER_FIRST, INNER, 11, MUTED)
+    local ladderEmpty = UI.Label(ladderBody, Text("noVisibleAccounts"), 0, LADDER_FIRST, INNER, 11, MUTED)
 
     -- Right column: Prestige panels in a normal scroll frame.
     local scroll, body = UI.Scroll(page, "AshoholicProgressionScroll", HALF_PANEL_WIDTH + PANEL_GAP, 57,
         HALF_PANEL_WIDTH + UI.SCROLLBAR_WIDTH, VIEWPORT)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local footer = UI.Label(page, "Informational only. Open Ebonhold's Prestige panel for a fresh server snapshot.",
+    local footer = UI.Label(page, Text("progressFooter"),
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
 
     local rows, panels = {}, {}
@@ -336,7 +335,9 @@ local function BuildProgression(parent)
         if ladderScroll:GetVerticalScroll() > maximum then
             ladderScroll:SetVerticalScroll(maximum)
         end
-        ladderTitle:SetText(maximum > 0 and (LADDER_TITLE .. UI.DIM .. "  /  scroll for more|r") or LADDER_TITLE)
+        -- LADDER_TITLE is a translation key, so translate it before showing it.
+        ladderTitle:SetText(maximum > 0 and (Text(LADDER_TITLE) .. UI.DIM .. "  /  " .. Text("scrollForMore") .. "|r")
+            or Text(LADDER_TITLE))
 
         local prestigeHeight = count > 0 and (count - 1) * PRESTIGE_STEP + PRESTIGE_HEIGHT or 0
         body:SetHeight(math.max(viewport, prestigeHeight))

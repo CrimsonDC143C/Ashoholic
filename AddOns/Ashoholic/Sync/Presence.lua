@@ -24,7 +24,12 @@ ChatFrame_AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, message)
 end)
 
 local function Say(message)
-    print("|cffffca63Ashoholic availability:|r " .. message)
+    print("|cffffca63" .. addon.Locale.Text("presenceLabel") .. "|r " .. message)
+end
+
+-- Chat messages are looked up in the active language when they are shown.
+local function L(key, fields)
+    return addon.Locale.Text(key, fields)
 end
 
 local function Publish()
@@ -103,7 +108,7 @@ local function Receive(message, sender)
     if not Data.GetTrustedPeers()[key] then
         if not warned[key] and warningCount < 50 then
             warned[key], warningCount = true, warningCount + 1
-            Say("Ignored an availability check from untrusted " .. Sync.DisplayPeer(sender) .. ".")
+            Say(L("presenceMsgIgnoredUntrusted", { peer = Sync.DisplayPeer(sender) }))
         end
         return
     end
@@ -116,7 +121,7 @@ local function Receive(message, sender)
         end
         if not lastReply[key] or now - lastReply[key] >= 5 then
             if not Enqueue({ key = key, target = Sync.PeerTarget(sender), token = token }, true) then
-                Say("Could not reply to " .. Sync.DisplayPeer(sender) .. ": the message queue is full.")
+                Say(L("presenceMsgReplyQueueFull", { peer = Sync.DisplayPeer(sender) }))
                 return
             end
             lastReply[key] = now
@@ -138,7 +143,7 @@ frame:SetScript("OnEvent", function(_, event, prefix, message, distribution, sen
     if event == "PLAYER_LOGIN" then
         if RegisterAddonMessagePrefix and RegisterAddonMessagePrefix(PREFIX) == false then
             available = false
-            Say("Could not register the availability message prefix.")
+            Say(L("presenceMsgNoPrefix"))
         end
         ready = true
         frame:UnregisterEvent("PLAYER_LOGIN")
@@ -146,11 +151,11 @@ frame:SetScript("OnEvent", function(_, event, prefix, message, distribution, sen
     end
     if not ready or not available or prefix ~= PREFIX or distribution ~= "WHISPER" then return end
     if type(message) ~= "string" or type(sender) ~= "string" then
-        Say("Rejected an invalid availability message.")
+        Say(L("presenceMsgInvalid"))
         return
     end
     local ok, problem = pcall(Receive, message, sender)
-    if not ok then Say("Rejected an availability message: " .. tostring(problem)) end
+    if not ok then Say(L("presenceMsgRejected", { problem = tostring(problem) })) end
 end)
 
 frame:SetScript("OnUpdate", function(_, delta)
@@ -184,8 +189,7 @@ frame:SetScript("OnUpdate", function(_, delta)
             if job.request then lastCheck[job.key] = now end
             if not ok or result == false then
                 if notice then recentNotFound[notice] = nil end
-                Say("Could not send an availability message to " .. Sync.DisplayPeer(job.target)
-                    .. ": " .. tostring(result))
+                Say(L("presenceMsgSendFailed", { peer = Sync.DisplayPeer(job.target), problem = tostring(result) }))
             elseif job.request then
                 pending[job.key] = { token = job.token, expires = now + REPLY_WAIT }
             end

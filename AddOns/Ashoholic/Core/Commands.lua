@@ -11,16 +11,14 @@
 local addonName = ...
 local addon = _G[addonName]
 
-local USAGE = "|cFFFFD700Ashoholic:|r /ash (open or close the roster), /ash settings, "
-    .. "/ash inventory, /ash equipment, /ash search, /ash sync [all|Character], "
-    .. "/ash sync [trust|remove|list] [Character], /ash help."
+local Text = addon.Locale.Text
 
 -- Runs one sync action and reports a problem in chat instead of raising a Lua
 -- error, because a typo in a character name is an ordinary mistake.
 local function RunSync(action, argument)
     local ok, problem = pcall(action, argument)
     if not ok then
-        print("|cffff6060Ashoholic sync:|r " .. tostring(problem))
+        print("|cffff6060" .. Text("syncErrorLabel") .. "|r " .. tostring(problem))
     end
 end
 
@@ -63,6 +61,9 @@ SlashCmdList["ASHOHOLIC"] = function(input)
     elseif command == "sync" then
         HandleSync(rest)
     else
-        print(USAGE)
+        local character = Text("ashCharacterArgument")
+        print("|cFFFFD700Ashoholic:|r /ash (" .. Text("ashToggleHelp") .. "), /ash settings, "
+            .. "/ash inventory, /ash equipment, /ash search, /ash sync [all|" .. character .. "], "
+            .. "/ash sync [trust|remove|list] [" .. character .. "], /ash help.")
     end
 end

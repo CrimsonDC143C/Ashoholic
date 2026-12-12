@@ -2,6 +2,7 @@
 -- Pages and their rows are created once and reused; snapshots come from UI.model.
 local addonName = ...
 local addon = _G[addonName]
+local Text = addon.Locale.Text
 local UI, Data = addon.UI, addon.Data
 local state = UI.state
 local GOLD, MUTED, TEAL, STYLE = UI.GOLD, UI.MUTED, UI.TEAL, UI.STYLE
@@ -27,12 +28,12 @@ local TAB_ICONS = {
 }
 
 local DEFINITIONS = {
-    { title = "SOUL ASH", field = "ash", runField = "runAsh", runLabel = "Run Ash", icon = "inv_soulash" },
-    { title = "SOUL SHARDS", field = "shard", runField = "runShards", runLabel = "Run Shards",
+    { title = "cardAsh", field = "ash", runField = "runAsh", runLabel = "runAsh", icon = "inv_soulash" },
+    { title = "cardShards", field = "shard", runField = "runShards", runLabel = "runShards",
         icon = "inv_10_jewelcrafting3_soulcage_frost" },
-    { title = "SOUL ESSENCE", field = "essence", icon = "inv_misc_supersoulash" },
-    { title = "ARTISAN SOUL", field = "artisan", icon = "ability_argus_soulbombdebufflarge" },
-    { title = "TOTAL GOLD", icon = "INV_Misc_Coin_02" },
+    { title = "cardEssence", field = "essence", icon = "inv_misc_supersoulash" },
+    { title = "cardArtisan", field = "artisan", icon = "ability_argus_soulbombdebufflarge" },
+    { title = "cardGold", icon = "INV_Misc_Coin_02" },
 }
 
 -- A small rounded badge made from white texture strips: no extra artwork or
@@ -178,7 +179,7 @@ local function GoldTotals(scope)
 end
 
 local function FormatTotal(amount, known, missing, format)
-    if known == 0 then return "Unknown" end
+    if known == 0 then return Text("unknown") end
     return format(amount) .. (missing > 0 and " *" or "")
 end
 
@@ -198,55 +199,55 @@ end
 
 local function CardTip(card)
     local definition = card.definition
-    UI.TipTitle(definition.title)
+    UI.TipTitle(Text(definition.title))
     if definition.field then
         local allSpendable, allBanked, allKnown, allMissing = CurrencyTotals(definition.field, "all")
-        UI.TipLine("All accounts / Spendable", FormatTotal(allSpendable, allKnown, allMissing, UI.FormatNumber))
-        UI.TipLine("All accounts / Banked", FormatTotal(allBanked, allKnown, allMissing, UI.FormatNumber))
+        UI.TipLine(Text("allSpendable"), FormatTotal(allSpendable, allKnown, allMissing, UI.FormatNumber))
+        UI.TipLine(Text("allBanked"), FormatTotal(allBanked, allKnown, allMissing, UI.FormatNumber))
         local _, _, _, missing = CurrencyTotals(definition.field, "visible")
         for _, account in ipairs(UI.model.accounts) do
             if account.visible then
                 local balances = account.source.currencies
                 local available = balances and balances[definition.field .. "Spendable"]
                 local committed = balances and balances[definition.field .. "Banked"]
-                UI.TipLine(account.name, available ~= nil and UI.FormatNumber(available) or "Unknown", GOLD)
+                UI.TipLine(account.name, available ~= nil and UI.FormatNumber(available) or Text("unknown"), GOLD)
                 if available ~= nil and committed ~= nil then
-                    UI.TipLine("  Banked", UI.FormatNumber(committed))
-                    UI.TipLine("  Balance updated", UI.FormatLastSeen(balances.updatedAt), MUTED)
+                    UI.TipLine("  " .. Text("banked"), UI.FormatNumber(committed))
+                    UI.TipLine("  " .. Text("balanceUpdated"), UI.FormatLastSeen(balances.updatedAt), MUTED)
                 end
                 if definition.runField then
                     local total, known, missingRuns = RunTotals(account, definition.runField)
-                    UI.TipLine("  " .. definition.runLabel, FormatTotal(total, known, missingRuns, UI.FormatNumber))
+                    UI.TipLine("  " .. Text(definition.runLabel), FormatTotal(total, known, missingRuns, UI.FormatNumber))
                 end
             end
         end
-        if missing > 0 then UI.TipLine("Partial total: some account balances are unknown.", nil, MUTED) end
+        if missing > 0 then UI.TipLine(Text("partialBalances"), nil, MUTED) end
         if definition.runField then
-            UI.TipLine("The card adds known spendable and " .. definition.runLabel
-                .. "; unknown amounts are omitted.", nil, MUTED)
-            UI.TipLine(definition.runLabel .. " is unbanked and uses each character's last saved observation.",
-                nil, MUTED)
+            local fields = { currency = Text(definition.runLabel) }
+            UI.TipLine(Text("cardIncludesRun", fields), nil, MUTED)
+            UI.TipLine(Text("runObservation", fields), nil, MUTED)
         else
-            UI.TipLine("Run earnings are separate from shared account balances.", nil, MUTED)
+            UI.TipLine(Text("runSeparate"), nil, MUTED)
         end
     else
         local allPockets, allWarband, allPocketsKnown, allBanksKnown, allMissing = GoldTotals("all")
-        UI.TipLine("All accounts / Total", FormatTotal(allPockets + allWarband,
+        UI.TipLine(Text("allTotal"), FormatTotal(allPockets + allWarband,
             allPocketsKnown + allBanksKnown, allMissing, function(value) return UI.FormatCopper(value, true) end))
         local pockets, warband, pocketsKnown, banksKnown, missing = GoldTotals("visible")
-        UI.TipLine("Character pockets", pocketsKnown > 0 and UI.FormatCopper(pockets, true) or "Unknown")
-        UI.TipLine("Warband banks", banksKnown > 0 and UI.FormatCopper(warband, true) or "Unknown")
+        UI.TipLine(Text("characterPockets"), pocketsKnown > 0 and UI.FormatCopper(pockets, true) or Text("unknown"))
+        UI.TipLine(Text("warbandBanks"), banksKnown > 0 and UI.FormatCopper(warband, true) or Text("unknown"))
         for _, account in ipairs(UI.model.accounts) do
             if account.visible then
                 local bank = account.source.warband
-                UI.TipLine(account.name .. " / Warband", bank and UI.FormatCopper(bank.gold, true) or "Unknown")
-                if bank then UI.TipLine("  Updated", UI.FormatLastSeen(bank.updatedAt), MUTED) end
+                UI.TipLine(Text("accountWarband", { account = account.name }),
+                    bank and UI.FormatCopper(bank.gold, true) or Text("unknown"))
+                if bank then UI.TipLine("  " .. Text("updated"), UI.FormatLastSeen(bank.updatedAt), MUTED) end
             end
         end
-        if missing > 0 then UI.TipLine("Partial total: some character or bank balances are unknown.", nil, MUTED) end
+        if missing > 0 then UI.TipLine(Text("partialGold"), nil, MUTED) end
     end
-    UI.TipLine("Cards show the current account; breakdowns use visible accounts.", nil, MUTED)
-    UI.TipLine("All-account totals include hidden accounts; * means partial.", nil, MUTED)
+    UI.TipLine(Text("cardAccountScope"), nil, MUTED)
+    UI.TipLine(Text("cardTotalScope"), nil, MUTED)
 end
 
 local function RefreshCards()
@@ -273,11 +274,11 @@ local function RefreshCards()
         local format = definition.field and function(value) return UI.FormatCurrency(value, definition.field) end
             or UI.FormatGold
         if definition.runField then
-            card.value:SetText(known > 0 and format(amount) or "Unknown")
+            card.value:SetText(known > 0 and format(amount) or Text("unknown"))
         else
             card.value:SetText(FormatTotal(amount, known, missing, format))
         end
-        card.title:SetText(definition.title)
+        card.title:SetText(Text(definition.title))
         UI.RefreshTip(card)
     end
 end
@@ -318,19 +319,19 @@ end
 local function RefreshFilter()
     EnsureChecks()
     local accounts, count = UI.model.accounts, UI.VisibleAccountCount()
-    local label = count == #accounts and "All Accounts"
-        or (count == 0 and "No accounts selected" or count .. " accounts selected")
+    local label = count == #accounts and Text("allAccounts")
+        or (count == 0 and Text("noAccounts") or Text("accountsSelected", { count = count }))
     if count == 1 then
         for _, account in ipairs(accounts) do if account.visible then label = account.name end end
     end
     accountButton.text:SetText(label)
     UI.SetCheckbox(checks[0], #accounts > 0 and count == #accounts, count > 0 and count < #accounts)
-    checks[0].text:SetText("All Accounts")
+    checks[0].text:SetText(Text("allAccounts"))
     for index, account in ipairs(accounts) do
         local check = checks[index]
         check.account = account
         UI.SetCheckbox(check, account.visible)
-        check.text:SetText(account.name .. (account.isCurrent and " (current)" or ""))
+        check.text:SetText(account.isCurrent and Text("currentAccount", { account = account.name }) or account.name)
         check:Show()
     end
     for index = #accounts + 1, #checks do checks[index].account = nil; checks[index]:Hide() end
@@ -427,9 +428,9 @@ function UI.Refresh()
     end
     collapseButton:SetWidth(sidebarWidth - 14)
     local arrow = (state.sidebarCollapsed ~= right) and ">" or "<"
-    collapseButton.text:SetText(state.sidebarCollapsed and arrow or (arrow .. "  Collapse"))
+    collapseButton.text:SetText(state.sidebarCollapsed and arrow or (arrow .. "  " .. Text("sidebarCollapse")))
     collapseButton.tipAnchor = right and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
-    collapseButton.tipTitle = state.sidebarCollapsed and "Expand sidebar" or "Collapse sidebar"
+    collapseButton.tipTitle = Text(state.sidebarCollapsed and "expandSidebar" or "collapseSidebar")
     UI.RefreshTip(collapseButton)
     for name, page in pairs(pages) do
         local active = state.tab == name
@@ -536,7 +537,7 @@ local function BuildWindow()
     frame.logo:SetPoint("TOPLEFT", 24, -12)
     frame.logo:SetSize(30, 30)
     UI.Label(title, "ASHOHOLIC", 62, 15, 230, 24, GOLD)
-    settingsButton = UI.Button(frame, "Settings", WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
+    settingsButton = UI.Button(frame, addon.Locale.Text("settings"), WIDTH - 210, 14, 115, 28, function() UI.ShowSettings() end)
     settingsButton:ClearAllPoints()
     settingsButton:SetPoint("TOPRIGHT", -95, -14)
     maximizeButton = UI.MaximizeButton(frame, WIDTH - 80, 14, 28,
@@ -556,21 +557,21 @@ local function BuildWindow()
     closeButton = UI.Button(frame, "X", WIDTH - 44, 14, 28, 28, function() frame:Hide() end)
     closeButton:ClearAllPoints()
     closeButton:SetPoint("TOPRIGHT", -16, -14)
-    UI.Tip(closeButton, "Close window")
+    UI.Tip(closeButton, Text("closeWindow"))
     accountButton = UI.Button(frame, "", WIDTH - 450, 14, 232, 28, function()
         UI.SetVisible(accountMenu, not accountMenu:IsShown())
     end)
     UI.AddDropdownArrow(accountButton)
     accountButton:ClearAllPoints()
     accountButton:SetPoint("TOPRIGHT", -218, -14)
-    UI.Tip(accountButton, "Accounts to display", "Choose which accounts appear in the roster, tabs and tooltip breakdowns.")
+    UI.Tip(accountButton, Text("accountsToDisplay"), Text("accountsToDisplayHint"))
     accountMenu = UI.Surface(frame, WIDTH - 514, 46, 296, 98)
     accountMenu:ClearAllPoints()
     accountMenu:SetPoint("TOPRIGHT", accountButton, "BOTTOMRIGHT", 0, -4)
     accountMenu:SetFrameStrata("FULLSCREEN_DIALOG")
     accountMenu:EnableMouse(true)
-    UI.Label(accountMenu, "SHOW ACCOUNTS", 12, 12, 270, 11, GOLD)
-    accountMenu.done = UI.Button(accountMenu, "Done", 178, 45, 106, 28, function() accountMenu:Hide() end)
+    UI.Label(accountMenu, Text("showAccounts"), 12, 12, 270, 11, GOLD)
+    accountMenu.done = UI.Button(accountMenu, Text("done"), 178, 45, 106, 28, function() accountMenu:Hide() end)
     accountMenu:Hide()
     focusButton = UI.Button(frame, "", 0, 0, 26, 26, function()
         local key = FOCUS_KEYS[state.tab]
@@ -589,14 +590,14 @@ local function BuildWindow()
         focusButton.chevron[index] = pixel
     end
     UI.TipProvider(focusButton, function()
-        UI.TipTitle(state[FOCUS_KEYS[state.tab]] and "Show currency cards" or "Hide currency cards")
-        UI.TipLine("The choice is remembered separately for each tab.")
+        UI.TipTitle(Text(state[FOCUS_KEYS[state.tab]] and "showCurrencyCards" or "hideCurrencyCards"))
+        UI.TipLine(Text("currencyCardsPerTab"))
     end)
     sidebar = UI.Surface(frame, 12, UI.TAB_TOP, SIDEBAR_EXPANDED,
         UI.WINDOW_HEIGHT - UI.TAB_TOP - UI.SIDEBAR_BOTTOM)
     for index, name in ipairs(UI.TAB_NAMES) do
         local tabName = name
-        local titleText = name == "Raids" and "Raids & Dungeons" or name
+        local titleText = addon.Locale.Text(string.lower(name))
         local tab = UI.Button(sidebar, titleText, 7, 8 + (index - 1) * 42, SIDEBAR_EXPANDED - 14, 38, function()
             state.tab = tabName
             UI.Refresh()
@@ -614,20 +615,20 @@ local function BuildWindow()
             UI.TipTitle(titleText)
             local count = tabName ~= "Raids" and (UI.badges[tabName] or 0) or 0
             if count > 0 then
-                UI.TipLine("Alerts:")
+                UI.TipLine(Text("alertsLabel"))
                 UI.AlertTip(tabName)
             end
         end)
         tabs[name] = tab
     end
-    collapseButton = UI.Button(sidebar, "<  Collapse", 7, 0, SIDEBAR_EXPANDED - 14, 32, function()
+    collapseButton = UI.Button(sidebar, "<  " .. Text("sidebarCollapse"), 7, 0, SIDEBAR_EXPANDED - 14, 32, function()
         state.sidebarCollapsed = not state.sidebarCollapsed
         UI.Refresh()
         UI.SaveSettings()
     end)
     collapseButton:ClearAllPoints()
     collapseButton:SetPoint("BOTTOMLEFT", 7, 8)
-    UI.Tip(collapseButton, "Collapse sidebar")
+    UI.Tip(collapseButton, Text("collapseSidebar"))
     for index, definition in ipairs(DEFINITIONS) do
         local width = (UI.CONTENT_WIDTH - (#DEFINITIONS - 1) * 18) / #DEFINITIONS
         local card = UI.Surface(frame, 24 + (index - 1) * (width + 18), UI.TAB_TOP, width, 42)
@@ -668,7 +669,7 @@ local function BuildWindow()
         handle:SetScript("OnMouseUp", function(_, button)
             if button == "LeftButton" then StopSizing() end
         end)
-        UI.Tip(handle, "Resize dashboard", "Drag to resize. Right-click to reset size.")
+        UI.Tip(handle, Text("resizeDashboard"), Text("resizeDashboardHint"))
         UI.ResizeGrip(handle, corner)
         frame.resizeHandles[#frame.resizeHandles + 1] = handle
     end

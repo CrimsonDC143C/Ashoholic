@@ -21,34 +21,41 @@ function Integration.GetDiagnosticState()
     return "loaded", "marker_not_detected"
 end
 
+-- Player-facing text is looked up when it is needed (not when this file
+-- loads), so it follows the language chosen in Ashoholic's settings.
+local function Text(key, fields)
+    return addon.Locale.Text(key, fields)
+end
+
+local HOOK_STATUS_KEYS = {
+    check_unavailable = "fastSwapHookCheckUnavailable",
+    marker_detected = "fastSwapMarkerDetected",
+    marker_not_detected = "fastSwapMarkerNotDetected",
+}
+
 function Integration.GetStatus()
     local loaded, hook = Integration.GetDiagnosticState()
     if loaded == "not_loaded" then
-        return "Not loaded (enable FastSwap at character selection).", "Unknown while FastSwap is not loaded."
+        return Text("fastSwapNotLoaded"), Text("fastSwapHookUnknown")
     end
-    local descriptions = {
-        check_unavailable = "Unknown (this FastSwap version has no hook check).",
-        marker_detected = "Marker detected; this does not guarantee the hook is installed.",
-        marker_not_detected = "Marker not detected; the hook may still work.",
-    }
-    return "Loaded.", descriptions[hook]
+    return Text("fastSwapLoaded"), Text(HOOK_STATUS_KEYS[hook])
 end
 
 function Integration.CanSwap(account, character)
-    if not account.isCurrent then return false, "Characters on other accounts require a separate login." end
+    if not account.isCurrent then return false, Text("swapOtherAccount") end
     local realm = GetRealmName()
     if type(realm) ~= "string" or character.realm ~= realm then
-        return false, "FastSwap can only select characters on the current realm."
+        return false, Text("swapOtherRealm")
     end
     local current = UnitName("player")
-    if type(current) ~= "string" or current == "" then return false, "The current character is not known yet." end
+    if type(current) ~= "string" or current == "" then return false, Text("swapCurrentUnknown") end
     if string.lower(character.name) == string.lower(current) then
-        return false, "You are already playing this character."
+        return false, Text("swapAlreadyPlaying")
     end
     if type(_G.FastSwap_PerformSwap) ~= "function" then
-        return false, "Enable the separate FastSwap addon to swap characters."
+        return false, Text("swapEnableFastSwap")
     end
-    return true, "Switch to " .. character.name .. " using FastSwap."
+    return true, Text("swapToCharacter", { character = character.name })
 end
 
 function Integration.Swap(account, character)

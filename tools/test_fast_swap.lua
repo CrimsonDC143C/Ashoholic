@@ -95,6 +95,9 @@ env._G = env
 env.Ashoholic = {}
 env.GetRealmName = function() return "Realm" end
 env.UnitName = function() return "Current" end
+-- Status text comes from the English dictionary.
+setfenv(assert(loadfile("AddOns\\Ashoholic\\Localization\\Locale.lua")), env)("Ashoholic")
+setfenv(assert(loadfile("AddOns\\Ashoholic\\Localization\\enUS.lua")), env)("Ashoholic")
 setfenv(assert(loadfile("AddOns\\Ashoholic\\Integrations\\FastSwap.lua")), env)("Ashoholic")
 local integration = env.Ashoholic.Integrations.FastSwap
 local addonStatus, hookStatus = integration.GetStatus()

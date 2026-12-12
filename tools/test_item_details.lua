@@ -46,6 +46,13 @@ local addon = {
 }
 environment.Ashoholic = addon
 
+-- Chat messages come from the English dictionary.
+for _, path in ipairs({ "AddOns\\Ashoholic\\Localization\\Locale.lua", "AddOns\\Ashoholic\\Localization\\enUS.lua" }) do
+    local localeChunk = assert(loadfile(path))
+    setfenv(localeChunk, environment)
+    localeChunk("Ashoholic")
+end
+
 local chunk = assert(loadfile("AddOns\\Ashoholic\\Collectors\\Items.lua"))
 setfenv(chunk, environment)
 chunk("Ashoholic")

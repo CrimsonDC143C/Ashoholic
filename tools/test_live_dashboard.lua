@@ -108,7 +108,7 @@ function methods:SetHighlightTexture() self.highlight = NewObject("Texture", nil
 function methods:GetHighlightTexture() return self.highlight end
 function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) end
 function methods:GetThumbTexture() return self.thumb end
-function methods:SetFont(path, size) self.font = { path, size } end
+function methods:SetFont(path, size) self.font = { path, size }; return true end
 function methods:SetTexture(value) self.texture = value end
 function methods:SetBackdrop(value) self.backdrop = value end
 function methods:SetTexCoord(...) self.texCoord = { ... } end
@@ -200,7 +200,7 @@ env.UIParent = NewObject("Frame")
 env.UIParent:SetSize(1920, 1080)
 env.GameTooltip = NewObject("Tooltip")
 env.ItemRefTooltip = NewObject("Tooltip")
-env.ChatFontNormal = {}
+env.ChatFontNormal = { GetFont = function() return "Fonts\\ARIALN.TTF", 12, "" end }
 env.DEFAULT_CHAT_FRAME = { AddMessage = Noop }
 env.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1 } end })
 env.LibStub = function(name, silent)
@@ -257,6 +257,8 @@ function Data.SetAccountVisible(id, value) visible[id] = value; if listener then
 function Data.OnRosterChanged(callback) listener = callback end
 function Data.GetProgressionRules() return { prestigeGate = 1000, tormentLadderTop = 2, tierNames = { "Normal", "Torment I" } } end
 function Data.GetCurrentCharacterKey() return "guid" end
+function Data.NeedsSetup() return false end
+function Data.GetLanguage() return nil end
 function Data.GetDashboardSettings() return dashboard end
 function Data.SaveDashboardSettings(value) dashboard = value end
 function Data.GetUIProfiles() return profiles or { saved = {}, characters = {} } end
@@ -365,11 +367,15 @@ local addon = {
             end
             return result
         end,
+        StateLabel = function(state) return state end, WaitLabel = function(kind) return kind end,
         GetStatus = function() return "Idle" end, Codec = { Encode = function() return "00" end } },
     Minimap = { SetIcon = Noop, Refresh = Noop },
     CloseColorPicker = Noop,
 }
 env.Ashoholic = addon
+for _, name in ipairs({ "Locale", "enUS", "deDE", "esES", "frFR", "ruRU" }) do
+    setfenv(assert(loadfile("AddOns\\Ashoholic\\Localization\\" .. name .. ".lua")), env)("Ashoholic")
+end
 setfenv(assert(loadfile("AddOns\\Ashoholic\\Data\\Schema.lua")), env)("Ashoholic")
 if arg[1] == "--item-groups" or arg[1] == "--widget-opacity" or arg[1] == "--profile-sharing" then
     setfenv(assert(loadfile("AddOns\\Ashoholic\\Sync\\Codec.lua")), env)("Ashoholic")
@@ -379,10 +385,238 @@ local function Load(name)
     setfenv(assert(loadfile("AddOns\\Ashoholic\\UI\\" .. name .. ".lua")), env)("Ashoholic")
 end
 for _, name in ipairs({ "Widgets", "ItemGroups", "ItemGroupSharing", "Theme", "Model", "Alerts", "Roster", "Progression", "Raids",
-    "Activities", "Trials", "Items", "Settings", "SettingsAppearance", "SettingsGeneral", "SettingsItemGroups", "Window", "Dashboard" }) do
+    "Activities", "Trials", "Items", "Settings", "SettingsAppearance", "SettingsGeneral", "SettingsItemGroups",
+    "Setup", "Window", "Dashboard" }) do
     Load(name)
 end
 local UI = addon.UI
+if arg[1] == "--localized-dashboard" then
+    addon.Locale.Activate("deDE")
+    UI.ShowWindow()
+    local ash, settings
+    for _, object in ipairs(objects) do
+        if object.definition and object.definition.field == "ash" then ash = object end
+        if object.kind == "Button" and object.text and object.text:GetText() == "Einstellungen" then settings = object end
+    end
+    assert(ash and ash.title:GetText() == "SEELENASCHE" and ash.value:GetText() == "100")
+    assert(settings and UI.state.tab == "Roster", "Display language must not change the active tab key")
+    local printed, section
+    env.SlashCmdList = {}
+    env.print = function(message) printed = message end
+    UI.ToggleSettings = function() section = "settings" end
+    setfenv(assert(loadfile("AddOns\\Ashoholic\\Core\\Commands.lua")), env)("Ashoholic")
+    env.SlashCmdList.ASHOHOLIC("help")
+    assert(printed:find("Charakterübersicht öffnen oder schließen", 1, true))
+    assert(printed:find("/ash settings", 1, true) and printed:find("[all|Charakter]", 1, true))
+    env.SlashCmdList.ASHOHOLIC("settings")
+    assert(section == "settings")
+    print("Localized dashboard passed")
+    return
+end
+-- Smoke test one display language: build every tab, every Settings section and
+-- every hover tooltip. A missing translation key raises an error immediately.
+-- Pass "--report" as the third argument to list visible plain-ASCII text that
+-- may still be untranslated English.
+if arg[1] == "--locales" then
+    local code = assert(arg[2], "Usage: --locales <enUS|deDE|esES|frFR|ruRU> [--report]")
+    addon.Locale.Activate(code)
+    UI.ShowWindow()
+    for _, tab in ipairs(UI.TAB_NAMES) do
+        UI.state.tab = tab
+        UI.Refresh()
+    end
+    for _, section in ipairs({ "Themes", "Customize Theme", "Icons", "Roster Columns", "Numbers & Currency",
+        "Tabs & Views", "Inventory", "Item Groups", "Alerts", "Accounts", "Profiles & Sharing", "Sync",
+        "Language", "Help" }) do
+        UI.ShowSettings(section)
+    end
+    -- Hovering runs tooltip builders, which hold many translated lines.
+    local shown, tooltipText = 0, {}
+    env.GameTooltip.AddLine = function(_, text) tooltipText[#tooltipText + 1] = text end
+    env.GameTooltip.AddDoubleLine = function(_, left, right)
+        tooltipText[#tooltipText + 1] = left
+        tooltipText[#tooltipText + 1] = right
+    end
+    env.GameTooltip.SetText = env.GameTooltip.AddLine
+    for index = 1, #objects do
+        local object = objects[index]
+        local enter = object.scripts and object.scripts.OnEnter
+        if enter then
+            enter(object)
+            shown = shown + 1
+            if object.scripts.OnLeave then object.scripts.OnLeave(object) end
+        end
+    end
+    if arg[3] == "--report" then
+        local seen, lines = {}, {}
+        local function Note(text)
+            text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
+            if text:find("%a%a%a") and not text:find("[\128-\255]") and not seen[text] then
+                seen[text] = true
+                lines[#lines + 1] = text
+            end
+        end
+        for _, object in ipairs(objects) do
+            if object.kind == "FontString" and object.textValue then Note(object.textValue) end
+        end
+        for _, text in ipairs(tooltipText) do Note(text) end
+        table.sort(lines)
+        for _, text in ipairs(lines) do print("ASCII", text) end
+    end
+    print("Locale smoke test passed for " .. code .. " (" .. shown .. " tooltips).")
+    return
+end
+if arg[1] == "--russian-font" then
+    local bundledFont = "Interface\\AddOns\\Ashoholic\\Fonts\\PTSansNarrow.ttf"
+    local originalSetFont = methods.SetFont
+    methods.SetFont = function(self, path, size)
+        if path:find("Interface\\AddOns\\ProjectEbonhold\\", 1, true) then return false end
+        return originalSetFont(self, path, size)
+    end
+    addon.Locale.Activate("ruRU")
+    UI.ShowWindow()
+    local label = UI.Label(UI.frame, "Русский", 0, 0, 200, 12, UI.TEXT, "body")
+    assert(label.font[1] == bundledFont,
+        "Russian must render without any font installed by the companion")
+    UI.state.font = "Fonts\\MORPHEUS.TTF"
+    UI.state.fontRoles.body = { font = "Fonts\\ARIALN.TTF", delta = 2 }
+    UI.ApplyAppearance()
+    assert(label.font[1] == bundledFont and label.font[2] == 14,
+        "Theme font overrides must preserve Cyrillic while retaining text sizing")
+    UI.ApplyPreset(UI.THEMES[2])
+    assert(label.font[1] == bundledFont, "Changing presets must preserve the Russian font")
+    addon.Locale.Activate("enUS")
+    UI.SetLabelLocale(label, "ruRU")
+    UI.ApplyAppearance()
+    assert(label.font[1] == bundledFont,
+        "A Russian setup preview must retain its font while the dashboard uses English")
+    local latin = UI.Label(UI.frame, "English", 0, 0, 200, 12)
+    assert(latin.font[1] == UI.state.font, "Other languages must keep their theme font")
+    methods.SetFont = function(self, path, size)
+        if path == bundledFont then return false end
+        return originalSetFont(self, path, size)
+    end
+    local ok, problem = pcall(UI.ApplyFont, label, "body", 12)
+    assert(not ok and problem:find("Reinstall the complete Ashoholic folder", 1, true),
+        "A missing bundled font must report the installation error, not silently show question marks")
+    methods.SetFont = originalSetFont
+    -- Tooltip lines use the client font, which lacks Cyrillic on other clients.
+    addon.Locale.Activate("ruRU")
+    methods.GetFont = function(self) return self.font[1], self.font[2], "" end
+    local tooltip = env.CreateFrame("GameTooltip", "AshoholicTestTooltip")
+    local left = NewObject("FontString", "AshoholicTestTooltipTextLeft1")
+    left.font = { "Fonts\\FRIZQT__.TTF", 13 }
+    tooltip:SetOwner(UI.frame)
+    tooltip:AddLine("Русский")
+    UI.ApplyTooltipFont(tooltip)
+    assert(left.font[1] == bundledFont and left.font[2] == 13,
+        "Russian tooltip lines must use the bundled font at their original size")
+    tooltip:Hide()
+    assert(left.font[1] == "Fonts\\FRIZQT__.TTF", "Hiding the tooltip must restore the client font")
+    assert(addon.Locale.Message("Ashoholic: Choose a valid class.") == addon.Locale.Text("errChooseValidClass"),
+        "Known English problem messages must be translated")
+    assert(addon.Locale.Message("Something unexpected.") == "Something unexpected.",
+        "Unknown messages must stay unchanged")
+    -- Center-screen reminders share Blizzard's raid-warning lines, which use
+    -- Friz Quadrata (no Cyrillic). This copies the 3.3.5 RaidWarning.lua slot
+    -- logic, including moving the second line up, so the hook sees the same
+    -- calls as in the game.
+    methods.SetTextHeight = function(self, height) self.textHeight = height end
+    env.hooksecurefunc = function(name, hook)
+        local original = env[name]
+        env[name] = function(...) original(...); hook(...) end
+    end
+    local warning = NewObject("Frame", "RaidWarningFrame")
+    warning.slot1 = NewObject("FontString", "RaidWarningFrameSlot1", warning)
+    warning.slot2 = NewObject("FontString", "RaidWarningFrameSlot2", warning)
+    for _, line in ipairs({ warning.slot1, warning.slot2 }) do
+        line.font = { "Fonts\\FRIZQT__.TTF", 20 }
+        line:Hide()
+    end
+    env.RaidWarningFrame = warning
+    env.ChatTypeInfo = { RAID_WARNING = { r = 1, g = 0.28, b = 0 } }
+    function env.RaidNotice_SetSlot(line, text, _, minHeight)
+        line:SetText(text)
+        line:SetTextHeight(minHeight)
+        line:Show()
+    end
+    function env.RaidNotice_AddMessage(frame, text, color)
+        if not frame.slot1:IsShown() then
+            frame.slot1_text = text
+            env.RaidNotice_SetSlot(frame.slot1, text, color, 20)
+        else
+            if frame.slot2:IsShown() then
+                frame.slot1_text = frame.slot2_text
+                env.RaidNotice_SetSlot(frame.slot1, frame.slot1_text, color, 20)
+            end
+            frame.slot2_text = text
+            env.RaidNotice_SetSlot(frame.slot2, text, color, 20)
+        end
+    end
+    UI.state.alertStyle = "center"
+    UI.TestAlert()
+    local first, second = warning.slot1, warning.slot2
+    assert(first:GetText():find(addon.Locale.Text("alertTestMessage"), 1, true)
+        and first.font[1] == bundledFont and first.font[2] == 20 and first.textHeight == 20,
+        "A Russian center-screen reminder must use the bundled font at the raid-warning size")
+    env.RaidNotice_AddMessage(warning, "Pull in 10", env.ChatTypeInfo.RAID_WARNING)
+    assert(first.font[1] == bundledFont and second.font[1] == "Fonts\\FRIZQT__.TTF",
+        "A real raid warning below a reminder must keep the client font")
+    env.RaidNotice_AddMessage(warning, "Pull in 5", env.ChatTypeInfo.RAID_WARNING)
+    assert(first:GetText() == "Pull in 10" and first.font[1] == "Fonts\\FRIZQT__.TTF"
+        and first.font[2] == 20 and first.textHeight == 20,
+        "A raid warning moving onto a reminder's line must get the client font back")
+    UI.TestAlert()
+    assert(first:GetText() == "Pull in 5" and first.font[1] == "Fonts\\FRIZQT__.TTF"
+        and second.font[1] == bundledFont,
+        "A reminder on the second line must use the bundled font without touching the first")
+    env.RaidNotice_AddMessage(warning, "Pull now", env.ChatTypeInfo.RAID_WARNING)
+    assert(first.font[1] == bundledFont and second.font[1] == "Fonts\\FRIZQT__.TTF",
+        "A reminder moving up to the first line must keep the bundled font")
+    methods.SetTextHeight = nil
+    methods.GetFont = nil
+    print("Russian font checks passed.")
+    return
+end
+if arg[1] == "--setup" then
+    local savedLanguage, reloaded
+    Data.CompleteSetup = function(code) savedLanguage = code end
+    env.ReloadUI = function() reloaded = true end
+    env.GetLocale = function() return "deDE" end
+    UI.LoadSettings()
+    local function Click(label)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.text and object.text:GetText() == label and object:IsVisible() then
+                object:GetScript("OnClick")(object)
+                return
+            end
+        end
+        error("Setup button not visible: " .. label)
+    end
+    UI.ShowSetup()
+    local russianLabel
+    for _, object in ipairs(objects) do
+        if object.kind == "FontString" and object:GetText() == "Русский" then
+            russianLabel = object
+        end
+    end
+    assert(russianLabel and russianLabel.font[1] == "Interface\\AddOns\\Ashoholic\\Fonts\\PTSansNarrow.ttf",
+        "The Russian choice needs a Cyrillic font even on a German client")
+    Click("Русский")
+    Click("Далее")
+    Click("Frostbound")
+    assert(not savedLanguage and not reloaded and UI.state.theme ~= "Frostbound")
+    Click("< Назад")
+    Click("Далее")
+    Click("X")
+    UI.ShowSetup()
+    Click("Weiter")
+    Click("Installieren")
+    assert(savedLanguage == "deDE" and reloaded and dashboard.state.theme == "Ember & Ash",
+        "Closing setup must discard both draft choices")
+    print("First-login setup UI passed")
+    return
+end
 if arg[1] == "--items-search" then
     local hero, alt = roster[1].characters[1], roster[2].characters[1]
     hero.guid, alt.guid = "hero-guid", "alt-guid"
@@ -1406,8 +1640,8 @@ if arg[1] == "--alert-guidance" then
         end
     end
     for _, option in ipairs(UI.ALERT_OPTIONS) do
-        local heading = option.tab == "Raids" and "RAIDS & DUNGEONS" or string.upper(option.tab)
-        local target = assert(body.SearchTarget(option.label))
+        local heading = addon.Locale.Text(string.lower(option.tab))
+        local target = assert(body.SearchTarget(addon.Locale.Text(option.label)))
         local top = assert(headings[heading])
         assert(target.y > top)
         for _, otherTop in pairs(headings) do
@@ -1415,7 +1649,7 @@ if arg[1] == "--alert-guidance" then
         end
     end
     local style, test = body.SearchTarget("Show alerts as"), body.SearchTarget("Send test alert")
-    assert(style.y > body.SearchTarget(UI.ALERT_OPTIONS[4].label).y
+    assert(style.y > body.SearchTarget(addon.Locale.Text(UI.ALERT_OPTIONS[4].label)).y
         and test.y > style.y and test.y + 52 <= body:GetHeight(),
         "Notification controls and test help must fit below the grouped toggles")
     print("Alert guidance checks passed.")
@@ -4658,7 +4892,7 @@ end
 if arg[1] == "--soul-ash-card" then
     local card
     for _, object in ipairs(objects) do
-        if object.definition and object.definition.title == "SOUL ASH" then card = object end
+        if object.definition and object.definition.field == "ash" then card = object end
     end
     assert(card, "Soul Ash card not found")
     local account, other = roster[1], roster[2]
@@ -4698,7 +4932,7 @@ end
 if arg[1] == "--soul-shards-card" then
     local card
     for _, object in ipairs(objects) do
-        if object.definition and object.definition.title == "SOUL SHARDS" then card = object end
+        if object.definition and addon.Locale.Text(object.definition.title) == "SOUL SHARDS" then card = object end
     end
     assert(card, "Soul Shards card not found")
     local account, other = roster[1], roster[2]
@@ -5784,7 +6018,7 @@ if arg[1] == "--currency-icons" then
         for _, card in ipairs(cards) do
             assert(card.icon:IsShown() and card.icon:GetWidth() == size and card.icon:GetHeight() == size
                 and card.icon.texture == "Interface\\Icons\\" .. card.definition.icon)
-            assert(card.title:GetText() == card.definition.title and card.title.points[2] == 40
+            assert(card.title:GetText() == addon.Locale.Text(card.definition.title) and card.title.points[2] == 40
                 and card.value.points[2] == 40 and card.title.points[3] == titleTop
                 and card.value.points[3] == valueTop and card:GetHeight() == height,
                 "Changing icon size must not move either text line or change card height")
@@ -6212,6 +6446,8 @@ if arg[1] == "--settings-search-profiles" then
         local page = UI.Settings.bodies[entry.name]
         for _, option in ipairs(section.search or {}) do
             local label = type(option) == "table" and option[1] or option
+            -- Translated labels are built when searched, after the language loads.
+            if type(label) == "function" then label = label() end
             assert(page.SearchTarget and page.SearchTarget(label), entry.name .. ": missing search target for " .. label)
         end
     end
@@ -6524,7 +6760,9 @@ local function VisibleText(fragment)
 end
 UI.state.tab = "Activities"
 UI.Refresh()
-assert(VisibleText("Claim costs 2g 1s 23c"), "Paid Call Board claim must show its exact cost")
+-- Money now renders with coin icons, so match the amounts before each icon.
+assert(VisibleText("Claim costs 2|TInterface\\MoneyFrame\\UI-GoldIcon")
+    and VisibleText(" 23|TInterface\\MoneyFrame\\UI-CopperIcon"), "Paid Call Board claim must show its exact cost")
 if arg[1] == "--activities" then
     local hero = roster[1].characters[1]
     hero.activities.quests[3] = { title = "Shared quest", cadence = "weekly", done = 1, max = 1,
@@ -6951,20 +7189,27 @@ ButtonWithText("Close").scripts.OnClick(ButtonWithText("Close"))
 
 local function Card(title)
     for _, object in ipairs(objects) do
-        if object.definition and object.definition.title == title then return object end
+        if object.definition and addon.Locale.Text(object.definition.title) == title then return object end
     end
     error("Card not found: " .. title)
 end
+-- Money cards draw coin icons; turn them back into g/s/c letters for simple checks.
+local function CardText(title)
+    local text = Card(title).value:GetText()
+    text = text:gsub("|TInterface\\MoneyFrame\\UI%-GoldIcon[^|]*|t", "g")
+    text = text:gsub("|TInterface\\MoneyFrame\\UI%-SilverIcon[^|]*|t", "s")
+    return (text:gsub("|TInterface\\MoneyFrame\\UI%-CopperIcon[^|]*|t", "c"))
+end
 assert(Card("SOUL ASH").value:GetText() == "100")
-assert(Card("TOTAL GOLD").value:GetText() == "17g *")
+assert(CardText("TOTAL GOLD") == "17g *")
 UI.SetAccountVisible(UI.model.accounts[2], false)
 UI.Refresh()
 assert(Card("SOUL ASH").value:GetText() == "100")
-assert(Card("TOTAL GOLD").value:GetText() == "15g")
+assert(CardText("TOTAL GOLD") == "15g")
 UI.SetAccountVisible(UI.model.accounts[1], false)
 UI.Refresh()
 assert(Card("SOUL ASH").value:GetText() == "100")
-assert(Card("TOTAL GOLD").value:GetText() == "Unknown")
+assert(CardText("TOTAL GOLD") == "Unknown")
 UI.SetAccountVisible(UI.model.accounts[1], true)
 UI.SetAccountVisible(UI.model.accounts[2], true)
 UI.Refresh()

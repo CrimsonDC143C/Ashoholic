@@ -17,6 +17,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local UI = addon.UI
+local Text = addon.Locale.Text
 local state = UI.state
 
 local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
@@ -35,13 +36,9 @@ local DRAG_DISTANCE = 6
 local DRAG_EDGE = 28
 local DRAG_SCROLL_SPEED = 220
 
-local SORT_TIP = "Left-click: ascending, descending, then unsorted. Add a second column to break ties. "
-    .. "A third distinct column starts a new sort. Sorting stays within each account; "
-    .. "^ / v show direction and 1 / 2 show priority."
-local RESIZE_TIP = "Drag this header edge. Right-click to reset its default width."
 local DETAIL_TITLES = {
-    "Run Soul Ash", "Run Soul Shards", "Offering bonus", "Offerings remaining",
-    "Echo build", "Soul anchor", "Selected Torment", "Account access",
+    "runAsh", "runShards", "offeringBonus", "offeringsRemaining",
+    "echoBuild", "columnAnchor", "selectedTorment", "accountAccess",
 }
 
 -------------------------------------------------------------------------------
@@ -106,21 +103,21 @@ local function RowTip(row)
         return
     end
     local source = character.source
-    UI.TipTitle(character.name .. " / observation ages")
-    UI.TipLine("Character basics", UI.FormatLastSeen(source.lastSeen))
+    UI.TipTitle(character.name .. " / " .. Text("observationAges"))
+    UI.TipLine(Text("characterBasics"), UI.FormatLastSeen(source.lastSeen))
     if state.alerts.stale and character.stale then
-        UI.TipLine("Saved character information is at least 7 days old.")
+        UI.TipLine(Text("staleCharacterInformation"))
     end
-    UI.TipLine("Equipped item level", UI.FormatLastSeen(source.itemLevelUpdatedAt))
-    UI.TipLine("Run currencies", UI.FormatLastSeen(source.runUpdatedAt))
-    UI.TipLine("Run Soul Ash", UI.FormatNumber(source.runAsh))
-    UI.TipLine("Run Soul Shards", UI.FormatNumber(source.runShards))
-    UI.TipLine("Gold", UI.FormatCopper(source.gold, true))
-    UI.TipLine("Offerings / Soul Anchor", UI.FormatLastSeen(source.contracts and source.contracts.updatedAt))
-    UI.TipLine("Echo build", UI.FormatLastSeen(source.echoBuild and source.echoBuild.updatedAt))
-    UI.TipLine("Shared Torment access", UI.FormatLastSeen(source.torment and source.torment.accessUpdatedAt))
+    UI.TipLine(Text("equippedItemLevel"), UI.FormatLastSeen(source.itemLevelUpdatedAt))
+    UI.TipLine(Text("runCurrencies"), UI.FormatLastSeen(source.runUpdatedAt))
+    UI.TipLine(Text("runAsh"), UI.FormatNumber(source.runAsh))
+    UI.TipLine(Text("runShards"), UI.FormatNumber(source.runShards))
+    UI.TipLine(Text("gold"), UI.FormatCopper(source.gold, true))
+    UI.TipLine(Text("offeringsSoulAnchor"), UI.FormatLastSeen(source.contracts and source.contracts.updatedAt))
+    UI.TipLine(Text("echoBuild"), UI.FormatLastSeen(source.echoBuild and source.echoBuild.updatedAt))
+    UI.TipLine(Text("sharedTormentAccess"), UI.FormatLastSeen(source.torment and source.torment.accessUpdatedAt))
     if source.note then
-        UI.TipLine("Note: " .. source.note:gsub("|", "||"))
+        UI.TipLine(Text("notePrefix") .. source.note:gsub("|", "||"))
     end
 end
 
@@ -130,17 +127,17 @@ local function DetailTip(widget)
     if not character then
         return
     end
-    UI.TipTitle(character.name .. " / saved detail")
-    UI.TipLine("Updated", UI.FormatLastSeen(character.detailTimes[widget.index]))
+    UI.TipTitle(character.name .. " / " .. Text("savedDetail"))
+    UI.TipLine(Text("updated"), UI.FormatLastSeen(character.detailTimes[widget.index]))
     if widget.index == 1 then
-        UI.TipLine("Exact Soul Ash", UI.FormatNumber(character.source.runAsh))
+        UI.TipLine(Text("exactSoulAsh"), UI.FormatNumber(character.source.runAsh))
     elseif widget.index == 2 then
-        UI.TipLine("Exact Soul Shards", UI.FormatNumber(character.source.runShards))
+        UI.TipLine(Text("exactSoulShards"), UI.FormatNumber(character.source.runShards))
     end
     if widget.index == 8 then
-        UI.TipLine("Access is shared account-wide.")
+        UI.TipLine(Text("accessSharedAccountWide"))
     else
-        UI.TipLine("Last saved observation; offline values cannot refresh themselves.")
+        UI.TipLine(Text("offlineObservationNote"))
     end
 end
 
@@ -149,7 +146,7 @@ end
 -------------------------------------------------------------------------------
 
 local function BuildRoster(parent)
-    local page = UI.Page(parent, "Your next adventure", "")
+    local page = UI.Page(parent, addon.Locale.Text("rosterPageTitle"), "")
 
     -- The header row scrolls sideways together with the rows below it.
     local headerScroll = CreateFrame("ScrollFrame", nil, page)
@@ -236,7 +233,7 @@ local function BuildRoster(parent)
             drag.header.suppressClick = true
             drag.label:SetAlpha(0.4)
             dragWatch:EnableKeyboard(true)
-            ghost.text:SetText(UI.COLUMN_TITLES[drag.key])
+            ghost.text:SetText(UI.ColumnLabel(drag.key))
             local width = math.ceil(ghost.text:GetStringWidth()) + 18
             ghost.text:SetWidth(width - 18)
             ghost:SetSize(width, 24)
@@ -320,7 +317,7 @@ local function BuildRoster(parent)
     local menu = UI.Surface(dismiss, 0, 0, 250, 340)
     menu:EnableMouse(true)
     menu:SetFrameLevel(dismiss:GetFrameLevel() + 1)
-    UI.Label(menu, "ROSTER COLUMNS", 10, 8, 220, 11, GOLD)
+    UI.Label(menu, Text("rosterColumns"), 10, 8, 220, 11, GOLD)
     local menuScroll, menuList = UI.Scroll(menu, "AshoholicRosterColumnMenuScroll", 8, 28, 234, 300)
     menuScroll:EnableMouseWheel(true)
     menuScroll:SetScript("OnMouseWheel", UI.ScrollBy)
@@ -350,18 +347,18 @@ local function BuildRoster(parent)
         end
         menuButtons[key] = button
     end
-    NewMenuButton("character", "Character (always shown)", true)
-    for _, column in ipairs(UI.COLUMNS) do NewMenuButton(column.key, column.title, false) end
+    NewMenuButton("character", Text("characterAlwaysShown"), true)
+    for _, column in ipairs(UI.COLUMNS) do NewMenuButton(column.key, UI.ColumnLabel(column.key), false) end
     local function RefreshColumnMenu()
         local ordered = UI.OrderedRosterColumns()
-        table.insert(ordered, 1, { key = "character", title = "Character (always shown)" })
+        table.insert(ordered, 1, { key = "character", title = Text("characterAlwaysShown") })
         for position, column in ipairs(ordered) do
             local button = menuButtons[column.key]
             local y = (position - 1) * menuRowHeight
             menuPositions[column.key] = y
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", 0, -y)
-            button.text:SetText(column.title)
+            button.text:SetText(UI.ColumnLabel(column.key))
             UI.SetCheckbox(button, column.key == "character" or UI.RosterColumnIndex(column.key) ~= nil)
         end
         RefreshMenuHitRects()
@@ -496,8 +493,8 @@ local function BuildRoster(parent)
                 end
             end)
         end
-        UI.Tip(header, "Sort column", SORT_TIP .. " Right-click: choose columns."
-            .. (index > 1 and " Drag the header to move it; Escape cancels." or ""))
+        UI.Tip(header, Text("sortColumn"), Text("rosterSortTip")
+            .. (index > 1 and " " .. Text("rosterMoveColumnTip") or ""))
         page.headerButtons[index] = header
 
         local label = UI.Label(headerBody, "", 0, 4, 100, 10, STYLE.headerText, "header")
@@ -513,7 +510,7 @@ local function BuildRoster(parent)
         grip.line:SetSize(1, 16)
         grip.line:SetPoint("CENTER")
         grip.line:SetVertexColor(unpack(MUTED))
-        UI.Tip(grip, "Resize column", RESIZE_TIP)
+        UI.Tip(grip, Text("resizeColumn"), Text("rosterResizeTip"))
         grip:SetScript("OnMouseDown", GripDown)
         grip:SetScript("OnMouseUp", StopResize)
         grip:SetScript("OnHide", StopResize)
@@ -614,9 +611,9 @@ local function BuildRoster(parent)
         UI.TipProvider(row.seenHit, function()
             local character = row.character
             if not character then return end
-            UI.TipTitle(character.name .. " / saved information")
-            UI.TipLine("Last seen", character.seen)
-            UI.TipLine("Saved character information is at least 7 days old.")
+            UI.TipTitle(character.name .. " / " .. Text("savedInformation"))
+            UI.TipLine(Text("lastSeen"), character.seen)
+            UI.TipLine(Text("staleCharacterInformation"))
         end, "ANCHOR_BOTTOM")
         row.noteHit = CreateFrame("Button", nil, row)
         row.noteHit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -633,15 +630,14 @@ local function BuildRoster(parent)
         UI.TipProvider(row.noteHit, function()
             local character = row.character
             if not character then return end
-            UI.TipTitle("Character note")
-            UI.TipLine("Right-click to edit this note.", nil, MUTED)
+            UI.TipTitle(Text("characterNote"))
+            UI.TipLine(Text("rightClickEditNote"), nil, MUTED)
             if not character.account.isCurrent then
-                UI.TipLine("Notes from another account are read-only.", nil, MUTED)
+                UI.TipLine(Text("foreignNotesReadOnly"), nil, MUTED)
             end
         end)
-        row.swap = UI.Button(row, "Swap", 620, 5, 60, 24, RowSwap)
-        UI.Tip(row.swap, "Swap character",
-            "Switch on the current account and realm using FastSwap. Its separate selection hook must be installed.")
+        row.swap = UI.Button(row, Text("swap"), 620, 5, 60, 24, RowSwap)
+        UI.Tip(row.swap, Text("swapCharacter"), Text("swapCharacterTip"))
         return row
     end
 
@@ -671,10 +667,10 @@ local function BuildRoster(parent)
     local detail = UI.Surface(page, WINDOW_WIDTH - 380, 56, 332, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 56)
     detail.title = UI.Label(detail, "", 16, 16, 300, 17)
     detail.location = UI.Label(detail, "", 16, 42, 300, 11, MUTED)
-    UI.Label(detail, "PARKED RUN", 16, 75, 300, 10, GOLD)
+    UI.Label(detail, Text("parkedRun"), 16, 75, 300, 10, GOLD)
     detail.values, detail.tips = {}, {}
     for index, title in ipairs(DETAIL_TITLES) do
-        detail.values[index] = UI.DetailLine(detail, title, "", 101 + (index - 1) * 28)
+        detail.values[index] = UI.DetailLine(detail, Text(title), "", 101 + (index - 1) * 28)
         -- An invisible frame over the line shows when the value was observed.
         local tip = CreateFrame("Frame", nil, detail)
         tip:SetPoint("TOPLEFT", 16, -(98 + (index - 1) * 28))
@@ -684,15 +680,15 @@ local function BuildRoster(parent)
         detail.tips[index] = tip
     end
     detail.note = UI.Label(detail, "", 16, detail:GetHeight() - 76, 300, 11, TEAL)
-    detail.inventory = UI.Button(detail, "Inventory", 16, detail:GetHeight() - 37, 90, 25, function()
+    detail.inventory = UI.Button(detail, Text("inventory"), 16, detail:GetHeight() - 37, 90, 25, function()
         local selected = UI.SelectedCharacter()
         if selected then UI.ToggleItemsWindow("inventory", selected.source, selected.account.id) end
     end)
-    detail.equipment = UI.Button(detail, "Equipment", 112, detail:GetHeight() - 37, 90, 25, function()
+    detail.equipment = UI.Button(detail, Text("equipment"), 112, detail:GetHeight() - 37, 90, 25, function()
         local selected = UI.SelectedCharacter()
         if selected then UI.ToggleItemsWindow("equipment", selected.source, selected.account.id) end
     end)
-    detail.swap = UI.Button(detail, "Swap", 208, detail:GetHeight() - 37, 108, 25, function()
+    detail.swap = UI.Button(detail, Text("swap"), 208, detail:GetHeight() - 37, 108, 25, function()
         Swap(UI.SelectedCharacter())
     end)
 
@@ -774,7 +770,7 @@ local function BuildRoster(parent)
             local key = index == 1 and "character" or UI.columnOrder[index - 1]
             cell.used = key ~= nil
             if key then
-                local title = index == 1 and "CHARACTER" or UI.COLUMN_TITLES[key]
+                local title = index == 1 and Text("columnCharacter") or UI.ColumnLabel(key)
                 local displayTitle = title
                 for priority, sort in ipairs(state.rosterSort) do
                     if sort.key == key then
@@ -843,8 +839,8 @@ local function BuildRoster(parent)
                 label.text:SetWidth(contentWidth - (account.isCurrent and 18 or 195))
                 label.text:SetHeight(accountSize + 3)
                 label.text:SetText((account.collapsed and "+ " or "- ") .. account.name)
-                label.synced:SetText(account.isCurrent and "" or ("Last synced: "
-                    .. (account.lastSyncedAt and UI.FormatLastSeen(account.lastSyncedAt) or "Not recorded")))
+                label.synced:SetText(account.isCurrent and "" or (Text("lastSynced") .. ": "
+                    .. (account.lastSyncedAt and UI.FormatLastSeen(account.lastSyncedAt) or Text("notRecorded"))))
                 label:SetBackdropColor(unpack(STYLE.rowAccount))
                 UI.Paint(label.text, account.color or STYLE.accountText)
                 UI.SetVisible(label.synced, not account.isCurrent)
@@ -938,9 +934,9 @@ local function BuildRoster(parent)
         end
 
         if labelCount == 0 then
-            page.empty:SetText("No visible accounts. Choose accounts with the account filter above.")
+            page.empty:SetText(Text("noVisibleAccountsChooseFilter"))
         elseif not hasCharacters then
-            page.empty:SetText("No saved characters yet. A character appears after logging in once with Ashoholic enabled.")
+            page.empty:SetText(Text("noSavedCharactersRoster"))
         else
             page.empty:SetText("")
         end

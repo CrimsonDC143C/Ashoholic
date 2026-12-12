@@ -181,6 +181,9 @@ for _, category in ipairs(encounterCatalog) do
     for _, group in ipairs(category.children) do
         for _, instance in ipairs(group.children) do
             assert(instance.name ~= "Lower Blackrock Spire", "Lower Blackrock Spire must not be selectable.")
+            -- Ebonhold reuses both Argent Tournament instances as Trials arenas.
+            assert(instance.name ~= "Trial of the Champion", "Trial of the Champion must not be selectable.")
+            assert(instance.key ~= "Raids:map:649", "Trial of the Crusader must not be selectable.")
             if instance.name == "Upper Blackrock Spire" then
                 upperBlackrockFound = true
                 local bosses = { "Pyroguard Emberseer", "Warchief Rend Blackhand", "The Beast", "General Drakkisath" }

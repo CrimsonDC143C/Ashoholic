@@ -26,6 +26,34 @@ local NotifyRosterChanged = Store.NotifyRosterChanged
 local CopySharedAccountNames = Store.CopySharedAccountNames
 local AccountSyncTimes = Store.AccountSyncTimes
 
+local function LanguageSettings()
+    local database = Store.GetDatabase()
+    if not database then error("Ashoholic language settings require initialization.") end
+    return database.settings
+end
+
+function Data.GetLanguage()
+    local code = LanguageSettings().language
+    if code ~= nil and not addon.Locale.IsSupported(code) then
+        error("Ashoholic saved an unsupported language.")
+    end
+    return code
+end
+
+function Data.NeedsSetup()
+    return LanguageSettings().setupPending == true
+end
+
+function Data.SaveLanguage(code)
+    if not addon.Locale.IsSupported(code) then error("Ashoholic cannot save an unsupported language.") end
+    LanguageSettings().language = code
+end
+
+function Data.CompleteSetup(code)
+    Data.SaveLanguage(code)
+    LanguageSettings().setupPending = nil
+end
+
 local function SyncSettings(create)
     local database = Store.GetDatabase()
     if not database then error("Ashoholic sync settings were requested before Data.Initialize().") end

@@ -116,16 +116,16 @@ local function RetryEquipment(_, delta)
             equipmentFrame:SetScript("OnUpdate", nil)
             return
         end
-        lastProblem = "the character identity is still loading"
+        lastProblem = addon.Locale.Text("chatProblemIdentityLoading")
     elseif level then
         previousLevel, previousLinks = level, result
-        lastProblem = "equipped items are still changing"
+        lastProblem = addon.Locale.Text("chatProblemEquipmentChanging")
     else
         previousLevel, previousLinks, lastProblem = nil, nil, result
     end
     if attempts >= 30 then
         equipmentFrame:SetScript("OnUpdate", nil)
-        print("Ashoholic: Could not refresh equipped item level: " .. lastProblem .. ".")
+        print("Ashoholic: " .. addon.Locale.Text("chatEquippedRefreshFailed", { problem = lastProblem }))
     end
 end
 

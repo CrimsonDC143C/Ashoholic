@@ -97,8 +97,9 @@ local function Install(candidate)
     end)
     tab:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Character Roster", 1, 0.79, 0.39)
-        GameTooltip:AddLine("Open the Ashoholic roster beside Nexus. Drag it to detach.", 1, 1, 1, true)
+        GameTooltip:AddLine(addon.Locale.Text("nexusRosterTabTitle"), 1, 0.79, 0.39)
+        GameTooltip:AddLine(addon.Locale.Text("nexusRosterTabHelp"), 1, 1, 1, true)
+        addon.UI.ApplyTooltipFont(GameTooltip)
         GameTooltip:Show()
     end)
     tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -125,7 +126,7 @@ local function HookNexus()
             if type(api[name]) == "function" then hooksecurefunc(api, name, TryInstall) end
         end
     elseif not _G.NexusPanel then
-        print("|cffffca63Ashoholic:|r Nexus is loaded, but its panel API is unavailable.")
+        print("|cffffca63Ashoholic:|r " .. addon.Locale.Text("chatNexusApiUnavailable"))
     end
     hooked = true
     TryInstall()

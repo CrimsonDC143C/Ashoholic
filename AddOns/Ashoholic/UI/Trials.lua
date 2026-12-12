@@ -23,6 +23,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local UI = addon.UI
+local Text = addon.Locale.Text
 
 local MUTED, TEAL, STYLE = UI.MUTED, UI.TEAL, UI.STYLE
 local PAGE_HEIGHT, CONTENT_WIDTH, SCROLL_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH, UI.SCROLL_WIDTH
@@ -34,12 +35,12 @@ local TEAM_SIZE_LIMIT = 5
 
 -- Column titles and their share of the table width.
 local COLUMNS = {
-    { title = "CHARACTER", share = 0.18 },
-    { title = "CHAMPION BEST", share = 0.19 },
-    { title = "CLASS RANK", share = 0.16 },
-    { title = "CRUSADER BEST", share = 0.22 },
-    { title = "TEAM", share = 0.11 },
-    { title = "UPDATED", share = 0.14 },
+    { title = "trialColumnCharacter", share = 0.18 },
+    { title = "trialColumnChampion", share = 0.19 },
+    { title = "trialColumnClassRank", share = 0.16 },
+    { title = "trialColumnCrusader", share = 0.22 },
+    { title = "trialColumnTeam", share = 0.11 },
+    { title = "trialColumnUpdated", share = 0.14 },
 }
 do
     local x = 16
@@ -55,11 +56,11 @@ end
 
 local function ChampionText(record)
     if not record then
-        return "Unknown"
+        return Text("unknown")
     elseif record.best == 0 then
-        return "Not recorded"
+        return Text("notRecorded")
     end
-    return UI.FormatNumber(record.best) .. " damage"
+    return UI.FormatNumber(record.best) .. " " .. Text("damage")
 end
 
 -- ProjectEbonhold packs a Crusader score as
@@ -77,47 +78,47 @@ end
 
 local function CrusaderText(record)
     if not record then
-        return "Unknown"
+        return Text("unknown")
     elseif record.best == 0 then
-        return "Not recorded"
+        return Text("notRecorded")
     end
     local waves, duration = DecodeCrusader(record.best)
-    return waves .. (waves == 1 and " wave" or " waves") .. (waves > 0 and ("  " .. duration) or "")
+    return Text("waves", { count = waves }) .. (waves > 0 and ("  " .. duration) or "")
 end
 
 -- "#42 / 1,280". A rank is a snapshot of a moving leaderboard, so a rank
 -- seen at least a week ago is dimmed and marked as stale.
 local function RankText(record, now)
     if not record then
-        return "Unknown"
+        return Text("unknown")
     elseif record.best == 0 then
         return "-"
     elseif record.rank == nil then
-        return "Unknown"
+        return Text("unknown")
     elseif record.rank == 0 then
-        return "Not ranked"
+        return Text("notRanked")
     end
     local text = "#" .. UI.FormatNumber(record.rank)
     if record.total then
         text = text .. " / " .. UI.FormatNumber(record.total)
     end
     if now and now - record.updatedAt >= UI.STALE_SECONDS then
-        return UI.DIM .. text .. " (stale)|r"
+        return UI.DIM .. text .. " (" .. Text("stale") .. ")|r"
     end
     return text
 end
 
 local function TeamText(record)
     if not record then
-        return "Unknown"
+        return Text("unknown")
     elseif record.best == 0 then
         return "-"
     elseif record.teamSize == nil then
-        return "Unknown"
+        return Text("unknown")
     elseif record.teamSize == 1 then
-        return "Solo"
+        return Text("solo")
     end
-    return record.teamSize .. " players"
+    return Text("players", { count = record.teamSize })
 end
 
 -- The season of a record: its name, else its number, else Unknown.
@@ -125,9 +126,9 @@ local function SeasonText(record)
     if record and record.seasonName and record.seasonName ~= "" then
         return record.seasonName
     elseif record and record.season then
-        return "Season " .. record.season
+        return Text("seasonNumber", { season = record.season })
     end
-    return "Unknown"
+    return Text("unknown")
 end
 
 -- The newer of a character's two records, or nil when there is none.
@@ -151,29 +152,27 @@ local function TrialTip(row)
     local trials = character.source.trials
     local champion = trials and trials.champion
     local crusader = trials and trials.crusader
-    UI.TipTitle(character.name .. " / " .. character.account.name)
+    UI.TipTitle(Text("characterAccount", { character = character.name, account = character.account.name }))
 
-    UI.TipLine("Trial of the Champion: solo damage, ranked within your class.", nil, MUTED)
-    UI.TipLine("Best", ChampionText(champion))
-    UI.TipLine("Class rank", RankText(champion))
-    UI.TipLine("Season", SeasonText(champion))
-    UI.TipLine("Updated", UI.FormatLastSeen(champion and champion.updatedAt))
+    UI.TipLine(Text("trialChampionDescription"), nil, MUTED)
+    UI.TipLine(Text("best"), ChampionText(champion))
+    UI.TipLine(Text("classRank"), RankText(champion))
+    UI.TipLine(Text("season"), SeasonText(champion))
+    UI.TipLine(Text("updated"), UI.FormatLastSeen(champion and champion.updatedAt))
 
     GameTooltip:AddLine(" ")
-    UI.TipLine("Trial of the Crusader: survive waves with 1 to " .. TEAM_SIZE_LIMIT .. " players.", nil, MUTED)
-    UI.TipLine("Best", CrusaderText(crusader))
-    UI.TipLine("Team of the best attempt", TeamText(crusader))
-    UI.TipLine("Rank (all classes)", RankText(crusader))
-    UI.TipLine("Season", SeasonText(crusader))
-    UI.TipLine("Updated", UI.FormatLastSeen(crusader and crusader.updatedAt))
+    UI.TipLine(Text("trialCrusaderDescription", { count = TEAM_SIZE_LIMIT }), nil, MUTED)
+    UI.TipLine(Text("best"), CrusaderText(crusader))
+    UI.TipLine(Text("bestTeam"), TeamText(crusader))
+    UI.TipLine(Text("allClassRank"), RankText(crusader))
+    UI.TipLine(Text("season"), SeasonText(crusader))
+    UI.TipLine(Text("updated"), UI.FormatLastSeen(crusader and crusader.updatedAt))
 
     GameTooltip:AddLine(" ")
     if not champion or not crusader then
-        UI.TipLine("A record is saved when that Trial's leaderboard is viewed or a ranked Trial is finished "
-            .. "on this character.", nil, MUTED)
+        UI.TipLine(Text("trialSaveExplanation"), nil, MUTED)
     end
-    UI.TipLine("Practice runs are not saved. Ranks are the last observed snapshot, not live standings.",
-        nil, MUTED)
+    UI.TipLine(Text("trialSnapshotExplanation"), nil, MUTED)
 end
 
 -------------------------------------------------------------------------------
@@ -225,17 +224,17 @@ end
 -- The footer names the season of the newest saved record of each Trial.
 -- When both Trials report the same season it is named once.
 local function SeasonFooter(champion, crusader)
-    local suffix = "  /  Practice runs excluded."
+    local suffix = "  /  " .. Text("practiceExcluded")
     if not champion and not crusader then
-        return "Season: Unknown until a Trials leaderboard is viewed" .. suffix
+        return Text("seasonUnknownUntilBoard") .. suffix
     end
     local championSeason, crusaderSeason = SeasonText(champion), SeasonText(crusader)
     if not crusader or championSeason == crusaderSeason then
-        return "Season: " .. championSeason .. suffix
+        return Text("seasonLabel", { season = championSeason }) .. suffix
     elseif not champion then
-        return "Season: " .. crusaderSeason .. suffix
+        return Text("seasonLabel", { season = crusaderSeason }) .. suffix
     end
-    return "Champion season: " .. championSeason .. "  /  Crusader season: " .. crusaderSeason .. suffix
+    return Text("bothTrialSeasons", { champion = championSeason, crusader = crusaderSeason }) .. suffix
 end
 
 -- The server may return only the top ranks and the player's own row. Cache
@@ -261,7 +260,7 @@ local function BuildLeaderboard(page)
         pending = nil
         if not key then return end
         if event == "timeout" then
-            messages[key] = "No leaderboard reply received. Try Refresh again."
+            messages[key] = Text("trialNoReply")
         else
             snapshots[key] = { board = board, updatedAt = receivedAt }
             messages[key] = nil
@@ -305,10 +304,10 @@ local function BuildLeaderboard(page)
     end
 
     local classMenu
-    local champion = UI.Button(panel, "Champion", 0, 60, 120, 26, function()
+    local champion = UI.Button(panel, Text("trialChampion"), 0, 60, 120, 26, function()
         if options then selectedTrial = options.champion; classMenu:Hide(); Refresh() end
     end)
-    local crusader = UI.Button(panel, "Crusader", 128, 60, 120, 26, function()
+    local crusader = UI.Button(panel, Text("trialCrusader"), 128, 60, 120, 26, function()
         if options then selectedTrial = options.crusader; classMenu:Hide(); Refresh() end
     end)
     local classButton = UI.Button(panel, "", 256, 60, 200, 28, function()
@@ -334,19 +333,19 @@ local function BuildLeaderboard(page)
         end
     end
     panel:HookScript("OnHide", function() classMenu:Hide() end)
-    local request = UI.Button(panel, "Refresh", 464, 60, 110, 26, function()
+    local request = UI.Button(panel, Text("refresh"), 464, 60, 110, 26, function()
         RequestSelected(true)
         Refresh()
     end)
-    UI.Tip(classButton, "Champion class", "Choose a class to view its standings.")
-    UI.Tip(request, "Refresh leaderboard", "Request the selected board from ProjectEbonhold.")
+    UI.Tip(classButton, Text("trialChampionClass"), Text("trialChooseClass"))
+    UI.Tip(request, Text("refreshLeaderboard"), Text("trialRequestBoard"))
     local info = UI.Label(panel, "", 0, 96, CONTENT_WIDTH, 11, MUTED)
     local scroll, body = UI.Scroll(panel, "AshoholicTrialLeaderboardScroll", 0, 126, CONTENT_WIDTH,
         PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 126)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local empty = UI.Label(body, "", 16, 12, SCROLL_WIDTH - 32, 12, MUTED)
-    local footer = UI.Label(panel, "Only the rows returned by the server are shown; standings can change.",
+    local footer = UI.Label(panel, Text("trialLeaderboardFooter"),
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
     local classesById = {}
     if options then
@@ -359,29 +358,29 @@ local function BuildLeaderboard(page)
         local class = classesById[entry.class]
         UI.TipTitle(UI.ClassName({ name = entry.name .. (row.mineLabel or ""),
             class = class and class.token }))
-        UI.TipLine((class and class.name or "Unknown class")
-            .. (board.trial == options.crusader and ", team leader" or ""), nil, MUTED)
-        local rank = "#" .. UI.FormatNumber(entry.rank) .. " of " .. UI.FormatNumber(board.total)
+        UI.TipLine((class and class.name or Text("unknownClass"))
+            .. (board.trial == options.crusader and ", " .. Text("teamLeader") or ""), nil, MUTED)
+        local rank = Text("rankOf", { rank = UI.FormatNumber(entry.rank), total = UI.FormatNumber(board.total) })
         if board.total > 0 and entry.rank > 0 then
             local percent = string.format("%.1f", 100 * entry.rank / board.total):gsub("%.0$", "")
-            rank = rank .. " (top " .. percent .. "%)"
+            rank = rank .. " (" .. Text("topPercent", { percent = percent }) .. ")"
         end
-        UI.TipLine("Rank", rank)
+        UI.TipLine(Text("rank"), rank)
         if board.trial == options.crusader then
             local waves, duration = DecodeCrusader(entry.score)
-            UI.TipLine("Waves cleared", UI.FormatNumber(waves))
-            UI.TipLine("Time", duration)
-            UI.TipLine("Team", entry.teamSize and entry.teamSize > 1 and (entry.teamSize .. " players")
-                or "Solo or unreported")
+            UI.TipLine(Text("wavesCleared"), UI.FormatNumber(waves))
+            UI.TipLine(Text("time"), duration)
+            UI.TipLine(Text("team"), entry.teamSize and entry.teamSize > 1 and Text("players", { count = entry.teamSize })
+                or Text("soloOrUnknown"))
         else
-            UI.TipLine("Damage", UI.FormatNumber(entry.score))
+            UI.TipLine(Text("statDamage"), UI.FormatNumber(entry.score))
         end
         -- The companion identifies these as Season 1 rewards; later seasons
         -- may differ and are not described by the leaderboard response.
         if board.season == 1 and board.total > 0 and entry.rank > 0
             and entry.rank <= math.max(1, math.ceil(board.total / 100)) then
-            local title = board.trial == options.champion and "the Unrivaled" or "the Undying"
-            UI.TipLine("Top 1%: " .. title .. " when the season ends.", nil, { 0.12, 1, 0 })
+            local title = board.trial == options.champion and Text("trialTitleChampion") or Text("trialTitleCrusader")
+            UI.TipLine(Text("trialTopReward", { title = title }), nil, { 0.12, 1, 0 })
         end
     end
 
@@ -419,24 +418,25 @@ local function BuildLeaderboard(page)
             champion:SetBackdropBorderColor(unpack(selectedTrial == options.champion and UI.GOLD or UI.BUTTON_BORDER))
             crusader:SetBackdropBorderColor(unpack(selectedTrial == options.crusader and UI.GOLD or UI.BUTTON_BORDER))
         end
-        local status = not options and problem or (key and messages[key])
+        local status = not options and addon.Locale.Message(problem) or (key and addon.Locale.Message(messages[key]))
         if key and pending == key then
-            status = "Waiting for the server..."
+            status = Text("waitingServer")
         elseif key and pending and (waitingFor == key or (not snapshot and not attempted[key])) then
-            status = "Waiting for the previous leaderboard request..."
+            status = Text("waitingPreviousBoard")
         end
         if status then
-            info:SetText(status .. (snapshot and ("  /  Previous snapshot: " .. UI.FormatLastSeen(saved.updatedAt)) or ""))
+            info:SetText(status .. (snapshot and ("  /  " .. Text("trialPreviousSnapshot",
+                { time = UI.FormatLastSeen(saved.updatedAt) })) or ""))
         elseif snapshot then
             local season = snapshot.seasonName ~= "" and snapshot.seasonName
-                or (snapshot.season > 0 and ("Season " .. snapshot.season) or "Season unknown")
-            info:SetText(season .. "  /  " .. UI.FormatNumber(snapshot.total) .. " ranked  /  Updated "
-                .. UI.FormatLastSeen(saved.updatedAt))
+                or (snapshot.season > 0 and Text("seasonNumber", { season = snapshot.season }) or Text("seasonUnknown"))
+            info:SetText(season .. "  /  " .. Text("rankedCount", { count = UI.FormatNumber(snapshot.total) })
+                .. "  /  " .. Text("updated") .. " " .. UI.FormatLastSeen(saved.updatedAt))
         else
-            info:SetText("Press Refresh to load this board.")
+            info:SetText(Text("trialPressRefresh"))
         end
         local count = snapshot and type(snapshot.rows) == "table" and #snapshot.rows or 0
-        empty:SetText(count == 0 and (snapshot and "No leaderboard entries returned." or "No snapshot for this selection.") or "")
+        empty:SetText(count == 0 and (snapshot and Text("trialNoEntries") or Text("trialNoSnapshot")) or "")
         local playerName
         for _, character in ipairs(UI.model.characters) do
             if character.isPlayer then playerName = character.name; break end
@@ -463,7 +463,7 @@ local function BuildLeaderboard(page)
             if gap > 0 then
                 row.gap:ClearAllPoints()
                 row.gap:SetPoint("TOPLEFT", 16, -y)
-                row.gap:SetText(UI.FormatNumber(gap) .. " more")
+                row.gap:SetText(Text("more", { count = UI.FormatNumber(gap) }))
                 row.gap:Show()
                 y = y + 22
             else
@@ -482,7 +482,7 @@ local function BuildLeaderboard(page)
             row.mine = ownClass and ((snapshot.myRank and snapshot.myRank > 0 and entry.rank == snapshot.myRank)
                 or (sameName and (not snapshot.myRank or snapshot.myRank == 0)))
             row.mineLabel = row.mine and (selectedTrial == options.crusader and not sameName
-                and " (your team)" or " (you)") or nil
+                and " (" .. Text("yourTeam") .. ")" or " (" .. Text("you") .. ")") or nil
             row.entry, row.board = entry, snapshot
             row.rank:SetText("#" .. UI.FormatNumber(entry.rank))
             local class = classesById[entry.class]
@@ -492,8 +492,8 @@ local function BuildLeaderboard(page)
             local score = selectedTrial == options.champion and ChampionText({ best = entry.score })
                 or CrusaderText({ best = entry.score })
             if selectedTrial == options.crusader and entry.teamSize then
-                score = score .. "  /  " .. (entry.teamSize > 1 and (entry.teamSize .. " players")
-                    or "Solo or unreported")
+                score = score .. "  /  " .. (entry.teamSize > 1 and Text("players", { count = entry.teamSize })
+                    or Text("soloOrUnknown"))
             end
             row.score:SetText(score)
             row:Show()
@@ -514,19 +514,18 @@ local function BuildLeaderboard(page)
 end
 
 local function BuildTrials(parent)
-    local page = UI.Page(parent, "Personal records",
-        "Compare saved bests across your roster.")
+    local page = UI.Page(parent, Text("trialsPageTitle"), Text("trialsPageSubtitle"))
     local records = CreateFrame("Frame", nil, page)
     records:SetAllPoints(page)
     local leaderboard, showingLeaderboard
-    local switch = UI.Button(page, "Leaderboard", CONTENT_WIDTH - 365, 0, 130, 26, function()
+    local switch = UI.Button(page, Text("leaderboard"), CONTENT_WIDTH - 365, 0, 130, 26, function()
         showingLeaderboard = not showingLeaderboard
         if showingLeaderboard and not leaderboard then leaderboard = BuildLeaderboard(page) end
         page.Refresh()
     end)
     local columnLabels = {}
     for index, column in ipairs(COLUMNS) do
-        columnLabels[index] = UI.Label(records, column.title, column.x, 68, column.width - 12, 10, MUTED)
+        columnLabels[index] = UI.Label(records, Text(column.title), column.x, 68, column.width - 12, 10, MUTED)
     end
     local scroll, body = UI.Scroll(records, "AshoholicTrialScroll", 0, 98, CONTENT_WIDTH, VIEWPORT)
     scroll:EnableMouseWheel(true)
@@ -626,8 +625,8 @@ local function BuildTrials(parent)
 
         if characterCount == 0 then
             empty:SetText(UI.VisibleAccountCount() == 0
-                and "No visible accounts. Use the account filter above to show one."
-                or "No characters saved on the visible accounts yet.")
+                and Text("noVisibleAccountsFilter")
+                or Text("trialNoCharacters"))
             empty:Show()
         else
             empty:Hide()
@@ -645,10 +644,9 @@ local function BuildTrials(parent)
         switch:SetPoint("TOPLEFT", page:GetWidth() - 365, 0)
         UI.SetVisible(records, not showingLeaderboard)
         if leaderboard then UI.SetVisible(leaderboard, showingLeaderboard) end
-        switch.text:SetText(showingLeaderboard and "Personal records" or "Leaderboard")
-        page.heading:SetText(showingLeaderboard and "Trials leaderboard" or "Personal records")
-        page.subtitle:SetText(showingLeaderboard and "Request current standings for one Trial and class."
-            or "Compare saved bests across your roster.")
+        switch.text:SetText(showingLeaderboard and Text("trialsPageTitle") or Text("leaderboard"))
+        page.heading:SetText(showingLeaderboard and Text("trialLeaderboardTitle") or Text("trialsPageTitle"))
+        page.subtitle:SetText(showingLeaderboard and Text("trialLeaderboardSubtitle") or Text("trialsPageSubtitle"))
         if showingLeaderboard then leaderboard.Refresh() else RefreshRecords() end
     end
 

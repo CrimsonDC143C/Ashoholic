@@ -19,6 +19,7 @@
 
 local addonName = ...
 local addon = _G[addonName]
+local Text = addon.Locale.Text
 local UI, Data = addon.UI, addon.Data
 local state = UI.state
 -- Theme.lua changes the fields of this table in place when settings load.
@@ -39,31 +40,57 @@ local MATRIX_WITH_PICKER = PICKER_X - 24 - UI.SCROLLBAR_WIDTH
 
 -- Cell text for every status (see UI.RaidStatus), in the two styles that
 -- Settings > Icons offers. Dungeon cells use text in both styles.
-local TRACKED = "|cff6edbc7Tracked|r"
-local SLAYED = "|cffff6060Slayed|r"
-local STATUS_TEXT = {
-    words = {
-        Tracked = TRACKED,
-        Slayed = SLAYED,
-        Unknown = UI.DIM .. "Unknown|r",
-        Looted = UI.DIM .. "Looted|r",
-        Available = UI.GREEN .. "Available|r",
-    },
-    icons = {
-        Tracked = TRACKED,
-        Slayed = SLAYED,
-        Unknown = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t",
-        Looted = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t",
-        Available = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t",
-    },
+-- These are built when a page is drawn, not when the file loads: the saved
+-- language is activated only after every file has loaded, so load-time text
+-- would always be English. The tables are cached until the language changes.
+local statusTextLocale, STATUS_TEXT, COMPACT_STATUS_TEXT
+local function StatusTexts()
+    local locale = addon.Locale.Active()
+    if statusTextLocale ~= locale then
+        statusTextLocale = locale
+        local tracked = "|cff6edbc7" .. Text("raidStatusTracked") .. "|r"
+        local slayed = "|cffff6060" .. Text("raidStatusSlayed") .. "|r"
+        STATUS_TEXT = {
+            words = {
+                Tracked = tracked,
+                Slayed = slayed,
+                Unknown = UI.DIM .. Text("raidStatusUnknown") .. "|r",
+                Looted = UI.DIM .. Text("raidStatusLooted") .. "|r",
+                Available = UI.GREEN .. Text("raidStatusAvailable") .. "|r",
+            },
+            icons = {
+                Tracked = tracked,
+                Slayed = slayed,
+                Unknown = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t",
+                Looted = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t",
+                Available = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t",
+            },
+        }
+        COMPACT_STATUS_TEXT = {
+            Tracked = tracked,
+            Slayed = slayed,
+            Unknown = UI.DIM .. "?|r",
+            Looted = UI.DIM .. Text("raidStatusLooted") .. "|r",
+            Available = UI.GREEN .. Text("raidStatusAvailable") .. "|r",
+        }
+    end
+    return STATUS_TEXT, COMPACT_STATUS_TEXT
+end
+local STATUS_LABELS = {
+    Tracked = "raidStatusTracked", Slayed = "raidStatusSlayed",
+    Unknown = "raidStatusUnknown", Looted = "raidStatusLooted",
+    Available = "raidStatusAvailable", Cleared = "raidStatusCleared",
+    Saved = "raidStatusSaved", ["Not saved"] = "raidStatusNotSaved",
 }
-local COMPACT_STATUS_TEXT = {
-    Tracked = TRACKED,
-    Slayed = SLAYED,
-    Unknown = UI.DIM .. "?|r",
-    Looted = UI.DIM .. "Looted|r",
-    Available = UI.GREEN .. "Available|r",
-}
+local function StatusLabel(status)
+    local key = STATUS_LABELS[status]
+    return key and Text(key) or status
+end
+local FILTER_LABELS = { Both = "raidFilterBoth", Raids = "raidFilterRaids", Dungeons = "raidFilterDungeons" }
+local function FilterLabel(filter)
+    local key = FILTER_LABELS[filter]
+    return key and Text(key) or filter
+end
 
 -- The catalogue's item level is for Normal difficulty.
 local function RaidMetadata(instance)
@@ -72,8 +99,18 @@ local function RaidMetadata(instance)
     end
 end
 
-local SORT_LABELS = { "Name", "iLvl", "iLvl" }
-local SORT_DESCRIPTIONS = { "Name", "iLvl high to low", "iLvl low to high" }
+local SORT_LABELS = { "sortNameValue", "sortItemLevel", "sortItemLevel" }
+local SORT_DESCRIPTIONS = { "sortNameValue", "sortHighToLow", "sortLowToHigh" }
+local CATALOG_LABELS = {
+    Raids = "catalogRaids", Dungeons = "catalogDungeons",
+    ["Wrath of the Lich King"] = "expansionWotlk",
+    ["The Burning Crusade"] = "expansionTbc", Vanilla = "expansionVanilla",
+}
+
+local function CatalogLabel(name)
+    local key = CATALOG_LABELS[name]
+    return key and Text(key) or name
+end
 
 -- How many bosses of a catalogue group are on the watchlist.
 local function WatchedCount(node, watched)
@@ -93,25 +130,25 @@ local function CellTip(character, boss, instance)
     local status, endsAt = EncounterStatus(character, instance, boss, now)
     UI.TipTitle(character.name .. " - " .. boss.name)
     if status == "Tracked" then
-        UI.TipLine("No live death observation is available for this dungeon boss.")
+        UI.TipLine(Text("raidTipNoLiveDeath"))
     elseif status == "Slayed" then
-        UI.TipLine("The live instance tracker reported this boss dead.")
-        UI.TipLine("This observation is temporary and is not synced.")
+        UI.TipLine(Text("raidTipLiveDeath"))
+        UI.TipLine(Text("raidTipTemporary"))
     elseif status == "Unknown" then
-        UI.TipLine("No complete raid loot update has been received for this character.")
-        UI.TipLine("Log in on this character; opening Raid Info can request a fresh update.")
+        UI.TipLine(Text("raidTipNoRaidUpdate"))
+        UI.TipLine(Text("raidTipLoginRaidInfo"))
     else
         if status == "Looted" then
-            UI.TipLine("Loot lock ends in", UI.RemainingTime(endsAt - now))
-            UI.TipLine("Looted does not prevent entering or killing the boss.")
+            UI.TipLine(Text("raidTipLootLockEnds"), UI.RemainingTime(endsAt - now))
+            UI.TipLine(Text("raidTipLootedNoPrevent"))
         else
-            UI.TipLine(endsAt and "The reported loot lock has expired."
-                or "No loot lock was reported in this snapshot.")
-            UI.TipLine("Available does not guarantee access to this raid.")
+            UI.TipLine(Text(endsAt and "raidTipLockExpired" or "raidTipNoLockReported"))
+            UI.TipLine(Text("raidTipAvailableNoGuarantee"))
         end
-        UI.TipLine("Last received", UI.FormatLastSeen(source.raids.updatedAt), MUTED)
+        UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(source.raids.updatedAt), MUTED)
     end
-    UI.TipLine((status == "Slayed" or status == "Tracked") and "Status" or "Saved status", status)
+    UI.TipLine(Text((status == "Slayed" or status == "Tracked")
+        and "raidTooltipStatus" or "raidTooltipSavedStatus"), StatusLabel(status))
 end
 
 -- Map.dbc names can differ from the catalogue's familiar display names.
@@ -197,14 +234,14 @@ end
 local function DungeonSummaryTip(character, instance)
     UI.TipTitle(character.name .. " - " .. instance.name)
     local status = DungeonSummary(character, instance)
-    UI.TipLine("Normal dungeon", status)
-    UI.TipLine("Last received", UI.FormatLastSeen(character.source.dungeons
+    UI.TipLine(Text("raidTipNormalDungeon"), StatusLabel(status))
+    UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(character.source.dungeons
         and character.source.dungeons.updatedAt), MUTED)
     if status == "Not saved" then
-        UI.TipLine("No saved Normal dungeons were reported in this snapshot.")
+        UI.TipLine(Text("raidTipNoSavedDungeon"))
     end
-    UI.TipLine("A dungeon reset or new activity may have changed this since the observation.")
-    UI.TipLine("Individual kills are available only from the current dungeon's live tracker.")
+    UI.TipLine(Text("raidTipDungeonReset"))
+    UI.TipLine(Text("raidTipLiveDungeonKills"))
 end
 
 local function DungeonHourExpiries(snapshot, now)
@@ -227,9 +264,9 @@ end
 
 local function DungeonHourSummary(account, now)
     local snapshot = account.source.dungeonHour
-    if not snapshot then return "Dng: ?" end
+    if not snapshot then return Text("dungeonCountUnknown") end
     local count = DungeonHourValues(snapshot, now)
-    return "Dng: " .. count .. "/" .. snapshot.cap .. "*"
+    return Text("dungeonCountSummary", { count = count, cap = snapshot.cap })
 end
 
 -- This separate screen widget always uses the current account, even if the
@@ -254,14 +291,14 @@ function UI.RefreshDungeonCounter()
     local now = time()
     local expiries = DungeonHourExpiries(snapshot, now)
     local count = #expiries
-    counterFrame.count:SetText(snapshot and ("Dungeons: " .. count .. "/" .. snapshot.cap .. "*")
-        or "Dungeons: Unknown")
+    counterFrame.count:SetText(snapshot and Text("dungeonsCount", { count = count, cap = snapshot.cap })
+        or Text("dungeonsUnknown"))
     local timers = {}
     for index = 1, math.min(3, #expiries) do
         timers[#timers + 1] = UI.RemainingTime(expiries[index] - now)
     end
-    counterFrame.nextSlot:SetText(#timers > 0 and ("Next slots: " .. table.concat(timers, ", "))
-        or "Next slots: --")
+    counterFrame.nextSlot:SetText(#timers > 0 and (Text("nextSlots") .. " " .. table.concat(timers, ", "))
+        or Text("nextSlotsUnknown"))
     UI.FitFooter(counterFrame.count, 15)
     UI.FitFooter(counterFrame.nextSlot, 13)
     local entries = saved and saved.entries
@@ -275,10 +312,10 @@ function UI.RefreshDungeonCounter()
         end
         local entry = entries and entries[index]
         if entry then
-            local name = entry.name and (DUNGEON_DISPLAY_NAMES[entry.name] or entry.name) or "Unknown dungeon"
-            row:SetText(name .. " - " .. DungeonEntrySummary(entry))
+            local name = entry.name and (DUNGEON_DISPLAY_NAMES[entry.name] or entry.name) or Text("unknownDungeon")
+            row:SetText(name .. " - " .. StatusLabel(DungeonEntrySummary(entry)))
         else
-            row:SetText(saved and "None" or "Unknown")
+            row:SetText(saved and Text("none") or Text("unknown"))
         end
         UI.FitFooter(row, 14)
         row:Show()
@@ -317,24 +354,24 @@ function UI.StartDungeonCounter()
     frame.compact.text:SetPoint("CENTER", frame.compact, "CENTER", 0, 0)
     frame.compact.text:SetWidth(14)
     frame.compact.text:SetJustifyH("CENTER")
-    UI.Tip(frame.compact, "Compact dungeon widget", "Show or hide the observed dungeon list.")
+    UI.Tip(frame.compact, Text("raidCompactDungeonWidget"), Text("raidCompactDungeonWidgetTip"))
     UI.NoWrap(frame.count)
     UI.NoWrap(frame.nextSlot)
     UI.TipProvider(frame, function()
         local snapshot, saved = CurrentDungeonInfo()
-        UI.TipTitle("Dungeons this hour")
+        UI.TipTitle(Text("raidTipDungeonsThisHour"))
         local now = time()
         local expiries = DungeonHourExpiries(snapshot, now)
         for index, expires in ipairs(expiries) do
-            UI.TipLine("Slot " .. index, UI.RemainingTime(expires - now))
+            UI.TipLine(Text("raidTipSlot", { index = index }), UI.RemainingTime(expires - now))
         end
-        if snapshot and #expiries == 0 then UI.TipLine("No observed slots are currently occupied.") end
-        UI.TipLine("Hourly count received", UI.FormatLastSeen(snapshot and snapshot.updatedAt))
-        UI.TipLine("Dungeon saves received", UI.FormatLastSeen(saved and saved.updatedAt))
-        UI.TipLine("* Last observed; later activity may not be included.")
-        UI.TipLine("Updates are requested at login and after observed dungeon activity.")
-        UI.TipLine("Opening Raid Info also requests an update.")
-        UI.TipLine(counter.locked and "Right-click to unlock." or "Drag to move. Right-click to lock.")
+        if snapshot and #expiries == 0 then UI.TipLine(Text("raidTipNoObservedSlots")) end
+        UI.TipLine(Text("raidTipHourlyCountReceived"), UI.FormatLastSeen(snapshot and snapshot.updatedAt))
+        UI.TipLine(Text("raidTipDungeonSavesReceived"), UI.FormatLastSeen(saved and saved.updatedAt))
+        UI.TipLine(Text("raidTipLastObserved"))
+        UI.TipLine(Text("raidTipDungeonUpdatesRequested"))
+        UI.TipLine(Text("raidTipRaidInfoUpdate"))
+        UI.TipLine(Text(counter.locked and "raidUnlockWidgetTip" or "raidMoveLockWidgetTip"))
     end, "ANCHOR_CURSOR")
     frame:SetScript("OnClick", function(_, button)
         if button ~= "RightButton" then return end
@@ -389,12 +426,12 @@ end
 local function RaidSummaryTip(character, instance)
     local now = time()
     UI.TipTitle(character.name .. " - " .. instance.name)
-    UI.TipLine("Looted", RaidSummary(character, instance, now))
+    UI.TipLine(Text("raidTipLootedSummary"), StatusLabel(RaidSummary(character, instance, now)))
     for _, boss in ipairs(instance.bosses) do
         local status = UI.RaidStatus(character.source, boss.id, now)
-        UI.TipLine(boss.name, status)
+        UI.TipLine(boss.name, StatusLabel(status))
     end
-    UI.TipLine("Last received",
+    UI.TipLine(Text("raidTipLastReceived"),
         UI.FormatLastSeen(character.source.raids and character.source.raids.updatedAt), MUTED)
 end
 
@@ -504,23 +541,24 @@ function UI.RefreshEncounterTracker()
                 local _, _, player = CurrentDungeonInfo()
                 if not player then
                     UI.TipTitle(self.title)
-                    UI.TipLine("Current character data is not available yet.")
+                    UI.TipLine(Text("raidTipCurrentCharacterUnavailable"))
                 elseif self.boss then
                     CellTip(player, self.boss, self.instance)
                 elseif self.instance then
                     if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance)
                     else DungeonSummaryTip(player, self.instance) end
-                    UI.TipLine("Click to expand or collapse.")
+                    UI.TipLine(Text("raidTipClickExpandCollapse"))
                 else
                     UI.TipTitle(self.title)
-                    UI.TipLine("Click to expand or collapse.")
+                    UI.TipLine(Text("raidTipClickExpandCollapse"))
                 end
             end, "ANCHOR_CURSOR")
             trackerFrame.rows[count] = row
         end
         row.offset = (count - 1) * rowStep
         row.category, row.instance, row.boss, row.group = category, instance, boss, group
-        row.title = boss and boss.name or instance and instance.name or group and group.name or category.name
+        row.title = boss and boss.name or instance and instance.name
+            or group and CatalogLabel(group.name) or CatalogLabel(category.name)
         local rowWidth = trackerFrame.scroll:GetWidth() - 8
         local statusX = rowWidth - 91
         row:SetSize(rowWidth, rowHeight)
@@ -553,15 +591,20 @@ function UI.RefreshEncounterTracker()
                     or not focusing and tracker.expanded[instance.key]
                 local summary = instance.kind == "Raids" and RaidSummary(character, instance, now)
                     or DungeonSummary(character, instance)
-                if tracker.compact and summary == "Unknown" then summary = "?" end
-                if summary == "Not saved" then summary = UI.GREEN .. summary .. "|r" end
+                if tracker.compact and summary == "Unknown" then
+                    summary = "?"
+                elseif summary == "Not saved" then
+                    summary = UI.GREEN .. StatusLabel(summary) .. "|r"
+                else
+                    summary = StatusLabel(summary)
+                end
                 AddRow((expanded and "- " or "+ ") .. instance.name, depth, summary, nil, instance)
                 if expanded then
                     for _, boss in ipairs(instance.bosses) do
                         if focusing or watched[boss.key] then
                             local status = EncounterStatus(character, instance, boss, now)
                             local texts = tracker.compact and state.statusStyle ~= "icons"
-                                and COMPACT_STATUS_TEXT or (STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words)
+                                and select(2, StatusTexts()) or (StatusTexts()[state.statusStyle] or StatusTexts().words)
                             AddRow(boss.name, depth + 1, texts[status], nil, instance, boss)
                         end
                     end
@@ -584,14 +627,14 @@ function UI.RefreshEncounterTracker()
                 if #all > 0 then
                     local closed = focusing and trackerFrame.focusCollapsed[category.key]
                         or not focusing and tracker.collapsed[category.key]
-                    AddRow((closed and "+ " or "- ") .. category.name, 0, nil, category)
+                    AddRow((closed and "+ " or "- ") .. CatalogLabel(category.name), 0, nil, category)
                     if not closed then
                         if view.groupByExpansion then
                             for _, entry in ipairs(groups) do
                                 local group = entry.node
                                 local groupClosed = focusing and trackerFrame.focusCollapsed[group.key]
                                     or not focusing and tracker.collapsed[group.key]
-                                AddRow((groupClosed and "+ " or "- ") .. group.name, 1, nil, nil, nil, nil, group)
+                                AddRow((groupClosed and "+ " or "- ") .. CatalogLabel(group.name), 1, nil, nil, nil, nil, group)
                                 if not groupClosed then AddInstances(entry.instances, 2) end
                             end
                         else
@@ -603,13 +646,13 @@ function UI.RefreshEncounterTracker()
         end
     end
     for index = count + 1, #trackerFrame.rows do trackerFrame.rows[index]:Hide() end
-    local empty = not catalog and "Encounter catalogue unavailable."
-        or not character and "Current character unavailable."
-        or focusing and ("No unambiguous catalogue match for " .. instanceName .. ".")
-        or "No tracked encounters for this filter."
+    local empty = not catalog and Text("raidEmptyCatalogue")
+        or not character and Text("raidEmptyCharacter")
+        or focusing and Text("raidEmptyCatalogueMatch", { instance = instanceName })
+        or Text("raidEmptyNoTrackedEncounters")
     trackerFrame.empty:SetText(empty)
     UI.SetVisible(trackerFrame.empty, count == 0)
-    trackerFrame.filter.text:SetText(tracker.filter)
+    trackerFrame.filter.text:SetText(FilterLabel(tracker.filter))
     local contentHeight = math.max(rowStep, count * rowStep)
     local viewportHeight = tracker.height and math.max(25, tracker.height - 46)
         or math.max(25, math.min(250, contentHeight))
@@ -654,8 +697,8 @@ function UI.StartEncounterTracker()
     frame:SetBackdrop(UI.Backdrop())
     UI.surfaces[frame], UI.widgetSurfaces[frame] = UI.PANEL, "encounterTrackerOpacity"
     UI.PaintSurface(frame)
-    frame.heading = UI.Label(frame, "Encounters", 8, 10, 100, 11, GOLD)
-    frame.filter = UI.Button(frame, tracker.filter, 0, 0, 80, 20, function()
+    frame.heading = UI.Label(frame, Text("raidEncounterHeading"), 8, 10, 100, 11, GOLD)
+    frame.filter = UI.Button(frame, FilterLabel(tracker.filter), 0, 0, 80, 20, function()
         tracker.filter = tracker.filter == "Both" and "Raids"
             or tracker.filter == "Raids" and "Dungeons" or "Both"
         UI.SaveSettings()
@@ -663,7 +706,7 @@ function UI.StartEncounterTracker()
     end)
     frame.filter.text:ClearAllPoints()
     frame.filter.text:SetPoint("LEFT", frame.filter, "LEFT", 9, 0)
-    UI.Tip(frame.filter, "Encounter filter", "Click to cycle between raids, dungeons and both.")
+    UI.Tip(frame.filter, Text("raidEncounterFilter"), Text("raidEncounterFilterTip"))
     frame.compact = UI.Button(frame, "-", 0, 0, 24, 20, function()
         tracker.compact = not tracker.compact
         UI.RefreshEncounterTracker()
@@ -684,9 +727,9 @@ function UI.StartEncounterTracker()
     frame.focus.text:SetWidth(14)
     frame.focus.text:SetJustifyH("CENTER")
     UI.TipProvider(frame.focus, function()
-        UI.TipTitle("Focus current instance")
-        UI.TipLine(tracker.focusInstance and "On" or "Off")
-        UI.TipLine("When inside a dungeon or raid, show its bosses instead of the watched list.")
+        UI.TipTitle(Text("raidFocusCurrentInstance"))
+        UI.TipLine(Text(tracker.focusInstance and "raidFocusEnabled" or "raidFocusDisabled"))
+        UI.TipLine(Text("raidFocusInstanceTip"))
     end, "ANCHOR_CURSOR")
     frame.filter:ClearAllPoints()
     frame.filter:SetPoint("RIGHT", frame.focus, "LEFT", -5, 0)
@@ -694,7 +737,7 @@ function UI.StartEncounterTracker()
     frame.compact.text:SetPoint("CENTER", frame.compact, "CENTER", 0, 0)
     frame.compact.text:SetWidth(14)
     frame.compact.text:SetJustifyH("CENTER")
-    UI.Tip(frame.compact, "Compact encounter widget", "Use shorter rows and abbreviated statuses.")
+    UI.Tip(frame.compact, Text("raidCompactEncounterWidget"), Text("raidCompactEncounterWidgetTip"))
     frame.rows = {}
     frame.scroll, frame.body = UI.Scroll(frame, "AshoholicEncounterTrackerScroll", 4, 38, 274, 25)
     frame.scroll:EnableMouseWheel(true)
@@ -702,10 +745,10 @@ function UI.StartEncounterTracker()
     frame.scroll:HookScript("OnVerticalScroll", TrackerClipRows)
     frame.empty = UI.Label(frame.body, "", 5, 6, 235, 10, MUTED)
     UI.TipProvider(frame, function()
-        UI.TipTitle("Encounter widget")
-        UI.TipLine("Shows watched encounters or the current instance for this character.")
-        UI.TipLine("Raid statuses are loot locks; current dungeon deaths are live observations.")
-        UI.TipLine(tracker.locked and "Right-click to unlock." or "Drag to move. Right-click to lock.")
+        UI.TipTitle(Text("raidEncounterWidget"))
+        UI.TipLine(Text("raidEncounterWidgetTip"))
+        UI.TipLine(Text("raidEncounterStatusTip"))
+        UI.TipLine(Text(tracker.locked and "raidUnlockWidgetTip" or "raidMoveLockWidgetTip"))
     end, "ANCHOR_CURSOR")
     frame:SetScript("OnClick", function(_, button)
         if button ~= "RightButton" then return end
@@ -738,8 +781,7 @@ function UI.StartEncounterTracker()
     frame.resize:SetPoint("BOTTOMRIGHT", -2, 2)
     frame.resize:SetFrameLevel(frame:GetFrameLevel() + 5)
     UI.ResizeGrip(frame.resize, "BOTTOMRIGHT")
-    UI.Tip(frame.resize, "Resize encounter widget",
-        "Drag to resize; right-click to restore the default size. Unlock the widget first if it is locked.")
+    UI.Tip(frame.resize, Text("raidResizeEncounterWidget"), Text("raidResizeEncounterWidgetTip"))
     local function UpdateResize()
         local resize = frame.resizing
         if not resize then return end
@@ -811,7 +853,7 @@ end
 -------------------------------------------------------------------------------
 
 local function BuildRaids(parent)
-    local page = UI.Page(parent, "Raid & dungeon watchlist", "")
+    local page = UI.Page(parent, Text("raidsPageTitle"), "")
     -- nil when ProjectEbonhold did not supply its raid list (see UI/Model.lua).
     local catalog = UI.EncounterCatalog()
 
@@ -822,7 +864,7 @@ local function BuildRaids(parent)
     local shown = {}          -- the characters in the columns right now
     local refreshing = false  -- true while Refresh moves the slider itself
 
-    local counterToggle = UI.Button(page, "Dungeon widget", PICKER_X - 348, 0, 164, 26, function()
+    local counterToggle = UI.Button(page, Text("dungeonWidget"), PICKER_X - 348, 0, 164, 26, function()
         view.dungeonCounter.shown = not view.dungeonCounter.shown
         UI.StartDungeonCounter()
         if view.dungeonCounter.shown then counterFrame:Show() else counterFrame:Hide() end
@@ -831,9 +873,8 @@ local function BuildRaids(parent)
         page.Refresh()
     end)
     UI.AddCheckbox(counterToggle)
-    UI.Tip(counterToggle, "Dungeon widget", "Show a floating widget with the current account's hourly "
-        .. "dungeon count and your character's observed dungeon progress.")
-    local trackerToggle = UI.Button(page, "Encounter widget", PICKER_X - 520, 0, 164, 26, function()
+    UI.Tip(counterToggle, Text("dungeonWidget"), Text("dungeonWidgetTip"))
+    local trackerToggle = UI.Button(page, Text("encounterWidget"), PICKER_X - 520, 0, 164, 26, function()
         view.encounterTracker.shown = not view.encounterTracker.shown
         UI.StartEncounterTracker()
         if view.encounterTracker.shown then trackerFrame:Show() else trackerFrame:Hide() end
@@ -842,19 +883,19 @@ local function BuildRaids(parent)
         page.Refresh()
     end)
     UI.AddCheckbox(trackerToggle)
-    UI.Tip(trackerToggle, "Encounter widget", "Show a floating watchlist for the current character.")
-    local pickerToggle = UI.Button(page, "Hide selection", PICKER_X - 4, 0, 164, 26, function()
+    UI.Tip(trackerToggle, Text("encounterWidget"), Text("encounterWidgetTip"))
+    local pickerToggle = UI.Button(page, Text("hideSelection"), PICKER_X - 4, 0, 164, 26, function()
         view.showPicker = not view.showPicker
         page.Refresh()
     end)
-    local compactToggle = UI.Button(page, "Compact columns", PICKER_X - 176, 0, 164, 26, function()
+    local compactToggle = UI.Button(page, Text("compactColumns"), PICKER_X - 176, 0, 164, 26, function()
         view.compact = not view.compact
         page.Refresh()
     end)
     UI.AddCheckbox(compactToggle)
-    UI.Tip(compactToggle, "Character columns", "Switch between compact and wider character columns.")
+    UI.Tip(compactToggle, Text("characterColumns"), Text("characterColumnsTip"))
 
-    UI.Label(page, "WATCHED ENCOUNTERS", 0, 61, 360, 10, GOLD)
+    UI.Label(page, Text("watchedEncounters"), 0, 61, 360, 10, GOLD)
     local function SetWatchedCollapsed(collapsed)
         if catalog then
             local watched = UI.Watchlist()
@@ -877,26 +918,24 @@ local function BuildRaids(parent)
             page.Refresh()
         end
     end
-    local collapseAll = UI.Button(page, "Collapse all", 210, 54, 110, 22, function()
+    local collapseAll = UI.Button(page, Text("collapseAll"), 210, 54, 110, 22, function()
         SetWatchedCollapsed(true)
     end)
-    UI.Tip(collapseAll, "Collapse watched instances",
-        "Hide the boss rows for every watched raid and dungeon. Tracking selections are kept.")
-    local expandAll = UI.Button(page, "Expand all", 328, 54, 110, 22, function()
+    UI.Tip(collapseAll, Text("collapseWatched"), Text("collapseWatchedTip"))
+    local expandAll = UI.Button(page, Text("expandAll"), 328, 54, 110, 22, function()
         SetWatchedCollapsed(false)
     end)
-    UI.Tip(expandAll, "Expand watched instances",
-        "Show the boss rows for every watched raid and dungeon. Tracking selections are kept.")
-    local sortButton = UI.Button(page, "Sort: Name", 446, 54, 112, 22, function()
+    UI.Tip(expandAll, Text("expandWatched"), Text("expandWatchedTip"))
+    local sortButton = UI.Button(page, Text("sortPrefix") .. Text(SORT_LABELS[view.sort]), 446, 54, 112, 22, function()
         view.sort = view.sort % #SORT_LABELS + 1
         UI.SaveSettings()
         page.Refresh()
     end)
     UI.TipProvider(sortButton, function()
-        UI.TipTitle("Sort watched raids")
-        UI.TipLine("Current", SORT_DESCRIPTIONS[view.sort])
-        UI.TipLine("Click to cycle name, highest item level, and lowest item level.")
-        UI.TipLine("Unknown item levels appear last; dungeons stay alphabetical.")
+        UI.TipTitle(Text("sortWatched"))
+        UI.TipLine(Text("current"), Text(SORT_DESCRIPTIONS[view.sort]))
+        UI.TipLine(Text("sortCycleTip"))
+        UI.TipLine(Text("sortUnknownTip"))
     end)
     -- Centered solid strips make a filled triangle without depending on fonts.
     sortButton.arrow = {}
@@ -908,26 +947,24 @@ local function BuildRaids(parent)
         sortButton.arrow[index] = strip
     end
     sortButton.text:SetWidth(82)
-    local groupingButton = UI.Button(page, "Group by expansion", 606, 54, 160, 22, function()
+    local groupingButton = UI.Button(page, Text("groupByExpansion"), 606, 54, 160, 22, function()
         view.groupByExpansion = not view.groupByExpansion
         UI.SaveSettings()
         page.Refresh()
         UI.RefreshEncounterTracker()
     end)
     UI.AddCheckbox(groupingButton)
-    UI.Tip(groupingButton, "Group by expansion",
-        "Show collapsible expansion headings within raids and dungeons. Sorting still applies within each group.")
+    UI.Tip(groupingButton, Text("groupByExpansion"), Text("groupByExpansionTip"))
     local matrixScroll, matrix = UI.Scroll(page, "AshoholicLiveRaidMatrix", 0, 151,
         MATRIX_WITH_PICKER + UI.SCROLLBAR_WIDTH, MATRIX_HEIGHT)
     local header = UI.Surface(page, 0, 84, MATRIX_WITH_PICKER, 63)
     -- The character range shares the encounter header rather than the
     -- controls row, which can be narrow beside the expanded sidebar.
     local position = UI.Label(header, "", 7, 6, 190, 9, MUTED)
-    UI.Label(header, "ENCOUNTER", 7, 42, 198, 10, MUTED)
+    UI.Label(header, Text("encounter"), 7, 42, 198, 10, MUTED)
     local hint = UI.Label(page, "", 0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 5, 205, 9, MUTED)
     local empty = UI.Label(matrix, "", 8, 12, 670, 12, MUTED)
-    local note = UI.Label(page, "Raids: saved weekly loot status; catalogue Normal ilvl shown "
-        .. "when available. Dungeon summaries are last-observed Normal saves; boss deaths are live only.",
+    local note = UI.Label(page, Text("raidsPageNote"),
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 20, CONTENT_WIDTH, 10, MUTED)
 
     ---------------------------------------------------------------------------
@@ -1032,27 +1069,28 @@ local function BuildRaids(parent)
         if character then
             local raids = character.source.raids
             UI.TipTitle(character.name)
-            UI.TipLine("Account", character.account.name)
-            UI.TipLine("Raid snapshot", UI.FormatLastSeen(raids and raids.updatedAt))
+            UI.TipLine(Text("raidTipAccount"), character.account.name)
+            UI.TipLine(Text("raidTipRaidSnapshot"), UI.FormatLastSeen(raids and raids.updatedAt))
             local hour = character.account.source.dungeonHour
-            UI.TipLine("Dungeons this hour", DungeonHourSummary(character.account, time()))
+            UI.TipLine(Text("raidTipDungeonsThisHour"), DungeonHourSummary(character.account, time()))
             if hour then
                 local _, nextExpiry = DungeonHourValues(hour, time())
-                if nextExpiry then UI.TipLine("Next observed slot returns in", UI.RemainingTime(nextExpiry - time())) end
-                UI.TipLine("Last received", UI.FormatLastSeen(hour.updatedAt), MUTED)
-                UI.TipLine("* Based on the last reply; later dungeon activity is not included.")
+                if nextExpiry then
+                    UI.TipLine(Text("raidTipNextObservedSlot"), UI.RemainingTime(nextExpiry - time()))
+                end
+                UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(hour.updatedAt), MUTED)
+                UI.TipLine(Text("raidTipLaterActivity"))
             else
-                UI.TipLine("Log in on this account or open Raid Info to request Dungeon Info.")
+                UI.TipLine(Text("raidTipDungeonInfoRequest"))
             end
             local dungeons = character.source.dungeons
             if dungeons and dungeons.held == false then
-                UI.TipLine("This character was exempt from the hourly limit when observed.")
+                UI.TipLine(Text("raidTipExempt"))
             end
         else
-            UI.TipTitle("Watched characters")
-            UI.TipLine("Shift + mouse wheel scrolls sideways. Gold lines separate accounts; "
-                .. "the account name appears once above its first visible character.")
-            UI.TipLine("Dng is the last-observed account hourly dungeon count.")
+            UI.TipTitle(Text("raidTipWatchedCharacters"))
+            UI.TipLine(Text("raidTipWatchedCharactersHelp"))
+            UI.TipLine(Text("raidTipDngCount"))
         end
     end, "ANCHOR_CURSOR")
     FollowColumns(header)
@@ -1068,35 +1106,34 @@ local function BuildRaids(parent)
             return
         elseif column and row.group and row.groupKind == "Raids" then
             local character = shown[column]
-            UI.TipTitle(character.name .. " - " .. row.group.name)
-            UI.TipLine("Looted", ExpansionSummary(character, row.group, UI.Watchlist(), time()))
-            UI.TipLine("Includes every boss in raids with at least one watched encounter.")
-            UI.TipLine("Last received", UI.FormatLastSeen(character.source.raids
+            UI.TipTitle(character.name .. " - " .. CatalogLabel(row.group.name))
+            UI.TipLine(Text("raidTipLootedSummary"),
+                StatusLabel(ExpansionSummary(character, row.group, UI.Watchlist(), time())))
+            UI.TipLine(Text("raidTipIncludesAllBosses"))
+            UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(character.source.raids
                 and character.source.raids.updatedAt), MUTED)
             return
         end
         UI.TipTitle(row.title)
         if row.category then
-            UI.TipLine("Click to collapse or expand all watched " .. row.category.name
-                .. ". Tracking selections are kept.")
+            UI.TipLine(Text("raidTipCollapseCategory", { category = CatalogLabel(row.category.name) }))
         elseif row.group then
-            UI.TipLine("Click to collapse or expand this expansion. Tracking selections are kept.")
+            UI.TipLine(Text("raidTipCollapseExpansion"))
         elseif row.instance and not row.boss then
-            UI.TipLine("Click to collapse or expand this instance. Tracking selections are kept.")
+            UI.TipLine(Text("raidTipCollapseInstance"))
             if row.instance.kind == "Dungeons" then
-                UI.TipLine("Hover a character's status for its last-observed Normal dungeon save.")
+                UI.TipLine(Text("raidTipHoverDungeonStatus"))
             else
-                UI.TipLine("Hover a character's count to see all raid bosses and their saved statuses.")
+                UI.TipLine(Text("raidTipHoverRaidCount"))
                 local metadata = RaidMetadata(row.instance)
                 if metadata then
                     UI.TipLine(metadata, nil, MUTED)
                 end
             end
         elseif row.instance and row.instance.kind == "Dungeons" then
-            UI.TipLine("Dungeon watchlist only. Tracked does not imply a weekly lockout or a recorded kill.")
+            UI.TipLine(Text("raidTipDungeonWatchlist"))
         else
-            UI.TipLine("Raid loot status is per character. Looted does not prevent entry. "
-                .. "Unknown needs a fresh snapshot.")
+            UI.TipLine(Text("raidTipRaidStatusPerCharacter"))
         end
     end
 
@@ -1157,7 +1194,7 @@ local function BuildRaids(parent)
     -- Tracking selection (the tree on the right)
     ---------------------------------------------------------------------------
 
-    local pickerTitle = UI.Label(page, "TRACKING SELECTION", PICKER_X, 61, PICKER_WIDTH, 10, GOLD)
+    local pickerTitle = UI.Label(page, Text("trackingSelection"), PICKER_X, 61, PICKER_WIDTH, 10, GOLD)
     local query, matchingNodes, matchingBosses, searchExpanded = "", {}, {}, {}
 
     -- Matching a parent includes its descendants. Otherwise keep only
@@ -1168,7 +1205,7 @@ local function BuildRaids(parent)
         wipe(searchExpanded)
         if query == "" or not catalog then return end
         local function visit(node, inherited)
-            local whole = inherited or string.find(string.lower(node.name), query, 1, true) ~= nil
+            local whole = inherited or string.find(addon.Locale.Lower(node.name), query, 1, true) ~= nil
             local found = false
             if node.children then
                 for _, child in ipairs(node.children) do
@@ -1176,7 +1213,7 @@ local function BuildRaids(parent)
                 end
             else
                 for _, boss in ipairs(node.bosses) do
-                    if whole or string.find(string.lower(boss.name), query, 1, true) then
+                    if whole or string.find(addon.Locale.Lower(boss.name), query, 1, true) then
                         matchingBosses[boss.key] = true
                         found = true
                     end
@@ -1194,7 +1231,7 @@ local function BuildRaids(parent)
     local function ApplicableBoss(boss)
         return query == "" or matchingBosses[boss.key]
     end
-    local watchAll = UI.Button(page, "Watch all", PICKER_X, 84, 120, 28, function()
+    local watchAll = UI.Button(page, Text("watchAll"), PICKER_X, 84, 120, 28, function()
         local watched = UI.Watchlist()
         for _, category in ipairs(catalog) do
             for _, boss in ipairs(category.bosses) do
@@ -1204,7 +1241,7 @@ local function BuildRaids(parent)
         UI.SaveWatchlist()
         page.Refresh()
     end)
-    local clear = UI.Button(page, "Clear", PICKER_X + 127, 84, 112, 28, function()
+    local clear = UI.Button(page, Text("clear"), PICKER_X + 127, 84, 112, 28, function()
         -- Freeze the target set before opening the dialog: later search edits
         -- must not change what the confirmation will remove.
         local targets, count = {}, 0
@@ -1215,10 +1252,10 @@ local function BuildRaids(parent)
             end
         end
         if count == 0 then return end
-        UI.Dialog("Clear watchlist", query == ""
-            and ("Clear all " .. count .. " watched encounters?")
-            or ("Clear " .. count .. " watched search results? Other selections remain."), {
-            primary = "Clear",
+        UI.Dialog(Text("clearWatchlist"), query == ""
+            and Text("clearWatchedCount", { count = count })
+            or Text("clearWatchedResultsCount", { count = count }), {
+            primary = Text("clear"),
             onAccept = function()
                 local watched = UI.Watchlist()
                 for key in pairs(targets) do watched[key] = nil end
@@ -1227,23 +1264,23 @@ local function BuildRaids(parent)
             end,
         })
     end)
-    local pickerHint = UI.Label(page, "+ expands", PICKER_X + 247, 92, 85, 10, MUTED)
+    local pickerHint = UI.Label(page, Text("expandHint"), PICKER_X + 247, 92, 85, 10, MUTED)
     local searchBg = UI.Surface(page, PICKER_X, 120, PICKER_WIDTH, 26)
     local search = CreateFrame("EditBox", nil, searchBg)
     search:SetPoint("TOPLEFT", 8, -5)
     search:SetSize(PICKER_WIDTH - 16, 16)
     search:SetAutoFocus(false)
-    search:SetFontObject(ChatFontNormal)
+    UI.ApplyEditBoxFont(search)
     search:SetText("")
     search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     search:SetScript("OnTextChanged", function(self)
-        query = string.lower(self:GetText():match("^%s*(.-)%s*$"))
+        query = addon.Locale.Lower(self:GetText():match("^%s*(.-)%s*$"))
         FindMatches()
         if page.Refresh then page.Refresh() end
     end)
-    local searchHint = UI.Label(searchBg, "Search raid, dungeon or boss", 8, 6, PICKER_WIDTH - 16, 10, MUTED)
+    local searchHint = UI.Label(searchBg, Text("searchEncounterHint"), 8, 6, PICKER_WIDTH - 16, 10, MUTED)
     local pickerScroll, picker = UI.Scroll(page, "AshoholicLiveRaidPicker", PICKER_X, 190, PICKER_WIDTH, PICKER_HEIGHT)
-    local noMatches = UI.Label(picker, "No matching encounters.", 8, 8, PICKER_WIDTH - 30, 10, MUTED)
+    local noMatches = UI.Label(picker, Text("noMatchingEncounters"), 8, 8, PICKER_WIDTH - 30, 10, MUTED)
     local pickerWidgets = { pickerTitle, watchAll, clear, pickerHint, searchBg, pickerScroll }
 
     ---------------------------------------------------------------------------
@@ -1261,11 +1298,11 @@ local function BuildRaids(parent)
     local function ValidPresetName(value, except)
         local name = value:match("^%s*(.-)%s*$")
         if name == "" or #name > 40 or name:find("[%c|]") then
-            return nil, "Enter a name of 1-40 characters without control characters or |."
+            return nil, Text("presetNameValidation")
         end
         for existing in pairs(presets) do
             if existing ~= except and string.lower(existing) == string.lower(name) then
-                return nil, "A preset with that name already exists."
+                return nil, Text("presetNameExists")
             end
         end
         return name
@@ -1281,8 +1318,8 @@ local function BuildRaids(parent)
         page.Refresh()
     end
     local function AskPresetName(title, oldName, accept)
-        UI.Dialog(title, "Enter a name for this local watchlist preset.", {
-            box = oldName or "", singleLine = true, primary = oldName and "Rename" or "Save",
+        UI.Dialog(title, Text("enterPresetName"), {
+            box = oldName or "", singleLine = true, primary = oldName and Text("rename") or Text("save"),
             validate = function(value)
                 local _, problem = ValidPresetName(value, oldName)
                 return problem
@@ -1293,7 +1330,7 @@ local function BuildRaids(parent)
             end,
         })
     end
-    local presetButton = UI.Button(page, "Choose preset", PICKER_X, 153, 222, 28, function()
+    local presetButton = UI.Button(page, Text("choosePreset"), PICKER_X, 153, 222, 28, function()
         if not presetMenu then
             presetMenu = UI.Surface(page, PICKER_X + page:GetWidth() - CONTENT_WIDTH, 182, 222, 220)
             presetMenu:SetFrameLevel(page:GetFrameLevel() + 15)
@@ -1301,7 +1338,7 @@ local function BuildRaids(parent)
             presetMenu.scroll, presetMenu.body = UI.Scroll(presetMenu, "AshoholicRaidPresetMenu", 4, 4, 214, 212)
             presetMenu.scroll:EnableMouseWheel(true)
             presetMenu.scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-            presetMenu.empty = UI.Label(presetMenu.body, "No presets. Use Manage to save one.", 6, 8, 175, 10, MUTED)
+            presetMenu.empty = UI.Label(presetMenu.body, Text("noPresetsManage"), 6, 8, 175, 10, MUTED)
             presetMenu:Hide()
         end
         if presetMenu:IsShown() then
@@ -1312,21 +1349,21 @@ local function BuildRaids(parent)
         end
     end)
     UI.AddDropdownArrow(presetButton)
-    local manageButton = UI.Button(page, "Manage", PICKER_X + 230, 153, 102, 28, function()
+    local manageButton = UI.Button(page, Text("manage"), PICKER_X + 230, 153, 102, 28, function()
         if presetMenu then presetMenu:Hide() end
         if not presetPopup then
             presetPopup = UI.Popup("AshoholicRaidPresets", 560, 440)
-            UI.Label(presetPopup, "WATCHLIST PRESETS", 18, 18, 400, 15, GOLD)
-            UI.Label(presetPopup, "Saved locally. Loading replaces the current selection.", 18, 44, 520, 10, MUTED)
-            UI.Button(presetPopup, "Save current", 18, 68, 160, 28, function()
-                AskPresetName("Save watchlist preset", nil, function(name)
+            UI.Label(presetPopup, Text("watchlistPresets"), 18, 18, 400, 15, GOLD)
+            UI.Label(presetPopup, Text("presetsSavedLocally"), 18, 44, 520, 10, MUTED)
+            UI.Button(presetPopup, Text("saveCurrent"), 18, 68, 160, 28, function()
+                AskPresetName(Text("saveWatchlistPreset"), nil, function(name)
                     presets[name] = {}
                     for key in pairs(UI.Watchlist()) do presets[name][key] = true end
                     selectedPreset = name
                     SavePresets()
                 end)
             end)
-            UI.Button(presetPopup, "Close", 442, 68, 100, 28, function() presetPopup:Hide() end)
+            UI.Button(presetPopup, Text("close"), 442, 68, 100, 28, function() presetPopup:Hide() end)
             presetPopup.scroll, presetPopup.body = UI.Scroll(presetPopup, "AshoholicRaidPresetManagement",
                 18, 108, 524, 310)
             presetPopup.scroll:EnableMouseWheel(true)
@@ -1336,13 +1373,13 @@ local function BuildRaids(parent)
         presetPopup:Show()
         presetPopup:Raise()
     end)
-    UI.Tip(presetButton, "Watchlist presets",
-        "Loading replaces the current watchlist. Later changes do not update a preset until you choose Update.")
+    UI.Tip(presetButton, Text("watchlistPresets"), Text("watchlistPresetsTip"))
     pickerWidgets[#pickerWidgets + 1] = presetButton
     pickerWidgets[#pickerWidgets + 1] = manageButton
 
     RefreshPresets = function()
-        presetButton.text:SetText(selectedPreset and ("Preset: " .. selectedPreset) or "Choose preset")
+        presetButton.text:SetText(selectedPreset and Text("namedPreset", { name = selectedPreset })
+            or Text("choosePreset"))
         local names = {}
         for name in pairs(presets) do names[#names + 1] = name end
         table.sort(names, function(a, b) return string.lower(a) < string.lower(b) end)
@@ -1372,13 +1409,13 @@ local function BuildRaids(parent)
                     row = UI.Surface(presetPopup.body, 0, (index - 1) * 36, 490, 33)
                     row.name = UI.Label(row, "", 6, 9, 190, 10)
                     UI.NoWrap(row.name)
-                    row.load = UI.Button(row, "Load", 196, 3, 60, 26, function(self)
+                    row.load = UI.Button(row, Text("load"), 196, 3, 60, 26, function(self)
                         LoadPreset(self:GetParent().presetName)
                     end)
-                    row.overwrite = UI.Button(row, "Update", 260, 3, 70, 26, function(self)
+                    row.overwrite = UI.Button(row, Text("update"), 260, 3, 70, 26, function(self)
                         local target = self:GetParent().presetName
-                        UI.Dialog("Update preset", "Replace '" .. target .. "' with the current watchlist?", {
-                            primary = "Update", onAccept = function()
+                        UI.Dialog(Text("updatePreset"), Text("replacePresetPrompt", { name = target }), {
+                            primary = Text("update"), onAccept = function()
                                 local copy = {}
                                 for key in pairs(UI.Watchlist()) do copy[key] = true end
                                 presets[target] = copy
@@ -1387,19 +1424,19 @@ local function BuildRaids(parent)
                             end,
                         })
                     end)
-                    row.rename = UI.Button(row, "Rename", 334, 3, 70, 26, function(self)
+                    row.rename = UI.Button(row, Text("rename"), 334, 3, 70, 26, function(self)
                         local target = self:GetParent().presetName
-                        AskPresetName("Rename watchlist preset", target, function(newName)
+                        AskPresetName(Text("renameWatchlistPreset"), target, function(newName)
                             presets[newName] = presets[target]
                             if newName ~= target then presets[target] = nil end
                             if selectedPreset == target then selectedPreset = newName end
                             SavePresets()
                         end)
                     end)
-                    row.delete = UI.Button(row, "Delete", 408, 3, 70, 26, function(self)
+                    row.delete = UI.Button(row, Text("delete"), 408, 3, 70, 26, function(self)
                         local target = self:GetParent().presetName
-                        UI.Dialog("Delete preset", "Delete '" .. target .. "'? The current watchlist stays unchanged.", {
-                            primary = "Delete", onAccept = function()
+                        UI.Dialog(Text("deletePreset"), Text("deletePresetPrompt", { name = target }), {
+                            primary = Text("delete"), onAccept = function()
                                 presets[target] = nil
                                 if selectedPreset == target then selectedPreset = nil end
                                 SavePresets()
@@ -1454,18 +1491,19 @@ local function BuildRaids(parent)
         if row.boss then
             UI.TipTitle(row.boss.name)
             if row.boss.id then
-                UI.TipLine("Toggle tracking this raid boss in the encounter matrix.")
+                UI.TipLine(Text("raidTipToggleRaidBoss"))
             else
-                UI.TipLine("Toggle tracking this dungeon boss. Deaths are shown only from the current dungeon's live tracker.")
+                UI.TipLine(Text("raidTipToggleDungeonBoss"))
             end
         else
             local node = row.node
-            UI.TipTitle(node.name)
+            UI.TipTitle(CatalogLabel(node.name))
             if query == "" then
-                UI.TipLine(WatchedCount(node, UI.Watchlist()) .. " / " .. #node.bosses
-                    .. " bosses watched. Click to toggle this entire group.")
+                UI.TipLine(Text("raidTipBossesWatched", {
+                    watched = WatchedCount(node, UI.Watchlist()), total = #node.bosses,
+                }))
             else
-                UI.TipLine("Click to toggle the matching bosses in this group, including collapsed matches.")
+                UI.TipLine(Text("raidTipToggleMatchingBosses"))
             end
             local metadata = RaidMetadata(node)
             if metadata then
@@ -1523,7 +1561,7 @@ local function BuildRaids(parent)
             row.expand.text:SetText(expanded[node.key] and "-" or "+")
             row.select:SetPoint("TOPLEFT", 30, 0)
             row.select:SetSize(width - 30, 25)
-            row.select.text:SetText(node.name)
+            row.select.text:SetText(CatalogLabel(node.name))
             UI.SetCheckbox(row.select, total > 0 and count == total, count > 0 and count < total)
             pickerY = pickerY + 28
         end
@@ -1558,7 +1596,7 @@ local function BuildRaids(parent)
     ---------------------------------------------------------------------------
 
     local matrixY, matrixCount = 0, 0
-    local statusTexts, now = STATUS_TEXT.words, 0
+    local statusTexts, now = StatusTexts().words, 0
     local instances = {}
 
     -- text is what the row shows; title is the plain name for its tooltip.
@@ -1608,12 +1646,16 @@ local function BuildRaids(parent)
                 if boss then
                     text = statusTexts[EncounterStatus(character, instance, boss, now)]
                 elseif group then
-                    text = ExpansionSummary(character, group, UI.Watchlist(), now)
+                    text = StatusLabel(ExpansionSummary(character, group, UI.Watchlist(), now))
                 elseif instance.kind == "Raids" then
-                    text = RaidSummary(character, instance, now)
+                    text = StatusLabel(RaidSummary(character, instance, now))
                 else
                     text = DungeonSummary(character, instance)
-                    if text == "Not saved" then text = UI.GREEN .. text .. "|r" end
+                    if text == "Not saved" then
+                        text = UI.GREEN .. StatusLabel(text) .. "|r"
+                    else
+                        text = StatusLabel(text)
+                    end
                 end
             end
             cell:SetText(text)
@@ -1660,7 +1702,7 @@ local function BuildRaids(parent)
 
     -- Keep these controls together and stay below Lua 5.1's upvalue limit.
     local function LayoutMatrixControls(width)
-        sortButton.text:SetText("Sort: " .. SORT_LABELS[view.sort])
+        sortButton.text:SetText(Text("sortPrefix") .. Text(SORT_LABELS[view.sort]))
         for index, strip in ipairs(sortButton.arrow) do
             strip:ClearAllPoints()
             strip:SetPoint("CENTER", sortButton, "RIGHT", -12, view.sort == 2 and (index - 4) or (3 - index))
@@ -1686,14 +1728,14 @@ local function BuildRaids(parent)
         local iconExtra = state.classIcons and math.max(0, state.classIconSize - 14) or 0
         local matrixHeight, pickerHeight = MATRIX_HEIGHT + gain - iconExtra, PICKER_HEIGHT + gain
         local showPicker = view.showPicker and catalog ~= nil
-        statusTexts = STATUS_TEXT[state.statusStyle] or STATUS_TEXT.words
+        statusTexts = StatusTexts()[state.statusStyle] or StatusTexts().words
         now = time()
 
-        pickerToggle.text:SetText(view.showPicker and "Hide selection" or "Show selection")
-        compactToggle.text:SetText("Compact columns")
+        pickerToggle.text:SetText(Text(view.showPicker and "hideSelection" or "showSelection"))
+        compactToggle.text:SetText(Text("compactColumns"))
         UI.SetCheckbox(compactToggle, view.compact)
-        watchAll.text:SetText(query == "" and "Watch all" or "Watch results")
-        clear.text:SetText(query == "" and "Clear" or "Clear results")
+        watchAll.text:SetText(Text(query == "" and "watchAll" or "watchResults"))
+        clear.text:SetText(query == "" and Text("clear") or Text("clearResults"))
         UI.SetVisible(searchHint, search:GetText() == "")
         LayoutPickerControls(pickerX)
         note:SetWidth(page:GetWidth())
@@ -1769,7 +1811,7 @@ local function BuildRaids(parent)
                     -- "<" shows that earlier characters of this account are scrolled away.
                     local continued = previous and previous.account == character.account
                     cell.account:SetWidth(span * columnWidth - 10)
-                    cell.account:SetText((continued and "< " or "") .. string.upper(character.account.name))
+                    cell.account:SetText((continued and "< " or "") .. addon.Locale.Upper(character.account.name))
                     cell.dungeon:SetWidth(span * columnWidth - 10)
                     cell.dungeon:SetText(DungeonHourSummary(character.account, now))
                     UI.Paint(cell.account, character.account.color or GOLD)
@@ -1798,11 +1840,13 @@ local function BuildRaids(parent)
         UI.PaintScrollBar(hbar)
         UI.SetVisible(hbar, maxOffset > 0)
         if #visible == 0 then
-            position:SetText("No visible characters")
+            position:SetText(Text("noVisibleCharacters"))
         else
-            position:SetText(string.format("%d-%d of %d", offset + 1, math.min(#visible, offset + columnCount), #visible))
+            position:SetText(Text("characterRange", {
+                first = offset + 1, last = math.min(#visible, offset + columnCount), total = #visible,
+            }))
         end
-        hint:SetText(maxOffset > 0 and "Shift + wheel: characters" or "All selected characters fit")
+        hint:SetText(Text(maxOffset > 0 and "shiftWheelCharacters" or "allCharactersFit"))
         UI.FitFooter(hint, 12)
 
         -- Matrix: category > instance > watched bosses.
@@ -1811,7 +1855,7 @@ local function BuildRaids(parent)
             for _, category in ipairs(catalog) do
                 if WatchedCount(category, watched) > 0 then
                     local collapsed = view.collapsed[category.key]
-                    AddMatrixRow((collapsed and "+ " or "- ") .. category.name, category.name, category)
+                    AddMatrixRow((collapsed and "+ " or "- ") .. CatalogLabel(category.name), CatalogLabel(category.name), category)
                     if not collapsed then
                         local function AddInstances()
                             table.sort(instances, function(left, right)
@@ -1843,8 +1887,8 @@ local function BuildRaids(parent)
                             if view.groupByExpansion then
                                 if WatchedCount(group, watched) > 0 then
                                     local groupCollapsed = view.collapsed[group.key]
-                                    AddMatrixRow((groupCollapsed and "+ " or "- ") .. group.name,
-                                        group.name, nil, nil, nil, group, category.key)
+                                    AddMatrixRow((groupCollapsed and "+ " or "- ") .. CatalogLabel(group.name),
+                                        CatalogLabel(group.name), nil, nil, nil, group, category.key)
                                     if not groupCollapsed then
                                         wipe(instances)
                                         for _, instance in ipairs(group.children) do
@@ -1874,12 +1918,11 @@ local function BuildRaids(parent)
             row.category, row.instance, row.boss, row.group, row.groupKind = nil, nil, nil, nil, nil
         end
         if not catalog then
-            empty:SetText("The encounter catalogue is unavailable: ProjectEbonhold did not supply its raid list. "
-                .. "Update or enable it, then reload.")
+            empty:SetText(Text("encounterCatalogUnavailable"))
         elseif view.showPicker then
-            empty:SetText("Nothing selected. Choose instances or bosses on the right.")
+            empty:SetText(Text("nothingSelectedShowPicker"))
         else
-            empty:SetText("Nothing selected. Show selection to choose encounters.")
+            empty:SetText(Text("nothingSelectedHidePicker"))
         end
         UI.SetVisible(empty, matrixCount == 0)
         matrix:SetHeight(math.max(matrixHeight, matrixY))

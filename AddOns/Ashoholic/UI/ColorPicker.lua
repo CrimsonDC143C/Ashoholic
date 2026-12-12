@@ -2,6 +2,7 @@
 -- so other addons can continue using that window independently.
 local addonName = ...
 local addon = _G[addonName]
+local Text = addon.Locale.Text
 local WIDTH, HEIGHT = 420, 270
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local BUTTONS = "Interface\\Buttons\\UI-ColorPicker-Buttons"
@@ -25,7 +26,7 @@ local function BuildPicker()
     local function Label(text, x, y, width, color)
         return UI.Label(frame, text, x, y, width, 10, color or UI.MUTED)
     end
-    Label("Color Picker", 16, 10, 200, UI.GOLD)
+    Label(Text("colorPickerTitle"), 16, 10, 200, UI.GOLD)
     local status = Label("", 16, 218, 388)
 
     -- Move only inside the window that opened the picker. Coordinates and
@@ -116,19 +117,19 @@ local function BuildPicker()
         return texture
     end
     local originalSwatch, newSwatch = Swatch(220), Swatch(290)
-    Label("Original", 220, 62, 58)
-    Label("New", 290, 62, 58)
+    Label(Text("colorPickerOriginal"), 220, 62, 58)
+    Label(Text("colorPickerNew"), 290, 62, 58)
 
     local fields, backgrounds, buttons = {}, {}, {}
     local function Field(key, title, x, width, maxLetters)
-        Label(title, x, 173, width)
+        Label(Text(title), x, 173, width)
         local background = UI.Surface(frame, x, 188, width, 22)
         backgrounds[#backgrounds + 1] = background
         local input = CreateFrame("EditBox", nil, background)
         input:SetPoint("TOPLEFT", 5, -2)
         input:SetPoint("BOTTOMRIGHT", -5, 2)
-        UI.ApplyFont(input, "body", 10)
-        UI.labels[input] = { color = UI.TEXT, size = 10, role = "body" }
+        UI.ApplyEditBoxFont(input)
+        UI.labels[input] = { color = UI.TEXT, size = 10, role = "body", locale = addon.Locale.Active() }
         UI.Paint(input, UI.TEXT)
         input:SetAutoFocus(false)
         input:SetMaxLetters(maxLetters)
@@ -139,11 +140,11 @@ local function BuildPicker()
         end)
         fields[key] = input
     end
-    Field("r", "R", 16, 42, 3)
-    Field("g", "G", 64, 42, 3)
-    Field("b", "B", 112, 42, 3)
-    Field("hex", "# (RRGGBB or RRGGBBAA)", 160, 162, 9)
-    Field("a", "A %", 330, 66, 3)
+    Field("r", "colorPickerRed", 16, 42, 3)
+    Field("g", "colorPickerGreen", 64, 42, 3)
+    Field("b", "colorPickerBlue", 112, 42, 3)
+    Field("hex", "colorPickerHex", 160, 162, 9)
+    Field("a", "colorPickerAlpha", 330, 66, 3)
     UI.SetTabOrder({ fields.r, fields.g, fields.b, fields.hex, fields.a })
 
     local function ClearFocus(discard)
@@ -191,7 +192,7 @@ local function BuildPicker()
         local field = key
         input:SetScript("OnEditFocusGained", function(self)
             self.beforeEdit = self:GetText()
-            status:SetText("Press Enter to apply the value.")
+            status:SetText(Text("colorPickerPressEnter"))
         end)
         input:SetScript("OnEditFocusLost", function(self)
             if not frame.onChange then self.discard = nil; return end
@@ -206,7 +207,7 @@ local function BuildPicker()
             if field == "hex" then
                 local hex = text:match("^#?(%x+)$")
                 if not hex or (#hex ~= 6 and #hex ~= 8) then
-                    status:SetText("Use 6 or 8 hexadecimal digits.")
+                    status:SetText(Text("colorPickerInvalidHex"))
                     Refresh()
                     return
                 end
@@ -217,7 +218,7 @@ local function BuildPicker()
                 local number = text:match("^%d+$") and tonumber(text)
                 local maximum = field == "a" and 100 or 255
                 if not number or number > maximum then
-                    status:SetText(field == "a" and "Alpha must be 0-100." or "RGB values must be 0-255.")
+                    status:SetText(Text(field == "a" and "colorPickerInvalidAlpha" or "colorPickerInvalidRgb"))
                     Refresh()
                     return
                 end
@@ -229,36 +230,36 @@ local function BuildPicker()
         end)
     end
 
-    local function Button(text, x, y, width, action)
+    local function Button(key, x, y, width, action, isCancel)
         -- The picker is built after Widgets.lua loads, so its controls can
         -- share the same live theme and repaint behavior as other buttons.
-        local button = UI.Button(frame, text, x, y, width, 24, function()
-            ClearFocus(text == "Cancel")
+        local button = UI.Button(frame, Text(key), x, y, width, 24, function()
+            ClearFocus(isCancel == true)
             action()
         end)
         buttons[#buttons + 1] = button
     end
-    Button("Copy", 220, 91, 62, function()
+    Button("colorPickerCopy", 220, 91, 62, function()
         copiedColor = { unpack(frame.color) }
-        status:SetText("Color copied for this session.")
+        status:SetText(Text("colorPickerCopied"))
     end)
-    Button("Paste", 288, 91, 62, function()
-        if not copiedColor then status:SetText("Copy a color first."); return end
+    Button("colorPickerPaste", 288, 91, 62, function()
+        if not copiedColor then status:SetText(Text("colorPickerCopyFirst")); return end
         SetColor(unpack(copiedColor))
-        status:SetText("Copied color applied.")
+        status:SetText(Text("colorPickerPasted"))
     end)
-    Button("Class", 220, 121, 130, function()
+    Button("colorPickerClass", 220, 121, 130, function()
         local color = frame.classColor
-        if not color then status:SetText("Your class color is unavailable."); return end
+        if not color then status:SetText(Text("colorPickerClassUnavailable")); return end
         SetColor(color[1], color[2], color[3], frame.color[4])
-        status:SetText("Your class color applied.")
+        status:SetText(Text("colorPickerClassApplied"))
     end)
-    Button("Okay", 16, 239, 185, function() frame:Hide() end)
-    Button("Cancel", 215, 239, 185, function()
+    Button("okay", 16, 239, 185, function() frame:Hide() end)
+    Button("cancel", 215, 239, 185, function()
         local cancel = frame.onCancel
         frame:Hide()
         if cancel then cancel() end
-    end)
+    end, true)
 
     frame.Open = function(owner, color, onChange, onCancel, classColor)
         frame:Hide()

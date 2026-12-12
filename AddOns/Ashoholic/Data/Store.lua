@@ -621,6 +621,7 @@ end
 function Data.Initialize()
     if AshoholicDB == nil then
         AshoholicDB = Schema.NewDatabase()
+        AshoholicDB.settings.setupPending = true
     end
 
     database = RequireTable(AshoholicDB, "AshoholicDB")

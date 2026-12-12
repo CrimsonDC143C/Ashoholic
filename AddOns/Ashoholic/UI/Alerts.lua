@@ -30,6 +30,7 @@
 
 local addonName = ...
 local addon = _G[addonName]
+local Text = addon.Locale.Text
 local UI = addon.UI
 local state = UI.state
 
@@ -38,31 +39,17 @@ local STATE_COMPLETE = 2
 
 -- Settings groups these choices by their destination tab.
 UI.ALERT_OPTIONS = {
-    { key = "reset", tab = "Raids", label = "Raid loot lock expired (server-reported time)" },
-    { key = "cache", tab = "Activities", label = "Call Board cache within reach" },
-    { key = "boss", tab = "Raids", label = "Watched boss available in saved snapshot" },
-    { key = "prestige", tab = "Progression", label = "Account ready to Prestige" },
-    { key = "stale", tab = "Roster", label = "Saved character information is at least 7 days old" },
+    { key = "reset", tab = "Raids", label = "alertReset" },
+    { key = "cache", tab = "Activities", label = "alertCache", countLabel = "alertCacheCount" },
+    { key = "boss", tab = "Raids", label = "alertBoss" },
+    { key = "prestige", tab = "Progression", label = "alertPrestige", countLabel = "alertPrestigeCount" },
+    { key = "stale", tab = "Roster", label = "alertStale", countLabel = "alertStaleCount" },
 }
 
 -- Announcements and short, actionable sidebar explanations.
 local CATEGORIES = {
-    reset = {
-        message = "A saved raid loot lock has ended. Log in to that character to refresh its raids (Raids tab)." },
-    cache = {
-        singular = "1 character can fill its Call Board cache.",
-        plural = "%d characters can fill their Call Board cache.",
-        message = "A character can fill its Call Board cache by claiming finished activities (Activities tab)." },
-    boss = {
-        message = "A watched boss is available in a saved raid snapshot (Raids tab)." },
-    prestige = {
-        singular = "1 account meets its Prestige currency requirements.",
-        plural = "%d accounts meet their Prestige currency requirements.",
-        message = "An account meets its Prestige currency requirements (Progression tab)." },
-    stale = {
-        singular = "1 character's saved information is at least 7 days old.",
-        plural = "%d characters' saved information is at least 7 days old.",
-        message = "Some characters' saved information is at least 7 days old. Check Last seen in the Roster tab." },
+    reset = "alertResetMessage", cache = "alertCacheMessage", boss = "alertBossMessage",
+    prestige = "alertPrestigeMessage", stale = "alertStaleMessage",
 }
 
 -- conditions[key][signature] = true: what the last check found.
@@ -85,12 +72,11 @@ function UI.AlertTip(tab)
     for _, option in ipairs(UI.ALERT_OPTIONS) do
         local count = alertCounts[option.key] or 0
         if option.tab == tab and count > 0 then
-            local category = CATEGORIES[option.key]
-            UI.TipLine(count == 1 and category.singular or string.format(category.plural, count))
+            UI.TipLine(Text(option.countLabel, { count = count }))
         end
     end
     if tab == "Roster" and testBadge then
-        UI.TipLine("Test alert - clears after /reload.")
+        UI.TipLine(Text("alertTestBadgeTip"))
     end
 end
 
@@ -102,7 +88,8 @@ end
 local function Notify(text)
     local style = state.alertStyle
     if style == "center" then
-        RaidNotice_AddMessage(RaidWarningFrame, "Ashoholic: " .. text, ChatTypeInfo["RAID_WARNING"])
+        -- UI/Widgets.lua keeps Russian readable in the raid-warning area.
+        UI.ShowCenterNotice("Ashoholic: " .. text)
     elseif style == "chat" then
         DEFAULT_CHAT_FRAME:AddMessage("|cffffca63Ashoholic:|r " .. text)
     end
@@ -112,7 +99,7 @@ end
 -- the next /reload. Settings refreshes the window afterwards.
 function UI.TestAlert()
     testBadge = true
-    Notify("Test reminder. The Roster tab shows a test badge until the next /reload.")
+    Notify(Text("alertTestMessage"))
 end
 
 -- Allow announcements. UI/Dashboard.lua calls this at its first check.
@@ -266,7 +253,7 @@ function UI.UpdateAlerts()
                 end
             end
             if new then
-                Notify(CATEGORIES[key].message)
+                Notify(Text(CATEGORIES[key]))
             end
             if count > 0 then
                 alertCounts[key] = count

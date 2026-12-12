@@ -5,9 +5,13 @@ local addon = _G[addonName]
 local UI, Data = addon.UI, addon.Data
 local Settings, Groups = UI.Settings, UI.ItemGroups
 local GOLD, MUTED = UI.GOLD, UI.MUTED
-local qualityNames = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact", "Heirloom" }
-local locationNames = { bags = "Bags", keyring = "Keyring", personalBank = "Personal Bank",
-    extendedBank = "Extended Bank", warbandItems = "Warband Bank", gear = "Equipment" }
+local Text = addon.Locale.Text
+local qualityKeys = { [0] = "qualityPoor", "qualityCommon", "qualityUncommon", "qualityRare",
+    "qualityEpic", "qualityLegendary", "qualityArtifact", "qualityHeirloom" }
+local qualityEnglish = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact", "Heirloom" }
+local function QualityName(quality)
+    return Text(qualityKeys[quality] or "unknownQuality")
+end
 
 local function Button(parent, text, x, y, width, action)
     local button = UI.Button(parent, text, x, y, width, 26, action)
@@ -72,7 +76,7 @@ local function Parts(text)
     local result = {}
     for part in (text .. ","):gmatch("(.-),") do
         part = Settings.Trim(part)
-        if part == "" then error("Remove empty values between commas.", 0) end
+        if part == "" then error(Text("itemGroupEmptyRuleValue"), 0) end
         result[#result + 1] = part
     end
     return result
@@ -96,15 +100,17 @@ function Groups.RuleFromInputs(fields, enabled)
         rule.qualities = {}
         for _, text in ipairs(qualities) do
             local quality = tonumber(text)
-            for number, name in pairs(qualityNames) do if name:lower() == text:lower() then quality = number end end
-            if quality == nil then error("Use quality names such as Rare, Epic, or numbers 0-7.", 0) end
+            for number, name in pairs(qualityEnglish) do
+                if name:lower() == text:lower() or QualityName(number):lower() == text:lower() then quality = number end
+            end
+            if quality == nil then error(Text("itemGroupInvalidQuality"), 0) end
             rule.qualities[#rule.qualities + 1] = quality
         end
     end
     for _, field in ipairs({ "minLevel", "maxLevel" }) do
         if Settings.Trim(fields[field]) ~= "" then
             rule[field] = tonumber(fields[field])
-            if rule[field] == nil then error("Item levels must be numbers.", 0) end
+            if rule[field] == nil then error(Text("itemGroupLevelsMustBeNumbers"), 0) end
         end
     end
     local ids = Parts(fields.ids)
@@ -112,7 +118,7 @@ function Groups.RuleFromInputs(fields, enabled)
         rule.ids = {}
         for _, text in ipairs(ids) do
             local id = Groups.ItemId(text)
-            if not id then error("Use valid item IDs or item links.", 0) end
+            if not id then error(Text("itemGroupInvalidItemId"), 0) end
             rule.ids[#rule.ids + 1] = id
         end
     end
@@ -125,28 +131,29 @@ local function EditRule(group, index, rule)
         rulePopup = UI.Popup("AshoholicItemRuleEditor", 620, 484)
         local frame = rulePopup
         frame.title = UI.Label(frame, "", 18, 16, 580, 15, GOLD)
-        UI.Label(frame, "All filled criteria must match. Commas mean alternative values within a field.",
+        UI.Label(frame, Text("itemGroupRuleExplanation"),
             18, 46, 580, 11, MUTED)
         frame.fields, frame.fieldLabels = {}, {}
         local definitions = {
-            { "names", "Name contains", "Example: eternal, crystallized" },
-            { "classes", "Class / subclass", "Example: Armor/Cloth, Armor/Leather, Trade Goods" },
-            { "qualities", "Quality", "Example: Rare, Epic (or numbers 0-7)" },
-            { "minLevel", "Minimum item level", "Leave blank for no minimum." },
-            { "maxLevel", "Maximum item level", "Leave blank for no maximum." },
-            { "ids", "Item IDs or links", "Example: 37700, 35623. This criterion also requires the other fields." },
+            { "names", "itemGroupNameContains", "itemGroupExampleNames" },
+            { "classes", "itemGroupClassSubclass", "itemGroupExampleClasses" },
+            { "qualities", "itemGroupQuality", "itemGroupExampleQualities" },
+            { "minLevel", "itemGroupMinItemLevel", "itemGroupNoMinimum" },
+            { "maxLevel", "itemGroupMaxItemLevel", "itemGroupNoMaximum" },
+            { "ids", "itemGroupIdsOrLinks", "itemGroupExampleIds" },
         }
         local tabOrder = {}
         for index, definition in ipairs(definitions) do
-            UI.Label(frame, definition[2], 18, 80 + (index - 1) * 54, 170, 11, GOLD)
+            local label, help = Text(definition[2]), Text(definition[3])
+            UI.Label(frame, label, 18, 80 + (index - 1) * 54, 170, 11, GOLD)
             local input = Input(frame, nil, 196, 76 + (index - 1) * 54, 394, 16000)
             frame.fields[definition[1]] = input
-            UI.Tip(input, definition[2], definition[3])
-            UI.Label(frame, definition[3], 196, 102 + (index - 1) * 54, 394, 10, MUTED)
+            UI.Tip(input, label, help)
+            UI.Label(frame, help, 196, 102 + (index - 1) * 54, 394, 10, MUTED)
             tabOrder[#tabOrder + 1] = input
         end
         UI.SetTabOrder(tabOrder)
-        frame.save = Button(frame, "Save rule", 18, 432, 200, function()
+        frame.save = Button(frame, Text("itemGroupSaveRule"), 18, 432, 200, function()
             Attempt(function()
                 local fields = {}
                 for key, input in pairs(frame.fields) do fields[key] = input:GetText() end
@@ -156,7 +163,7 @@ local function EditRule(group, index, rule)
         end)
         frame.problem = UI.Label(frame, "", 18, 402, 580, 11, GOLD)
         frame.problem:SetHeight(28)
-        frame.cancel = Button(frame, "Cancel", 402, 432, 200, function() frame:Hide() end)
+        frame.cancel = Button(frame, Text("cancel"), 402, 432, 200, function() frame:Hide() end)
         frame:HookScript("OnHide", function()
             for _, input in pairs(frame.fields) do input:ClearFocus() end
             frame.group = nil
@@ -164,7 +171,7 @@ local function EditRule(group, index, rule)
     end
     local frame = rulePopup
     frame.group, frame.index, frame.enabled = group, index, rule == nil or rule.enabled
-    frame.title:SetText("RULE / " .. group)
+    frame.title:SetText(Text("itemGroupRuleTitle", { group = group }))
     frame.problem:SetText("")
     local fields = { names = "", classes = "", qualities = "", minLevel = "", maxLevel = "", ids = "" }
     if rule then
@@ -175,7 +182,7 @@ local function EditRule(group, index, rule)
                 for _, subclass in ipairs(class.subclasses) do classes[#classes + 1] = class.name .. "/" .. subclass end
             else classes[#classes + 1] = class.name end
         end
-        for _, quality in ipairs(rule.qualities or {}) do qualities[#qualities + 1] = qualityNames[quality] end
+        for _, quality in ipairs(rule.qualities or {}) do qualities[#qualities + 1] = QualityName(quality) end
         for _, id in ipairs(rule.ids or {}) do ids[#ids + 1] = tostring(id) end
         fields.classes, fields.qualities, fields.ids = table.concat(classes, ", "), table.concat(qualities, ", "), table.concat(ids, ", ")
         fields.minLevel, fields.maxLevel = tostring(rule.minLevel or ""), tostring(rule.maxLevel or "")
@@ -187,7 +194,7 @@ end
 
 local function RuleSummary(rule)
     local parts = {}
-    if rule.names then parts[#parts + 1] = "Name: " .. table.concat(rule.names, ", ") end
+    if rule.names then parts[#parts + 1] = Text("itemGroupSummaryName") .. ": " .. table.concat(rule.names, ", ") end
     if rule.classes then
         local names = {}
         for _, class in ipairs(rule.classes) do
@@ -197,16 +204,18 @@ local function RuleSummary(rule)
     end
     if rule.qualities then
         local names = {}
-        for _, quality in ipairs(rule.qualities) do names[#names + 1] = qualityNames[quality] end
+        for _, quality in ipairs(rule.qualities) do names[#names + 1] = QualityName(quality) end
         parts[#parts + 1] = table.concat(names, ", ")
     end
-    if rule.minLevel or rule.maxLevel then parts[#parts + 1] = "iLvl " .. (rule.minLevel or "*") .. "-" .. (rule.maxLevel or "*") end
+    if rule.minLevel or rule.maxLevel then
+        parts[#parts + 1] = Text("itemGroupSummaryLevel") .. " " .. (rule.minLevel or "*") .. "-" .. (rule.maxLevel or "*")
+    end
     if rule.ids then
         local ids = {}
         for _, id in ipairs(rule.ids) do ids[#ids + 1] = tostring(id) end
-        parts[#parts + 1] = "IDs: " .. table.concat(ids, ", ")
+        parts[#parts + 1] = Text("itemGroupSummaryIds") .. ": " .. table.concat(ids, ", ")
     end
-    return table.concat(parts, " AND ")
+    return table.concat(parts, " " .. Text("itemGroupAnd") .. " ")
 end
 
 local importPopup
@@ -214,7 +223,7 @@ local function ReviewImport(packet)
     if not importPopup then
         importPopup = UI.Popup("AshoholicItemGroupImport", 760, 570)
         local frame = importPopup
-        frame.title = UI.Label(frame, "REVIEW ITEM GROUP IMPORT", 18, 16, 720, 15, GOLD)
+        frame.title = UI.Label(frame, Text("itemGroupReviewImport"), 18, 16, 720, 15, GOLD)
         frame.status = UI.Label(frame, "", 18, 48, 720, 11, MUTED)
         frame.scroll, frame.list = UI.Scroll(frame, "AshoholicItemGroupImportScroll", 18, 88, 716, 380)
         frame.rows = {}
@@ -232,12 +241,12 @@ local function ReviewImport(packet)
                 end
             end)
         end
-        frame.keep = Button(frame, "Keep all conflicts", 18, 478, 220, function() Bulk("keep") end)
-        frame.replace = Button(frame, "Replace all conflicts", 246, 478, 220, function() Bulk("replace") end)
-        frame.apply = Button(frame, "Apply import", 18, 520, 220, function()
+        frame.keep = Button(frame, Text("itemGroupKeepAllConflicts"), 18, 478, 220, function() Bulk("keep") end)
+        frame.replace = Button(frame, Text("itemGroupReplaceAllConflicts"), 246, 478, 220, function() Bulk("replace") end)
+        frame.apply = Button(frame, Text("itemGroupApplyImport"), 18, 520, 220, function()
             Attempt(function() Groups.ApplyImport(frame.packet, frame.decisions); frame:Hide() end, frame.status)
         end)
-        frame.cancel = Button(frame, "Cancel", 514, 520, 220, function() frame:Hide() end)
+        frame.cancel = Button(frame, Text("cancel"), 514, 520, 220, function() frame:Hide() end)
         function frame:Refresh()
             local _, conflicts = Groups.PlanImport(self.packet, self.decisions)
             -- Retain resolved rows so individual choices remain reversible.
@@ -248,23 +257,28 @@ local function ReviewImport(packet)
                 if known[key] then self.conflicts[known[key]] = conflict
                 else self.conflicts[#self.conflicts + 1] = conflict end
             end
-            self.status:SetText(#self.packet.groups .. " groups | " .. #conflicts .. " unresolved conflicts. "
-                .. "No changes until Apply. Groups are listed first, then item assignments.")
+            self.status:SetText(Text("itemGroupImportStatus", {
+                groups = #self.packet.groups, conflicts = #conflicts,
+            }))
             if #conflicts > 0 then self.apply:Disable() else self.apply:Enable() end
             local entries = {}
             for _, group in ipairs(self.packet.groups) do
                 entries[#entries + 1] = { text = (group.parent and ("  " .. Groups.Label(group.parent) .. " / ") or "")
-                    .. Groups.Label(group.name) .. (group.folder and " | parent folder" or (" | " .. #(group.rules or {}) .. " rules"))
-                    .. (group.hidden and " | hidden in Inventory" or "") }
+                    .. Groups.Label(group.name) .. (group.folder and (" | " .. Text("itemGroupParentFolder"))
+                        or (" | " .. Text("itemGroupRuleCount", { count = #(group.rules or {}) })))
+                    .. (group.hidden and (" | " .. Text("itemGroupHiddenInInventory")) or "") }
                 for _, rule in ipairs(group.rules or {}) do
-                    entries[#entries + 1] = { text = "  " .. (rule.enabled and "[On] " or "[Off] ") .. RuleSummary(rule) }
+                    entries[#entries + 1] = { text = "  " .. Text(rule.enabled and "itemGroupRuleEnabled" or "itemGroupRuleDisabled")
+                        .. " " .. RuleSummary(rule) }
                 end
             end
             local ids = {}
             for id in pairs(self.packet.assignments) do ids[#ids + 1] = id end
             table.sort(ids)
             for _, id in ipairs(ids) do
-                entries[#entries + 1] = { text = "Item " .. id .. " -> " .. Groups.Label(self.packet.assignments[id]) }
+                entries[#entries + 1] = { text = Text("itemGroupItemAssignment", {
+                    id = id, group = Groups.Label(self.packet.assignments[id]),
+                }) }
             end
             for _, conflict in ipairs(self.conflicts) do
                 entries[#entries + 1] = { conflict = conflict }
@@ -291,8 +305,8 @@ local function ReviewImport(packet)
                             elseif current.action == "keep" then
                                 ChangeChoices(function() self.decisions.groups[conflict.name] = { action = "replace" } end)
                             else
-                                UI.Dialog("Rename imported group", "Use a globally unique name.", {
-                                    box = conflict.name, singleLine = true, primary = "Rename",
+                                UI.Dialog(Text("itemGroupRenameImported"), Text("itemGroupUniqueNamePrompt"), {
+                                    box = conflict.name, singleLine = true, primary = Text("rename"),
                                     validate = function(name) return Groups.CheckName(name) end,
                                     onAccept = function(name)
                                         ChangeChoices(function() self.decisions.groups[conflict.name] = { action = "rename", name = name } end)
@@ -301,8 +315,7 @@ local function ReviewImport(packet)
                             end
                         end
                     end)
-                    UI.Tip(row.choice, "Conflict choice",
-                        "Click to cycle Keep / Replace. Group conflicts also offer Rename. Bulk buttons affect conflicts only.")
+                    UI.Tip(row.choice, Text("itemGroupConflictChoice"), Text("itemGroupConflictHelp"))
                     self.rows[index] = row
                 end
                 row.conflict = entry.conflict
@@ -311,14 +324,20 @@ local function ReviewImport(packet)
                 if entry.conflict then
                     local conflict = entry.conflict
                     local choice = conflict.kind == "group" and self.decisions.groups[conflict.name] or self.decisions.items[conflict.id]
-                    local label = type(choice) == "table" and (choice.action == "rename" and ("Rename: " .. choice.name) or choice.action) or choice
-                    row.text:SetText(conflict.kind == "group" and ("Group: " .. conflict.name)
-                        or ("Item " .. conflict.id .. ": " .. conflict.existing .. " -> " .. conflict.incoming))
+                    local actionLabel = type(choice) == "table" and choice.action or choice
+                    local actionKeys = { keep = "itemGroupKeep", replace = "itemGroupReplace" }
+                    local label = actionLabel and Text(actionKeys[actionLabel] or "rename") or nil
+                    if type(choice) == "table" and choice.action == "rename" then
+                        label = Text("itemGroupRenameChoice", { name = choice.name })
+                    end
+                    row.text:SetText(conflict.kind == "group"
+                        and Text("itemGroupConflictGroup", { name = conflict.name })
+                        or Text("itemGroupConflictItem", { id = conflict.id, existing = conflict.existing, incoming = conflict.incoming }))
                     row.choice.text:SetText(label or (conflict.kind == "group"
-                        and "Choose: Keep / Replace / Rename" or "Choose: Keep / Replace"))
+                        and Text("itemGroupChooseGroupConflict") or Text("itemGroupChooseItemConflict")))
                     row.choice:Show()
                 else row.text:SetText(entry.text); row.choice:Hide() end
-                UI.Tip(row, "Import preview", row.text:GetText())
+                UI.Tip(row, Text("itemGroupImportPreview"), row.text:GetText())
                 row:Show()
             end
             for index = #entries + 1, #self.rows do self.rows[index]:Hide() end
@@ -352,17 +371,20 @@ local function ChooseExport(selected)
     if not exportPopup then
         exportPopup = UI.Popup("AshoholicItemGroupExport", 500, 220)
         local frame = exportPopup
-        UI.Label(frame, "EXPORT ITEM GROUPS", 18, 16, 464, 15, GOLD)
+        UI.Label(frame, Text("itemGroupExport"), 18, 16, 464, 15, GOLD)
         frame.selection = UI.Label(frame, "", 18, 48, 464, 11, MUTED)
         SingleLine(frame.selection)
         frame.choices = {}
-        for index, choice in ipairs({ { "Selected group", "single" }, { "Group + subgroups", "branch" }, { "All groups", "all" } }) do
+        for index, choice in ipairs({
+            { Text("itemGroupSelectedGroup"), "single" }, { Text("itemGroupGroupAndSubgroups"), "branch" },
+            { Text("itemGroupAllGroups"), "all" },
+        }) do
             local mode = choice[2]
             frame.choices[index] = Button(frame, choice[1], 18 + (index - 1) * 156, 86, 152, function()
                 Attempt(function()
                     local code = Groups.Export(frame.selected, mode)
                     frame:Hide()
-                    UI.Dialog("Export item groups", "Copy the complete code (Ctrl+C). This contains configuration only.", {
+                    UI.Dialog(Text("itemGroupExport"), Text("itemGroupExportHelp"), {
                         box = code, largeBox = true,
                     })
                 end, frame.problem)
@@ -370,12 +392,14 @@ local function ChooseExport(selected)
         end
         frame.problem = UI.Label(frame, "", 18, 126, 464, 11, GOLD)
         frame.problem:SetHeight(28)
-        Button(frame, "Cancel", 330, 172, 152, function() frame:Hide() end)
+        Button(frame, Text("cancel"), 330, 172, 152, function() frame:Hide() end)
         frame:HookScript("OnHide", function() frame.selected = nil end)
     end
     local frame = exportPopup
     frame.selected = selected
-    frame.selection:SetText("Selected: " .. (selected and Groups.Label(selected) or "None") .. " / configuration only")
+    frame.selection:SetText(Text("itemGroupExportSelection", {
+        group = selected and Groups.Label(selected) or Text("none"),
+    }))
     frame.problem:SetText("")
     for index = 1, 2 do
         if selected then frame.choices[index]:Enable() else frame.choices[index]:Disable() end
@@ -458,9 +482,9 @@ local function Build(body)
         menu:Show()
     end
     local function CreateGroup(folder)
-        UI.Dialog(folder and "New parent group" or "New item category",
-            folder and "A parent folder contains categories, not items or rules." or "Choose a unique category name.", {
-            box = "", singleLine = true, primary = "Create", validate = Groups.CheckName,
+        UI.Dialog(folder and Text("itemGroupNewParentGroup") or Text("itemGroupNewCategory"),
+            folder and Text("itemGroupParentGroupHelp") or Text("itemGroupNewCategoryHelp"), {
+            box = "", singleLine = true, primary = Text("create"), validate = Groups.CheckName,
             onAccept = function(name)
                 if Attempt(function() Groups.Create(name, folder) end) then
                     body.selected = name
@@ -469,18 +493,18 @@ local function Build(body)
             end,
         })
     end
-    body.insert = Button(body, "Insert or create", 0, 0, 250, function()
+    body.insert = Button(body, Text("itemGroupInsertOrCreate"), 0, 0, 250, function()
         if body.moving then
-            Choose(body.insert, { { label = "Cancel move", action = function() placement:Hide() end } })
+            Choose(body.insert, { { label = Text("itemGroupCancelMove"), action = function() placement:Hide() end } })
             return
         end
         Choose(body.insert, {
-            { label = "New category", action = function() CreateGroup(false) end },
-            { label = "New parent group", action = function() CreateGroup(true) end },
+            { label = Text("itemGroupNewCategory"), action = function() CreateGroup(false) end },
+            { label = Text("itemGroupNewParentGroup"), action = function() CreateGroup(true) end },
         })
     end)
     UI.AddDropdownArrow(body.insert)
-    body.endPlacement = Button(body.tree, "+ Place at end", 0, 0, 250, function()
+    body.endPlacement = Button(body.tree, Text("itemGroupPlaceAtEnd"), 0, 0, 250, function()
         if body.moving and Attempt(function() Groups.Move(body.moving, nil, nil) end) then placement:Hide() end
     end)
     local function Place(row)
@@ -491,9 +515,9 @@ local function Build(body)
             Groups.Move(name, inside and row.group or value.parents[row.group], not inside and row.group or nil)
         end) then placement:Hide() end
     end
-    body.title = UI.Label(body.editor, "Name", 0, 0, 400, 11, GOLD)
+    body.title = UI.Label(body.editor, Text("itemGroupName"), 0, 0, 400, 11, GOLD)
     body.nameInput = Input(body.editor, "AshoholicGroupName", 4, 26, 270, 64)
-    body.rename = Button(body.editor, "Save", 280, 24, 64, function()
+    body.rename = Button(body.editor, Text("save"), 280, 24, 64, function()
         local name = body.nameInput:GetText()
         if Attempt(function() Groups.Rename(body.selected, name) end) then
             body.selected = name; body.Refresh()
@@ -502,16 +526,15 @@ local function Build(body)
     body.nameInput:SetScript("OnEnterPressed", function() body.rename:GetScript("OnClick")(body.rename) end)
     body.delete = Button(body.editor, "X", 352, 24, 30, function()
         local name = body.selected
-        UI.Dialog("Delete item group", "Delete " .. Groups.Label(name)
-            .. "? Subgroups move up one level; manual assignments return to automatic grouping.", {
-            primary = "Delete", onAccept = function() Attempt(function() Groups.Delete(name) end) end,
+        UI.Dialog(Text("itemGroupDeleteTitle"), Text("itemGroupDeletePrompt", { name = Groups.Label(name) }), {
+            primary = Text("delete"), onAccept = function() Attempt(function() Groups.Delete(name) end) end,
         })
     end)
-    UI.Tip(body.delete, "Delete category", "Delete this custom category or parent group.")
-    body.parentTitle = UI.Label(body.editor, "Parent group", 0, 66, 400, 11, GOLD)
+    UI.Tip(body.delete, Text("itemGroupDeleteCategory"), Text("itemGroupDeleteTip"))
+    body.parentTitle = UI.Label(body.editor, Text("itemGroupParentGroup"), 0, 66, 400, 11, GOLD)
     body.parent = Button(body.editor, "", 0, 90, 400, function()
         local selected, value = body.selected, Groups.Read()
-        local choices = { { label = "None", action = function()
+        local choices = { { label = Text("none"), action = function()
             Attempt(function() Groups.Move(selected, nil, nil) end)
         end } }
         for _, group in ipairs(Groups.LayoutTree(value)) do
@@ -531,20 +554,20 @@ local function Build(body)
     UI.AddDropdownArrow(body.parent)
     body.priority = UI.Label(body.editor, "", 0, 120, 400, 10, MUTED)
     body.rulePanel = UI.Surface(body.editor, 0, 66, 400, 86)
-    body.ruleTitle = UI.Label(body.rulePanel, "Search rules", 10, 4, 260, 12, GOLD)
+    body.ruleTitle = UI.Label(body.rulePanel, Text("itemGroupSearchRules"), 10, 4, 260, 12, GOLD)
     SingleLine(body.ruleTitle)
     body.builtinRule = UI.Label(body.rulePanel, "", 10, 38, 380, 11)
     body.builtinRule:SetHeight(44)
-    body.addRule = Button(body.rulePanel, "+ Rule", 310, 4, 80, function()
+    body.addRule = Button(body.rulePanel, Text("itemGroupAddRule"), 310, 4, 80, function()
         EditRule(body.selected, #(Groups.Read().config.rules[body.selected] or {}) + 1)
     end)
     body.itemsPanel = UI.Surface(body.editor, 0, 234, 400, 180)
-    body.itemsTitle = UI.Label(body.editor, "Items", 0, 0, 260, 12, GOLD)
+    body.itemsTitle = UI.Label(body.editor, Text("items"), 0, 0, 260, 12, GOLD)
     SingleLine(body.itemsTitle)
     body.clearItems = Button(body.editor, "X", 360, 0, 30, function()
         local name = body.selected
-        UI.Dialog("Clear manual items", "Remove all manual assignments from " .. Groups.Label(name) .. "?", {
-            primary = "Clear", onAccept = function()
+        UI.Dialog(Text("itemGroupClearManualItems"), Text("itemGroupClearManualPrompt", { name = Groups.Label(name) }), {
+            primary = Text("clear"), onAccept = function()
                 Attempt(function()
                     local value = Groups.Read()
                     for id, group in pairs(value.overrides) do if group == name then value.overrides[id] = nil end end
@@ -553,7 +576,7 @@ local function Build(body)
             end,
         })
     end)
-    UI.Tip(body.clearItems, "Clear manual items", "Automatic rules are not changed.")
+    UI.Tip(body.clearItems, Text("itemGroupClearManualItems"), Text("itemGroupClearManualTip"))
     body.items = CreateFrame("Button", nil, body.itemsPanel)
     body.items:SetPoint("TOPLEFT", 10, -10)
     body.items:SetSize(380, 100)
@@ -568,7 +591,7 @@ local function Build(body)
     end
     body.items:SetScript("OnReceiveDrag", AddCursor)
     body.items:SetScript("OnClick", AddCursor)
-    body.emptyItems = UI.Label(body.items, "Only manually added items appear here.", 0, 34, 380, 11, MUTED)
+    body.emptyItems = UI.Label(body.items, Text("itemGroupManualItemsOnly"), 0, 34, 380, 11, MUTED)
     body.emptyItems:SetJustifyH("CENTER")
     body.plus = CreateFrame("Button", nil, body.items)
     body.plus:SetSize(76, 76)
@@ -580,16 +603,16 @@ local function Build(body)
     body.plus.text:SetJustifyV("MIDDLE")
     body.plus.text:SetHeight(76)
     body.plus:SetScript("OnReceiveDrag", AddCursor)
-    UI.Tip(body.plus, "Add held item", "Drop or click to assign it. The item returns to its original location.")
+    UI.Tip(body.plus, Text("itemGroupAddHeldItem"), Text("itemGroupAddHeldItemHelp"))
     body.plus:Hide()
     body.itemInput = Input(body.editor, "AshoholicGroupItemInput", 4, 426, 286, 1024)
-    UI.Tip(body.itemInput, "Item ID or link", "Paste an item ID/link, or drop a real item into Items.")
+    UI.Tip(body.itemInput, Text("itemGroupItemIdOrLink"), Text("itemGroupItemInputHelp"))
     local function AddItem()
         if Attempt(function() Groups.Assign(Groups.ItemId(body.itemInput:GetText()), body.selected) end) then
             body.itemInput:SetText("")
         end
     end
-    body.addItem = Button(body.editor, "Add item", 306, 424, 94, AddItem)
+    body.addItem = Button(body.editor, Text("itemGroupAddItem"), 306, 424, 94, AddItem)
     body.itemInput:SetScript("OnEnterPressed", AddItem)
     body.itemInput:SetScript("OnReceiveDrag", function(self)
         local kind, id = GetCursorInfo()
@@ -598,9 +621,9 @@ local function Build(body)
     UI.SetTabOrder({ body.nameInput, body.itemInput })
     body.help = UI.Label(body.editor, "", 0, 466, 400, 10, MUTED)
     body.help:SetHeight(52)
-    body.import = Button(body, "Import...", 0, 460, 120, function()
-        UI.Dialog("Import item groups", "Paste the complete ASHG1 code. You will review it before applying.", {
-            box = "", largeBox = true, primary = "Review",
+    body.import = Button(body, Text("import") .. "...", 0, 460, 120, function()
+        UI.Dialog(Text("itemGroupImport"), Text("itemGroupImportHelp"), {
+            box = "", largeBox = true, primary = Text("itemGroupReview"),
             validate = function(code)
                 local ok, problem = pcall(Groups.DecodeImport, code)
                 return not ok and Settings.CleanError(problem) or nil
@@ -608,7 +631,7 @@ local function Build(body)
             onAccept = function(code) Attempt(function() ReviewImport(Groups.DecodeImport(code)) end) end,
         })
     end)
-    body.export = Button(body, "Export...", 128, 460, 120, function() ChooseExport(body.selected) end)
+    body.export = Button(body, Text("export") .. "...", 128, 460, 120, function() ChooseExport(body.selected) end)
     function body:Clip()
         local top, bottom = self.treeScroll:GetVerticalScroll(), self.treeScroll:GetVerticalScroll() + self.treeScroll:GetHeight()
         for _, row in ipairs(self.treeRows) do
@@ -690,14 +713,14 @@ local function Build(body)
                     if body.moving == row.group then placement:Hide(); return end
                     body.moving = row.group
                     menu:Hide(); body.nameInput:ClearFocus(); body.itemInput:ClearFocus()
-                    placement.text:SetText("Move " .. Groups.Label(row.group))
+                    placement.text:SetText(Text("itemGroupMove", { name = Groups.Label(row.group) }))
                     body.endPlacement:Show()
                     placement:Show()
                     body.Refresh()
                 end)
                 row.move.icon = UI.Label(row.move, "^", 5, 1, 12, 12, GOLD)
                 row.move.down = UI.Label(row.move, "v", 5, 11, 12, 12, GOLD)
-                UI.Tip(row.move, "Move category", "Click, then click its new position. Shift-click a parent to nest inside. Escape cancels.")
+                UI.Tip(row.move, Text("itemGroupMoveCategory"), Text("itemGroupMoveHelp"))
                 row.fold = CreateFrame("Button", nil, row)
                 row.fold:SetPoint("TOPLEFT", 26, -1)
                 row.fold:SetSize(22, 26)
@@ -718,7 +741,7 @@ local function Build(body)
                 row.fold.tab:SetVertexColor(unpack(GOLD))
                 UI.themeTextures[row.fold.tab] = GOLD
                 UI.TipProvider(row.fold, function()
-                    UI.TipTitle(body.collapsed[row.group] and "Expand group" or "Collapse group")
+                    UI.TipTitle(body.collapsed[row.group] and Text("itemGroupExpand") or Text("itemGroupCollapse"))
                     UI.TipLine(Groups.Label(row.group))
                 end)
                 row.visibility = CreateFrame("Button", nil, row)
@@ -728,10 +751,10 @@ local function Build(body)
                 end)
                 VisibilityIcon(row.visibility)
                 UI.TipProvider(row.visibility, function(self)
-                    UI.TipTitle(self.hidden and "Show in Inventory" or "Hide from Inventory")
+                    UI.TipTitle(self.hidden and Text("itemGroupShowInInventory") or Text("itemGroupHideFromInventory"))
                     UI.TipLine(Groups.Label(row.group))
-                    if self.inherited then UI.TipLine("A hidden parent still hides this category.") end
-                    UI.TipLine("Categories layout only. Items and assignments stay saved.")
+                    if self.inherited then UI.TipLine(Text("itemGroupHiddenParentHelp")) end
+                    UI.TipLine(Text("itemGroupVisibilityHelp"))
                 end)
                 row.hiddenText = UI.Label(row, "", 0, 4, 74, 9, MUTED)
                 SingleLine(row.hiddenText)
@@ -773,7 +796,7 @@ local function Build(body)
             row.hiddenText:ClearAllPoints()
             row.hiddenText:SetPoint("RIGHT", row.visibility, "LEFT", -5, 0)
             row.hiddenText:SetWidth(statusWidth)
-            row.hiddenText:SetText(ownHidden and "Hidden" or "Parent hidden")
+            row.hiddenText:SetText(ownHidden and Text("itemGroupHidden") or Text("itemGroupParentHidden"))
             UI.SetVisible(row.hiddenText, hidden)
             Position(row.fold, 26 + group.depth * 16, 1)
             UI.SetVisible(row.fold, Groups.IsFolder(group.name, value)
@@ -802,7 +825,7 @@ local function Build(body)
         body.nameInput.scrollTop, body.rename.scrollTop, body.delete.scrollTop = 26, 24, 24
         body.title:SetWidth(width); body.parentTitle:SetWidth(width); body.parent:SetWidth(width)
         local parent = value.parents[name]
-        body.parent.text:SetText(parent and Groups.Label(parent) or "None")
+        body.parent.text:SetText(parent and Groups.Label(parent) or Text("none"))
         local rules, rulesHeight = value.config.rules[name] or {}, 86
         UI.SetVisible(body.rulePanel, not folder)
         UI.SetVisible(body.addRule, custom and not folder)
@@ -829,7 +852,7 @@ local function Build(body)
                 UI.AddCheckbox(row.choice)
                 row.text = UI.Label(row, "", 42, 4, 220, 10)
                 SingleLine(row.text)
-                row.edit = Button(row, "Edit", 300, 0, 50, function()
+                row.edit = Button(row, Text("edit"), 300, 0, 50, function()
                     EditRule(body.selected, row.index, Groups.Read().config.rules[body.selected][row.index])
                 end)
                 row.remove = Button(row, "X", 356, 0, 28, function()
@@ -842,7 +865,7 @@ local function Build(body)
             Position(row.edit, width - 90, 0); Position(row.remove, width - 34, 0)
             row.text:SetWidth(math.max(1, width - 140))
             row.text:SetText(RuleSummary(rule)); UI.SetCheckbox(row.choice, rule.enabled)
-            UI.Tip(row.edit, "Edit rule " .. index, RuleSummary(rule))
+            UI.Tip(row.edit, Text("itemGroupEditRule", { index = index }), RuleSummary(rule))
             row:Show()
         end
         for index = #rules + 1, #body.ruleRows do body.ruleRows[index]:Hide() end
@@ -851,7 +874,7 @@ local function Build(body)
         Position(body.parent, 0, parentY + 24, width)
         body.parent.scrollTop = parentY + 24
         Position(body.priority, 0, parentY + 60, width)
-        body.priority:SetText(custom and "Rule priority: Tree order" or "Fallback priority: Specific categories first")
+        body.priority:SetText(custom and Text("itemGroupRulePriorityTree") or Text("itemGroupRulePriorityFallback"))
         UI.SetVisible(body.parentTitle, not folder); UI.SetVisible(body.parent, not folder)
         UI.SetVisible(body.priority, not folder)
         local itemsY = folder and 66 or parentY + 84
@@ -910,9 +933,7 @@ local function Build(body)
         body.itemInput.scrollTop, body.addItem.scrollTop = inputY, inputY - 2
         UI.SetVisible(body.itemInput, showItems and not folder); UI.SetVisible(body.addItem, showItems and not folder)
         Position(body.help, 0, not showItems and 66 or inputY + 36, width)
-        body.help:SetText(folder and "Parent group: organize categories here; items and rules belong to its children."
-            or "Drop held items into Items. Right-click an icon to remove its assignment.\n"
-            .. "Manual items win over custom rules. Specific built-in categories precede Miscellaneous.")
+        body.help:SetText(folder and Text("itemGroupParentHelp") or Text("itemGroupCategoryHelp"))
         local editorHeight = not showItems and 210 or inputY + 94
         if narrow ~= true and editorHeight > body.editorScroll:GetHeight() then
             body.Refresh(true)
@@ -972,9 +993,13 @@ Settings.sections["Item Groups"] = {
         UI.state.itemCollapsedCategories = {}
         Groups.Commit({ groups = {}, overrides = {}, config = { order = {}, parents = {}, rules = {} } })
     end,
-    search = { "Create item group", "Manual item assignments", "Automatic grouping rules",
-        "Nested item groups", "Parent groups", "Hide Inventory categories", "Import item groups", "Export item groups" },
 }
+-- Search labels are rebuilt in the active language (see Settings.AddSearchBuilder).
+Settings.AddSearchBuilder(function()
+    Settings.sections["Item Groups"].search = { Text("itemGroupSearchCreate"), Text("itemGroupSearchManual"),
+        Text("itemGroupSearchRules"), Text("itemGroupSearchNested"), Text("itemGroupSearchParents"),
+        Text("itemGroupSearchHide"), Text("itemGroupSearchImport"), Text("itemGroupSearchExport") }
+end)
 Data.OnRosterChanged(function()
     local body = Settings.bodies["Item Groups"]
     if body and body:IsShown() then body:Refresh() end

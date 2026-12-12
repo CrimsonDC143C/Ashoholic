@@ -4,8 +4,25 @@ local addon = _G[addonName]
 local UI, Data, Sync = addon.UI, addon.Data, addon.Sync
 local Settings, state, Profiles = UI.Settings, UI.state, UI.Profiles
 local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
+local Text = addon.Locale.Text
+local Upper = addon.Locale.Upper
 
 local ClipScrollMouse = UI.ClipScrollMouse
+
+-- Sync categories keep fixed English titles in Data/Schema.lua; the visible
+-- names and descriptions come from translation keys built from each category
+-- key, for example "basics" -> syncCategoryBasics and syncCategoryBasicsHelp.
+local function CategoryKey(category)
+    return "syncCategory" .. string.upper(string.sub(category.key, 1, 1)) .. string.sub(category.key, 2)
+end
+local function CategoryTitle(category) return Text(CategoryKey(category)) end
+local function CategoryDescription(category) return Text(CategoryKey(category) .. "Help") end
+
+-- The built-in profile is saved as "Default" in every language; only the
+-- shown name is translated. Player-made profiles keep their own names.
+local function ProfileLabel(name)
+    return name == "Default" and Text("defaultProfileName") or name
+end
 
 -- Saved snapshots can contain invalid names; use the same identity rules for
 -- account removal and the sync-character list.
@@ -20,14 +37,13 @@ function UI.EditCharacterNote(account, character, onSaved)
     local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
     local note = character.source.note or ""
     if not account.isCurrent then
-        UI.Dialog("Character note", "Notes from another account are read-only.", {
-            box = note ~= "" and note:gsub("|", "||") or "No note saved.", readOnly = true,
+        UI.Dialog(Text("characterNote"), Text("characterNoteReadOnly"), {
+            box = note ~= "" and note:gsub("|", "||") or Text("noNoteSaved"), readOnly = true,
         })
         return
     end
-    UI.Dialog("Edit character note", "Up to 256 characters. Notes are shared with trusted sync partners. "
-        .. "Save an empty note to clear it.", {
-        box = note, primary = "Save", validate = Data.ValidateCharacterNote,
+    UI.Dialog(Text("editCharacterNote"), Text("editCharacterNotePrompt"), {
+        box = note, primary = Text("save"), validate = Data.ValidateCharacterNote,
         onAccept = function(text)
             Data.SaveCharacterNote(id, realm, name, guid, text)
             UI.Refresh()
@@ -37,16 +53,16 @@ function UI.EditCharacterNote(account, character, onSaved)
 end
 
 local function BuildNumbers(body)
-    UI.Label(body, "NUMBER FORMAT", 0, 0, 650, 11, GOLD)
-    UI.Label(body, "Choose how each currency is displayed throughout Ashoholic.", 0, 24, 650, 10, MUTED)
+    UI.Label(body, Upper(Text("settingsNumberFormat")), 0, 0, 650, 11, GOLD)
+    UI.Label(body, Text("settingsNumberFormatHelp"), 0, 24, 650, 10, MUTED)
     for index, currency in ipairs({
-        { "ash", "Soul Ash" }, { "shard", "Soul Shards" },
-        { "essence", "Soul Essence" }, { "artisan", "Artisan Soul" }, { "gold", "Gold" },
+        { "ash", "soulAsh" }, { "shard", "soulShards" },
+        { "essence", "soulEssence" }, { "artisan", "artisanSoul" }, { "gold", "gold" },
     }) do
         local key = currency[1]
         local y = 52 + (index - 1) * 38
-        UI.Label(body, currency[2], 0, y + 7, 180, 11)
-        Settings.Choices(body, { { "full", "Full" }, { "compact", "Compact" } }, 190, y, 150, 2,
+        UI.Label(body, Text(currency[2]), 0, y + 7, 180, 11)
+        Settings.Choices(body, { { "full", Text("numberFormatFull") }, { "compact", Text("numberFormatCompact") } }, 190, y, 150, 2,
             function() return state.numberFormats[key] end,
             function(value)
                 state.numberFormats[key] = value
@@ -54,35 +70,37 @@ local function BuildNumbers(body)
                 UI.Refresh()
             end)
     end
-    UI.Label(body, "GOLD DENOMINATIONS", 0, 256, 650, 11, GOLD)
-    Settings.Choices(body, { { "letters", "Letters: g / s / c" }, { "icons", "Coin icons" } },
+    UI.Label(body, Upper(Text("goldDenominations")), 0, 256, 650, 11, GOLD)
+    Settings.Choices(body, { { "letters", Text("goldDenominationLetters") }, { "icons", Text("goldDenominationIcons") } },
         0, 280, 220, 2, function() return state.goldDenominations end, function(value)
             state.goldDenominations = value
             UI.ReadModel(true)
             UI.Refresh()
         end)
-    Settings.Toggle(body, "Show silver and copper in Roster", 0, 320, 350,
+    Settings.Toggle(body, Text("showSilverCopper"), 0, 320, 350,
         function() return state.rosterGoldDenominations end,
         function(value)
             state.rosterGoldDenominations = value
             UI.ReadModel(true)
             UI.Refresh()
         end)
-    UI.Label(body, "Compact values are rounded; hover for the exact amount.", 0, 360, 650, 10, MUTED)
+    UI.Label(body, Text("compactCurrencyHelp"), 0, 360, 650, 10, MUTED)
     local positions = {
-        ["Soul Ash number format"] = 52, ["Soul Shards number format"] = 90,
-        ["Soul Essence number format"] = 128, ["Artisan Soul number format"] = 166,
-        ["Gold number format"] = 204, ["Gold denominations"] = 256,
-        ["Show silver and copper in Roster"] = 320,
+        [Text("currencyNumberFormat", { currency = Text("soulAsh") })] = 52,
+        [Text("currencyNumberFormat", { currency = Text("soulShards") })] = 90,
+        [Text("currencyNumberFormat", { currency = Text("soulEssence") })] = 128,
+        [Text("currencyNumberFormat", { currency = Text("artisanSoul") })] = 166,
+        [Text("currencyNumberFormat", { currency = Text("gold") })] = 204,
+        [Text("goldDenominations")] = 256, [Text("showSilverCopper")] = 320,
     }
     body.SearchTarget = function(label)
         local y = positions[label]
-        if y then return Settings.SearchArea(body, 0, y, 500, label == "Gold denominations" and 52 or 28) end
+        if y then return Settings.SearchArea(body, 0, y, 500, label == Text("goldDenominations") and 52 or 28) end
     end
 end
 
 local function BuildColumns(body)
-    UI.Label(body, "Choose columns beside the character name. Use ^ / v to reorder; drag header edges to resize.",
+    UI.Label(body, Text("columnOrderWidthHelp"),
         0, 0, 660, 11, GOLD)
     local scroll, list = UI.Scroll(body, "AshoholicRosterColumnsScroll", 0, 32, 530, 300)
     scroll:EnableMouseWheel(true)
@@ -108,7 +126,7 @@ local function BuildColumns(body)
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", 0, -y)
             button:SetWidth(scroll:GetWidth() - 84)
-            button.text:SetText((selected and selected .. ". " or "") .. column.title)
+            button.text:SetText((selected and selected .. ". " or "") .. UI.ColumnLabel(column.key))
             UI.SetCheckbox(button, selected ~= nil)
             for index, arrow in ipairs({ button.moveUp, button.moveDown }) do
                 arrow:ClearAllPoints()
@@ -150,9 +168,9 @@ local function BuildColumns(body)
             if step == -1 then button.moveUp = arrow else button.moveDown = arrow end
         end
     end
-    local detail = Settings.Toggle(body, "Show parked-run detail panel", 0, 0, 420,
+    local detail = Settings.Toggle(body, Text("showParkedRunDetail"), 0, 0, 420,
         function() return state.detail end, function(value) state.detail = value; UI.Refresh() end)
-    local hint = UI.Label(body, "Hiding the detail panel gives the roster the full width.", 0, 0, 660, 10, MUTED)
+    local hint = UI.Label(body, Text("showParkedRunDetailHelp"), 0, 0, 660, 10, MUTED)
     body.Layout = function(width, height)
         local viewport = math.max(28, height - 102)
         local scrollWidth = Settings.ScrollWidth(width, rowCount * rowHeight - 4, viewport)
@@ -168,12 +186,12 @@ local function BuildColumns(body)
     end
     body.Refresh = RefreshColumns
     body.SearchTarget = function(label)
-        if label == "Column order and width" then return Settings.SearchArea(body, 0, 0, 660, 28) end
-        if label == "Show parked-run detail panel" then
+        if label == Text("columnOrderWidth") then return Settings.SearchArea(body, 0, 0, 660, 28) end
+        if label == Text("showParkedRunDetail") then
             return Settings.SearchArea(body, 0, body:GetHeight() - 60, 420, 28)
         end
         for _, column in ipairs(UI.COLUMNS) do
-            if label == column.title .. " column" then
+            if label == UI.ColumnLabel(column.key) .. " " .. Text("columnSuffix") then
                 return Settings.SearchArea(list, 0, positions[column.key], 500, 28, scroll)
             end
         end
@@ -181,48 +199,49 @@ local function BuildColumns(body)
 end
 
 local function BuildTabs(body)
-    UI.Label(body, "SHOW TABS  (Roster is always shown)", 0, 0, 400, 11, GOLD)
-    for index, entry in ipairs({ { "Raids", "Raids & Dungeons" }, { "Activities", "Activities" },
-        { "Progression", "Progression" }, { "Trials", "Trials" } }) do
+    UI.Label(body, Text("showTabsHeading"), 0, 0, 400, 11, GOLD)
+    for index, entry in ipairs({ { "Raids", "raids" }, { "Activities", "activities" },
+        { "Progression", "progression" }, { "Trials", "trials" } }) do
         local key = entry[1]
-        Settings.Toggle(body, entry[2], ((index - 1) % 2) * 330, 22 + math.floor((index - 1) / 2) * 34, 320,
+        Settings.Toggle(body, Text(entry[2]), ((index - 1) % 2) * 330, 22 + math.floor((index - 1) / 2) * 34, 320,
             function() return not state.hiddenTabs[key] end,
             function(value) state.hiddenTabs[key] = not value; UI.Refresh() end)
     end
-    UI.Label(body, "WHEN THE WINDOW OPENS", 0, 100, 400, 11, GOLD)
-    Settings.Choices(body, { { "last", "Last used tab" }, { "Roster", "Roster" },
-        { "Raids", "Raids & Dungeons" }, { "Activities", "Activities" },
-        { "Progression", "Progression" }, { "Trials", "Trials" } }, 0, 122, 210, 3,
+    UI.Label(body, Upper(Text("whenWindowOpens")), 0, 100, 400, 11, GOLD)
+    Settings.Choices(body, { { "last", Text("lastUsedTab") }, { "Roster", Text("roster") },
+        { "Raids", Text("raids") }, { "Activities", Text("activities") },
+        { "Progression", Text("progression") }, { "Trials", Text("trials") } }, 0, 122, 210, 3,
         function() return state.openTab end, function(value) state.openTab = value end)
-    UI.Label(body, "SIDEBAR POSITION", 0, 202, 320, 11, GOLD)
-    Settings.Choices(body, { { "left", "Left" }, { "right", "Right" } }, 0, 224, 155, 2,
+    UI.Label(body, Upper(Text("sidebarPosition")), 0, 202, 320, 11, GOLD)
+    Settings.Choices(body, { { "left", Text("left") }, { "right", Text("right") } }, 0, 224, 155, 2,
         function() return state.sidebarSide end,
         function(value) state.sidebarSide = value; UI.Refresh() end)
-    UI.Label(body, "EXTRAS", 0, 268, 400, 11, GOLD)
-    for index, entry in ipairs({ { "openLogin", "Open Ashoholic on login" },
-        { "combatHide", "Hide automatically in combat" }, { "lockWindow", "Lock window position" },
-        { "escClose", "Escape closes the window" } }) do
+    UI.Label(body, Upper(Text("extras")), 0, 268, 400, 11, GOLD)
+    for index, entry in ipairs({ { "openLogin", "openAshoholicLogin" },
+        { "combatHide", "hideInCombat" }, { "lockWindow", "lockWindowPosition" },
+        { "escClose", "escapeClosesWindow" } }) do
         local key = entry[1]
-        Settings.Toggle(body, entry[2], ((index - 1) % 2) * 330, 290 + math.floor((index - 1) / 2) * 34, 320,
+        Settings.Toggle(body, Text(entry[2]), ((index - 1) % 2) * 330, 290 + math.floor((index - 1) / 2) * 34, 320,
             function() return state.window[key] end,
             function(value) state.window[key] = value; UI.Refresh() end)
     end
-    Settings.Toggle(body, "Show Swap buttons", 0, 358, 320,
+    Settings.Toggle(body, Text("showSwapButtons"), 0, 358, 320,
         function() return state.showSwap end,
         function(value) state.showSwap = value; UI.Refresh() end)
-    Settings.Toggle(body, "Indent character rows", 330, 358, 320,
+    Settings.Toggle(body, Text("indentCharacterRows"), 330, 358, 320,
         function() return state.indentRoster end,
         function(value) state.indentRoster = value; UI.Refresh() end)
-    UI.Label(body, "Combat hiding does not reopen the window automatically.", 0, 398, 660, 10, MUTED)
+    UI.Label(body, Text("combatHideHelp"), 0, 398, 660, 10, MUTED)
     local targets = {
-        ["Show tabs"] = { 0, 0, 650, 84 }, ["When the window opens"] = { 0, 100, 650, 84 },
-        ["Sidebar position"] = { 0, 202, 320, 50 },
-        ["Open Ashoholic on login"] = { 0, 290, 320, 28 },
-        ["Hide automatically in combat"] = { 330, 290, 320, 28 },
-        ["Lock window position"] = { 0, 324, 320, 28 },
-        ["Escape closes the window"] = { 330, 324, 320, 28 },
-        ["Show Swap buttons"] = { 0, 358, 320, 28 },
-        ["Indent character rows"] = { 330, 358, 320, 28 },
+        [Text("showTabsHeading")] = { 0, 0, 650, 84 },
+        [Text("whenWindowOpens")] = { 0, 100, 650, 84 },
+        [Text("sidebarPosition")] = { 0, 202, 320, 50 },
+        [Text("openAshoholicLogin")] = { 0, 290, 320, 28 },
+        [Text("hideInCombat")] = { 330, 290, 320, 28 },
+        [Text("lockWindowPosition")] = { 0, 324, 320, 28 },
+        [Text("escapeClosesWindow")] = { 330, 324, 320, 28 },
+        [Text("showSwapButtons")] = { 0, 358, 320, 28 },
+        [Text("indentCharacterRows")] = { 330, 358, 320, 28 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]
@@ -251,7 +270,7 @@ local function BuildAccounts(body)
     local function ValidateName(name)
         name = Settings.Trim(name)
         if name == "" or #name > 32 or name:find("[%c|]") then
-            return "Use a plain-text name of 1-32 characters."
+            return Text("accountNameValidation")
         end
     end
     local function Rename(account, name, restore)
@@ -264,21 +283,21 @@ local function BuildAccounts(body)
         end
         UI.Refresh()
         Settings.ShowSection("Accounts")
-        Settings.Say("Account alias saved.")
+        Settings.Say(Text("accountAliasSaved"))
     end
-    local heading = UI.Label(body, "ALL ACCOUNTS", 0, 6, 470, 11, GOLD)
+    local heading = UI.Label(body, Upper(Text("allAccounts")), 0, 6, 470, 11, GOLD)
     UI.NoWrap(heading)
     local scroll, list = UI.Scroll(body, "AshoholicSettingsAccounts", 0, 34, 660, viewportHeight)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local rows, characterRows = {}, {}
     local selectedAccountId
-    local back = UI.Button(body, "Back to accounts", 490, 0, 158, 26, function()
+    local back = UI.Button(body, Text("backToAccounts"), 490, 0, 158, 26, function()
         selectedAccountId = nil
         scroll:SetVerticalScroll(0)
         Settings.ShowSection("Accounts")
     end)
-    local empty = UI.Label(list, "No saved characters for this account.", 12, 12, 600, 11, MUTED)
+    local empty = UI.Label(list, Text("noSavedCharactersAccount"), 12, 12, 600, 11, MUTED)
     local footer = UI.Label(body, "", 0, 390, 660, 10, MUTED)
 
     local function NewRow(index)
@@ -290,7 +309,7 @@ local function BuildAccounts(body)
         row.swatch:SetTexture(UI.WHITE)
         row.swatch:SetPoint("TOPLEFT", 160, -10)
         row.swatch:SetSize(24, 20)
-        row.color = UI.Button(row, "Color...", 192, 6, 76, 28, function()
+        row.color = UI.Button(row, Text("color"), 192, 6, 76, 28, function()
             local id = row.account and row.account.id
             if not id then return end
             local original = row.account.color and UI.Clone(row.account.color) or nil
@@ -303,53 +322,51 @@ local function BuildAccounts(body)
                         break
                     end
                 end
-                if not found then Settings.Say("That account is no longer available."); return end
+                if not found then Settings.Say(Text("accountUnavailable")); return end
                 UI.Refresh()
                 Settings.ShowSection("Accounts")
             end
             UI.PickColor(SetColor, row.account.color or UI.STYLE.accountText, function() SetColor(original) end)
         end)
-        row.rename = UI.Button(row, "Rename", 276, 6, 78, 28, function()
+        row.rename = UI.Button(row, Text("rename"), 276, 6, 78, 28, function()
             local account = row.account
             if not account then return end
             local id = account.id
-            UI.Dialog("Rename account", "Chosen aliases are shared with trusted sync partners.", {
-                box = account.name, singleLine = true, primary = "Rename", validate = ValidateName,
+            UI.Dialog(Text("renameAccount"), Text("accountAliasSharingHelp"), {
+                box = account.name, singleLine = true, primary = Text("rename"), validate = ValidateName,
                 onAccept = function(name)
                     -- Rows can be reused while a dialog is open; look up the
                     -- original account rather than relying on the row.
                     for _, current in ipairs(UI.ReadModel().accounts) do
                         if current.id == id then Rename(current, name); return end
                     end
-                    Settings.Say("That account is no longer available.")
+                    Settings.Say(Text("accountUnavailable"))
                 end,
             })
         end)
-        row.collapsed = Settings.Toggle(row, "Start collapsed", 362, 6, 154,
+        row.collapsed = Settings.Toggle(row, Text("startCollapsed"), 362, 6, 154,
             function() return row.account and row.account.collapsed end,
             function(value)
                 if row.account then UI.SetAccountCollapsed(row.account, value); UI.Refresh() end
             end)
-        row.characters = UI.Button(row, "Characters", 422, 40, 94, 28, function()
+        row.characters = UI.Button(row, Text("characters"), 422, 40, 94, 28, function()
             if not row.account then return end
             selectedAccountId = row.account.id
             scroll:SetVerticalScroll(0)
             Settings.ShowSection("Accounts")
         end)
-        row.restore = UI.Button(row, "Restore default", 460, 40, 160, 28, function()
+        row.restore = UI.Button(row, Text("restoreDefault"), 460, 40, 160, 28, function()
             local account = row.account
             if not account or not account.isCurrent then return end
             Rename(account, UI.AccountConfig(account.id).originalName or account.name, true)
         end)
-        row.remove = UI.Button(row, "Remove", 524, 40, 96, 28, function()
+        row.remove = UI.Button(row, Text("remove"), 524, 40, 96, 28, function()
             local account = row.account
             if not account or account.isCurrent then return end
             local id = account.id
             local name = account.name:gsub("|", "||")
-            UI.Dialog("Remove account", "Remove " .. name .. " and its saved characters from this "
-                .. "installation? Trust is removed for characters unique to this account; "
-                .. "shared or unknown identities stay trusted. A later sync can import it again.", {
-                primary = "Remove",
+            UI.Dialog(Text("removeAccount"), Text("removeAccountPrompt", { name = name }), {
+                primary = Text("remove"),
                 onAccept = function()
                     local removeTrust = AccountTrustToRemove(id)
                     Data.RemoveAccount(id)
@@ -358,7 +375,7 @@ local function BuildAccounts(body)
                     Settings.Persist()
                     UI.Refresh()
                     Settings.ShowSection("Accounts")
-                    Settings.Say("Account removed from this installation.")
+                    Settings.Say(Text("accountRemoved"))
                 end,
             })
         end)
@@ -370,26 +387,24 @@ local function BuildAccounts(body)
         row.name = UI.Label(row, "", 12, 14, 394, 12)
         row.name:SetHeight(16)
         UI.NoWrap(row.name)
-        row.note = UI.Button(row, "Note", 422, 6, 94, 28, function()
+        row.note = UI.Button(row, Text("note"), 422, 6, 94, 28, function()
             UI.EditCharacterNote(row.account, row.character, function(text)
                 Settings.ShowSection("Accounts")
-                Settings.Say(text == "" and "Character note cleared." or "Character note saved.")
+                Settings.Say(text == "" and Text("characterNoteCleared") or Text("characterNoteSaved"))
             end)
         end)
-        row.remove = UI.Button(row, "Remove", 524, 6, 96, 28, function()
+        row.remove = UI.Button(row, Text("remove"), 524, 6, 96, 28, function()
             local character, account = row.character, row.account
             if not character or not account or not account.isCurrent or character.isPlayer then return end
             -- The row can be reused while confirmation is open.
             local id, realm, name, guid = account.id, character.realm, character.name, character.source.guid
-            UI.Dialog("Remove character", "Remove " .. name:gsub("|", "||") .. " from Ashoholic's saved roster? "
-                .. "The deletion syncs to your other installations. Playing this character again restores it. "
-                .. "This does not delete the character in WoW or change trusted characters.", {
-                primary = "Remove",
+            UI.Dialog(Text("removeCharacter"), Text("removeCharacterPrompt", { name = name:gsub("|", "||") }), {
+                primary = Text("remove"),
                 onAccept = function()
                     Data.RemoveCharacter(id, realm, name, guid)
                     UI.Refresh()
                     Settings.ShowSection("Accounts")
-                    Settings.Say("Character removed from Ashoholic.")
+                    Settings.Say(Text("characterRemoved"))
                 end,
             })
         end)
@@ -413,9 +428,9 @@ local function BuildAccounts(body)
         UI.SetVisible(empty, selected ~= nil and #selected.characters == 0)
         local count
         if selected then
-            heading:SetText("CHARACTERS / " .. selected.name)
-            footer:SetText(selected.isCurrent and "Edit notes or remove saved characters; the current character is protected."
-                or "Notes are read-only. Log in to this account to edit notes or remove characters.")
+            heading:SetText(Upper(Text("accountCharactersHeading", { name = "" })) .. selected.name)
+            footer:SetText(selected.isCurrent and Text("currentAccountCharactersHelp")
+                or Text("otherAccountCharactersHelp"))
             for _, row in ipairs(rows) do row.account = nil; row:Hide() end
             for index, character in ipairs(selected.characters) do
                 local row = characterRows[index]
@@ -428,21 +443,21 @@ local function BuildAccounts(body)
                 row.remove:ClearAllPoints()
                 row.remove:SetPoint("TOPLEFT", rowWidth - 104, -6)
                 row.name:SetText(character.name
-                    .. (character.isPlayer and "  (currently playing)" or ""))
+                    .. (character.isPlayer and "  (" .. Text("currentlyPlaying") .. ")" or ""))
                 UI.SetVisible(row.remove, selected.isCurrent and not character.isPlayer)
                 row:Show()
             end
             count = #selected.characters
         else
-            heading:SetText("ALL ACCOUNTS")
-            footer:SetText("Chosen aliases are shared with trusted sync partners. Login names stay local.")
+            heading:SetText(Upper(Text("allAccounts")))
+            footer:SetText(Text("accountAliasesLocalHelp"))
             for index, account in ipairs(accounts) do
                 local row = rows[index]
                 if not row then row = NewRow(index); rows[index] = row end
                 row.account = account
                 row:SetWidth(rowWidth)
                 row.name:SetWidth(145 + extraWidth)
-                row.name:SetText(account.name .. (account.isCurrent and "  (current)" or ""))
+                row.name:SetText(account.isCurrent and Text("currentAccount", { account = account.name }) or account.name)
                 row.swatch:ClearAllPoints()
                 row.swatch:SetPoint("TOPLEFT", 160 + extraWidth, -10)
                 row.swatch:SetVertexColor(unpack(account.color or UI.STYLE.accountText))
@@ -487,44 +502,44 @@ local function BuildAccounts(body)
         if selectedAccountId then selectedAccountId = nil; body.Refresh() end
         local message
         local button
-        if label == "Character note" or label == "Remove character" or label == "Account characters" then
+        if label == Text("characterNote") or label == Text("removeCharacter") or label == Text("accountCharacters") then
             button = rows[1] and rows[1].characters
-            message = "Choose an account's Characters button to see its characters."
-        elseif label == "Remove account" then
+            message = Text("chooseAccountCharactersHelp")
+        elseif label == Text("removeAccount") then
             for _, row in ipairs(rows) do
                 if row.account and not row.account.isCurrent then button = row.remove; break end
             end
-            if not button then message = "There is no other account to remove." end
-        elseif label == "Restore default account name" then
+            if not button then message = Text("noOtherAccountToRemove") end
+        elseif label == Text("restoreDefaultAccountName") then
             for _, row in ipairs(rows) do
                 if row.account and row.account.isCurrent then button = row.restore; break end
             end
         elseif rows[1] then
-            button = label == "Rename account alias" and rows[1].rename
-                or label == "Account color" and rows[1].color
-                or label == "Start collapsed" and rows[1].collapsed
+            button = label == Text("renameAccountAlias") and rows[1].rename
+                or label == Text("accountColor") and rows[1].color
+                or label == Text("startCollapsed") and rows[1].collapsed
         end
         if button then return Settings.SearchArea(button, 0, 0, button:GetWidth(), button:GetHeight(), scroll, message) end
         return Settings.SearchArea(scroll, 0, 0, scroll:GetWidth(), scroll:GetHeight(), nil,
-            message or "No account is available for this option.")
+            message or Text("noAccountAvailable"))
     end
 end
 
 local function BuildAlerts(body)
+    local Text = addon.Locale.Text
     local y, positions = 0, {}
     for _, tab in ipairs(UI.TAB_NAMES) do
         local hasOptions = false
         for _, option in ipairs(UI.ALERT_OPTIONS) do
             if option.tab == tab then
                 if not hasOptions then
-                    local title = tab == "Raids" and "Raids & Dungeons" or tab
-                    UI.Label(body, string.upper(title), 0, y, 400, 11, GOLD)
+                    UI.Label(body, Text(string.lower(tab)), 0, y, 400, 11, GOLD)
                     y = y + 20
                     hasOptions = true
                 end
                 local key = option.key
-                positions[option.label] = y
-                Settings.Toggle(body, option.label, 0, y, 500,
+                positions[Text(option.label)] = y
+                Settings.Toggle(body, Text(option.label), 0, y, 500,
                     function() return state.alerts[key] end,
                     function(value) state.alerts[key] = value; UI.Refresh() end)
                 y = y + 34
@@ -532,26 +547,26 @@ local function BuildAlerts(body)
         end
         if hasOptions then
             if tab == "Raids" then
-                UI.Label(body, "Raid reminders do not show a sidebar badge.", 0, y, 650, 10, MUTED)
+                UI.Label(body, Text("alertRaidBadgeHint"), 0, y, 650, 10, MUTED)
                 y = y + 20
             end
             y = y + 6
         end
     end
     local styleY, testY = y, y + 64
-    UI.Label(body, "SHOW ALERTS AS", 0, styleY, 400, 11, GOLD)
-    Settings.Choices(body, { { "chat", "Chat message" }, { "center", "Center of screen" },
-        { "silent", "Silent (badge only)" } }, 0, styleY + 22, 210, 3,
+    UI.Label(body, Text("alertMode"), 0, styleY, 400, 11, GOLD)
+    Settings.Choices(body, { { "chat", Text("alertChat") }, { "center", Text("alertCenter") },
+        { "silent", Text("alertSilent") } }, 0, styleY + 22, 210, 3,
         function() return state.alertStyle end, function(value) state.alertStyle = value end)
-    UI.Button(body, "Send test alert", 0, testY, 210, 30, function()
+    UI.Button(body, Text("alertTestSend"), 0, testY, 210, 30, function()
         UI.TestAlert()
         UI.Refresh()
-        Settings.Say("Test reminder sent.")
+        Settings.Say(Text("alertTestSent"))
     end)
-    UI.Label(body, "The test badge clears after /reload.", 0, testY + 38, 650, 10, MUTED)
+    UI.Label(body, Text("alertTestHint"), 0, testY + 38, 650, 10, MUTED)
     body.SearchTarget = function(label)
-        if label == "Show alerts as" then return Settings.SearchArea(body, 0, styleY, 630, 50) end
-        if label == "Send test alert" then return Settings.SearchArea(body, 0, testY, 210, 30) end
+        if label == Text("alertModeOption") then return Settings.SearchArea(body, 0, styleY, 630, 50) end
+        if label == Text("alertTestSend") then return Settings.SearchArea(body, 0, testY, 210, 30) end
         local optionY = positions[label]
         if optionY then return Settings.SearchArea(body, 0, optionY, 500, 28) end
     end
@@ -569,16 +584,16 @@ local function BuildProfiles(body)
             pickerScroll, pickerList = UI.Scroll(picker, "AshoholicProfileList", 18, 90, 484, 260)
             pickerScroll:EnableMouseWheel(true)
             pickerScroll:SetScript("OnMouseWheel", UI.ScrollBy)
-            pickerEmpty = UI.Label(pickerList, "No other profiles to copy. Create another profile first.",
+            pickerEmpty = UI.Label(pickerList, Text("noOtherProfilesToCopy"),
                 8, 12, 440, 11, MUTED)
-            UI.Button(picker, "Close", 344, 364, 158, 28, function() picker:Hide() end)
+            UI.Button(picker, Text("close"), 344, 364, 158, 28, function() picker:Hide() end)
             body:HookScript("OnHide", function() picker:Hide() end)
         end
         local target = state.profile
         picker:SetScale(UI.settingsFrame:GetScale())
-        picker.title:SetText(copy and "COPY FROM PROFILE" or "CHOOSE PROFILE")
-        pickerHelp:SetText(copy and ("Choose settings to copy into '" .. target .. "'. You will confirm before replacing it.")
-            or "Select a saved profile to use it for the scope chosen below.")
+        picker.title:SetText(copy and Upper(Text("copyFromProfile")) or Upper(Text("chooseProfile")))
+        pickerHelp:SetText(copy and Text("chooseProfileToCopyPrompt", { name = ProfileLabel(target) })
+            or Text("chooseProfileToUseHelp"))
         local names = {}
         for _, name in ipairs(Profiles.Names()) do
             if not copy or name ~= target then names[#names + 1] = name end
@@ -594,7 +609,7 @@ local function BuildProfiles(body)
                     local copying = picker.copying
                     picker:Hide()
                     if type(Profiles.store.saved[sourceName]) ~= "table" then
-                        Settings.Say("That profile is no longer available. Open the list again.")
+                        Settings.Say(Text("profileUnavailable"))
                         return
                     end
                     if not copying then
@@ -605,25 +620,25 @@ local function BuildProfiles(body)
                     -- Capture the chosen source, not a pooled row that can
                     -- be reassigned before the confirmation is accepted.
                     local source = UI.Clone(Profiles.store.saved[sourceName])
-                    UI.Dialog("Replace profile settings", "Replace all settings in '" .. targetName
-                        .. "' with a copy of '" .. sourceName .. "'? The source profile stays unchanged.", {
-                        primary = "Replace",
+                    UI.Dialog(Text("replaceProfileSettings"), Text("replaceProfilePrompt",
+                        { target = targetName, source = sourceName }), {
+                        primary = Text("replace"),
                         onAccept = function()
                             if state.profile ~= targetName or not Profiles.store.saved[targetName] then
-                                Settings.Say("The active profile changed. Choose Copy from again.")
+                                Settings.Say(Text("activeProfileChanged"))
                                 return
                             end
                             Profiles.store.saved[targetName] = source
                             Profiles.Use(targetName)
                             Settings.ShowSection("Profiles & Sharing")
-                            Settings.Say("Copied '" .. sourceName .. "' into '" .. targetName .. "'.")
+                            Settings.Say(Text("profileCopied", { source = ProfileLabel(sourceName), target = ProfileLabel(targetName) }))
                         end,
                     })
                 end)
                 profileRows[index] = row
             end
             row.profileName = name
-            row.text:SetText(name .. (name == target and "  (active)" or ""))
+            row.text:SetText(ProfileLabel(name) .. (name == target and "  (" .. Text("active") .. ")" or ""))
             row:SetBackdropBorderColor(unpack(name == target and GOLD or UI.BUTTON_BORDER))
             row:Show()
         end
@@ -640,27 +655,26 @@ local function BuildProfiles(body)
         picker:Show()
         picker:Raise()
     end
-    UI.Label(body, "ACTIVE PROFILE", 0, 0, 640, 11, GOLD)
+    UI.Label(body, Upper(Text("activeProfile")), 0, 0, 640, 11, GOLD)
     local active = UI.Label(body, "", 0, 28, 420, 12)
     UI.NoWrap(active)
-    UI.Button(body, "Choose profile...", 438, 22, 210, 28, function()
+    UI.Button(body, Text("chooseProfile") .. "...", 438, 22, 210, 28, function()
         OpenProfiles(false)
     end)
-    UI.Label(body, "Changes save automatically on this installation.", 0, 54, 648, 10, MUTED)
-    UI.Label(body, "PROFILE APPLIES TO", 0, 88, 400, 11, GOLD)
-    Settings.Choices(body, { { "character", "This character" }, { "account", "This account" } }, 0, 110, 210, 2,
+    UI.Label(body, Text("profileAutoSaveHelp"), 0, 54, 648, 10, MUTED)
+    UI.Label(body, Upper(Text("profileAppliesTo")), 0, 88, 400, 11, GOLD)
+    Settings.Choices(body, { { "character", Text("thisCharacter") }, { "account", Text("thisAccount") } }, 0, 110, 210, 2,
         function() return state.profileScope end,
         function(scope) state.profileScope = scope; Profiles.Bind(state.profile) end)
-    UI.Label(body, "This character overrides the account default."
-        .. "\nEdits affect every character assigned to this profile.",
+    UI.Label(body, Text("profileScopeHelp"),
         0, 148, 648, 10, MUTED)
-    UI.Button(body, "New profile...", 0, 196, 210, 30, function()
-        UI.Dialog("New profile", "Copies your current settings; changes save automatically.", {
-            box = "", singleLine = true, primary = "Create",
+    UI.Button(body, Text("newProfile") .. "...", 0, 196, 210, 30, function()
+        UI.Dialog(Text("newProfile"), Text("newProfilePrompt"), {
+            box = "", singleLine = true, primary = Text("create"),
             validate = function(value)
                 local name = Settings.Trim(value)
-                if name == "" or #name > 40 or name:find("[%c|]") then return "Use a plain profile name of 1-40 characters." end
-                if Profiles.store.saved[name] then return "That profile already exists." end
+                if name == "" or #name > 40 or name:find("[%c|]") then return Text("profileNameValidation") end
+                if Profiles.store.saved[name] then return Text("profileAlreadyExists") end
             end,
             onAccept = function(value)
                 local name = Settings.Trim(value)
@@ -670,14 +684,14 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Button(body, "Copy from...", 218, 196, 210, 30, function()
+    UI.Button(body, Text("copyFromButton"), 218, 196, 210, 30, function()
         OpenProfiles(true)
     end)
-    UI.Button(body, "Delete profile", 436, 196, 210, 30, function()
+    UI.Button(body, Text("deleteProfile"), 436, 196, 210, 30, function()
         local name = state.profile
-        if name == "Default" then Settings.Say("The Default profile cannot be deleted."); return end
-        UI.Dialog("Delete profile", "Delete '" .. name .. "' and return its assignments to Default?", {
-            primary = "Delete", onAccept = function()
+        if name == "Default" then Settings.Say(Text("defaultProfileProtected")); return end
+        UI.Dialog(Text("deleteProfile"), Text("deleteProfilePrompt", { name = name }), {
+            primary = Text("delete"), onAccept = function()
                 Profiles.store.saved[name] = nil
                 for key, assigned in pairs(Profiles.store.characters) do
                     if assigned == name then Profiles.store.characters[key] = nil end
@@ -688,24 +702,23 @@ local function BuildProfiles(body)
             end,
         })
     end)
-    UI.Label(body, "SHARE THEME OR PROFILE", 0, 250, 400, 11, GOLD)
-    local exportTheme = UI.Button(body, "Export current theme...", 0, 274, 156, 30, function()
+    UI.Label(body, Upper(Text("shareThemeOrProfile")), 0, 250, 400, 11, GOLD)
+    local exportTheme = UI.Button(body, Text("exportCurrentTheme") .. "...", 0, 274, 156, 30, function()
         local code = "ASHT1:" .. Sync.Codec.Encode({ name = state.theme or "Imported theme", appearance = UI.CaptureTheme() })
-        UI.Dialog("Export theme", "Copy the complete string (Ctrl+C) and share it with friends."
-            .. " It contains appearance only, not a full profile.", { box = code, largeBox = true })
+        UI.Dialog(Text("exportTheme"), Text("exportThemePrompt"), { box = code, largeBox = true })
     end)
     UI.FitFooter(exportTheme.text, 14)
-    UI.Button(body, "Import theme...", 164, 274, 156, 30, function()
+    UI.Button(body, Text("importTheme") .. "...", 164, 274, 156, 30, function()
         local imported
-        UI.Dialog("Import theme", "Paste a theme string (Ctrl+V).", {
-            box = "", largeBox = true, primary = "Import",
+        UI.Dialog(Text("importTheme"), Text("importThemePrompt"), {
+            box = "", largeBox = true, primary = Text("import"),
             validate = function(code)
                 local ok, result = pcall(function()
                     code = code:gsub("%s+", "")
-                    if code:sub(1, 6) ~= "ASHT1:" then error("Expected an ASHT1 theme string.") end
+                    if code:sub(1, 6) ~= "ASHT1:" then error(Text("expectedThemeCode")) end
                     local packet = Sync.Codec.Decode(code:sub(7))
                     if type(packet) ~= "table" or type(packet.name) ~= "string" or packet.name == ""
-                        or #packet.name > 40 or packet.name:find("[%c|]") then error("Invalid theme name.") end
+                        or #packet.name > 40 or packet.name:find("[%c|]") then error(Text("invalidThemeName")) end
                     return { name = packet.name, appearance = UI.ValidAppearance(packet.appearance) }
                 end)
                 if not ok then return Settings.CleanError(result) end
@@ -717,34 +730,33 @@ local function BuildProfiles(body)
                 UI.customThemes[#UI.customThemes + 1] = imported
                 UI.ApplyCustomTheme(imported)
                 Settings.Persist()
-                Settings.Say("Theme imported and applied.")
+                Settings.Say(Text("themeImported"))
             end,
         })
     end)
-    UI.Button(body, "Export profile...", 328, 274, 156, 30, function()
+    UI.Button(body, Text("exportProfile") .. "...", 328, 274, 156, 30, function()
         local ok, code = pcall(Profiles.Export)
         if not ok then Settings.Say(Settings.CleanError(code)); return end
-        UI.Dialog("Export profile", "Copy the complete string (Ctrl+C). It contains settings, not character data.",
-            { box = code, largeBox = true })
+        UI.Dialog(Text("exportProfile"), Text("exportProfilePrompt"), { box = code, largeBox = true })
     end)
-    UI.Button(body, "Import profile...", 492, 274, 156, 30, function()
+    UI.Button(body, Text("importProfile") .. "...", 492, 274, 156, 30, function()
         local imported
-        UI.Dialog("Import profile", "Paste an ASHP1 profile string (Ctrl+V).", {
-            box = "", largeBox = true, primary = "Continue",
+        UI.Dialog(Text("importProfile"), Text("importProfilePrompt"), {
+            box = "", largeBox = true, primary = Text("continue"),
             validate = function(code)
                 local ok, result = pcall(Profiles.DecodeShare, code)
                 if not ok then return Settings.CleanError(result) end
                 imported = result
             end,
             onAccept = function()
-                UI.Dialog("Name imported profile", "Choose a new name. Existing profiles will not be overwritten.", {
-                    box = imported.name, singleLine = true, primary = "Import",
+                UI.Dialog(Text("nameImportedProfile"), Text("nameImportedProfilePrompt"), {
+                    box = imported.name, singleLine = true, primary = Text("import"),
                     validate = function(value)
                         local name = Settings.Trim(value)
                         if name == "" or #name > 40 or name:find("[%c|]") then
-                            return "Use a plain profile name of 1-40 characters."
+                            return Text("profileNameValidation")
                         end
-                        if Profiles.store.saved[name] then return "That profile already exists." end
+                        if Profiles.store.saved[name] then return Text("profileAlreadyExists") end
                     end,
                     onAccept = function(value)
                         local name = Settings.Trim(value)
@@ -752,23 +764,22 @@ local function BuildProfiles(body)
                         Profiles.Use(name)
                         Settings.Persist()
                         Settings.ShowSection("Profiles & Sharing")
-                        Settings.Say("Profile imported and applied.")
+                        Settings.Say(Text("profileImported"))
                     end,
                 })
             end,
         })
     end)
-    UI.Label(body, "Themes share appearance; profiles share settings, not character data."
-        .. "\nWindow positions stay local. Sync shares character data, not profiles.",
+    UI.Label(body, Text("profileSharingHelp"),
         0, 320, 648, 10, MUTED)
-    body.Refresh = function() active:SetText(state.profile) end
+    body.Refresh = function() active:SetText(ProfileLabel(state.profile)) end
     local targets = {
-        ["Choose profile"] = { 438, 22, 210, 28 },
-        ["Profile applies to this character or account"] = { 0, 88, 430, 50 },
-        ["New profile"] = { 0, 196, 210, 30 }, ["Copy from profile"] = { 218, 196, 210, 30 },
-        ["Delete profile"] = { 436, 196, 210, 30 }, ["Export current theme"] = { 0, 274, 156, 30 },
-        ["Import theme"] = { 164, 274, 156, 30 }, ["Export profile"] = { 328, 274, 156, 30 },
-        ["Import profile"] = { 492, 274, 156, 30 },
+        [Text("chooseProfile")] = { 438, 22, 210, 28 },
+        [Text("profileAppliesTo")] = { 0, 88, 430, 50 },
+        [Text("newProfile")] = { 0, 196, 210, 30 }, [Text("copyFromProfile")] = { 218, 196, 210, 30 },
+        [Text("deleteProfile")] = { 436, 196, 210, 30 }, [Text("exportCurrentTheme")] = { 0, 274, 156, 30 },
+        [Text("importTheme")] = { 164, 274, 156, 30 }, [Text("exportProfile")] = { 328, 274, 156, 30 },
+        [Text("importProfile")] = { 492, 274, 156, 30 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]
@@ -833,7 +844,7 @@ local function BuildSync(body)
                 end
             end
         end
-        local unknown = { key = false, name = "Unknown account", entries = {} }
+        local unknown = { key = false, name = Text("unknownAccount"), entries = {} }
         for key, name in pairs(trustedPeers) do
             local entry = entries[key] or { key = key, owners = {}, ownerCount = 0 }
             entry.target, entry.trusted = name, true
@@ -862,40 +873,40 @@ local function BuildSync(body)
         end
         return groups
     end
-    UI.Label(body, "1. TRUST THE OTHER CHARACTER", 0, 0, 650, 11, GOLD)
-    UI.Label(body, "Enter the online character's name, then click Trust.",
+    UI.Label(body, Upper(Text("syncStepTrust")), 0, 0, 650, 11, GOLD)
+    UI.Label(body, Text("syncEnterCharacterHelp"),
         0, 20, 650, 10, MUTED)
     local inputBg = UI.Surface(body, 0, 42, 340, 28, { 0.02, 0.025, 0.035, 1 })
     local input = CreateFrame("EditBox", nil, inputBg)
     input:SetPoint("TOPLEFT", 8, -4)
     input:SetPoint("BOTTOMRIGHT", -8, 4)
-    input:SetFontObject(ChatFontNormal)
+    UI.ApplyEditBoxFont(input)
     input:SetAutoFocus(false)
     input:SetMaxLetters(120)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     local trustPanel = UI.Surface(body, 0, 84, 636, 92)
-    UI.Label(trustPanel, "2. TRUST THIS CHARACTER ON THE OTHER ACCOUNT", 12, 10, 616, 11, TEAL)
+    UI.Label(trustPanel, Upper(Text("syncStepReciprocalTrust")), 12, 10, 616, 11, TEAL)
     local reciprocal = UI.Label(trustPanel, "", 12, 32, 616, 11)
     reciprocal:SetHeight(30)
-    UI.Label(trustPanel, "Trust is separate on each account. Trusting here does not confirm the other side.",
+    UI.Label(trustPanel, Text("syncTrustSeparateHelp"),
         12, 70, 616, 10, MUTED)
     local peers = UI.Label(body, "", 0, 194, 350, 10, MUTED)
     local trustStatus = UI.Label(body, "", 460, 50, 180, 10, MUTED)
     local review, RefreshReview
     local picker, pickerNotice, RefreshPicker, OpenRecipientPicker
-    UI.Label(body, "3. CHOOSE WHO TO SYNC WITH", 0, 238, 650, 11, GOLD)
-    local recipientButton = UI.Button(body, "Choose characters...", 0, 260, 260, 30, function()
+    UI.Label(body, Upper(Text("syncStepChooseRecipients")), 0, 238, 650, 11, GOLD)
+    local recipientButton = UI.Button(body, Text("chooseCharacters") .. "...", 0, 260, 260, 30, function()
         OpenRecipientPicker()
     end)
-    local recipientCount = UI.Label(body, "No characters selected", 272, 268, 360, 11, MUTED)
+    local recipientCount = UI.Label(body, Text("noCharactersSelected"), 272, 268, 360, 11, MUTED)
     local actionError, Run
-    UI.Label(body, "4. CHOOSE WHAT TO EXCHANGE", 0, 322, 330, 11, GOLD)
-    UI.Label(body, "Same categories in both directions", 350, 322, 290, 10, TEAL)
-    local fullButton = UI.Button(body, "Full sync", 0, 344, 312, 54, function()
+    UI.Label(body, Upper(Text("syncStepChooseData")), 0, 322, 330, 11, GOLD)
+    UI.Label(body, Text("syncSameCategoriesBothWays"), 350, 322, 290, 10, TEAL)
+    local fullButton = UI.Button(body, Text("fullSync"), 0, 344, 312, 54, function()
         full = true
         RefreshSummary()
     end)
-    local customButton = UI.Button(body, "Custom", 324, 344, 312, 54, function()
+    local customButton = UI.Button(body, Text("custom"), 324, 344, 312, 54, function()
         full = false
         RefreshSummary()
     end)
@@ -904,11 +915,11 @@ local function BuildSync(body)
         button.text:ClearAllPoints()
         button.text:SetPoint("LEFT", button, "TOPLEFT", 9, -14)
     end
-    UI.Label(fullButton, "Exchange all supported shared data.", 9, 32, 296, 10, MUTED)
-    UI.Label(customButton, "Choose the categories to exchange.", 9, 32, 296, 10, MUTED)
+    UI.Label(fullButton, Text("fullSyncHelp"), 9, 32, 296, 10, MUTED)
+    UI.Label(customButton, Text("customSyncHelp"), 9, 32, 296, 10, MUTED)
     local custom = UI.Surface(body, 0, 410, 636, 354)
-    UI.Label(custom, "Include in this exchange", 12, 12, 350, 11, MUTED)
-    local toggleAll = UI.Button(custom, "Clear selection", 472, 6, 152, 26, function()
+    UI.Label(custom, Text("syncIncludeInExchange"), 12, 12, 350, 11, MUTED)
+    local toggleAll = UI.Button(custom, Text("clearSelection"), 472, 6, 152, 26, function()
         local all = true
         for index = 1, #categories do if not selected[index] then all = false end end
         for index = 1, #categories do selected[index] = not all end
@@ -923,35 +934,33 @@ local function BuildSync(body)
         end)
         UI.AddCheckbox(button)
         categoryButtons[index] = button
-        local description = UI.Label(custom, category.description, x + 8, y + 28, 290, 9, MUTED)
+        local description = UI.Label(custom, CategoryDescription(category), x + 8, y + 28, 290, 9, MUTED)
         description:SetHeight(18)
         categoryDescriptions[index] = description
     end
-    local identityHelp = UI.Label(custom, "Character exchanges include identity and removal/restore records. "
-        .. "Identity changes can discard obsolete character data.", 12, 298, 616, 10, MUTED)
+    local identityHelp = UI.Label(custom, Text("syncIdentityHelp"), 12, 298, 616, 10, MUTED)
     identityHelp:SetHeight(42)
-    local reviewHeading = UI.Label(body, "5. REVIEW AND START", 0, 0, 640, 11, GOLD)
+    local reviewHeading = UI.Label(body, Upper(Text("syncStepReview")), 0, 0, 640, 11, GOLD)
     local summary = UI.Surface(body, 0, 0, 636, 230)
-    UI.Label(summary, "Exchange summary", 14, 12, 440, 13, GOLD)
-    local summaryDirection = UI.Label(summary, "BOTH DIRECTIONS", 490, 14, 140, 10, TEAL)
-    UI.Label(summary, "With", 14, 42, 105, 11, MUTED)
+    UI.Label(summary, Text("syncExchangeSummary"), 14, 12, 440, 13, GOLD)
+    local summaryDirection = UI.Label(summary, Upper(Text("syncBothDirections")), 490, 14, 140, 10, TEAL)
+    UI.Label(summary, Text("with"), 14, 42, 105, 11, MUTED)
     local summaryRecipient = UI.Label(summary, "", 124, 42, 500, 11)
-    local recipientDetails = UI.Button(summary, "Show selected characters", 14, 0, 260, 26, function()
+    local recipientDetails = UI.Button(summary, Text("showSelectedCharacters"), 14, 0, 260, 26, function()
         recipientsExpanded = not recipientsExpanded
         RefreshSummary()
     end)
     local recipientList = UI.Label(summary, "", 14, 0, 610, 10, MUTED)
-    local includesLabel = UI.Label(summary, "Includes", 14, 66, 105, 11, MUTED)
+    local includesLabel = UI.Label(summary, Text("includes"), 14, 66, 105, 11, MUTED)
     local summaryIncludes = UI.Label(summary, "", 124, 66, 500, 11)
-    local namesLabel = UI.Label(summary, "Account names", 14, 90, 105, 11, MUTED)
+    local namesLabel = UI.Label(summary, Text("accountNames"), 14, 90, 105, 11, MUTED)
     local summaryNames = UI.Label(summary, "", 124, 90, 500, 11, GOLD)
-    local details = UI.Button(summary, "Show included categories", 14, 114, 260, 26, function()
+    local details = UI.Button(summary, Text("showIncludedCategories"), 14, 114, 260, 26, function()
         expanded = not expanded
         RefreshSummary()
     end)
     local categoryList = UI.Label(summary, "", 14, 146, 610, 10, MUTED)
-    local aliasHelp = UI.Label(summary, "These are your outgoing chosen aliases, including names for other known accounts. "
-        .. "The peer may send additional chosen aliases.", 14, 0, 610, 10, MUTED)
+    local aliasHelp = UI.Label(summary, Text("syncOutgoingNamesHelp"), 14, 0, 610, 10, MUTED)
     local preservation = UI.Label(summary, "", 14, 0, 610, 10, MUTED)
     local actionHint = UI.Label(body, "", 0, 0, 640, 10, MUTED)
     local startButton, progressHeading, openMonitorButton
@@ -968,11 +977,11 @@ local function BuildSync(body)
         local trusted = Data.GetTrustedPeers()
         for key in pairs(recipients) do
             if not trusted[key] then
-                error("A selected character is no longer trusted. Choose characters again before starting.")
+                error(Text("syncSelectedPeerNoLongerTrusted"))
             end
         end
         local targets = SelectedTargets()
-        if #targets == 0 then error("Choose at least one trusted character.") end
+        if #targets == 0 then error(Text("syncChooseTrustedCharacter")) end
         local selection, failures = Selection(), {}
         Data.Schema.ValidateSyncSelection(selection)
         for _, name in ipairs(targets) do
@@ -981,14 +990,14 @@ local function BuildSync(body)
                 failures[#failures + 1] = Sync.DisplayPeer(name) .. ": " .. Settings.CleanError(problem)
             end
         end
-        if #failures > 0 then error("Could not start sync for " .. table.concat(failures, "; ")) end
+        if #failures > 0 then error(Text("syncStartFailures", { failures = table.concat(failures, "; ") })) end
     end
     -- Both scrollbars need their own gutter inside the outer page's clipped
     -- width. The progress scrollbar must not extend into the outer scrollbar.
     local transferScroll, transferBody = UI.Scroll(body, "AshoholicSyncTransfers", 0, 220, 630, 154)
     transferScroll:EnableMouseWheel(true)
     transferScroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local noTransfers = UI.Label(transferBody, "No exchanges this session.", 8, 8, 590, 11, MUTED)
+    local noTransfers = UI.Label(transferBody, Text("noExchangesThisSession"), 8, 8, 590, 11, MUTED)
     local progress = UI.Label(body, "", 0, 380, 650, 10, TEAL)
     progress:SetHeight(38)
     local transferRows = {}
@@ -1003,23 +1012,22 @@ local function BuildSync(body)
     end
 
     local function TransferDetail(transfer)
-        local detail = transfer.error and ("Error: " .. Settings.CleanError(transfer.error))
-            or transfer.cancel or transfer.diagnostic or "Waiting for exchange activity."
+        local detail = transfer.error and (Text("errorLabel") .. ": " .. Settings.CleanError(transfer.error))
+            or transfer.cancel or transfer.diagnostic or Text("waitingForExchangeActivity")
         if transfer.receiveStalledSeconds and not transfer.error and not transfer.cancel then
-            detail = "No new chunks for " .. ClockText(math.floor(transfer.receiveStalledSeconds)) .. "."
+            detail = Text("syncNoNewChunks", { time = ClockText(math.floor(transfer.receiveStalledSeconds)) })
         end
         if transfer.probeQueuePosition then
-            detail = "Version check queued (#" .. transfer.probeQueuePosition
-                .. "); reply countdown starts after sending."
+            detail = Text("syncVersionCheckQueued", { position = transfer.probeQueuePosition })
         end
         if transfer.cancelSeconds then
-            detail = detail .. " Confirmation timeout in " .. ClockText(transfer.cancelSeconds) .. "."
+            detail = detail .. " " .. Text("syncConfirmationTimeout", { time = ClockText(transfer.cancelSeconds) })
         end
         if transfer.receiveWaitKind == "idle timeout" and transfer.receiveStalledSeconds then
-            detail = "Receive idle timeout in " .. ClockText(transfer.receiveWaitSeconds) .. ". " .. detail
+            detail = Text("syncReceiveIdleTimeout", { time = ClockText(transfer.receiveWaitSeconds) }) .. " " .. detail
         end
         if transfer.elapsedSeconds then
-            detail = "Elapsed " .. ClockText(math.floor(transfer.elapsedSeconds)) .. "  /  " .. detail
+            detail = Text("syncElapsed", { time = ClockText(math.floor(transfer.elapsedSeconds)) }) .. "  /  " .. detail
         end
         return detail
     end
@@ -1063,21 +1071,20 @@ local function BuildSync(body)
         row.detail = UI.Label(row, "", 8, monitorMode and 96 or 81,
             monitorMode and rowWidth - 16 or 578, 10, MUTED)
         row.detail:SetHeight(monitorMode and 28 or 24)
-        row.cancel = UI.Button(row, "Cancel", 488, 5, 96, 28, function()
+        row.cancel = UI.Button(row, Text("cancel"), 488, 5, 96, 28, function()
             if row.target then Run(Sync.Cancel, row.target) end
         end)
-        row.retry = UI.Button(row, "Retry", 396, 5, 78, 28, function()
+        row.retry = UI.Button(row, Text("retry"), 396, 5, 78, 28, function()
             if row.target then
                 Run(function(target) Sync.Start(target, row.selection) end, row.target)
             end
         end)
-        row.fallback = UI.Button(row, "Send anyway", 478, 5, 106, 28, function()
+        row.fallback = UI.Button(row, Text("sendAnyway"), 478, 5, 106, 28, function()
             local target = row.target
             if not target then return end
-            UI.Dialog("Sync without reply", Sync.DisplayPeer(target):gsub("|", "||")
-                .. " did not reply. The character may be offline, untrusted or running an older addon. "
-                .. "Send the account snapshot anyway?", {
-                primary = "Send anyway",
+            UI.Dialog(Text("syncWithoutReply"), Text("syncWithoutReplyPrompt",
+                { character = Sync.DisplayPeer(target):gsub("|", "||") }), {
+                primary = Text("sendAnyway"),
                 onAccept = function() Run(Sync.StartWithoutReply, target) end,
             })
         end)
@@ -1096,9 +1103,9 @@ local function BuildSync(body)
             button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(rowScroll, delta) end)
         end
         UI.TipProvider(row, function()
-            UI.TipTitle(row.target and Sync.DisplayPeer(row.target) or "Sync exchange")
+            UI.TipTitle(row.target and Sync.DisplayPeer(row.target) or Text("syncExchange"))
             if row.diagnostic then UI.TipLine(row.diagnostic, nil, MUTED) end
-            if row.error then UI.TipLine("Error", row.error) end
+            if row.error then UI.TipLine(Text("errorLabel"), row.error) end
             if row.cancellation then UI.TipLine(row.cancellation, nil, MUTED) end
         end)
         return row
@@ -1144,10 +1151,10 @@ local function BuildSync(body)
             row.sent, row.sendTotal = transfer.sent, transfer.sendTotal
             row.received, row.receiveTotal = transfer.received, transfer.receiveTotal
             row.name:SetText(Sync.DisplayPeer(transfer.target):gsub("|", "||")
-                .. (transfer.selection and "  /  Custom sync" or "  /  Full sync"))
-            row.send:SetText(DirectionText("Sending", transfer.send, transfer.sent,
+                .. "  /  " .. (transfer.selection and Text("customSync") or Text("fullSync")))
+            row.send:SetText(DirectionText(Text("syncSending"), transfer.send, transfer.sent,
                 transfer.sendTotal, transfer.sendSeconds, transfer.sendWaitSeconds, transfer.sendWaitKind))
-            row.receive:SetText(DirectionText("Receiving", transfer.receive, transfer.received,
+            row.receive:SetText(DirectionText(Text("syncReceiving"), transfer.receive, transfer.received,
                 transfer.receiveTotal, transfer.receiveSeconds, transfer.receiveWaitSeconds, transfer.receiveWaitKind))
             row.detail:SetText(TransferDetail(transfer))
             UI.SetVisible(row.cancel, transfer.active and not transfer.cancel)
@@ -1192,13 +1199,13 @@ local function BuildSync(body)
         monitor.dragHandle:SetScript("OnDragStart", function() monitor:StartMoving() end)
         monitor.dragHandle:SetScript("OnDragStop", function() monitor:StopMovingOrSizing() end)
 
-        UI.Label(monitor, "SYNC TRANSFER MONITOR", 18, 14, 680, 16, GOLD)
-        UI.Label(monitor, "Expanded progress, chunk counts, estimates, and per-character actions.",
+        UI.Label(monitor, Upper(Text("syncTransferMonitor")), 18, 14, 680, 16, GOLD)
+        UI.Label(monitor, Text("syncTransferMonitorHelp"),
             18, 40, 760, 10, MUTED)
         local close = UI.Button(monitor, "X", 0, 0, 28, 26, function() monitor:Hide() end)
         close:ClearAllPoints()
         close:SetPoint("TOPRIGHT", -16, -12)
-        UI.Tip(close, "Close window")
+        UI.Tip(close, Text("closeWindow"))
 
         monitorStatus = UI.Label(monitor, "", 18, 67, defaultWidth - 54, 10, TEAL)
         monitorStatus:SetHeight(28)
@@ -1212,7 +1219,7 @@ local function BuildSync(body)
             end
             RefreshMonitorHitRects()
         end)
-        noMonitorTransfers = UI.Label(monitorBody, "No exchanges this session.", 12, 12,
+        noMonitorTransfers = UI.Label(monitorBody, Text("noExchangesThisSession"), 12, 12,
             monitorBody:GetWidth() - 24, 12, MUTED)
 
         local function LayoutMonitor()
@@ -1256,7 +1263,7 @@ local function BuildSync(body)
             handle:SetScript("OnMouseUp", function(_, button)
                 if button == "LeftButton" then monitor:StopMovingOrSizing() end
             end)
-            UI.Tip(handle, "Resize monitor", "Drag to resize. Right-click to reset size.")
+            UI.Tip(handle, Text("resizeMonitor"), Text("resizeMonitorHelp"))
             UI.ResizeGrip(handle, resizeCorner)
             monitor.resizeHandles[#monitor.resizeHandles + 1] = handle
         end
@@ -1271,10 +1278,11 @@ local function BuildSync(body)
     end
 
     DirectionText = function(label, status, count, total, seconds, waitSeconds, waitKind)
-        local text = label .. ": " .. (status or "Not observed")
-        if count and total then text = text .. "  /  " .. count .. "/" .. total .. " chunks" end
+        -- The sync engine reports English state words; translate them here.
+        local text = label .. ": " .. (status and Sync.StateLabel(status) or Text("notObserved"))
+        if count and total then text = text .. "  /  " .. count .. "/" .. total .. " " .. Text("chunks") end
         if waitSeconds and waitKind ~= "idle timeout" then
-            text = text .. "  /  " .. waitKind .. " in " .. ClockText(waitSeconds)
+            text = text .. "  /  " .. Sync.WaitLabel(waitKind) .. " " .. Text("inDuration", { time = ClockText(waitSeconds) })
         elseif seconds then
             text = text .. "  /  ~" .. UI.RemainingTime(seconds)
         end
@@ -1288,17 +1296,18 @@ local function BuildSync(body)
         for key in pairs(recipients) do
             if not trusted[key] then recipients[key] = nil end
         end
-        peers:SetText(count .. (count == 1 and " trusted character" or " trusted characters"))
+        peers:SetText(count == 1 and Text("trustedCharacterCount", { count = count })
+            or Text("trustedCharactersCount", { count = count }))
         local name = Settings.Trim(input:GetText())
         local ok, key = pcall(Sync.PeerKey, name)
-        trustStatus:SetText(name == "" and "Enter a character" or not ok and "Invalid name"
-            or trusted[key] and "Trusted here" or "Not trusted here")
+        trustStatus:SetText(name == "" and Text("enterCharacter") or not ok and Text("invalidName")
+            or trusted[key] and Text("trustedHere") or Text("notTrustedHere"))
         local current
         for _, character in ipairs(UI.model.characters) do
             if character.isPlayer then current = character.name; break end
         end
-        reciprocal:SetText("On the other account, open Settings > Accounts & Sharing > Sync, enter "
-            .. (current or "this character"):gsub("|", "||") .. " and click Trust. Both must stay online.")
+        reciprocal:SetText(Text("syncReciprocalInstructions",
+            { character = (current or Text("thisCharacter")):gsub("|", "||") }))
         if RefreshSummary then RefreshSummary() end
     end
     input:SetScript("OnTextChanged", RefreshPeers)
@@ -1327,10 +1336,10 @@ local function BuildSync(body)
                 transfer.target, transfer.diagnostic, transfer.error, transfer.cancel
             row.selection = transfer.selection
             row.name:SetText(Sync.DisplayPeer(transfer.target):gsub("|", "||")
-                .. (transfer.selection and "  /  Custom" or "  /  Full sync"))
-            row.send:SetText(DirectionText("Send", transfer.send, transfer.sent, transfer.sendTotal,
+                .. "  /  " .. (transfer.selection and Text("custom") or Text("fullSync")))
+            row.send:SetText(DirectionText(Text("syncSend"), transfer.send, transfer.sent, transfer.sendTotal,
                 transfer.sendSeconds, transfer.sendWaitSeconds, transfer.sendWaitKind))
-            row.receive:SetText(DirectionText("Receive", transfer.receive, transfer.received,
+            row.receive:SetText(DirectionText(Text("syncReceive"), transfer.receive, transfer.received,
                 transfer.receiveTotal, transfer.receiveSeconds, transfer.receiveWaitSeconds, transfer.receiveWaitKind))
             UI.SetProgress(row.sendBar, transfer.sent, transfer.sendTotal)
             UI.SetProgress(row.receiveBar, transfer.received, transfer.receiveTotal)
@@ -1350,7 +1359,7 @@ local function BuildSync(body)
         UI.ClampScroll(transferScroll, height, 154)
         RefreshTransferHitRects()
         local text = Sync.GetStatus()
-        if actionError then text = text .. "\nError: " .. actionError end
+        if actionError then text = text .. "\n" .. Text("errorLabel") .. ": " .. actionError end
         progress:SetText(text)
         RefreshMonitor(transfers, text)
     end
@@ -1368,27 +1377,26 @@ local function BuildSync(body)
         RefreshPeers()
         if review and review:IsShown() then RefreshReview() end
         RefreshStatus()
-        Settings.Say("See sync status and chat for updates.")
+        Settings.Say(Text("syncStartedHelp"))
     end
     local function TrustInput()
         Run(Sync.Trust, input:GetText())
     end
     input:SetScript("OnEnterPressed", TrustInput)
-    UI.Button(body, "Trust", 350, 42, 100, 28, TrustInput)
-    startButton = UI.Button(body, "Start sync", 0, 0, 160, 32, function() Run(StartSelected) end)
+    UI.Button(body, Text("trust"), 350, 42, 100, 28, TrustInput)
+    startButton = UI.Button(body, Text("startSync"), 0, 0, 160, 32, function() Run(StartSelected) end)
     UI.Paint(startButton.text, UI.BACKGROUND)
-    local manageButton = UI.Button(body, "Manage sync characters...", 376, 184, 260, 30, function()
+    local manageButton = UI.Button(body, Text("manageSyncCharacters") .. "...", 376, 184, 260, 30, function()
         if not review then
             review = UI.Popup("AshoholicSyncReview", 660, 480)
-            UI.Label(review, "MANAGE SYNC CHARACTERS", 18, 16, 620, 15, GOLD)
-            local instructions = UI.Label(review, "Account groupings come from saved snapshots, not proof of ownership. "
-                .. "Only trust characters you recognize; both sides must trust each other.",
+            UI.Label(review, Upper(Text("manageSyncCharacters")), 18, 16, 620, 15, GOLD)
+            local instructions = UI.Label(review, Text("syncPeerReviewHelp"),
                 18, 42, 620, 11, MUTED)
             instructions:SetHeight(40)
             local scroll, list = UI.Scroll(review, "AshoholicSyncReviewScroll", 18, 90, 624, 318)
             scroll:EnableMouseWheel(true)
             scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-            local empty = UI.Label(list, "No trusted or known characters yet. Add a character on the Sync page.",
+            local empty = UI.Label(list, Text("noKnownSyncCharacters"),
                 8, 8, 570, 11, MUTED)
             local headers, rows, collapsed = {}, {}, {}
             local function NewHeader()
@@ -1407,11 +1415,11 @@ local function BuildSync(body)
                     if row.target then Run(row.trusted and Sync.Untrust or Sync.Trust, row.target) end
                 end)
                 local function ReviewTip()
-                    UI.TipTitle("Sync character")
-                    UI.TipLine("Character", row.displayTarget)
-                    UI.TipLine("Account", row.displayAccount, MUTED)
-                    UI.TipLine("A saved name does not prove account ownership or online status.", nil, MUTED)
-                    if not row.target then UI.TipLine("This name is not a valid sync target.", nil, MUTED) end
+                    UI.TipTitle(Text("syncCharacter"))
+                    UI.TipLine(Text("character"), row.displayTarget)
+                    UI.TipLine(Text("account"), row.displayAccount, MUTED)
+                    UI.TipLine(Text("syncSavedNameWarning"), nil, MUTED)
+                    if not row.target then UI.TipLine(Text("invalidSyncTarget"), nil, MUTED) end
                 end
                 UI.TipProvider(row, ReviewTip)
                 UI.TipProvider(row.action, ReviewTip)
@@ -1440,9 +1448,9 @@ local function BuildSync(body)
                                 row.trusted = entry.trusted
                                 row.displayTarget = entry.display:gsub("|", "||")
                                 row.displayAccount = group.name:gsub("|", "||")
-                                row.text:SetText(row.displayTarget .. (entry.invalid and "  (invalid name)"
-                                    or (entry.trusted and "  (Trusted)" or "  (Not trusted)")))
-                                row.action.text:SetText(entry.trusted and "Remove" or "Trust")
+                                row.text:SetText(row.displayTarget .. (entry.invalid and "  (" .. Text("invalidName") .. ")"
+                                    or (entry.trusted and "  (" .. Text("trusted") .. ")" or "  (" .. Text("notTrusted") .. ")")))
+                                row.action.text:SetText(entry.trusted and Text("remove") or Text("trust"))
                                 UI.SetVisible(row.action, row.target ~= nil)
                                 row:ClearAllPoints()
                                 row:SetPoint("TOPLEFT", 0, -y)
@@ -1461,7 +1469,7 @@ local function BuildSync(body)
                 list:SetHeight(height)
                 UI.ClampScroll(scroll, height, 318)
             end
-            UI.Button(review, "Close", 500, 428, 142, 30, function() review:Hide() end)
+            UI.Button(review, Text("close"), 500, 428, 142, 30, function() review:Hide() end)
             body:HookScript("OnHide", function() review:Hide() end)
         end
         review:SetScale(UI.settingsFrame:GetScale())
@@ -1472,6 +1480,7 @@ local function BuildSync(body)
     local draftRecipients = {}
     local function CheckPickerAvailability()
         local started, problem = Sync.CheckPresence()
+        problem = addon.Locale.Message(problem)
         if not started then
             if picker.presenceProblem ~= problem then pickerNotice:SetText(problem) end
             picker.presenceProblem = problem
@@ -1485,14 +1494,13 @@ local function BuildSync(body)
         for key in pairs(recipients) do draftRecipients[key] = true end
         if not picker then
             picker = UI.Popup("AshoholicSyncPicker", 660, 460)
-            UI.Label(picker, "CHOOSE WHO TO SYNC WITH", 18, 16, 620, 15, GOLD)
-            local hint = UI.Label(picker, "Choose trusted characters. Account groups are based on saved data, "
-                .. "not proof of ownership or online status.", 18, 42, 620, 11, MUTED)
+            UI.Label(picker, Upper(Text("chooseSyncCharacters")), 18, 16, 620, 15, GOLD)
+            local hint = UI.Label(picker, Text("syncChooseCharactersHelp"), 18, 42, 620, 11, MUTED)
             hint:SetHeight(36)
             local scroll, list = UI.Scroll(picker, "AshoholicSyncPickerScroll", 18, 86, 624, 300)
             scroll:EnableMouseWheel(true)
             scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-            local empty = UI.Label(list, "No trusted characters yet. Add one on the Sync page.", 8, 8, 570, 11, MUTED)
+            local empty = UI.Label(list, Text("noTrustedCharacters"), 8, 8, 570, 11, MUTED)
             pickerNotice = UI.Label(picker, "", 18, 390, 620, 10, MUTED)
             local headers, rows, collapsed = {}, {}, {}
             local function RefreshPickerHitRects()
@@ -1539,7 +1547,7 @@ local function BuildSync(body)
                 badge:SetBackdropColor(0.02, 0.11, 0.055, 1)
                 badge:SetBackdropBorderColor(0.25, 0.75, 0.4, 1)
                 badge:SetFrameLevel(row:GetFrameLevel() + 1)
-                local badgeText = UI.Label(badge, "Online", 0, 0, 64, 10, { 0.72, 1, 0.77, 1 }, "hint")
+                local badgeText = UI.Label(badge, Text("onlineStatus"), 0, 0, 64, 10, { 0.72, 1, 0.77, 1 }, "hint")
                 badgeText:ClearAllPoints()
                 badgeText:SetPoint("CENTER", badge, "CENTER", 0, 0)
                 badgeText:SetJustifyH("CENTER")
@@ -1548,13 +1556,13 @@ local function BuildSync(body)
                 row:EnableMouseWheel(true)
                 row:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(scroll, delta) end)
                 UI.TipProvider(row, function()
-                    UI.TipTitle("Trusted character")
-                    UI.TipLine("Character", row.peerTarget)
-                    UI.TipLine("Account", row.peerAccount, MUTED)
+                    UI.TipTitle(Text("trustedCharacter"))
+                    UI.TipLine(Text("character"), row.peerTarget)
+                    UI.TipLine(Text("account"), row.peerAccount, MUTED)
                     if Data.IsSyncPeerResponsive(row.peerKey) then
-                        UI.TipLine("Availability", "Replied since this window opened; may no longer be online.")
+                        UI.TipLine(Text("availability"), Text("syncPeerRepliedRecently"))
                     end
-                    UI.TipLine("Saved account groupings do not confirm ownership or online status.", nil, MUTED)
+                    UI.TipLine(Text("syncSavedGroupingWarning"), nil, MUTED)
                 end)
                 return row
             end
@@ -1563,7 +1571,7 @@ local function BuildSync(body)
                 for key in pairs(draftRecipients) do
                     if not trusted[key] then draftRecipients[key], removed = nil, true end
                 end
-                if removed then pickerNotice:SetText("Some characters are no longer trusted and were removed from the selection.") end
+                if removed then pickerNotice:SetText(Text("syncRemovedUntrustedSelection")) end
                 local headerCount, rowCount, y = 0, 0, 0
                 for _, group in ipairs(BuildPeerGroups()) do
                     local hasTrusted = false
@@ -1611,18 +1619,18 @@ local function BuildSync(body)
                 UI.ClampScroll(scroll, height, 300)
                 RefreshPickerHitRects()
             end
-            UI.Button(picker, "Select all", 18, 414, 120, 30, function()
+            UI.Button(picker, Text("selectAll"), 18, 414, 120, 30, function()
                 for key in pairs(Data.GetTrustedPeers()) do draftRecipients[key] = true end
                 pickerNotice:SetText("")
                 RefreshPicker()
             end)
-            UI.Button(picker, "Clear selection", 146, 414, 140, 30, function()
+            UI.Button(picker, Text("clearSelection"), 146, 414, 140, 30, function()
                 draftRecipients = {}
                 pickerNotice:SetText("")
                 RefreshPicker()
             end)
-            UI.Button(picker, "Cancel", 350, 414, 130, 30, function() picker:Hide() end)
-            UI.Button(picker, "Apply", 490, 414, 152, 30, function()
+            UI.Button(picker, Text("cancel"), 350, 414, 130, 30, function() picker:Hide() end)
+            UI.Button(picker, Text("apply"), 490, 414, 152, 30, function()
                 local trusted = Data.GetTrustedPeers()
                 for key in pairs(draftRecipients) do
                     if not trusted[key] then
@@ -1660,12 +1668,11 @@ local function BuildSync(body)
         RefreshPicker()
         picker:Raise()
     end
-    progressHeading = UI.Label(body, "EXCHANGE PROGRESS", 0, 0, 450, 11, GOLD)
-    openMonitorButton = UI.Button(body, "Open monitor", 0, 0, 140, 28, function()
+    progressHeading = UI.Label(body, Upper(Text("exchangeProgress")), 0, 0, 450, 11, GOLD)
+    openMonitorButton = UI.Button(body, Text("openMonitor"), 0, 0, 140, 28, function()
         OpenTransferMonitor()
     end)
-    UI.Tip(openMonitorButton, "Open transfer monitor",
-        "View wider progress cards and actions in a separate, resizable window.")
+    UI.Tip(openMonitorButton, Text("openTransferMonitor"), Text("openTransferMonitorHelp"))
     RefreshSummary = function(narrow)
         -- Measure with the full width first. If the page overflows, reflow it
         -- once more with room for the scrollbar at the right edge.
@@ -1699,8 +1706,8 @@ local function BuildSync(body)
         actionHint:SetWidth(width)
         progress:SetWidth(width)
         UI.SetVisible(custom, not full)
-        fullButton.text:SetText("Full sync")
-        customButton.text:SetText("Custom")
+        fullButton.text:SetText(Text("fullSync"))
+        customButton.text:SetText(Text("custom"))
         UI.Paint(fullButton.text, full and GOLD or UI.STYLE.buttonText)
         UI.Paint(customButton.text, full and UI.STYLE.buttonText or GOLD)
         fullButton:SetBackdropBorderColor(unpack(full and GOLD or UI.BUTTON_BORDER))
@@ -1710,51 +1717,48 @@ local function BuildSync(body)
         summary:SetBackdropBorderColor(unpack(GOLD))
         local titles, includeNames, all = {}, full, true
         for index, category in ipairs(categories) do
-            categoryButtons[index].text:SetText(category.title)
+            categoryButtons[index].text:SetText(CategoryTitle(category))
             UI.SetCheckbox(categoryButtons[index], selected[index])
             if full or selected[index] then
-                titles[#titles + 1] = category.title
+                titles[#titles + 1] = CategoryTitle(category)
                 if category.key == "names" then includeNames = true end
             end
             if not selected[index] then all = false end
         end
-        toggleAll.text:SetText(all and "Clear selection" or "Select all")
+        toggleAll.text:SetText(all and Text("clearSelection") or Text("selectAll"))
         local targets, displayTargets = SelectedTargets(), {}
         for _, name in ipairs(targets) do
             displayTargets[#displayTargets + 1] = Sync.DisplayPeer(name):gsub("|", "||")
         end
         local manyRecipients = #targets > 3
-        recipientCount:SetText(#targets == 0 and "No characters selected"
-            or (#targets .. (#targets == 1 and " character selected" or " characters selected")))
-        summaryRecipient:SetText(#targets == 0 and "Choose characters"
-            or manyRecipients and (#targets .. " characters selected") or table.concat(displayTargets, ", "))
+        recipientCount:SetText(#targets == 0 and Text("noCharactersSelected")
+            or Text("syncCharactersSelected", { count = #targets }))
+        summaryRecipient:SetText(#targets == 0 and Text("chooseCharacters")
+            or manyRecipients and Text("syncCharactersSelected", { count = #targets }) or table.concat(displayTargets, ", "))
         UI.SetVisible(recipientDetails, manyRecipients)
         UI.SetVisible(recipientList, manyRecipients and recipientsExpanded)
-        recipientDetails.text:SetText(recipientsExpanded and "Hide selected characters" or "Show selected characters")
+        recipientDetails.text:SetText(recipientsExpanded and Text("hideSelectedCharacters") or Text("showSelectedCharacters"))
         recipientList:SetText(table.concat(displayTargets, ", "))
-        summaryIncludes:SetText(full and "All supported shared data"
-            or (#titles > 0 and table.concat(titles, "; ") or "Nothing selected"))
+        summaryIncludes:SetText(full and Text("allSupportedSharedData")
+            or (#titles > 0 and table.concat(titles, "; ") or Text("nothingSelected")))
         local names = {}
         if includeNames then
             for id, record in pairs(Data.GetSharedAccountNames()) do
-                names[#names + 1] = record.reset and ("Reset shared name (" .. id:sub(-8) .. ")")
+                names[#names + 1] = record.reset and (Text("resetSharedName") .. " (" .. id:sub(-8) .. ")")
                     or record.name:gsub("|", "||")
             end
             table.sort(names)
         end
-        summaryNames:SetText(not includeNames and "Not included" or (#names > 0 and table.concat(names, ", ")
-            or "No explicitly chosen names"))
+        summaryNames:SetText(not includeNames and Text("notIncluded") or (#names > 0 and table.concat(names, ", ")
+            or Text("noExplicitlyChosenNames")))
         UI.SetVisible(details, full)
         UI.SetVisible(categoryList, full and expanded)
         UI.SetVisible(aliasHelp, includeNames)
-        details.text:SetText(expanded and "Hide included categories" or "Show included categories")
+        details.text:SetText(expanded and Text("hideIncludedCategories") or Text("showIncludedCategories"))
         categoryList:SetText(table.concat(titles, "; "))
-        preservation:SetText(full and "Only this account's character data is sent. Settings, detected login names "
-            .. "and other accounts' character snapshots stay local."
-            or "Unselected data stays unchanged for matching characters. Excluding data does not erase previously received copies.")
-        actionHint:SetText(#targets == 0 and "Choose at least one trusted character."
-            or #titles == 0 and "Select at least one category to exchange."
-            or "Keep both characters online until sending and receiving finish.")
+        preservation:SetText(full and Text("syncFullDataPrivacy") or Text("syncCustomDataPrivacy"))
+        actionHint:SetText(#targets == 0 and Text("syncChooseTrustedCharacter")
+            or #titles == 0 and Text("syncChooseCategory") or Text("syncKeepOnline"))
         if #titles == 0 or #targets == 0 then startButton:Disable() else startButton:Enable() end
         startButton:SetAlpha((#titles == 0 or #targets == 0) and 0.45 or 1)
 
@@ -1863,22 +1867,22 @@ local function BuildSync(body)
     end
     page.SearchTarget = function(label)
         local target, message
-        if label == "Manage sync characters" then target = manageButton
-        elseif label == "Choose sync characters" or label == "Sync all trusted" then
+        if label == Text("manageSyncCharactersSearch") then target = manageButton
+        elseif label == Text("chooseSyncCharacters") or label == Text("syncAllTrusted") then
             target = recipientButton
-            if label == "Sync all trusted" then message = "Choose characters, then use Select all." end
-        elseif label == "Full or Custom sync" then
+            if label == Text("syncAllTrusted") then message = Text("syncSelectAllHelp") end
+        elseif label == Text("fullOrCustomSync") then
             return Settings.SearchArea(body, 0, 322, body:GetWidth(), 76, pageScroll)
-        elseif label == "Start sync" then target = startButton
-        elseif label == "Sync progress" or label == "Cancel sync" or label == "Retry sync" then
+        elseif label == Text("startSync") then target = startButton
+        elseif label == Text("syncProgress") or label == Text("cancelSync") or label == Text("retrySync") then
             target = transferScroll
-            if label ~= "Sync progress" then message = "Choose an exchange with that action available." end
+            if label ~= Text("syncProgress") then message = Text("syncActionUnavailableHelp") end
         else
             for index, category in ipairs(categories) do
-                if label == category.title or (label == "Include account names" and category.key == "names") then
+                if label == CategoryTitle(category) or (label == Text("includeAccountNames") and category.key == "names") then
                     if full then
                         target = customButton
-                        message = "Choose Custom to see the individual sync categories."
+                        message = Text("syncChooseCustomHelp")
                     else
                         target = categoryButtons[index]
                     end
@@ -1897,22 +1901,20 @@ local function BuildHelp(body)
     local scroll, content = UI.Scroll(body, "AshoholicSettingsHelp", 0, 0, 660, 420)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local diagnosticsHeading = UI.Label(content, "TROUBLESHOOTING", 0, 0, 620, 11, GOLD)
-    local diagnosticsText = UI.Label(content, "Generate a redacted technical report to review and copy for support. "
-        .. "Names, notes, balances and raw errors are excluded. Nothing is uploaded or posted to chat.",
+    local diagnosticsHeading = UI.Label(content, Upper(Text("troubleshooting")), 0, 0, 620, 11, GOLD)
+    local diagnosticsText = UI.Label(content, Text("diagnosticsReportHelp"),
         0, 0, 620, 11, MUTED)
     diagnosticsText:ClearAllPoints()
     diagnosticsText:SetPoint("TOPLEFT", diagnosticsHeading, "BOTTOMLEFT", 0, -14)
     local reportWindow, reportBox, reportScroll, reportText
-    local generate = UI.Button(content, "Generate diagnostics report...", 0, 0, 300, 30, function()
+    local generate = UI.Button(content, Text("generateDiagnosticsReport") .. "...", 0, 0, 300, 30, function()
         -- Build only on this explicit click. The report's adapters inspect
         -- existing state without requesting data or serializing raw records.
         local generated = addon.Integrations.Diagnostics.BuildReport()
         if not reportWindow then
             reportWindow = UI.Popup("AshoholicDiagnosticsReport", 700, 530)
-            UI.Label(reportWindow, "REDACTED DIAGNOSTICS REPORT", 18, 16, 664, 15, GOLD)
-            local instructions = UI.Label(reportWindow, "Review the complete report below. Click Select all, then "
-                .. "press Ctrl+C to copy. Sharing is your choice; no data is sent automatically.",
+            UI.Label(reportWindow, Upper(Text("redactedDiagnosticsReport")), 18, 16, 664, 15, GOLD)
+            local instructions = UI.Label(reportWindow, Text("diagnosticsCopyHelp"),
                 18, 46, 664, 11, MUTED)
             instructions:SetHeight(38)
             local background = UI.Surface(reportWindow, 18, 94, 664, 366)
@@ -1928,7 +1930,7 @@ local function BuildHelp(body)
             reportBox:SetMultiLine(true)
             reportBox:SetMaxLetters(0)
             reportBox:SetAutoFocus(false)
-            reportBox:SetFontObject(ChatFontNormal)
+            UI.ApplyEditBoxFont(reportBox)
             reportScroll:SetScrollChild(reportBox)
             reportBox:EnableMouseWheel(true)
             reportBox:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(reportScroll, delta) end)
@@ -1952,11 +1954,11 @@ local function BuildHelp(body)
                 reportText = nil
                 reportBox:SetText("")
             end)
-            UI.Button(reportWindow, "Select all", 18, 480, 160, 30, function()
+            UI.Button(reportWindow, Text("selectAll"), 18, 480, 160, 30, function()
                 reportBox:SetFocus()
                 reportBox:HighlightText()
             end)
-            UI.Button(reportWindow, "Close", 522, 480, 160, 30, function() reportWindow:Hide() end)
+            UI.Button(reportWindow, Text("close"), 522, 480, 160, 30, function() reportWindow:Hide() end)
             body:HookScript("OnHide", function() reportWindow:Hide() end)
         end
         reportText = generated
@@ -1968,63 +1970,35 @@ local function BuildHelp(body)
     end)
     generate:ClearAllPoints()
     generate:SetPoint("TOPLEFT", diagnosticsText, "BOTTOMLEFT", 0, -14)
-    local swapHeading = UI.Label(content, "SETTING UP SWAP", 0, 0, 620, 11, GOLD)
+    local swapHeading = UI.Label(content, Upper(Text("settingUpSwap")), 0, 0, 620, 11, GOLD)
     swapHeading:ClearAllPoints()
     swapHeading:SetPoint("TOPLEFT", generate, "BOTTOMLEFT", 0, -24)
     local swapStatus = UI.Label(content, "", 0, 0, 620, 11, TEAL)
     swapStatus:ClearAllPoints()
     swapStatus:SetPoint("TOPLEFT", swapHeading, "BOTTOMLEFT", 0, -14)
-    local swapText = UI.Label(content, "Swap needs FastSwap enabled and its character-selection hook "
-        .. "installed in each game installation.\n\n"
-        .. "Close WoW and the Ebonhold launcher. In the installed Interface\\AddOns\\FastSwap folder, "
-        .. "double-click Repair-FastSwap.cmd and follow its instructions.\n\n"
-        .. "Restart the game and try Swap. Ebonhold updates can replace the hook; repeat these steps if "
-        .. "Swap stops at character selection. See the README for more details.",
+    local swapText = UI.Label(content, Text("fastSwapSetupHelp"),
         0, 0, 620, 11)
     swapText:ClearAllPoints()
     swapText:SetPoint("TOPLEFT", swapStatus, "BOTTOMLEFT", 0, -14)
-    local heading = UI.Label(content, "SAVED OBSERVATIONS", 0, 0, 620, 11, GOLD)
+    local heading = UI.Label(content, Upper(Text("savedObservations")), 0, 0, 620, 11, GOLD)
     heading:ClearAllPoints()
     heading:SetPoint("TOPLEFT", swapText, "BOTTOMLEFT", 0, -20)
-    local text = UI.Label(content, "Unknown means no observation has been received; it is not zero.\n\n"
-        .. "Torment access and Prestige are account-wide; the selected Torment is character-specific.\n\n"
-        .. "Raid Available / Looted describes the last complete loot reply, not access to a raid. "
-        .. "Dungeon Tracked is a planning choice; Slayed is a temporary live observation.\n\n"
-        .. "Trials show last-observed personal records. Use the Trials leaderboard Refresh button "
-        .. "or open the companion's boards to update them.\n\n"
-        .. "Open the Call Board on each character to refresh activities. Equipped item level also updates from gear.",
+    local text = UI.Label(content, Text("savedObservationsHelp"),
         0, 0, 620, 11)
     text:ClearAllPoints()
     text:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -14)
-    local syncHeading = UI.Label(content, "HOW TO SYNC ACCOUNTS", 0, 0, 620, 11, GOLD)
+    local syncHeading = UI.Label(content, Upper(Text("howToSyncAccounts")), 0, 0, 620, 11, GOLD)
     syncHeading:ClearAllPoints()
     syncHeading:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -20)
-    local syncText = UI.Label(content, "1. Install the same Ashoholic version on both accounts and log in "
-        .. "to one character on each account.\n\n"
-        .. "2. On each account, open Settings > Accounts & Sharing > Sync, enter the other online character's name and click Trust. "
-        .. "Use Character-Realm if needed; a name alone means your current realm.\n\n"
-        .. "3. Choose one or more trusted characters, then choose Full sync or Custom. Custom shows category "
-        .. "checkboxes; the same categories are exchanged in both directions. Review the Exchange summary, "
-        .. "including the actual outgoing chosen account names, then click Start sync. "
-        .. "Each character is checked before sending. "
-        .. "A peer that does not reply in 10 seconds is skipped. Custom requires updated peers and never "
-        .. "falls back to Full; only Full offers a confirmed Send anyway option.\n\n"
-        .. "4. Keep both characters online until both transfers finish. Watch the sync monitor for progress "
-        .. "and confirmations; some errors also appear in chat. "
-        .. "large transfers can take several minutes. Unchecked categories are not sent and do not clear "
-        .. "previously received observations. Character identity and removal/restore records still travel "
-        .. "with character exchanges to prevent mixing deleted or recreated characters.\n\n"
-        .. "After syncing, use Manage sync characters on each account to approve other characters individually. "
-        .. "New characters must first be observed and synced through an already trusted character.\n\n"
-        .. "Only trust characters you know. Sync shares this account's observations and explicitly chosen "
-        .. "account aliases, not settings or automatically detected login names.",
+    local syncText = UI.Label(content, Text("syncAccountsHelp"),
         0, 0, 620, 11)
     syncText:ClearAllPoints()
     syncText:SetPoint("TOPLEFT", syncHeading, "BOTTOMLEFT", 0, -14)
     -- Recalculate the scrollable height when a theme changes the font size.
     body.Refresh = function()
         local addonStatus, hookStatus = addon.Integrations.FastSwap.GetStatus()
-        swapStatus:SetText("FastSwap: " .. addonStatus .. "\nHook: " .. hookStatus)
+        swapStatus:SetText(Text("fastSwapStatus", { status = addonStatus })
+            .. "\n" .. Text("hookStatus", { status = hookStatus }))
         local function Measure(width)
             scroll:SetWidth(width)
             content:SetWidth(width)
@@ -2053,10 +2027,10 @@ local function BuildHelp(body)
         end
     end
     body.SearchTarget = function(label)
-        local target = label == "Generate diagnostics report" and generate
-            or label == "FastSwap installation and hook status" and swapHeading
-            or label == "What the data means" and heading
-            or label == "How to sync accounts" and syncHeading
+        local target = label == Text("generateDiagnosticsReportSearch") and generate
+            or label == Text("fastSwapStatusSearch") and swapHeading
+            or label == Text("whatDataMeans") and heading
+            or label == Text("howToSyncAccounts") and syncHeading
         if not target then return end
         local top, targetTop = content:GetTop(), target:GetTop()
         if not top or not targetTop then return end
@@ -2066,36 +2040,36 @@ local function BuildHelp(body)
 end
 
 local function BuildInventory(body)
-    UI.Label(body, "INVENTORY", 0, 0, 650, 11, GOLD)
-    Settings.Toggle(body, "Show keyring items", 0, 32, 350,
+    UI.Label(body, Upper(Text("inventory")), 0, 0, 650, 11, GOLD)
+    Settings.Toggle(body, Text("showKeyringItems"), 0, 32, 350,
         function() return state.showKeyringItems end, function(value)
             state.showKeyringItems = value
             if UI.RefreshItems then UI.RefreshItems() end
         end)
-    UI.Label(body, "Applies to Inventory and Search All, not collection or ownership totals.", 0, 70, 650, 10, MUTED)
+    UI.Label(body, Text("keyringInventoryHelp"), 0, 70, 650, 10, MUTED)
     local collector = addon.Collectors.Items
-    Settings.Toggle(body, "Load new bank item details until logout", 0, 108, 420,
+    Settings.Toggle(body, Text("loadBankItemDetails"), 0, 108, 420,
         collector.IsBankDetailSessionEnabled, function(value)
             collector.SetBankDetailSessionEnabled(value)
             if UI.RefreshItems then UI.RefreshItems() end
         end)
-    UI.Label(body, "Load details also enables this session option. Requests are paced and retries are limited.",
+    UI.Label(body, Text("bankItemDetailsHelp"),
         0, 146, 650, 10, MUTED)
-    Settings.Toggle(body, "Ashoholic tooltip counts", 0, 182, 350,
+    Settings.Toggle(body, Text("ashoholicTooltipCounts"), 0, 182, 350,
         function() return state.itemTooltipOwnership end, function(value)
             state.itemTooltipOwnership = value
             if UI.Refresh then UI.Refresh() end
         end)
-    Settings.Toggle(body, "Game tooltip counts", 0, 218, 350,
+    Settings.Toggle(body, Text("gameTooltipCounts"), 0, 218, 350,
         function() return state.gameTooltipOwnership end, function(value)
             state.gameTooltipOwnership = value
             if UI.Refresh then UI.Refresh() end
         end)
     body.SearchTarget = function(label)
-        local positions = { ["Show keyring items"] = 32, ["Load new bank item details until logout"] = 108,
-            ["Ashoholic tooltip counts"] = 182, ["Game tooltip counts"] = 218 }
+        local positions = { [Text("showKeyringItems")] = 32, [Text("loadBankItemDetails")] = 108,
+            [Text("ashoholicTooltipCounts")] = 182, [Text("gameTooltipCounts")] = 218 }
         local y = positions[label]
-        if y then return Settings.SearchArea(body, 0, y, label == "Load new bank item details until logout" and 420 or 350, 28) end
+        if y then return Settings.SearchArea(body, 0, y, label == Text("loadBankItemDetails") and 420 or 350, 28) end
     end
 end
 
@@ -2105,8 +2079,7 @@ Settings.sections.Inventory = { build = BuildInventory, reset = function()
     state.gameTooltipOwnership = UI.STATE_DEFAULTS.gameTooltipOwnership
     addon.Collectors.Items.SetBankDetailSessionEnabled(false)
     if UI.RefreshItems then UI.RefreshItems() end
-end, search = { "Show keyring items", "Load new bank item details until logout",
-    "Ashoholic tooltip counts", "Game tooltip counts" } }
+end }
 
 Settings.sections["Roster Columns"] = { build = BuildColumns, reset = function()
     UI.SetColumnOrder(UI.DEFAULT_COLUMN_ORDER)
@@ -2148,53 +2121,61 @@ Settings.sections.Sync = { build = BuildSync, reset = function()
 end }
 Settings.sections.Help = { build = BuildHelp }
 
-Settings.sections["Roster Columns"].search = {
-    "Column order and width", "Show parked-run detail panel",
-}
-for _, column in ipairs(UI.COLUMNS) do
-    local options = Settings.sections["Roster Columns"].search
-    options[#options + 1] = column.title .. " column"
-end
-Settings.sections["Numbers & Currency"].search = {
-    { "Soul Ash number format", "full compact" }, { "Soul Shards number format", "full compact" },
-    { "Soul Essence number format", "full compact" }, { "Artisan Soul number format", "full compact" },
-    { "Gold number format", "full compact" }, { "Gold denominations", "letters coin icons g s c" },
-    "Show silver and copper in Roster",
-}
-Settings.sections["Tabs & Views"].search = {
-    { "Show tabs", "raids dungeons activities progression trials" },
-    { "When the window opens", "last used tab roster raids dungeons activities progression trials" },
-    { "Sidebar position", "navigation left right" },
-    "Open Ashoholic on login", "Hide automatically in combat", "Lock window position",
-    "Escape closes the window", "Show Swap buttons", "Indent character rows",
-}
-Settings.sections.Accounts.search = {
-    "Rename account alias", "Restore default account name", "Account color", "Start collapsed",
-    "Account characters", "Character note", "Remove character", "Remove account",
-}
-Settings.sections.Alerts.search = {
-    { "Show alerts as", "chat message center screen silent badge" }, "Send test alert",
-}
-for _, option in ipairs(UI.ALERT_OPTIONS) do
-    local options = Settings.sections.Alerts.search
-    options[#options + 1] = { option.label, option.tab }
-end
-Settings.sections["Profiles & Sharing"].search = {
-    "Choose profile", "Profile applies to this character or account", "New profile", "Copy from profile",
-    "Delete profile", "Export current theme", "Import theme", "Export profile", "Import profile",
-}
-Settings.sections.Sync.search = {
-    { "Manage sync characters", "trust untrust known peers" },
-    { "Choose sync characters", "select trusted peers sync all trusted" },
-    { "Full or Custom sync", "categories selection" },
-    { "Include account names", "aliases" }, "Start sync", "Sync progress", "Cancel sync", "Retry sync",
-}
-for _, category in ipairs(Data.Schema.SYNC_CATEGORIES) do
-    local options = Settings.sections.Sync.search
-    options[#options + 1] = category.title
-end
-Settings.sections.Help.search = {
-    { "Generate diagnostics report", "support troubleshooting redacted" },
-    { "FastSwap installation and hook status", "character swap glue repair" },
-    "What the data means", "How to sync accounts",
-}
+-- Search labels are rebuilt in the active language (see Settings.AddSearchBuilder).
+Settings.AddSearchBuilder(function()
+    Settings.sections.Inventory.search = { Text("showKeyringItems"), Text("loadBankItemDetails"),
+        Text("ashoholicTooltipCounts"), Text("gameTooltipCounts") }
+    Settings.sections["Roster Columns"].search = {
+        Text("columnOrderWidth"), Text("showParkedRunDetail"),
+    }
+    for _, column in ipairs(UI.COLUMNS) do
+        local options = Settings.sections["Roster Columns"].search
+        options[#options + 1] = UI.ColumnLabel(column.key) .. " " .. Text("columnSuffix")
+    end
+    Settings.sections["Numbers & Currency"].search = {
+        { Text("currencyNumberFormat", { currency = Text("soulAsh") }), "full compact" },
+        { Text("currencyNumberFormat", { currency = Text("soulShards") }), "full compact" },
+        { Text("currencyNumberFormat", { currency = Text("soulEssence") }), "full compact" },
+        { Text("currencyNumberFormat", { currency = Text("artisanSoul") }), "full compact" },
+        { Text("currencyNumberFormat", { currency = Text("gold") }), "full compact" },
+        { Text("goldDenominations"), "letters coin icons g s c" }, Text("showSilverCopper"),
+    }
+    Settings.sections["Tabs & Views"].search = {
+        { Text("showTabsHeading"), "raids dungeons activities progression trials" },
+        { Text("whenWindowOpens"), "last used tab roster raids dungeons activities progression trials" },
+        { Text("sidebarPosition"), "navigation left right" },
+        Text("openAshoholicLogin"), Text("hideInCombat"), Text("lockWindowPosition"),
+        Text("escapeClosesWindow"), Text("showSwapButtons"), Text("indentCharacterRows"),
+    }
+    Settings.sections.Accounts.search = {
+        Text("renameAccountAlias"), Text("restoreDefaultAccountName"), Text("accountColor"), Text("startCollapsed"),
+        Text("accountCharacters"), Text("characterNote"), Text("removeCharacter"), Text("removeAccount"),
+    }
+    Settings.sections.Alerts.search = {
+        { Text("alertModeOption"), "chat message center screen silent badge" }, Text("alertTestSend"),
+    }
+    for _, option in ipairs(UI.ALERT_OPTIONS) do
+        local options = Settings.sections.Alerts.search
+        options[#options + 1] = { Text(option.label), Text(string.lower(option.tab)) }
+    end
+    Settings.sections["Profiles & Sharing"].search = {
+        Text("chooseProfile"), Text("profileAppliesTo"), Text("newProfile"), Text("copyFromProfile"),
+        Text("deleteProfile"), Text("exportCurrentTheme"), Text("importTheme"), Text("exportProfile"), Text("importProfile"),
+    }
+    Settings.sections.Sync.search = {
+        { Text("manageSyncCharactersSearch"), "trust untrust known peers" },
+        { Text("chooseSyncCharacters"), "select trusted peers sync all trusted" },
+        { Text("fullOrCustomSync"), "categories selection" },
+        { Text("includeAccountNames"), "aliases" }, Text("startSync"), Text("syncProgress"),
+        Text("cancelSync"), Text("retrySync"),
+    }
+    for _, category in ipairs(Data.Schema.SYNC_CATEGORIES) do
+        local options = Settings.sections.Sync.search
+        options[#options + 1] = CategoryTitle(category)
+    end
+    Settings.sections.Help.search = {
+        { Text("generateDiagnosticsReportSearch"), "support troubleshooting redacted" },
+        { Text("fastSwapStatusSearch"), "character swap glue repair" },
+        Text("whatDataMeans"), Text("howToSyncAccounts"),
+    }
+end)

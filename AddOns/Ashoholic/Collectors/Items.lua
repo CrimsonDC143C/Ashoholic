@@ -409,19 +409,27 @@ local function Schedule(group)
     frame:Show()
 end
 
+-- Chat messages name each observed group in the selected language.
+local GROUP_LABEL_KEYS = {
+    bags = "chatGroupBags", keyring = "chatGroupKeyring", gear = "chatGroupGear",
+    stats = "chatGroupStats", personalBank = "chatGroupPersonalBank",
+}
+
 local function Process(group, observation)
     observation.attempts = observation.attempts + 1
     local snapshot = Observe(group)
     local signature = Signature(snapshot)
-    local problem = "the observation remained incomplete or unstable"
+    local problemKey = "chatProblemObservationUnstable"
     if signature and signature == observation.previous then
         if Save(group, snapshot) then return true end
-        problem = "the character identity is unavailable"
+        problemKey = "chatProblemIdentityUnavailable"
     end
     observation.previous = signature
     if observation.attempts >= MAX_ATTEMPTS then
         pending[group] = nil
-        print("Ashoholic: Could not refresh " .. group .. "; " .. problem .. ".")
+        local Text = addon.Locale.Text
+        local label = GROUP_LABEL_KEYS[group] and Text(GROUP_LABEL_KEYS[group]) or group
+        print("Ashoholic: " .. Text("chatItemsRefreshFailed", { group = label, problem = Text(problemKey) }))
         return true
     end
     return false
@@ -588,7 +596,7 @@ local function StartBankDetails()
     if #links == 0 then return end
     if bankDetailAttemptCount + #links > 1000 then
         bankDetailSession = false
-        print("Ashoholic: Bank detail session stopped after reaching its 1000-item limit.")
+        print("Ashoholic: " .. addon.Locale.Text("chatBankDetailLimit"))
         return
     end
     for _, link in ipairs(links) do
@@ -599,8 +607,8 @@ local function StartBankDetails()
         if progress.done then
             bankDetailsPending = bankDetailSession
             if progress.unresolved > 0 then
-                print("Ashoholic: Bank details still unresolved for " .. progress.unresolved
-                    .. " items. Use Load details to retry manually.")
+                print("Ashoholic: " .. addon.Locale.Text("chatBankDetailsUnresolved",
+                    { count = progress.unresolved }))
             end
         end
     end)
@@ -714,8 +722,7 @@ frame:SetScript("OnUpdate", function(self, elapsed)
                 pendingExtendedBank = nil
             elseif pendingExtendedAttempts >= MAX_ATTEMPTS then
                 pendingExtendedBank = nil
-                print("Ashoholic: Could not save the Extended Bank snapshot because character identity is unavailable. "
-                    .. "Open the Extended Bank again to retry.")
+                print("Ashoholic: " .. addon.Locale.Text("chatExtendedBankSaveFailed"))
             else
                 active = true
             end

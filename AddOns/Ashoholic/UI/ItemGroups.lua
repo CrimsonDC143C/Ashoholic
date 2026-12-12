@@ -61,7 +61,24 @@ Groups.DEFAULT_EXPRESSIONS = {
     ["Hearthstone (automatic)"] = 'ALL ( "hearthstone", unique, soulbound )',
     Junk = "ANY ( junk )", ["Other (automatic)"] = "ANY ( unmatched or unknown item details )",
 }
-function Groups.Label(name) return Groups.LABELS[name] or name end
+local builtinLabelKeys = {
+    Ammunition = "itemCategoryAmmunition", Bags = "itemCategoryBags",
+    Consumables = "itemCategoryConsumables", ["Enchanting Materials"] = "itemCategoryEnchantingMaterials",
+    Equipment = "itemCategoryEquipment", ["Equipment - Armor"] = "itemCategoryArmor",
+    ["Equipment - Jewelry"] = "itemCategoryJewelry", ["Equipment - Weapons"] = "itemCategoryWeapons",
+    Gems = "itemCategoryGems", Glyphs = "itemCategoryGlyphs", Junk = "itemCategoryJunk",
+    Keys = "itemCategoryKeys", Miscellaneous = "itemCategoryMiscellaneous",
+    ["Quest Items"] = "itemCategoryQuestItems", Recipes = "itemCategoryRecipes",
+    ["Trade Goods"] = "itemCategoryTradeGoods", Unresolved = "itemCategoryUnresolved",
+    ["Crafting (automatic)"] = "itemCategoryCrafting", ["Reagents (automatic)"] = "itemCategoryReagents",
+    ["Quiver (automatic)"] = "itemCategoryQuiver", ["Hearthstone (automatic)"] = "itemCategoryHearthstone",
+    ["Projectiles (automatic)"] = "itemCategoryProjectiles", ["Other (automatic)"] = "itemCategoryOther",
+}
+local Text = addon.Locale.Text
+function Groups.Label(name)
+    local key = builtinLabelKeys[name]
+    return key and Text(key) or Groups.LABELS[name] or name
+end
 local builtin, reserved = {}, {}
 for _, name in ipairs(Groups.BUILTINS) do builtin[name], reserved[string.lower(name)] = true, true end
 Groups.IsBuiltin = function(name) return builtin[name] == true end
@@ -295,13 +312,15 @@ function Groups.Commit(value)
 end
 
 function Groups.CheckName(name, previous, value)
-    if not PlainName(name) then return "Use a plain group name of 1-64 characters, without surrounding spaces." end
-    if reserved[string.lower(name)] then return "Choose a name different from a built-in category." end
+    if not PlainName(name) then return Text("itemGroupNameInvalid") end
+    if reserved[string.lower(name)] then return Text("itemGroupNameReserved") end
     value = value or Groups.Read()
     for existing in pairs(value.groups) do
-        if existing ~= previous and string.lower(existing) == string.lower(name) then return "That group already exists." end
+        if existing ~= previous and string.lower(existing) == string.lower(name) then
+            return Text("itemGroupNameDuplicate")
+        end
     end
-    if not previous and #value.config.order >= Groups.MAX_GROUPS then return "The custom group limit has been reached." end
+    if not previous and #value.config.order >= Groups.MAX_GROUPS then return Text("itemGroupLimitReached") end
 end
 
 function Groups.Create(name, folder)

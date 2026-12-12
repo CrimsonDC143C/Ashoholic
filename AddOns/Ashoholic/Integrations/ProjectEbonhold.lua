@@ -1116,8 +1116,7 @@ function Integration.WatchActivities(onSnapshot)
             end
         end
         if skipped > 0 then
-            print("|cffffca63Ashoholic:|r Skipped " .. skipped
-                .. " unrecognized or duplicate Call Board activities.")
+            print("|cffffca63Ashoholic:|r " .. addon.Locale.Text("chatCallBoardSkipped", { count = skipped }))
         end
         -- The rail and its claim count belong to this character's board.
         -- Older servers send no rail; their claim count is the companion's
@@ -1125,7 +1124,7 @@ function Integration.WatchActivities(onSnapshot)
         local invalidRail
         snapshot.rail, invalidRail = CopyRail(board.rail)
         if invalidRail then
-            print("|cffffca63Ashoholic:|r The Call Board reward rail is incomplete or exceeds supported limits; it was not saved.")
+            print("|cffffca63Ashoholic:|r " .. addon.Locale.Text("chatCallBoardRailInvalid"))
         end
         if snapshot.rail and IsNonNegativeInteger(board.weeklyClaims) then
             snapshot.weeklyClaims = board.weeklyClaims
@@ -1248,6 +1247,19 @@ end
 
 -- Both raid and dungeon replies can span several addon messages. Never pass a
 -- partial reply to a collector, and never apply an older reply after a newer one.
+-- Chat shows each reply name in the selected language. Protocol rejection
+-- messages below keep the internal English name.
+local UPDATE_LABEL_KEYS = {
+    ["raid loot"] = "chatUpdateRaidLoot",
+    ["Dungeon Info"] = "chatUpdateDungeonInfo",
+    ["instance tracker"] = "chatUpdateInstanceTracker",
+}
+
+local function UpdateLabel(label)
+    local key = UPDATE_LABEL_KEYS[label]
+    return key and addon.Locale.Text(key) or label
+end
+
 local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInvalid)
     local inflight = {}
     local nextSequence, latestAppliedSequence = 0, 0
@@ -1291,7 +1303,8 @@ local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInval
         for key, record in pairs(inflight) do
             if now - record.startedAt > 15 then
                 inflight[key] = nil
-                print("|cffffca63Ashoholic:|r An incomplete " .. label .. " update expired; waiting for another update.")
+                print("|cffffca63Ashoholic:|r " .. addon.Locale.Text("chatIncompleteUpdateExpired",
+                    { label = UpdateLabel(label) }))
             end
         end
 

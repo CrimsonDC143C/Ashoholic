@@ -28,6 +28,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local Data = addon.Data
+local Text = addon.Locale.Text
 
 if not Data then
     error("Ashoholic UI/Widgets.lua loaded before Data/Store.lua.")
@@ -216,22 +217,28 @@ end
 -- Every column the roster can show. Settings > Roster Columns chooses which
 -- ones are visible and in which order (UI.columnOrder).
 UI.COLUMNS = {
-    { key = "level", title = "Level" },
-    { key = "ilvl", title = "Item level" },
-    { key = "runAsh", title = "Run Ash" },
-    { key = "runShards", title = "Run Shards" },
-    { key = "gold", title = "Gold" },
-    { key = "seen", title = "Last seen" },
-    { key = "bonus", title = "Offering bonus" },
-    { key = "offerings", title = "Offerings left" },
-    { key = "build", title = "Echo build" },
-    { key = "anchor", title = "Soul anchor" },
-    { key = "location", title = "Location" },
-    { key = "note", title = "Notes" },
+    { key = "level", title = "Level", localeKey = "columnLevel" },
+    { key = "ilvl", title = "Item level", localeKey = "columnIlvl" },
+    { key = "runAsh", title = "Run Ash", localeKey = "columnRunAsh" },
+    { key = "runShards", title = "Run Shards", localeKey = "columnRunShards" },
+    { key = "gold", title = "Gold", localeKey = "columnGold" },
+    { key = "seen", title = "Last seen", localeKey = "columnSeen" },
+    { key = "bonus", title = "Offering bonus", localeKey = "columnBonus" },
+    { key = "offerings", title = "Offerings left", localeKey = "columnOfferings" },
+    { key = "build", title = "Echo build", localeKey = "columnBuild" },
+    { key = "anchor", title = "Soul anchor", localeKey = "columnAnchor" },
+    { key = "location", title = "Location", localeKey = "columnLocation" },
+    { key = "note", title = "Notes", localeKey = "columnNote" },
 }
 UI.COLUMN_TITLES = {}
+UI.COLUMN_LOCALE_KEYS = {}
 for _, column in ipairs(UI.COLUMNS) do
     UI.COLUMN_TITLES[column.key] = column.title
+    UI.COLUMN_LOCALE_KEYS[column.key] = column.localeKey
+end
+function UI.ColumnLabel(key)
+    local localeKey = UI.COLUMN_LOCALE_KEYS[key]
+    return localeKey and addon.Locale.Text(localeKey) or UI.COLUMN_TITLES[key]
 end
 UI.DEFAULT_COLUMN_ORDER = { "level", "ilvl", "runAsh", "runShards", "gold", "note", "location", "seen" }
 
@@ -319,6 +326,7 @@ UI.pageBuilders = {}
 
 local NO_OVERRIDE = {}
 local backdrops = {}
+local CYRILLIC_FONT = "Interface\\AddOns\\Ashoholic\\Fonts\\PTSansNarrow.ttf"
 
 -- One backdrop description per border size. SetBackdrop copies the values,
 -- so every widget can share the same small table.
@@ -355,16 +363,41 @@ function UI.FontFor(role, size)
     return override.font or state.font, math.max(8, size + state.fontDelta + (override.delta or 0))
 end
 
--- Set a font safely. The default font is applied first, so a missing font
--- file (for example from an imported theme) leaves readable text instead of
--- a FontString without any font, which would make SetText fail.
+-- Theme fonts start with a safe default in case an imported font is missing.
+-- Russian instead requires our bundled font, since that default may lack Cyrillic.
 function UI.ApplyFont(fontString, role, size)
     local font, height = UI.FontFor(role, size)
+    local label = UI.labels[fontString]
+    local code = (label and label.locale) or (addon.Locale and addon.Locale.Active())
+    if code == "ruRU" then
+        -- Bundle this font ourselves: companion versions and client fonts vary.
+        -- A successful SetFont alone does not prove that a font has Cyrillic.
+        if not fontString:SetFont(CYRILLIC_FONT, height) then
+            error("Ashoholic could not load " .. CYRILLIC_FONT
+                .. ". Reinstall the complete Ashoholic folder, then restart the game.")
+        end
+        return height
+    end
     fontString:SetFont(UI.FONT, height)
     if font ~= UI.FONT then
         fontString:SetFont(font, height)
     end
     return height
+end
+
+function UI.ApplyEditBoxFont(editBox)
+    if addon.Locale and addon.Locale.Active() == "ruRU" then
+        local _, height, flags = ChatFontNormal:GetFont()
+        editBox:SetFont(CYRILLIC_FONT, height or 12, flags)
+    else
+        editBox:SetFontObject(ChatFontNormal)
+    end
+end
+
+function UI.SetLabelLocale(fontString, code)
+    local label = UI.labels[fontString]
+    label.locale = code
+    UI.ApplyFont(fontString, label.role, label.size)
 end
 
 -- Footers below an aligned viewport have limited space. Keep the whole line
@@ -445,7 +478,7 @@ function UI.EditBox(parent, name, x, y, width, height)
     box:SetBackdropColor(unpack(PANEL))
     box:SetBackdropBorderColor(unpack(BORDER))
     UI.surfaces[box] = PANEL
-    box:SetFontObject(ChatFontNormal)
+    UI.ApplyEditBoxFont(box)
     box:SetTextInsets(6, 6, 0, 0)
     box:SetAutoFocus(false)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -668,7 +701,7 @@ function UI.MaximizeButton(window, x, y, height, normalScale, beforeMaximize, re
         end
     end)
     UI.TipProvider(button, function()
-        UI.TipTitle(maximized and "Restore window" or "Maximize window")
+        UI.TipTitle(maximized and Text("restoreWindow") or Text("maximizeWindow"))
     end)
     return button
 end
@@ -863,6 +896,121 @@ function UI.TipLine(left, right, color)
     end
 end
 
+-------------------------------------------------------------------------------
+-- Russian text in Blizzard tooltips.
+--
+-- GameTooltip draws its lines with the game client's own font. On an English,
+-- German, Spanish or French client that font has no Cyrillic letters, so
+-- Russian Ashoholic text would show as "?". Ashoholic's own labels already use
+-- the bundled font (UI.ApplyFont), but GameTooltip is shared with the game and
+-- every other addon. So we switch only the lines of a tooltip Ashoholic just
+-- filled, remember each line's original font, and put the originals back as
+-- soon as the tooltip is cleared (next SetOwner/SetHyperlink) or hidden.
+-------------------------------------------------------------------------------
+
+local tooltipOriginalFonts = {} -- [tooltip] = { [fontString] = { file, height, flags } }
+
+local function RestoreTooltipFonts(tooltip)
+    local saved = tooltipOriginalFonts[tooltip]
+    if not saved then return end
+    tooltipOriginalFonts[tooltip] = nil
+    for fontString, original in pairs(saved) do
+        fontString:SetFont(original[1], original[2], original[3])
+    end
+end
+
+-- Gives lines firstLine..last of a named tooltip the bundled Cyrillic font.
+-- Call it after adding lines and before tooltip:Show(), so the tooltip sizes
+-- itself with the new font. Does nothing unless Russian is active.
+function UI.ApplyTooltipFont(tooltip, firstLine)
+    if not (addon.Locale and addon.Locale.Active() == "ruRU") then return end
+    local name = tooltip and tooltip.GetName and tooltip:GetName()
+    if not name then return end
+    if not tooltip.ashoholicFontRestoreHooked then
+        -- OnTooltipCleared runs whenever the tooltip is reused for something
+        -- else; OnHide covers a tooltip that simply closes.
+        tooltip:HookScript("OnTooltipCleared", RestoreTooltipFonts)
+        tooltip:HookScript("OnHide", RestoreTooltipFonts)
+        tooltip.ashoholicFontRestoreHooked = true
+    end
+    local saved = tooltipOriginalFonts[tooltip] or {}
+    tooltipOriginalFonts[tooltip] = saved
+    for index = firstLine or 1, tooltip:NumLines() do
+        for _, side in ipairs({ "Left", "Right" }) do
+            local fontString = _G[name .. "Text" .. side .. index]
+            if fontString and not saved[fontString] then
+                local file, height, flags = fontString:GetFont()
+                if file then
+                    saved[fontString] = { file, height, flags }
+                    fontString:SetFont(CYRILLIC_FONT, height, flags)
+                end
+            end
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Russian text in the center-screen raid-warning area.
+--
+-- Settings > Alerts > "Center of screen" shows reminders with Blizzard's
+-- RaidNotice_AddMessage. Its two lines (RaidWarningFrameSlot1 and 2) use
+-- GameFontNormalHuge, which is Friz Quadrata on English, German, Spanish and
+-- French clients: that font has no Cyrillic letters. (Chat is fine: chat
+-- windows use Arial Narrow, which has them.) The same two lines also show real
+-- raid warnings, so we never change their font for good.
+--
+-- Blizzard writes every line through the global RaidNotice_SetSlot, also when
+-- an older message moves up from the second line to the first. A hook on that
+-- function gives a line the bundled font only while it shows one of our
+-- reminders, and puts the line's original font back as soon as it shows
+-- anything else (for example the next real raid warning).
+-------------------------------------------------------------------------------
+
+local noticeTexts = {}         -- [text] = true: Russian reminders we put on screen
+local noticeOriginalFonts = {} -- [line] = { file, height, flags } while it uses our font
+local noticeHooked = false
+
+-- Runs right after Blizzard's RaidNotice_SetSlot(line, text, color, minHeight).
+local function OnRaidNoticeSlotSet(line, text, _, minHeight)
+    local original = noticeOriginalFonts[line]
+    if noticeTexts[text] then
+        if original then return end -- already uses our font
+        local file, height, flags = line:GetFont()
+        if not file then return end
+        noticeOriginalFonts[line] = { file, height, flags }
+        line:SetFont(CYRILLIC_FONT, height, flags)
+    elseif original then
+        noticeOriginalFonts[line] = nil
+        line:SetFont(original[1], original[2], original[3])
+    else
+        return -- someone else's message on an unchanged line
+    end
+    -- SetFont resets the text size, but Blizzard had just set this starting
+    -- height for its grow-and-shrink animation, so set it again.
+    if minHeight then line:SetTextHeight(minHeight) end
+end
+
+-- Shows text like a raid warning, readable in every display language.
+function UI.ShowCenterNotice(text)
+    if addon.Locale and addon.Locale.Active() == "ruRU" and RaidNotice_SetSlot then
+        if not noticeHooked then
+            -- hooksecurefunc runs our function after Blizzard's, without
+            -- replacing it, so real raid warnings keep working normally.
+            hooksecurefunc("RaidNotice_SetSlot", OnRaidNoticeSlotSet)
+            noticeHooked = true
+        end
+        -- Keep only our texts that are still on one of the two lines (one of
+        -- them may still move up), plus the new one, so this list stays tiny.
+        local kept = {}
+        for _, shown in ipairs({ RaidWarningFrame.slot1_text or false, RaidWarningFrame.slot2_text or false }) do
+            if shown and noticeTexts[shown] then kept[shown] = true end
+        end
+        kept[text] = true
+        noticeTexts = kept
+    end
+    RaidNotice_AddMessage(RaidWarningFrame, text, ChatTypeInfo["RAID_WARNING"])
+end
+
 local function ShowTip(owner)
     GameTooltip:SetOwner(owner, owner.tipAnchor or "ANCHOR_RIGHT")
     if owner.tipProvider then
@@ -874,6 +1022,7 @@ local function ShowTip(owner)
         end
     end
     if GameTooltip:NumLines() > 0 then
+        UI.ApplyTooltipFont(GameTooltip)
         GameTooltip:Show()
     else
         GameTooltip:Hide()
@@ -920,7 +1069,7 @@ end
 
 function UI.FormatNumber(value)
     if type(value) ~= "number" then
-        return "Unknown"
+        return Text("unknown")
     end
     -- Negative zero compares equal to zero but can retain its sign in format.
     if value == 0 then return "0" end
@@ -941,7 +1090,7 @@ end
 -- Compact display never changes the stored value. Tooltips use the full
 -- formatter so rounding does not hide the exact amount.
 function UI.FormatCurrency(value, currency)
-    if type(value) ~= "number" then return "Unknown" end
+    if type(value) ~= "number" then return Text("unknown") end
     if UI.state.numberFormats[currency] ~= "compact" then return UI.FormatNumber(value) end
     local amount = math.abs(value)
     local scales = { { 1000000000000, "T" }, { 1000000000, "B" }, { 1000000, "M" }, { 1000, "K" } }
@@ -965,7 +1114,7 @@ end
 
 function UI.FormatCopper(copper, exact, wholeGoldOnly)
     if type(copper) ~= "number" then
-        return "Unknown"
+        return Text("unknown")
     end
     local goldValue = math.floor(copper / 10000)
     if wholeGoldOnly and not exact then
@@ -982,7 +1131,7 @@ end
 -- Whole gold only, for small spaces such as a quest cost.
 function UI.FormatGold(copper)
     if type(copper) ~= "number" then
-        return "Unknown"
+        return Text("unknown")
     end
     local gold = math.floor(copper / 10000)
     if gold > 0 then
@@ -998,37 +1147,41 @@ end
 -- Ages use time() (seconds since 1970), the same clock as every saved updatedAt.
 function UI.FormatLastSeen(timestamp)
     if type(timestamp) ~= "number" then
-        return "Unknown"
+        return Text("unknown")
     end
     local elapsed = time() - timestamp
     if elapsed < 60 then
-        return "Just now"
+        return Text("timeJustNow")
     elseif elapsed < 3600 then
-        return math.floor(elapsed / 60) .. " min ago"
+        return Text("timeMinutesAgo", { count = math.floor(elapsed / 60) })
     elseif elapsed < 86400 then
-        return math.floor(elapsed / 3600) .. " hr ago"
+        return Text("timeHoursAgo", { count = math.floor(elapsed / 3600) })
     end
-    return math.floor(elapsed / 86400) .. " days ago"
+    return Text("timeDaysAgo", { count = math.floor(elapsed / 86400) })
 end
 
 function UI.RemainingTime(seconds)
     if seconds >= 86400 then
-        return math.floor(seconds / 86400) .. "d " .. math.floor((seconds % 86400) / 3600) .. "h"
+        return Text("timeRemainingDaysHours", {
+            days = math.floor(seconds / 86400), hours = math.floor((seconds % 86400) / 3600),
+        })
     elseif seconds >= 3600 then
-        return math.floor(seconds / 3600) .. "h " .. math.floor((seconds % 3600) / 60) .. "m"
+        return Text("timeRemainingHoursMinutes", {
+            hours = math.floor(seconds / 3600), minutes = math.floor((seconds % 3600) / 60),
+        })
     elseif seconds >= 60 then
-        return math.floor(seconds / 60) .. "m"
+        return Text("timeRemainingMinutes", { minutes = math.floor(seconds / 60) })
     end
-    return "< 1m"
+    return Text("timeRemainingUnderMinute")
 end
 
 -- Torment tier names come from the companion's display rules (nil when the
 -- rules could not be read).
 function UI.TierName(tier, rules)
     if tier == nil then
-        return "Unknown"
+        return Text("unknown")
     end
-    return rules and rules.tierNames[tier] or ("Unknown tier " .. tostring(tier))
+    return rules and rules.tierNames[tier] or Text("unknownTier", { tier = tier })
 end
 
 function UI.Short(number)
@@ -1085,7 +1238,7 @@ local function DialogAccept()
     if options.validate then
         local errorText = options.validate(value)
         if errorText then
-            dialog.text:SetText(errorText)
+            dialog.text:SetText(addon.Locale.Message(errorText))
             dialog.box:SetFocus()
             dialog.box:HighlightText()
             return
@@ -1135,7 +1288,7 @@ local function BuildDialog()
     -- No length limit: exported theme strings are much longer than a name.
     dialog.box:SetMaxLetters(0)
     dialog.box:SetAutoFocus(false)
-    dialog.box:SetFontObject(ChatFontNormal)
+    UI.ApplyEditBoxFont(dialog.box)
     dialog.boxScroll:SetScrollChild(dialog.box)
     dialog.box:EnableMouseWheel(true)
     dialog.box:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(dialog.boxScroll, delta) end)
@@ -1167,7 +1320,7 @@ local function BuildDialog()
         end
     end)
     dialog.primary = UI.Button(dialog, "", 18, 216, 200, 28, DialogAccept)
-    dialog.secondary = UI.Button(dialog, "Cancel", 242, 216, 200, 28, function()
+    dialog.secondary = UI.Button(dialog, addon.Locale.Text("cancel"), 242, 216, 200, 28, function()
         dialog:Hide()
     end)
 end
@@ -1220,7 +1373,8 @@ function UI.Dialog(title, text, options)
     dialog.box:SetScript("OnEnterPressed", options.singleLine and DialogAccept or nil)
     dialog.box:SetText(options.box or "")
     dialog.boxScroll:SetVerticalScroll(0)
-    dialog.primary.text:SetText(options.primary or "OK")
+    dialog.primary.text:SetText(options.primary or addon.Locale.Text("okay"))
+    dialog.secondary.text:SetText(options.secondary or addon.Locale.Text("cancel"))
     UI.SetVisible(dialog.secondary, options.primary ~= nil)
     dialog.options = options
     dialog:Show()

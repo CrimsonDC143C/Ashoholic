@@ -31,6 +31,8 @@ end
 local Settings = UI.Settings
 local state = UI.state
 local GOLD, MUTED, BUTTON_BORDER, STYLE = UI.GOLD, UI.MUTED, UI.BUTTON_BORDER, UI.STYLE
+local Text = addon.Locale.Text
+local Upper = addon.Locale.Upper
 
 -- Value texts shown beside the sliders.
 local function Pixels(value)
@@ -47,9 +49,9 @@ end
 
 -- Ask for a new name for a custom preset.
 local function RenameTheme(target)
-    UI.Dialog("Rename preset", "Rename this saved custom preset. Default presets cannot be renamed.", {
+    UI.Dialog(Text("renamePresetTitle"), Text("renamePresetPrompt"), {
         box = target.name, singleLine = true,
-        primary = "Rename",
+        primary = Text("rename"),
         validate = function(value)
             local _, problem = Settings.CheckThemeName(value, target.id)
             return problem
@@ -73,8 +75,8 @@ end
 -- Ask, then delete a custom preset. The current look stays applied; it
 -- simply no longer belongs to a saved preset.
 local function DeleteTheme(target)
-    UI.Dialog("Delete custom preset", "Delete '" .. target.name .. "'? Your current appearance remains applied.", {
-        primary = "Delete",
+    UI.Dialog(Text("deleteCustomPresetTitle"), Text("deleteCustomPresetPrompt", { name = target.name }), {
+        primary = Text("delete"),
         onAccept = function()
             local _, index = UI.FindCustomTheme(target.id)
             if index then
@@ -104,30 +106,16 @@ local function BuildThemes(body)
     local scroll, gallery = UI.Scroll(body, "AshoholicThemeGallery", 0, 0, 660, 350)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    UI.Label(gallery, "DEFAULT PRESETS", 0, 0, 630, 11, GOLD)
+    UI.Label(gallery, Text("defaultPresets"), 0, 0, 630, 11, GOLD)
 
     -- One card per default preset: name, description and four color swatches.
     local cards = {}
     for index, preset in ipairs(UI.THEMES) do
-        local card = UI.Button(gallery, preset.name, ((index - 1) % 2) * 320, 24 + math.floor((index - 1) / 2) * 82,
-            310, 72, function()
+        local card = UI.DefaultPresetCard(gallery, preset, ((index - 1) % 2) * 320,
+            24 + math.floor((index - 1) / 2) * 82, function()
                 UI.ApplyPreset(preset)
                 Settings.Persist()
             end)
-        -- Preset cards have a separate description below their title.
-        card.text:ClearAllPoints()
-        card.text:SetPoint("LEFT", card, "TOPLEFT", 9, -14)
-        card.description = UI.Label(card, preset.description, 9, 27, 200, 10, MUTED)
-        card.swatches = {}
-        for swatchIndex, color in ipairs({ preset.background, preset.panel, preset.border, preset.accent }) do
-            local swatch = card:CreateTexture(nil, "OVERLAY")
-            swatch:SetTexture(UI.WHITE)
-            swatch:SetVertexColor(color[1], color[2], color[3], 1)
-            swatch:SetPoint("TOPRIGHT", card, "TOPRIGHT", -76 + (swatchIndex - 1) * 24, -22)
-            swatch:SetSize(20, 28)
-            card.swatches[swatchIndex] = swatch
-        end
-        card.value = preset.name
         cards[index] = card
     end
     cards.Update = function()
@@ -142,8 +130,8 @@ local function BuildThemes(body)
     -- their editing actions on a second line inside each card.
     local columns = 2
     local customY = 24 + math.ceil(#UI.THEMES / columns) * 82
-    local customHeading = UI.Label(gallery, "CUSTOM PRESETS", 0, customY, 630, 11, GOLD)
-    local empty = UI.Label(gallery, "No custom presets yet. Customize a default preset, then save your own.",
+    local customHeading = UI.Label(gallery, Text("customPresets"), 0, customY, 630, 11, GOLD)
+    local empty = UI.Label(gallery, Text("noCustomPresets"),
         0, customY + 28, 630, 11, MUTED)
     local rows, sorted = {}, {}
 
@@ -173,17 +161,17 @@ local function BuildThemes(body)
         card.star.icon:SetSize(16, 16)
         card.star.icon:SetPoint("CENTER")
         UI.TipProvider(card.star, function()
-            UI.TipTitle(card.theme.starred and "Unstar preset" or "Star preset")
-            UI.TipLine("Starred presets appear first.")
+            UI.TipTitle(card.theme.starred and Text("unstarPreset") or Text("starPreset"))
+            UI.TipLine(Text("starredPresetsFirst"))
         end)
-        local edit = UI.Button(card, "Edit", 73, 42, 55, 26, function()
+        local edit = UI.Button(card, Text("edit"), 73, 42, 55, 26, function()
             UI.ApplyCustomTheme(card.theme)
             Settings.ShowSection("Customize Theme")
         end)
-        local rename = UI.Button(card, "Rename", 134, 42, 76, 26, function()
+        local rename = UI.Button(card, Text("rename"), 134, 42, 76, 26, function()
             RenameTheme(card.theme)
         end)
-        local delete = UI.Button(card, "Delete", 216, 42, 86, 26, function()
+        local delete = UI.Button(card, Text("delete"), 216, 42, 86, 26, function()
             DeleteTheme(card.theme)
         end)
         card.actions = { card.star, edit, rename, delete }
@@ -276,17 +264,16 @@ local function BuildThemes(body)
         ClipCards()
     end
 
-    local customize = UI.Button(body, "Customize...", 0, 360, 180, 30, function()
+    local customize = UI.Button(body, Text("customizeTheme") .. "...", 0, 360, 180, 30, function()
         Settings.ShowSection("Customize Theme")
     end)
-    local save = UI.Button(body, "Save as custom...", 188, 360, 210, 30, function()
+    local save = UI.Button(body, Text("saveAsCustom") .. "...", 188, 360, 210, 30, function()
         Settings.SaveCustomTheme()
     end)
-    local import = UI.Button(body, "Import...", 406, 360, 210, 30, function()
+    local import = UI.Button(body, Text("import") .. "...", 406, 360, 210, 30, function()
         Settings.ShowSection("Profiles & Sharing")
     end)
-    local footer = UI.Label(body, "Default presets are read-only. Custom presets are saved on this installation;"
-        .. " account filters are never included.", 0, 400, 660, 10, MUTED)
+    local footer = UI.Label(body, Text("themePresetFooter"), 0, 400, 660, 10, MUTED)
     footer:ClearAllPoints()
     footer:SetPoint("BOTTOMLEFT", 0, 10)
     body.Layout = function(width, height)
@@ -301,16 +288,15 @@ local function BuildThemes(body)
         end
     end
     body.SearchTarget = function(label)
-        if label == "Default presets" then
+        if label == Text("defaultPresets") then
             return Settings.SearchArea(gallery, 0, 0, 310, 96, scroll)
-        elseif label == "Custom presets" or label == "Star custom preset"
-            or label == "Rename custom preset" or label == "Delete custom preset" then
+        elseif label == Text("customPresets") or label == Text("starCustomPreset")
+            or label == Text("renameCustomPreset") or label == Text("deleteCustomPreset") then
             return Settings.SearchArea(gallery, 0, customY, 310, 100, scroll,
-                #sorted == 0 and "Save a custom preset first to use its controls." or
-                "Choose a custom preset to use its controls.")
-        elseif label == "Save as custom preset" then
+                #sorted == 0 and Text("saveCustomPresetFirst") or Text("chooseCustomPreset"))
+        elseif label == Text("saveCustomPreset") then
             return Settings.SearchArea(save, 0, 0, save:GetWidth(), save:GetHeight())
-        elseif label == "Import theme" then
+        elseif label == Text("importTheme") then
             return Settings.SearchArea(import, 0, 0, import:GetWidth(), import:GetHeight())
         end
     end
@@ -323,29 +309,29 @@ end
 -- The editor's groups change only presentation, not saved theme color order.
 -- Each entry still points directly to its existing live theme color.
 local COLOR_GROUPS = {
-    { "WINDOWS & PANELS", {
-        { "Window background", UI.BACKGROUND }, { "Panels & rows", UI.PANEL }, { "Borders", UI.BORDER },
+    { "colorGroupWindows", {
+        { "colorWindowBackground", UI.BACKGROUND }, { "colorPanelsRows", UI.PANEL }, { "colorBorders", UI.BORDER },
     } },
-    { "BUTTONS", {
-        { "Buttons", UI.BUTTON_BG }, { "Button borders", UI.BUTTON_BORDER },
-        { "Button text", STYLE.buttonText }, { "Button hover", STYLE.buttonHover },
+    { "colorGroupButtons", {
+        { "colorButtons", UI.BUTTON_BG }, { "colorButtonBorders", UI.BUTTON_BORDER },
+        { "colorButtonText", STYLE.buttonText }, { "colorButtonHover", STYLE.buttonHover },
     } },
-    { "TEXT & ACCENTS", {
-        { "Accent / headings", UI.GOLD }, { "Body text", UI.TEXT }, { "Secondary text", UI.MUTED },
-        { "Highlighted values", UI.TEAL }, { "Title text", STYLE.titleText },
+    { "colorGroupText", {
+        { "colorAccentHeadings", UI.GOLD }, { "colorBodyText", UI.TEXT }, { "colorSecondaryText", UI.MUTED },
+        { "colorHighlightedValues", UI.TEAL }, { "colorTitleText", STYLE.titleText },
     } },
-    { "ROSTER", {
-        { "Column header text", STYLE.headerText }, { "Character row text", STYLE.rowText },
-        { "Account name text", STYLE.accountText }, { "Account row background", STYLE.rowAccount },
-        { "Odd character rows", STYLE.rowOdd }, { "Even character rows", STYLE.rowEven },
-        { "Character row hover", STYLE.rowHover }, { "Selected row border", STYLE.selectedBorder },
+    { "colorGroupRoster", {
+        { "colorColumnHeaderText", STYLE.headerText }, { "colorCharacterRowText", STYLE.rowText },
+        { "colorAccountNameText", STYLE.accountText }, { "colorAccountRowBackground", STYLE.rowAccount },
+        { "colorOddCharacterRows", STYLE.rowOdd }, { "colorEvenCharacterRows", STYLE.rowEven },
+        { "colorCharacterRowHover", STYLE.rowHover }, { "colorSelectedRowBorder", STYLE.selectedBorder },
     } },
-    { "TABS", {
-        { "Tab background", STYLE.tabBg }, { "Active tab background", STYLE.tabActiveBg },
-        { "Tab text", STYLE.tabText }, { "Active tab text", STYLE.tabActiveText },
+    { "colorGroupTabs", {
+        { "colorTabBackground", STYLE.tabBg }, { "colorActiveTabBackground", STYLE.tabActiveBg },
+        { "colorTabText", STYLE.tabText }, { "colorActiveTabText", STYLE.tabActiveText },
     } },
-    { "ALERTS", {
-        { "Alert badge background", STYLE.alertBadge }, { "Alert badge number", STYLE.alertBadgeText },
+    { "colorGroupAlerts", {
+        { "colorAlertBadgeBackground", STYLE.alertBadge }, { "colorAlertBadgeNumber", STYLE.alertBadgeText },
     } },
 }
 
@@ -354,7 +340,9 @@ local FONTS = {
     { "Fonts\\FRIZQT__.TTF", "Friz Quadrata" }, { "Fonts\\ARIALN.TTF", "Arial Narrow" },
     { "Fonts\\MORPHEUS.TTF", "Morpheus" }, { "Fonts\\skurri.ttf", "Skurri" },
 }
-local TEXT_SIZES = { { -1, "Small" }, { 0, "Normal" }, { 1, "Large" }, { 2, "Larger" } }
+local TEXT_SIZES = {
+    { -1, "textSizeSmall" }, { 0, "textSizeNormal" }, { 1, "textSizeLarge" }, { 2, "textSizeLarger" },
+}
 
 local fontList, fontNames = {}, {}
 local function CollectFonts()
@@ -466,8 +454,8 @@ local function FontDropdown(parent, x, y, get, set, allowInherit)
     UI.AddDropdownArrow(button)
     button.Update = function()
         local path = get()
-        local name = path == "inherit" and "Global font" or fontNames[string.lower(path)]
-        button.text:SetText(name or ("Custom: " .. path))
+        local name = path == "inherit" and Text("globalFont") or fontNames[string.lower(path)]
+        button.text:SetText(name or Text("customFont", { path = path }))
         PreviewFont(button.text, path == "inherit" and state.font or path)
         button.text:SetTextColor(unpack(STYLE.buttonText))
     end
@@ -478,7 +466,7 @@ local function FontDropdown(parent, x, y, get, set, allowInherit)
         CollectFonts()
         Settings.UpdateAll()
         local options = {}
-        if allowInherit then options[#options + 1] = { "inherit", "Global font" } end
+        if allowInherit then options[#options + 1] = { "inherit", Text("globalFont") } end
         for _, font in ipairs(fontList) do options[#options + 1] = font end
         menu.anchor, menu.get, menu.set, menu.options = button, get, set, options
         menu.maximum = math.max(0, #options - FONT_MENU_ROWS)
@@ -507,11 +495,14 @@ end
 
 -- Text roles with their own font and size adjustment (see UI.FontFor).
 local FONT_ROLES = {
-    { "title", "Titles" }, { "header", "Column headers" }, { "character", "Character values" },
-    { "account", "Account names" }, { "button", "Buttons" }, { "hint", "Hints" },
+    { "title", "fontRoleTitles" }, { "header", "fontRoleColumnHeaders" },
+    { "character", "fontRoleCharacterValues" }, { "account", "fontRoleAccountNames" },
+    { "button", "fontRoleButtons" }, { "hint", "fontRoleHints" },
 }
 
-local DENSITIES = { { "compact", "Compact" }, { "comfortable", "Comfortable" }, { "spacious", "Spacious" } }
+local DENSITIES = {
+    { "compact", "densityCompact" }, { "comfortable", "densityComfortable" }, { "spacious", "densitySpacious" },
+}
 
 -- One font-role override field ("font" or "delta"), or nil when not set.
 -- state.fontRoles is read every time, because loading a profile or a reset
@@ -559,10 +550,10 @@ local function BuildColors(editor)
             if colorBody.OnLayout then colorBody.OnLayout() end
         end)
         for index, slot in ipairs(group[2]) do
-            local title, target = slot[1], slot[2]
+            local title, target = Text(slot[1]), slot[2]
             local row = UI.Surface(colorBody, ((index - 1) % 2) * 320, 0, 310, 44)
             entry.rows[#entry.rows + 1] = row
-            targets[title .. " color"] = { group = entry, row = row }
+            targets[title .. " " .. Text("colorSuffix")] = { group = entry, row = row }
             row.label = UI.Label(row, title, 9, 15, 143, 11)
             local swatch = row:CreateTexture(nil, "OVERLAY")
             swatch:SetTexture(UI.WHITE)
@@ -575,9 +566,9 @@ local function BuildColors(editor)
                 UI.Copy(target, color)
                 state.theme = "Custom"
                 UI.NextFrame(UI.ApplyAppearance)
-                Settings.Say(title .. " changed. Save or update your custom preset to keep this draft.")
+                Settings.Say(Text("colorChanged", { name = title }))
             end
-            row.change = UI.Button(row, "Change", 236, 8, 70, 28, function()
+            row.change = UI.Button(row, Text("change"), 236, 8, 70, 28, function()
                 UI.PickColor(SetColor, target)
             end)
             row.change:ClearAllPoints()
@@ -592,7 +583,7 @@ local function BuildColors(editor)
             group.heading:SetPoint("TOPLEFT", 0, -y)
             group.heading:SetWidth(width)
             group.heading.text:SetWidth(width - 18)
-            group.heading.text:SetText((group.expanded and "- " or "+ ") .. group.title)
+            group.heading.text:SetText((group.expanded and "- " or "+ ") .. Text(group.title))
             y = y + 32
             for index, row in ipairs(group.rows) do
                 row:ClearAllPoints()
@@ -620,7 +611,7 @@ end
 
 -- Font and size choices for one text role.
 local function BuildRoleFont(parent, role, title, y)
-    UI.Label(parent, string.upper(title) .. " FONT", 0, y, 630, 11, GOLD)
+    UI.Label(parent, Upper(Text("fontRoleTitle", { role = title })), 0, y, 630, 11, GOLD)
     FontDropdown(parent, 0, y + 22,
         function()
             return RoleValue(role, "font") or "inherit"
@@ -629,7 +620,7 @@ local function BuildRoleFont(parent, role, title, y)
             SetRoleValue(role, "font", value ~= "inherit" and value or nil)
             UI.ApplyAppearance()
         end, true)
-    Settings.SliderRow(parent, title .. " size adjustment", 0, y + 64, -2, 4, 1,
+    Settings.SliderRow(parent, title .. " " .. Text("sizeAdjustment"), 0, y + 64, -2, 4, 1,
         function()
             return RoleValue(role, "delta") or 0
         end,
@@ -645,7 +636,7 @@ local function BuildFonts(editor)
     textBody:SetPoint("TOPLEFT", 0, 0)
     textBody:SetWidth(634)
     CollectFonts()
-    UI.Label(textBody, "GLOBAL FONT", 0, 0, 300, 11, GOLD)
+    UI.Label(textBody, Text("globalFont"), 0, 0, 300, 11, GOLD)
     FontDropdown(textBody, 0, 22,
         function()
             return state.font
@@ -654,8 +645,12 @@ local function BuildFonts(editor)
             state.font = value
             UI.ApplyAppearance()
         end)
-    UI.Label(textBody, "TEXT SIZE", 0, 72, 300, 11, GOLD)
-    Settings.Choices(textBody, TEXT_SIZES, 0, 94, 152, 4,
+    UI.Label(textBody, Text("textSize"), 0, 72, 300, 11, GOLD)
+    local textSizes = {}
+    for index, option in ipairs(TEXT_SIZES) do
+        textSizes[index] = { option[1], Text(option[2]) }
+    end
+    Settings.Choices(textBody, textSizes, 0, 94, 152, 4,
         function()
             return state.fontDelta
         end,
@@ -667,10 +662,10 @@ local function BuildFonts(editor)
     advanced:SetPoint("TOPLEFT", 0, -190)
     advanced:SetSize(634, #FONT_ROLES * 132)
     for index, entry in ipairs(FONT_ROLES) do
-        BuildRoleFont(advanced, entry[1], entry[2], (index - 1) * 132)
+        BuildRoleFont(advanced, entry[1], Text(entry[2]), (index - 1) * 132)
     end
     textBody.advanced, textBody.advancedOpen = advanced, false
-    local toggle = UI.Button(textBody, "+ Advanced text styling", 0, 150, 630, 26, function()
+    local toggle = UI.Button(textBody, "", 0, 150, 630, 26, function()
         textBody.advancedOpen = not textBody.advancedOpen
         textBody.Reflow()
         if textBody.OnLayout then textBody.OnLayout() end
@@ -678,7 +673,7 @@ local function BuildFonts(editor)
     textBody.toggle = toggle
     textBody.Reflow = function()
         UI.SetVisible(advanced, textBody.advancedOpen)
-        toggle.text:SetText((textBody.advancedOpen and "- " or "+ ") .. "Advanced text styling")
+        toggle.text:SetText((textBody.advancedOpen and "- " or "+ ") .. Text("advancedTextStyling"))
         textBody:SetHeight(textBody.advancedOpen and (190 + #FONT_ROLES * 132) or 184)
     end
     textBody.Reflow()
@@ -693,12 +688,13 @@ local function BuildLayout(editor)
     layoutBody:SetWidth(634)
     local y, targets = 0, {}
     local function Heading(title)
-        UI.Label(layoutBody, title, 0, y, 630, 13, GOLD)
+        UI.Label(layoutBody, Text(title), 0, y, 630, 13, GOLD)
         y = y + 28
     end
     local function Slider(title, low, high, step, get, set, format)
+        title = Text(title)
         targets[title] = y
-        Settings.SliderRow(layoutBody, string.upper(title), 0, y, low, high, step, get, function(value)
+        Settings.SliderRow(layoutBody, Upper(title), 0, y, low, high, step, get, function(value)
             set(value)
             UI.NextFrame(Settings.UpdateAll)
         end, format)
@@ -712,22 +708,26 @@ local function BuildLayout(editor)
                 UI.NextFrame(UI.ApplyAppearance)
             end, Percent)
     end
-    Heading("WINDOWS")
-    Slider("Window scale", 0.7, 1.2, 0.05, function() return state.scale end,
+    Heading("layoutWindows")
+    Slider("layoutWindowScale", 0.7, 1.2, 0.05, function() return state.scale end,
         function(value) state.scale = value; UI.ApplyScale() end, Percent)
-    Slider("Main window background opacity", 0, 1, 0.01, function() return UI.BACKGROUND[4] end,
+    Slider("layoutMainWindowBackgroundOpacity", 0, 1, 0.01, function() return UI.BACKGROUND[4] end,
         function(value) UI.BACKGROUND[4] = value; UI.PaintWindow() end, Percent)
-    Opacity("Main window border opacity", "mainWindowBorderOpacity")
-    Opacity("Settings window background opacity", "settingsBackgroundOpacity")
-    Opacity("Settings window border opacity", "settingsBorderOpacity")
-    Opacity("Inventory window background opacity", "inventoryBackgroundOpacity")
-    Opacity("Inventory window border opacity", "inventoryBorderOpacity")
-    Opacity("Equipment window background opacity", "equipmentBackgroundOpacity")
-    Opacity("Equipment window border opacity", "equipmentBorderOpacity")
-    Heading("ROSTER")
-    targets["Roster row density"] = y
-    UI.Label(layoutBody, "ROSTER ROW DENSITY", 0, y, 300, 11, GOLD)
-    Settings.Choices(layoutBody, DENSITIES, 0, y + 22, 204, 3,
+    Opacity("layoutMainWindowBorderOpacity", "mainWindowBorderOpacity")
+    Opacity("layoutSettingsBackgroundOpacity", "settingsBackgroundOpacity")
+    Opacity("layoutSettingsBorderOpacity", "settingsBorderOpacity")
+    Opacity("layoutInventoryBackgroundOpacity", "inventoryBackgroundOpacity")
+    Opacity("layoutInventoryBorderOpacity", "inventoryBorderOpacity")
+    Opacity("layoutEquipmentBackgroundOpacity", "equipmentBackgroundOpacity")
+    Opacity("layoutEquipmentBorderOpacity", "equipmentBorderOpacity")
+    Heading("layoutRoster")
+    targets[Text("layoutRosterRowDensity")] = y
+    UI.Label(layoutBody, Upper(Text("layoutRosterRowDensity")), 0, y, 300, 11, GOLD)
+    local densities = {}
+    for index, option in ipairs(DENSITIES) do
+        densities[index] = { option[1], Text(option[2]) }
+    end
+    Settings.Choices(layoutBody, densities, 0, y + 22, 204, 3,
         function()
             return state.density
         end,
@@ -737,7 +737,7 @@ local function BuildLayout(editor)
             UI.Refresh()
         end)
     y = y + 74
-    Slider("Roster row height", 30, 70, 1,
+    Slider("layoutRosterRowHeight", 30, 70, 1,
         function()
             return state.rowHeight or DensityHeight()
         end,
@@ -745,9 +745,9 @@ local function BuildLayout(editor)
             state.rowHeight = value
             UI.NextFrame(UI.Refresh)
         end, Pixels)
-    UI.Label(layoutBody, "A content minimum applies to row height.", 0, y, 630, 10, MUTED)
+    UI.Label(layoutBody, Text("layoutRowHeightMinimum"), 0, y, 630, 10, MUTED)
     y = y + 22
-    Slider("Roster row spacing", 0, 12, 1,
+    Slider("layoutRosterRowSpacing", 0, 12, 1,
         function()
             return state.rowGap
         end,
@@ -755,20 +755,20 @@ local function BuildLayout(editor)
             state.rowGap = value
             UI.NextFrame(UI.Refresh)
         end, Pixels)
-    Heading("BORDERS")
+    Heading("layoutBorders")
     for _, entry in ipairs({
-        { "Window border thickness", "windowBorderSize" },
-        { "Panel border thickness", "borderSize" },
-        { "Button border thickness", "buttonBorderSize" },
+        { "layoutWindowBorderThickness", "windowBorderSize" },
+        { "layoutPanelBorderThickness", "borderSize" },
+        { "layoutButtonBorderThickness", "buttonBorderSize" },
     }) do
         local title, key = entry[1], entry[2]
         Slider(title, 1, 4, 1, function() return state[key] end,
             function(value) state[key] = value; UI.NextFrame(UI.ApplyAppearance) end, Pixels)
     end
-    Heading("FLOATING WIDGETS")
-    Opacity("Dungeon widget opacity", "dungeonWidgetOpacity")
-    Opacity("Encounter widget opacity", "encounterTrackerOpacity")
-    UI.Label(layoutBody, "Widget opacity affects backgrounds and borders, not text.", 0, y, 630, 10, MUTED)
+    Heading("layoutFloatingWidgets")
+    Opacity("layoutDungeonWidgetOpacity", "dungeonWidgetOpacity")
+    Opacity("layoutEncounterWidgetOpacity", "encounterTrackerOpacity")
+    UI.Label(layoutBody, Text("layoutWidgetOpacityHelp"), 0, y, 630, 10, MUTED)
     y = y + 24
     layoutBody:SetHeight(y)
     return layoutBody, targets
@@ -778,7 +778,7 @@ end
 local function RevertToPreset()
     local preset = UI.FindPreset(state.lastPreset or "Ember & Ash") or UI.THEMES[1]
     UI.ApplyPreset(preset)
-    Settings.Say("Reverted to " .. preset.name .. ".")
+    Settings.Say(Text("revertedToPreset", { name = preset.name }))
     Settings.Persist()
 end
 
@@ -796,6 +796,7 @@ local function BuildCustomize(body)
     local textBody = BuildFonts(editor)
     local layoutBody, layoutTargets = BuildLayout(editor)
     local bodies = { Colors = colorBody, Fonts = textBody, Layout = layoutBody }
+    local tabLabels = { Colors = "customizeColors", Fonts = "customizeFonts", Layout = "customizeLayout" }
     local selected, tabs = "Colors", {}
     local bar = _G[scroll:GetName() .. "ScrollBar"]
     local function UpdateLayout()
@@ -824,7 +825,7 @@ local function BuildCustomize(body)
         end
     end
     for index, name in ipairs({ "Colors", "Fonts", "Layout" }) do
-        tabs[name] = UI.Button(body, name, (index - 1) * 133, 0, 125, 24, function()
+        tabs[name] = UI.Button(body, Text(tabLabels[name]), (index - 1) * 133, 0, 125, 24, function()
             SelectTab(name)
         end)
     end
@@ -833,25 +834,27 @@ local function BuildCustomize(body)
         local checkpoint = UI.themeCheckpoint
         local custom = state.customTheme and UI.FindCustomTheme(state.customTheme)
         local name = custom and custom.name or (checkpoint and checkpoint.name) or state.theme or "Custom"
-        status:SetText("Editing: " .. name .. (UI.ThemeChanged() and "  -  Unsaved changes" or ""))
+        -- "Custom" is the internal name of an unsaved theme; only its display is translated.
+        if name == "Custom" then name = Text("customThemeName") end
+        status:SetText(Text(UI.ThemeChanged() and "editingUnsavedTheme" or "editingTheme", { name = name }))
         for key, button in pairs(tabs) do
             button:SetBackdropBorderColor(unpack(key == selected and GOLD or BUTTON_BORDER))
         end
     end })
     SelectTab("Colors")
 
-    local save = UI.Button(body, "Save as new...", 0, 360, 190, 30, function()
+    local save = UI.Button(body, Text("saveAsNew"), 0, 360, 190, 30, function()
         Settings.SaveCustomTheme()
     end)
-    local update = UI.Button(body, "Update selected", 198, 360, 210, 30, function()
+    local update = UI.Button(body, Text("updateSelected"), 198, 360, 210, 30, function()
         Settings.UpdateCustomTheme()
     end)
-    local revert = UI.Button(body, "Revert to base", 416, 360, 210, 30, RevertToPreset)
+    local revert = UI.Button(body, Text("revertToBase"), 416, 360, 210, 30, RevertToPreset)
     UI.TipProvider(revert, function()
-        UI.TipTitle("Revert to base preset")
-        UI.TipLine("Restore " .. (state.lastPreset or "Ember & Ash") .. " and its theme defaults.")
+        UI.TipTitle(Text("revertToBasePreset"))
+        UI.TipLine(Text("restoreBasePresetHelp", { name = state.lastPreset or "Ember & Ash" }))
     end)
-    local footer = UI.Label(body, "Themes include colors, fonts and layout. Icon settings stay separate.",
+    local footer = UI.Label(body, Text("themeCustomizeFooter"),
         0, 400, 660, 10, MUTED)
     footer:ClearAllPoints()
     footer:SetPoint("BOTTOMLEFT", 0, 10)
@@ -881,19 +884,21 @@ local function BuildCustomize(body)
             UpdateLayout()
             return Settings.SearchArea(colorTarget.row, 0, 0, colorTarget.row:GetWidth(), 44, scroll)
         end
-        if label == "Global font" or label == "Text size" then
+        if label == Text("globalFont") or label == Text("textSize") then
             SelectTab("Fonts")
-            return Settings.SearchArea(textBody, 0, label == "Global font" and 0 or 72,
-                label == "Global font" and 310 or 630, 50, scroll)
+            return Settings.SearchArea(textBody, 0, label == Text("globalFont") and 0 or 72,
+                label == Text("globalFont") and 310 or 630, 50, scroll)
         end
         for index, role in ipairs(FONT_ROLES) do
-            if label == role[2] .. " font" or label == role[2] .. " size adjustment" then
+            local roleTitle = Text(role[2])
+            if label == roleTitle .. " " .. Text("font")
+                or label == roleTitle .. " " .. Text("sizeAdjustment") then
                 SelectTab("Fonts")
                 textBody.advancedOpen = true
                 textBody.Reflow()
                 UpdateLayout()
                 local y = (index - 1) * 132
-                if label == role[2] .. " font" then
+                if label == roleTitle .. " " .. Text("font") then
                     return Settings.SearchArea(textBody.advanced, 0, y, 310, 50, scroll)
                 end
                 return Settings.SearchArea(textBody.advanced, 0, y + 64, 540, 42, scroll)
@@ -902,12 +907,13 @@ local function BuildCustomize(body)
         local y = layoutTargets[label]
         if y then
             SelectTab("Layout")
-            return Settings.SearchArea(layoutBody, 0, y, label == "Roster row density" and 630 or 540,
-                label == "Roster row density" and 50 or 42, scroll)
+            local isDensity = label == Text("layoutRosterRowDensity")
+            return Settings.SearchArea(layoutBody, 0, y, isDensity and 630 or 540,
+                isDensity and 50 or 42, scroll)
         end
-        local button = label == "Save as new custom preset" and save
-            or label == "Update selected custom preset" and update
-            or label == "Revert to base" and revert
+        local button = label == Text("saveAsNewCustomPreset") and save
+            or label == Text("updateSelectedCustomPreset") and update
+            or label == Text("revertToBase") and revert
         if button then return Settings.SearchArea(button, 0, 0, button:GetWidth(), button:GetHeight()) end
     end
 end
@@ -940,40 +946,40 @@ local function SetMinimapShown(shown)
 end
 
 local function AskCustomLogo()
-    UI.Dialog("Custom icon", "Enter an existing game icon path, such as Interface\\Icons\\INV_Misc_QuestionMark.", {
+    UI.Dialog(Text("customIcon"), Text("customIconPrompt"), {
         box = "Interface\\Icons\\INV_Misc_QuestionMark", singleLine = true,
-        primary = "Use icon",
+        primary = Text("useIcon"),
         validate = function(value)
             local path = Settings.Trim(value)
             if path == "" or #path > 255 or path:find("[%c|]") then
-                return "Enter a plain game icon path of 1-255 characters."
+                return Text("invalidIconPath")
             end
         end,
         onAccept = function(value)
-            SetLogo(Settings.Trim(value), "Custom icon applied.")
+            SetLogo(Settings.Trim(value), Text("customIconApplied"))
         end,
     })
 end
 
 local function BuildIcons(body)
-    UI.Label(body, "CURRENCY ICONS", 0, 0, 300, 11, GOLD)
-    Settings.Toggle(body, "Show currency icons", 0, 22, 320,
+    UI.Label(body, Text("iconCurrencyHeading"), 0, 0, 300, 11, GOLD)
+    Settings.Toggle(body, Text("showCurrencyIcons"), 0, 22, 320,
         function() return state.currencyIcons end,
         function(value) state.currencyIcons = value; UI.Refresh() end)
-    Settings.SliderRow(body, "CURRENCY ICON SIZE", 0, 56, 10, 24, 1,
+    Settings.SliderRow(body, Upper(Text("currencyIconSize")), 0, 56, 10, 24, 1,
         function() return state.currencyIconSize end,
         function(value) state.currencyIconSize = value; UI.NextFrame(UI.Refresh) end,
         function(value) return value .. " px" end)
-    UI.Label(body, "CLASS ICONS", 0, 105, 300, 11, GOLD)
-    Settings.Toggle(body, "Show class icons beside names", 0, 127, 320,
+    UI.Label(body, Text("iconClassHeading"), 0, 105, 300, 11, GOLD)
+    Settings.Toggle(body, Text("showClassIcons"), 0, 127, 320,
         function() return state.classIcons end,
         function(value) state.classIcons = value; UI.Refresh() end)
-    Settings.SliderRow(body, "CLASS ICON SIZE", 0, 161, 10, 24, 1,
+    Settings.SliderRow(body, Upper(Text("classIconSize")), 0, 161, 10, 24, 1,
         function() return state.classIconSize end,
         function(value) state.classIconSize = value; UI.NextFrame(UI.Refresh) end,
         function(value) return value .. " px" end)
-    UI.Label(body, "RAID LOOT STATUS", 0, 213, 300, 11, GOLD)
-    Settings.Choices(body, { { "words", "Words (Available / Looted)" }, { "icons", "Ready-check symbols" } },
+    UI.Label(body, Text("iconRaidLootHeading"), 0, 213, 300, 11, GOLD)
+    Settings.Choices(body, { { "words", Text("lootStatusWords") }, { "icons", Text("readyCheckSymbols") } },
         0, 235, 320, 2,
         function()
             return state.statusStyle
@@ -982,11 +988,11 @@ local function BuildIcons(body)
             state.statusStyle = value
             UI.Refresh()
         end)
-    UI.Label(body, "ASHOHOLIC LOGO & MINIMAP ICON", 0, 273, 400, 11, GOLD)
+    UI.Label(body, Text("iconLogoMinimapHeading"), 0, 273, 400, 11, GOLD)
     local logoButtons = {}
     for index, path in ipairs(UI.LOGOS) do
         local button = UI.Button(body, "", (index - 1) * 54, 297, 46, 46, function()
-            SetLogo(path, "Logo and minimap icon updated.")
+            SetLogo(path, Text("logoMinimapUpdated"))
         end)
         local texture = button:CreateTexture(nil, "ARTWORK")
         texture:SetPoint("TOPLEFT", 4, -4)
@@ -1003,14 +1009,14 @@ local function BuildIcons(body)
         end
     end
     Settings.AddGroup(logoButtons)
-    UI.Button(body, "Use custom icon path...", 0, 347, 240, 30, AskCustomLogo)
-    Settings.Toggle(body, "Show minimap icon", 0, 381, 200, MinimapShown, SetMinimapShown)
+    UI.Button(body, Text("useCustomIconPath") .. "...", 0, 347, 240, 30, AskCustomLogo)
+    Settings.Toggle(body, Text("showMinimapIcon"), 0, 381, 200, MinimapShown, SetMinimapShown)
     local targets = {
-        ["Currency icons"] = { 0, 0, 540, 98 }, ["Show currency icons"] = { 0, 22, 320, 28 },
-        ["Currency icon size"] = { 0, 56, 540, 42 }, ["Show class icons beside names"] = { 0, 127, 320, 28 },
-        ["Class icon size"] = { 0, 161, 540, 42 }, ["Raid loot status"] = { 0, 213, 640, 50 },
-        ["Ashoholic logo & minimap icon"] = { 0, 273, 400, 70 },
-        ["Use custom icon path"] = { 0, 347, 240, 30 }, ["Show minimap icon"] = { 0, 381, 200, 28 },
+        [Text("iconCurrencyHeading")] = { 0, 0, 540, 98 }, [Text("showCurrencyIcons")] = { 0, 22, 320, 28 },
+        [Text("currencyIconSize")] = { 0, 56, 540, 42 }, [Text("showClassIcons")] = { 0, 127, 320, 28 },
+        [Text("classIconSize")] = { 0, 161, 540, 42 }, [Text("iconRaidLootHeading")] = { 0, 213, 640, 50 },
+        [Text("iconLogoMinimapHeading")] = { 0, 273, 400, 70 },
+        [Text("useCustomIconPath")] = { 0, 347, 240, 30 }, [Text("showMinimapIcon")] = { 0, 381, 200, 28 },
     }
     body.SearchTarget = function(label)
         local area = targets[label]
@@ -1034,8 +1040,6 @@ end
 
 Settings.sections["Themes"] = {
     build = BuildThemes,
-    search = { "Default presets", "Custom presets", "Star custom preset", "Rename custom preset",
-        "Delete custom preset", "Save as custom preset", "Import theme" },
     reset = function()
         UI.ApplyPreset(UI.THEMES[1])
     end,
@@ -1045,29 +1049,35 @@ Settings.sections["Icons"] = { build = BuildIcons, reset = ResetIcons }
 
 -- Use the same names as the controls, including dynamically listed colors
 -- and text roles. No editor frames are needed to search these options.
-local appearanceSearch = {
-    "Global font", "Text size", "Roster row density", "Window scale", "Main window background opacity",
-    "Main window border opacity",
-    "Settings window background opacity", "Settings window border opacity",
-    "Inventory window background opacity", "Inventory window border opacity",
-    "Equipment window background opacity", "Equipment window border opacity",
-    "Dungeon widget opacity", "Encounter widget opacity",
-    "Roster row height", "Roster row spacing",
-    "Window border thickness", "Panel border thickness", "Button border thickness",
-    "Save as new custom preset", "Update selected custom preset", "Revert to base",
-}
-for _, group in ipairs(COLOR_GROUPS) do
-    for _, slot in ipairs(group[2]) do
-        appearanceSearch[#appearanceSearch + 1] = slot[1] .. " color"
+Settings.AddSearchBuilder(function()
+    Settings.sections["Themes"].search = { Text("defaultPresets"), Text("customPresets"),
+        Text("starCustomPreset"), Text("renameCustomPreset"), Text("deleteCustomPreset"),
+        Text("saveCustomPreset"), Text("importTheme") }
+    local appearanceSearch = {
+        Text("globalFont"), Text("textSize"), Text("layoutRosterRowDensity"), Text("layoutWindowScale"),
+        Text("layoutMainWindowBackgroundOpacity"), Text("layoutMainWindowBorderOpacity"),
+        Text("layoutSettingsBackgroundOpacity"), Text("layoutSettingsBorderOpacity"),
+        Text("layoutInventoryBackgroundOpacity"), Text("layoutInventoryBorderOpacity"),
+        Text("layoutEquipmentBackgroundOpacity"), Text("layoutEquipmentBorderOpacity"),
+        Text("layoutDungeonWidgetOpacity"), Text("layoutEncounterWidgetOpacity"),
+        Text("layoutRosterRowHeight"), Text("layoutRosterRowSpacing"),
+        Text("layoutWindowBorderThickness"), Text("layoutPanelBorderThickness"), Text("layoutButtonBorderThickness"),
+        Text("saveAsNewCustomPreset"), Text("updateSelectedCustomPreset"), Text("revertToBase"),
+    }
+    for _, group in ipairs(COLOR_GROUPS) do
+        for _, slot in ipairs(group[2]) do
+            appearanceSearch[#appearanceSearch + 1] = Text(slot[1]) .. " " .. Text("colorSuffix")
+        end
     end
-end
-for _, role in ipairs(FONT_ROLES) do
-    appearanceSearch[#appearanceSearch + 1] = role[2] .. " font"
-    appearanceSearch[#appearanceSearch + 1] = role[2] .. " size adjustment"
-end
-Settings.sections["Customize Theme"].search = appearanceSearch
-Settings.sections.Icons.search = {
-    "Currency icons", "Show currency icons", "Currency icon size",
-    "Show class icons beside names", "Class icon size", "Raid loot status",
-    "Ashoholic logo & minimap icon", "Use custom icon path", "Show minimap icon",
-}
+    for _, role in ipairs(FONT_ROLES) do
+        local title = Text(role[2])
+        appearanceSearch[#appearanceSearch + 1] = title .. " " .. Text("font")
+        appearanceSearch[#appearanceSearch + 1] = title .. " " .. Text("sizeAdjustment")
+    end
+    Settings.sections["Customize Theme"].search = appearanceSearch
+    Settings.sections.Icons.search = {
+        Text("iconCurrencyHeading"), Text("showCurrencyIcons"), Text("currencyIconSize"),
+        Text("showClassIcons"), Text("classIconSize"), Text("iconRaidLootHeading"),
+        Text("iconLogoMinimapHeading"), Text("useCustomIconPath"), Text("showMinimapIcon"),
+    }
+end)

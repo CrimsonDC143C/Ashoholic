@@ -13,8 +13,18 @@ Encounters.raidExpansions = {
     [409] = 1, [469] = 1, [309] = 1, [509] = 1, [531] = 1,
     [532] = 2, [565] = 2, [544] = 2, [548] = 2, [550] = 2,
     [568] = 2, [534] = 2, [564] = 2, [580] = 2,
-    [533] = 3, [616] = 3, [615] = 3, [603] = 3, [649] = 3,
+    [533] = 3, [616] = 3, [615] = 3, [603] = 3,
     [249] = 3, [631] = 3, [724] = 3, [624] = 3,
+}
+
+-- Raids that ProjectEbonhold's catalogue still lists but that Ebonhold no
+-- longer runs as raids. Build() skips them, so they never show in the Raids
+-- tab, its watchlist picker, or boss alerts. Saved watchlist selections for
+-- them stay in AshoholicDB untouched; they are simply not shown any more.
+Encounters.hiddenRaidMaps = {
+    -- Trial of the Crusader: now the Trials survival arena (ProjectEbonhold
+    -- trials_service.lua); Call Board calls it "retired".
+    [649] = true,
 }
 
 Encounters.dungeons = {
@@ -30,7 +40,9 @@ Encounters.dungeons = {
     { 3, "The Oculus", "Drakos the Interrogator;Varos Cloudstrider;Mage-Lord Urom;Ley-Guardian Eregos" },
     { 3, "Utgarde Pinnacle", "Svala Sorrowgrave;Gortok Palehoof;Skadi the Ruthless;King Ymiron" },
     { 3, "The Culling of Stratholme", "Meathook;Salramm the Fleshcrafter;Chrono-Lord Epoch;Infinite Corruptor;Mal'Ganis" },
-    { 3, "Trial of the Champion", "Grand Champions;Eadric the Pure / Argent Confessor Paletress;The Black Knight" },
+    -- Hidden because Ebonhold turned Trial of the Champion (map 650) into a
+    -- Trials arena; ProjectEbonhold's trials_service.lua lists it as a Trial.
+    -- { 3, "Trial of the Champion", "Grand Champions;Eadric the Pure / Argent Confessor Paletress;The Black Knight" },
     { 3, "The Forge of Souls", "Bronjahm;Devourer of Souls" },
     { 3, "Pit of Saron", "Forgemaster Garfrost;Ick & Krick;Scourgelord Tyrannus" },
     { 3, "Halls of Reflection", "Falric;Marwyn;Escape from the Lich King" },
@@ -138,27 +150,31 @@ function Encounters.Build(raidCatalog)
             error("Ashoholic received an invalid raid catalogue entry.")
         end
         maps[raid.map] = true
-        local instance = {
-            kind = "Raids", key = "Raids:map:" .. raid.map, name = raid.name,
-            ilvl = raid.ilvl, release = raid.release, bosses = {},
-        }
-        for _, boss in ipairs(raid.bosses) do
-            if type(boss) ~= "table" or not IsPositiveInteger(boss.id)
-                or type(boss.name) ~= "string" or boss.name == "" then
-                error("Ashoholic received an invalid raid encounter.")
+        -- Hidden raids are still checked above, so a broken catalogue entry
+        -- fails loudly; they are just not added to the tree.
+        if not Encounters.hiddenRaidMaps[raid.map] then
+            local instance = {
+                kind = "Raids", key = "Raids:map:" .. raid.map, name = raid.name,
+                ilvl = raid.ilvl, release = raid.release, bosses = {},
+            }
+            for _, boss in ipairs(raid.bosses) do
+                if type(boss) ~= "table" or not IsPositiveInteger(boss.id)
+                    or type(boss.name) ~= "string" or boss.name == "" then
+                    error("Ashoholic received an invalid raid encounter.")
+                end
+                local key = "raid:" .. boss.id
+                if keys[key] then
+                    error("Ashoholic received a duplicate raid encounter ID: " .. boss.id)
+                end
+                keys[key] = true
+                instance.bosses[#instance.bosses + 1] = { key = key, id = boss.id, name = boss.name }
             end
-            local key = "raid:" .. boss.id
-            if keys[key] then
-                error("Ashoholic received a duplicate raid encounter ID: " .. boss.id)
+            local expansion = Encounters.raidExpansions[raid.map]
+            if not expansion then
+                print("|cffffca63Ashoholic:|r " .. addon.Locale.Text("chatNoExpansionMapping", { raid = raid.name }))
             end
-            keys[key] = true
-            instance.bosses[#instance.bosses + 1] = { key = key, id = boss.id, name = boss.name }
+            AddInstance(raids, expansion or 0, instance)
         end
-        local expansion = Encounters.raidExpansions[raid.map]
-        if not expansion then
-            print("|cffffca63Ashoholic:|r No expansion mapping for " .. raid.name .. "; shown under Other.")
-        end
-        AddInstance(raids, expansion or 0, instance)
     end
 
     for _, dungeon in ipairs(Encounters.dungeons) do

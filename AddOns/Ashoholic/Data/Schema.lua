@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 45,             -- which version of this blueprint the data uses
+     schemaVersion = 46,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -88,7 +88,11 @@
          },
      },
 
-     settings = { ... },             -- your UI preferences; never synced
+     settings = {
+         language = "<locale>",     -- fixed Ashoholic language, optional
+         setupPending = true,       -- only present on a new account until Install
+         ...                        -- other local UI preferences; never synced
+     },
  }
 
 ================================================================================
@@ -767,7 +771,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 45
+Schema.VERSION = 46
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -1306,6 +1310,9 @@ function Schema.Migrate(database)
         elseif version == 44 then
             -- Older encounter widgets start with instance focus disabled.
             version = 45
+        elseif version == 45 then
+            -- Existing accounts have no setupPending flag and skip setup.
+            version = 46
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

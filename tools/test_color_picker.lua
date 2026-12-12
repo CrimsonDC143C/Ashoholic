@@ -73,6 +73,8 @@ function UI.Backdrop() return {} end
 function UI.PaintPopup(frame) frame.paintedPopup = true end
 function UI.PaintSurface(frame) frame.paintedSurface = true end
 function UI.ApplyFont(input, role, size) input.fontRole, input.fontSize = role, size end
+-- Edit boxes pick a font that can draw the active language's letters.
+function UI.ApplyEditBoxFont(input) input.editBoxFont = true end
 function UI.Paint(input, color) input.themeColor = color end
 function UI.Label(parent, text, x, y, width, size, color)
     local label = New("FontString", parent)
@@ -103,6 +105,13 @@ local owner = New("Frame")
 owner:SetSize(900, 600)
 owner.scale = 0.5
 owner:SetFrameLevel(40)
+-- ColorPicker reads translated labels, so load the locale module and English first.
+env.GetLocale = function() return "enUS" end
+for _, file in ipairs({ "Locale", "enUS" }) do
+    local chunk = assert(loadfile("AddOns\\Ashoholic\\Localization\\" .. file .. ".lua"))
+    setfenv(chunk, env)
+    chunk("Ashoholic", env.Ashoholic)
+end
 local load = assert(loadfile("AddOns\\Ashoholic\\UI\\ColorPicker.lua"))
 setfenv(load, env)
 load("Ashoholic")
@@ -129,7 +138,7 @@ assert(UI.popups[picker] and picker.paintedPopup and UI.surfaces[slider] == UI.B
     "The picker, slider and thumb must participate in theme repainting.")
 for _, input in ipairs(fields) do
     assert(UI.surfaces[input:GetParent()] and UI.labels[input].color == UI.TEXT
-        and input.fontRole == "body", "Color fields must use the active theme.")
+        and input.editBoxFont and UI.labels[input].role == "body", "Color fields must use the active theme.")
 end
 for _, label in ipairs({ "Copy", "Paste", "Class", "Okay", "Cancel" }) do
     assert(buttons[label] and buttons[label].themed, "Color picker buttons must use the shared themed control.")

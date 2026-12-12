@@ -101,6 +101,9 @@ local function CountPrinted(text)
     return count
 end
 
+for _, name in ipairs({ "Locale", "enUS", "deDE", "esES", "frFR", "ruRU" }) do
+    Load("AddOns\\Ashoholic\\Localization\\" .. name .. ".lua")
+end
 Load("AddOns\\Ashoholic\\Data\\Schema.lua")
 Load("AddOns\\Ashoholic\\Data\\Store.lua")
 Load("AddOns\\Ashoholic\\Data\\StoreSync.lua")
@@ -117,6 +120,34 @@ local transportFrame = frames[#frames]
 local addon = environment.Ashoholic
 local Schema, Data, Codec, Sync = addon.Data.Schema, addon.Data, addon.Sync.Codec, addon.Sync
 local Integration = addon.Integrations.ProjectEbonhold
+
+if arg[1] == "--setup" then
+    environment.AshoholicDB = { schemaVersion = 45, accounts = {}, settings = {} }
+    Data.Initialize()
+    assert(not Data.NeedsSetup() and Data.GetLanguage() == nil)
+
+    environment.AshoholicDB = nil
+    Data.Initialize()
+    assert(Data.NeedsSetup() and Data.GetLanguage() == nil)
+    Data.Initialize()
+    assert(Data.NeedsSetup(), "A login before Install must not clear setup")
+    ExpectError("unsupported language", function() Data.CompleteSetup("invalid") end)
+    assert(Data.NeedsSetup() and Data.GetLanguage() == nil)
+    Data.CompleteSetup("ruRU")
+    Data.Initialize()
+    assert(not Data.NeedsSetup() and Data.GetLanguage() == "ruRU")
+    environment.GetLocale = function() return "esMX" end
+    assert(addon.Locale.Suggested() == "esES")
+    environment.GetLocale = function() return "koKR" end
+    assert(addon.Locale.Suggested() == "enUS")
+    assert(addon.Locale.Text("progress", { page = 2 }, "ruRU") == "Шаг 2 / 2")
+    local Text = addon.Locale.Text
+    assert(Text("accountsSelected", { count = 2 }, "ruRU") == "Выбраны 2 учётные записи")
+    assert(Text("accountsSelected", { count = 12 }, "ruRU") == "Выбрано 12 учётных записей")
+    assert(Text("accountsSelected", { count = 22 }, "ruRU") == "Выбраны 22 учётные записи")
+    print("First-login setup settings passed")
+    return
+end
 
 if arg[1] == "--account-currency-replies" then
     local snapshots = {}

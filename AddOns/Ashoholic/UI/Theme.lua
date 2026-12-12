@@ -24,6 +24,7 @@ local addonName = ...
 local addon = _G[addonName]
 local Data = addon.Data
 local UI = addon.UI
+local Text = addon.Locale.Text
 
 if not Data or not UI or not UI.Label then
     error("Ashoholic UI/Theme.lua loaded before UI/Widgets.lua.")
@@ -49,29 +50,29 @@ local LEGACY_BADGE = { 0.545, 0.306, 0.208, 1 }
 local LEGACY_BADGE_TEXT = { 1, 0.89, 0.71, 1 }
 
 UI.THEMES = {
-    { name = "Ember & Ash", description = "Warm ember gold on soot.",
+    { name = "Ember & Ash", description = "themeEmber",
       background = { 0.035, 0.042, 0.058 }, panel = { 0.075, 0.083, 0.105 },
       border = { 0.19, 0.21, 0.26 }, accent = { 1, 0.79, 0.39 }, badge = { 0.80, 0.49, 0.20 } },
-    { name = "Frostbound", description = "Northrend ice and steel.",
+    { name = "Frostbound", description = "themeFrost",
       background = { 0.025, 0.05, 0.085 }, panel = { 0.05, 0.09, 0.14 },
       border = { 0.16, 0.27, 0.38 }, accent = { 0.45, 0.8, 1 }, badge = { 0.32, 0.67, 0.85 } },
-    { name = "Void Walker", description = "Deep violet shadow.",
+    { name = "Void Walker", description = "themeVoid",
       background = { 0.05, 0.02, 0.08 }, panel = { 0.09, 0.05, 0.13 },
       border = { 0.27, 0.17, 0.36 }, accent = { 0.8, 0.55, 1 }, badge = { 0.68, 0.43, 0.85 } },
-    { name = "Fel Ember", description = "Sickly green flame.",
+    { name = "Fel Ember", description = "themeFel",
       background = { 0.03, 0.05, 0.025 }, panel = { 0.06, 0.09, 0.05 },
       border = { 0.2, 0.32, 0.14 }, accent = { 0.55, 1, 0.3 }, badge = { 0.48, 0.72, 0.24 } },
-    { name = "Blood Crimson", description = "Crimson Torment.",
+    { name = "Blood Crimson", description = "themeBlood",
       background = { 0.06, 0.015, 0.02 }, panel = { 0.11, 0.03, 0.04 },
       border = { 0.36, 0.1, 0.12 }, accent = { 1, 0.35, 0.35 }, badge = { 0.86, 0.32, 0.35 } },
-    { name = "Holy Light", description = "Bright, warm and soft.",
+    { name = "Holy Light", description = "themeHoly",
       background = { 0.08, 0.075, 0.06 }, panel = { 0.13, 0.12, 0.09 },
       border = { 0.5, 0.44, 0.26 }, accent = { 1, 0.92, 0.55 }, badge = { 0.82, 0.70, 0.36 } },
-    { name = "Old Parchment", description = "Aged leather and ink.",
+    { name = "Old Parchment", description = "themeParchment",
       background = { 0.1, 0.078, 0.05 }, panel = { 0.15, 0.12, 0.08 },
       border = { 0.45, 0.34, 0.2 }, accent = { 0.94, 0.85, 0.63 },
       text = { 0.95, 0.91, 0.82 }, muted = { 0.63, 0.56, 0.45 }, badge = { 0.76, 0.62, 0.40 } },
-    { name = "Terminal", description = "Green phosphor. Flat.",
+    { name = "Terminal", description = "themeTerminal",
       background = { 0, 0, 0 }, panel = { 0.02, 0.05, 0.02 },
       border = { 0.12, 0.56, 0.25 }, accent = { 0.2, 1, 0.4 },
       text = { 0.67, 1, 0.73 }, muted = { 0.12, 0.56, 0.25 }, teal = { 0.4, 1, 0.67 },
@@ -88,6 +89,7 @@ UI.LOGOS = {
 }
 
 UI.SECTIONS = {
+    { name = "Language", text = "" },
     { name = "Themes", text = "Pick a complete look. Every preset recolors the whole window instantly." },
     { name = "Customize Theme", text = "Adjust colors, fonts and layout." },
     { name = "Icons", text = "Currency icons, class icons, raid status symbols and the Ashoholic logo." },
@@ -101,6 +103,15 @@ UI.SECTIONS = {
     { name = "Profiles & Sharing", text = "Keep different setups and share themes with friends." },
     { name = "Sync", text = "Combine several WoW accounts into one roster." },
     { name = "Help", text = "What the data means and how to sync accounts." },
+}
+UI.SECTION_TEXT_KEYS = {
+    ["Themes"] = "settingsThemesHelp", ["Customize Theme"] = "settingsCustomizeHelp",
+    ["Icons"] = "settingsIconsHelp", ["Roster Columns"] = "settingsColumnsHelp",
+    ["Numbers & Currency"] = "settingsNumbersHelp", ["Tabs & Views"] = "settingsTabsHelp",
+    ["Inventory"] = "settingsInventoryHelp", ["Item Groups"] = "settingsGroupsHelp",
+    ["Accounts"] = "settingsAccountsHelp", ["Alerts"] = "settingsAlertsHelp",
+    ["Profiles & Sharing"] = "settingsProfilesHelp", ["Sync"] = "settingsSyncHelp",
+    ["Help"] = "settingsHelpHelp", ["Language"] = "settingsLanguageHelp",
 }
 
 -- The order of these colors is part of saved themes and shared theme
@@ -491,6 +502,25 @@ function UI.FindPreset(name)
         end
     end
     return nil
+end
+
+-- Settings and first-login setup use the same default-preset card.
+function UI.DefaultPresetCard(parent, preset, x, y, onClick)
+    local card = UI.Button(parent, preset.name, x, y, 310, 72, onClick)
+    card.text:ClearAllPoints()
+    card.text:SetPoint("LEFT", card, "TOPLEFT", 9, -14)
+    card.description = UI.Label(card, addon.Locale.Text(preset.description), 9, 27, 200, 10, MUTED)
+    card.swatches = {}
+    for index, color in ipairs({ preset.background, preset.panel, preset.border, preset.accent }) do
+        local swatch = card:CreateTexture(nil, "OVERLAY")
+        swatch:SetTexture(UI.WHITE)
+        swatch:SetVertexColor(color[1], color[2], color[3], 1)
+        swatch:SetPoint("TOPRIGHT", card, "TOPRIGHT", -76 + (index - 1) * 24, -22)
+        swatch:SetSize(20, 28)
+        card.swatches[index] = swatch
+    end
+    card.value = preset.name
+    return card
 end
 
 function UI.FindCustomTheme(id)
@@ -1082,7 +1112,7 @@ function UI.LoadSettings()
             store.saved.Default = Profiles.Capture()
             Profiles.Use("Default")
         end
-        print("|cffffca63Ashoholic:|r A saved window profile could not be loaded, so the Default profile is used.")
+        print("|cffffca63Ashoholic:|r " .. Text("profileLoadFailed"))
     end
 end
 

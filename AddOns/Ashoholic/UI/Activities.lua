@@ -33,6 +33,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local UI = addon.UI
+local Text = addon.Locale.Text
 
 local GOLD, MUTED, TEAL = UI.GOLD, UI.MUTED, UI.TEAL
 local PAGE_HEIGHT, CONTENT_WIDTH = UI.PAGE_HEIGHT, UI.CONTENT_WIDTH
@@ -55,11 +56,11 @@ local STATE_ACCEPTED, STATE_COMPLETE = 1, 2
 -- Call Board category IDs (see Data/Schema.lua). Category 8 is the Frostveil
 -- winter event: its dailies are only posted while the event runs.
 local CATEGORY_NAMES = {
-    [1] = "Dungeon", [2] = "Raid", [3] = "Open World", [4] = "Profession",
-    [6] = "Other", [7] = "Torment", [8] = "Frostveil event",
+    [1] = "activityDungeon", [2] = "activityRaid", [3] = "activityOpenWorld", [4] = "activityProfession",
+    [6] = "activityOther", [7] = "activityTorment", [8] = "activityFrostveil",
 }
 local FROSTVEIL = 8
-local CADENCE_NAMES = { daily = "daily", weekly = "weekly", once = "one-time" }
+local CADENCE_NAMES = { daily = "activityDaily", weekly = "activityWeekly", once = "activityOneTime" }
 local CADENCE_ORDER = { daily = 1, weekly = 2, once = 3 }
 
 -- Sort ranks and meanings of the activity statuses (see ActivityStatus).
@@ -68,24 +69,24 @@ local RANK_READY, RANK_COST, RANK_PROGRESS, RANK_UNKNOWN = 1, 2, 3, 4
 -- Reward fields in display order. The short name is used in the row note,
 -- the long name in the tooltip. Copper is shown as gold.
 local REWARDS = {
-    { field = "ash", short = "Ash", long = "Soul Ash" },
-    { field = "shards", short = "Shards", long = "Soul Shards" },
-    { field = "copper", long = "Gold" },
-    { field = "artisan", short = "Artisan", long = "Artisan Soul" },
-    { field = "orbs", short = "Orbs", long = "Orbs of Lost Memories" },
+    { field = "ash", short = "shortAsh", long = "soulAsh" },
+    { field = "shards", short = "shortShards", long = "soulShards" },
+    { field = "copper", long = "gold" },
+    { field = "artisan", short = "shortArtisan", long = "artisanSoul" },
+    { field = "orbs", short = "shortOrbs", long = "orbsLostMemories" },
 }
 
 -- Filters are local to this page for the current session, not synced data.
 -- An empty character selection means all characters, not an empty page.
 local filters = { characters = {}, cadence = "all", reward = "all", cost = "all" }
 local CADENCE_FILTERS = {
-    { "all", "All cadences" }, { "daily", "Daily" }, { "weekly", "Weekly" }, { "once", "One-time" },
+    { "all", "filterAllCadences" }, { "daily", "activityDaily" }, { "weekly", "activityWeekly" }, { "once", "activityOneTime" },
 }
 local REWARD_FILTERS = {
-    { "all", "All rewards" }, { "ash", "Soul Ash" }, { "shards", "Soul Shards" },
-    { "copper", "Gold" }, { "artisan", "Artisan Soul" }, { "orbs", "Orbs" },
+    { "all", "filterAllRewards" }, { "ash", "soulAsh" }, { "shards", "soulShards" },
+    { "copper", "gold" }, { "artisan", "artisanSoul" }, { "orbs", "orbsShort" },
 }
-local COST_FILTERS = { { "all", "All costs" }, { "free", "Free" }, { "paid", "Paid" } }
+local COST_FILTERS = { { "all", "filterAllCosts" }, { "free", "free" }, { "paid", "paid" } }
 
 -- Tooltip color of reached rail steps (the same green as UI.GREEN).
 local REACHED = { 0.49, 0.86, 0.63 }
@@ -100,9 +101,9 @@ local function KindText(quest)
     local category = quest.category and CATEGORY_NAMES[quest.category]
     local cadence = CADENCE_NAMES[quest.cadence]
     if category then
-        return category .. " " .. cadence
+        return Text("activityKind", { category = Text(category), cadence = Text(cadence) })
     end
-    return string.upper(string.sub(cadence, 1, 1)) .. string.sub(cadence, 2)
+    return Text(cadence)
 end
 
 -- "120 Ash + 5 Shards + 2g" for the row note. Only currency rewards are
@@ -110,7 +111,7 @@ end
 local rewardParts = {}
 local function RewardText(rewards)
     if not rewards then
-        return "Rewards unknown"
+        return Text("rewardsUnknown")
     end
     wipe(rewardParts)
     for _, reward in ipairs(REWARDS) do
@@ -120,12 +121,12 @@ local function RewardText(rewards)
                 rewardParts[#rewardParts + 1] = UI.FormatGold(amount)
             else
                 local currency = reward.field == "shards" and "shard" or reward.field
-                rewardParts[#rewardParts + 1] = UI.FormatCurrency(amount, currency) .. " " .. reward.short
+                rewardParts[#rewardParts + 1] = UI.FormatCurrency(amount, currency) .. " " .. Text(reward.short)
             end
         end
     end
     if #rewardParts == 0 then
-        return "No currency rewards"
+        return Text("noCurrencyRewards")
     end
     return table.concat(rewardParts, " + ")
 end
@@ -133,9 +134,9 @@ end
 -- "in 8h 42m", or a reminder that the saved time has already passed.
 local function ResetText(resetAt, now)
     if resetAt > now then
-        return "in " .. UI.RemainingTime(resetAt - now)
+        return Text("resetIn", { time = UI.RemainingTime(resetAt - now) })
     end
-    return "passed; open the Call Board"
+    return Text("resetPassedOpenBoard")
 end
 
 -- Contracts claimed this week, or nil when unknown: the board has no rail
@@ -151,13 +152,13 @@ end
 local function RailText(board, now)
     local claims = WeeklyClaims(board, now)
     if not claims then
-        return UI.DIM .. "Weekly rail Unknown|r"
+        return UI.DIM .. Text("weeklyRailUnknown") .. "|r"
     end
     local last = board.rail[#board.rail].count
     if claims >= last then
-        return UI.GREEN .. "Weekly rail complete (" .. UI.FormatNumber(claims) .. ")|r"
+        return UI.GREEN .. Text("weeklyRailComplete", { count = UI.FormatNumber(claims) }) .. "|r"
     end
-    return "Weekly rail " .. UI.FormatNumber(claims) .. " / " .. UI.FormatNumber(last)
+    return Text("weeklyRail", { current = UI.FormatNumber(claims), total = UI.FormatNumber(last) })
 end
 
 -- "Elixir of Ashes, Elixir of Shards" for one rail step. The item names were
@@ -166,7 +167,7 @@ local itemNames = {}
 local function StepItems(step)
     wipe(itemNames)
     for _, item in ipairs(step.items) do
-        itemNames[#itemNames + 1] = item.name or ("Item " .. item.id)
+        itemNames[#itemNames + 1] = item.name or Text("itemNumber", { id = item.id })
     end
     return table.concat(itemNames, ", ")
 end
@@ -185,14 +186,14 @@ local function ActivityStatus(quest, board, now)
     end
     -- One-time activities have no reset, so resetAt stays nil for them.
     if resetAt and resetAt <= now then
-        return RANK_UNKNOWN, UI.DIM .. "Unknown|r"
+        return RANK_UNKNOWN, UI.DIM .. Text("unknown") .. "|r"
     elseif quest.state == STATE_COMPLETE and not quest.cost then
-        return RANK_READY, UI.GREEN .. "Ready to claim|r"
+        return RANK_READY, UI.GREEN .. Text("readyToClaim") .. "|r"
     elseif quest.state == STATE_COMPLETE then
         -- Claiming takes gold, so this reward is not ready for free.
-        return RANK_COST, UI.AMBER .. "Claim costs " .. UI.FormatCopper(quest.cost) .. "|r"
+        return RANK_COST, UI.AMBER .. Text("claimCosts", { cost = UI.FormatCopper(quest.cost) }) .. "|r"
     end
-    return RANK_PROGRESS, quest.done .. " / " .. quest.max .. " objectives"
+    return RANK_PROGRESS, Text("objectivesProgress", { done = quest.done, max = quest.max })
 end
 
 -- Entry tables are reused between refreshes (see Memory at the top).
@@ -323,31 +324,31 @@ local function LineTip(line)
         return
     end
     local now = time()
-    UI.TipTitle(character.name .. " / Hero's Call Cache")
-    UI.TipLine("Contracts toward the next cache",
+    UI.TipTitle(Text("heroCacheTitle", { character = character.name }))
+    UI.TipLine(Text("contractsToCache"),
         UI.FormatNumber(board.cacheProgress) .. " / " .. UI.FormatNumber(board.cacheRequired))
-    UI.TipLine("Caches opened", UI.FormatNumber(board.cachesOpened))
-    UI.TipLine("Equipped item level", board.equippedItemLevel and tostring(board.equippedItemLevel) or "Unknown")
-    UI.TipLine("Every claimed contract fills this character's bar; a full bar hands out a Hero's Call Cache. "
-        .. "The higher the item level this character has ever worn, the more contracts a cache needs.", nil, MUTED)
+    UI.TipLine(Text("cachesOpened"), UI.FormatNumber(board.cachesOpened))
+    UI.TipLine(Text("equippedItemLevel"), board.equippedItemLevel and tostring(board.equippedItemLevel) or Text("unknown"))
+    UI.TipLine(Text("cacheExplanation"), nil, MUTED)
 
     if board.rail then
         local claims = WeeklyClaims(board, now)
         GameTooltip:AddLine(" ")
-        UI.TipTitle("Weekly reward rail")
-        UI.TipLine("Contracts claimed this week", UI.FormatNumber(claims))
+        UI.TipTitle(Text("weeklyRewardRail"))
+        UI.TipLine(Text("contractsClaimedWeek"), UI.FormatNumber(claims))
         for _, step in ipairs(board.rail) do
-            UI.TipLine(step.count .. " claims", StepItems(step), claims and claims >= step.count and REACHED or nil)
+            UI.TipLine(Text("claimsCount", { count = step.count }), StepItems(step),
+                claims and claims >= step.count and REACHED or nil)
         end
         if board.weeklyResetAt <= now then
-            UI.TipLine("The weekly reset passed after this board was saved. Open the Call Board to refresh it.",
+            UI.TipLine(Text("weeklyResetBoardRefresh"),
                 nil, MUTED)
         elseif not claims then
-            UI.TipLine("This board did not report this week's claims.", nil, MUTED)
+            UI.TipLine(Text("weeklyClaimsUnreported"), nil, MUTED)
         end
     end
     GameTooltip:AddLine(" ")
-    UI.TipLine("Board saved", UI.FormatLastSeen(board.updatedAt), MUTED)
+    UI.TipLine(Text("boardSaved"), UI.FormatLastSeen(board.updatedAt), MUTED)
 end
 
 -- One listed activity.
@@ -359,34 +360,34 @@ local function RowTip(row)
     local quest = entry.quest
     UI.TipTitle(quest.title)
     if entry.shared then
-        UI.TipLine("Shared activity", "counts once per account")
-        UI.TipLine("Newest saved board", entry.character.name)
+        UI.TipLine(Text("sharedActivity"), Text("countsOnceAccount"))
+        UI.TipLine(Text("newestSavedBoard"), entry.character.name)
     else
-        UI.TipLine("Character activity", entry.character.name)
+        UI.TipLine(Text("characterActivity"), entry.character.name)
     end
-    UI.TipLine("Kind", KindText(quest))
-    UI.TipLine("Objectives", quest.done .. " / " .. quest.max)
-    UI.TipLine("Status", entry.status)
+    UI.TipLine(Text("kind"), KindText(quest))
+    UI.TipLine(Text("objectives"), quest.done .. " / " .. quest.max)
+    UI.TipLine(Text("status"), entry.status)
     if quest.cost then
-        UI.TipLine("Claim cost", UI.FormatCopper(quest.cost, true))
+        UI.TipLine(Text("claimCost"), UI.FormatCopper(quest.cost, true))
     end
     if quest.rewards then
         for _, reward in ipairs(REWARDS) do
             local amount = quest.rewards[reward.field]
             if amount and amount > 0 then
-                UI.TipLine(reward.long, reward.field == "copper" and UI.FormatCopper(amount, true) or UI.FormatNumber(amount))
+                UI.TipLine(Text(reward.long), reward.field == "copper" and UI.FormatCopper(amount, true) or UI.FormatNumber(amount))
             end
         end
     end
-    UI.TipLine("Board saved", UI.FormatLastSeen(entry.board.updatedAt), MUTED)
+    UI.TipLine(Text("boardSaved"), UI.FormatLastSeen(entry.board.updatedAt), MUTED)
     if entry.rank == RANK_UNKNOWN then
-        UI.TipLine("A reset passed after this board was saved. Open the Call Board to see what is open now.",
+        UI.TipLine(Text("activityResetPassed"),
             nil, MUTED)
     elseif entry.rank == RANK_COST then
-        UI.TipLine("Claiming takes this gold, so it is not counted as ready to claim.", nil, MUTED)
+        UI.TipLine(Text("claimCostNotReady"), nil, MUTED)
     end
     if quest.category == FROSTVEIL then
-        UI.TipLine("Frostveil activities are winter-event dailies, posted only while the event runs.", nil, MUTED)
+        UI.TipLine(Text("frostveilExplanation"), nil, MUTED)
     end
 end
 
@@ -397,23 +398,23 @@ local function MissingTip(frame)
         return
     end
 
-    UI.TipTitle("No saved Call Board")
+    UI.TipTitle(Text("noSavedBoard"))
     for _, character in ipairs(missing) do
         UI.TipLine(UI.ClassName(character))
     end
-    UI.TipLine("A board is saved when the Call Board is opened on that character.", nil, MUTED)
+    UI.TipLine(Text("boardSavedWhenOpened"), nil, MUTED)
 end
 
 -- One compact warning keeps the reset details available without a line per character.
 local function WarningTip(frame)
-    UI.TipTitle("Outdated Call Boards")
+    UI.TipTitle(Text("outdatedBoards"))
     for _, character in ipairs(frame.characters) do
         local board = character.source.activities
         local daily, weekly = board.dailyResetAt <= time(), board.weeklyResetAt <= time()
-        local resets = daily and (weekly and "Daily and weekly" or "Daily") or "Weekly"
-        UI.TipLine(UI.ClassName(character), resets .. " reset passed")
+        local resets = daily and (weekly and Text("dailyWeekly") or Text("activityDaily")) or Text("activityWeekly")
+        UI.TipLine(UI.ClassName(character), Text("resetPassed", { reset = resets }))
     end
-    UI.TipLine("Open the Call Board on each character to refresh it.", nil, MUTED)
+    UI.TipLine(Text("openBoardEachCharacter"), nil, MUTED)
 end
 
 -------------------------------------------------------------------------------
@@ -443,11 +444,11 @@ local function NewPanel(body)
     local inner = HALF_PANEL_WIDTH - 32
     local panel = UI.Surface(body, 0, 0, HALF_PANEL_WIDTH, VIEWPORT)
     panel.title = OneLineLabel(panel, 16, 17, inner, 16, GOLD, 20)
-    panel.ready = UI.Label(panel, "READY TO CLAIM  /  FREE", 16, 0, inner, 10, GOLD)
-    panel.paid = UI.Label(panel, "COMPLETED  /  CLAIM COSTS", 16, 0, inner, 10, GOLD)
+    panel.ready = UI.Label(panel, Text("readyFreeHeading"), 16, 0, inner, 10, GOLD)
+    panel.paid = UI.Label(panel, Text("completedPaidHeading"), 16, 0, inner, 10, GOLD)
     panel.emptyReady = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
     panel.emptyPaid = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
-    panel.cache = UI.Label(panel, "CALL BOARD CACHE  /  WEEKLY REWARD RAIL", 16, 0, inner, 10, MUTED)
+    panel.cache = UI.Label(panel, Text("cacheRailHeading"), 16, 0, inner, 10, MUTED)
 
     -- Characters without a saved board share one line with a tooltip.
     panel.missing = CreateFrame("Frame", nil, panel)
@@ -460,7 +461,7 @@ local function NewPanel(body)
     panel.warning.characters = {}
     UI.TipProvider(panel.warning, WarningTip)
 
-    panel.heading = UI.Label(panel, "UNCLAIMED & IN PROGRESS", 16, 0, inner, 10, GOLD)
+    panel.heading = UI.Label(panel, Text("unclaimedHeading"), 16, 0, inner, 10, GOLD)
     panel.daily = OneLineLabel(panel, 16, 0, inner, 11, GOLD, 14)
     panel.weekly = OneLineLabel(panel, 16, 0, inner, 11, GOLD, 14)
     panel.emptyDaily = UI.Label(panel, "", 16, 0, inner, 11, MUTED)
@@ -501,8 +502,9 @@ local function PlaceLine(panel, index, character, y, width, now)
     line:SetHeight((wrapRail and 44 or 26) + extra)
     line.name:SetHeight(14 + extra)
     line.name:SetText(UI.ClassName(character))
-    line.value:SetText(UI.FormatNumber(board.cacheProgress) .. " / "
-        .. UI.FormatNumber(board.cacheRequired) .. " contracts")
+    line.value:SetText(Text("contractProgress", {
+        done = UI.FormatNumber(board.cacheProgress), total = UI.FormatNumber(board.cacheRequired),
+    }))
     Place(line.rail, width - RAIL_WIDTH, railY, RAIL_WIDTH, RailText(board, now))
     line.track:ClearAllPoints()
     line.track:SetPoint("TOPLEFT", 0, -barY)
@@ -533,12 +535,12 @@ local function PlaceRow(panel, index, entry, x, y, width)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", x, -y)
     row:SetWidth(width)
-    Place(row.title, 0, 0, titleWidth, (entry.shared and "Account" or entry.character.name) .. " / " .. quest.title)
+    Place(row.title, 0, 0, titleWidth, (entry.shared and Text("account") or entry.character.name) .. " / " .. quest.title)
     Place(row.status, titleWidth + 12, 0, STATUS_WIDTH, entry.status)
     if entry.rank == RANK_UNKNOWN then
-        Place(row.note, 0, 23, width, "Snapshot predates this reset; open the Call Board")
+        Place(row.note, 0, 23, width, Text("snapshotPredatesReset"))
     else
-        Place(row.note, 0, 23, width, (entry.shared and "Shared activity" or "Character activity")
+        Place(row.note, 0, 23, width, Text(entry.shared and "sharedActivity" or "characterActivity")
             .. "  /  " .. KindText(quest) .. "  /  " .. RewardText(quest.rewards))
     end
     row:Show()
@@ -594,9 +596,9 @@ local function FillPanel(panel, account, width, single, now)
         warning:ClearAllPoints()
         warning:SetPoint("TOPLEFT", 16, -y)
         warning:SetWidth(inner)
-        local noun = #warning.characters == 1 and " character has" or " characters have"
-        Place(warning.text, 0, 0, inner, UI.AMBER .. #warning.characters .. noun
-            .. " an outdated Call Board; hover for details|r")
+        Place(warning.text, 0, 0, inner, UI.AMBER .. Text("outdatedBoardWarning", {
+            count = #warning.characters,
+        }) .. "|r")
         warning:Show()
         y = y + 19
     else
@@ -604,10 +606,10 @@ local function FillPanel(panel, account, width, single, now)
     end
     UI.RefreshTip(warning)
     Place(panel.ready, 16, y, inner)
-    y = PlaceColumn(panel, ready, 0, 16, y + 23, inner, panel.emptyReady, "No matching free claims observed.")
+    y = PlaceColumn(panel, ready, 0, 16, y + 23, inner, panel.emptyReady, Text("noFreeClaims"))
     y = y + 18
     Place(panel.paid, 16, y, inner)
-    y = PlaceColumn(panel, paid, #ready, 16, y + 23, inner, panel.emptyPaid, "No matching paid claims observed.")
+    y = PlaceColumn(panel, paid, #ready, 16, y + 23, inner, panel.emptyPaid, Text("noPaidClaims"))
 
     -- 2. One cache line per character with a saved board.
     y = y + 22
@@ -631,11 +633,11 @@ local function FillPanel(panel, account, width, single, now)
         missing:SetPoint("TOPLEFT", 16, -y)
         missing:SetWidth(inner)
         if #info.observed == 0 then
-            Place(missing.text, 0, 0, inner, "No saved Call Board for these characters. Open it on one of them.")
+            Place(missing.text, 0, 0, inner, Text("missingBoardsNoneObserved"))
         elseif #info.missing == 1 then
-            Place(missing.text, 0, 0, inner, "1 character has no saved Call Board. Hover for the name.")
+            Place(missing.text, 0, 0, inner, Text("missingBoardsOne"))
         else
-            Place(missing.text, 0, 0, inner, #info.missing .. " characters have no saved Call Board. Hover for names.")
+            Place(missing.text, 0, 0, inner, Text("missingBoardsMany", { count = #info.missing }))
         end
         missing:Show()
         y = y + 24
@@ -647,8 +649,8 @@ local function FillPanel(panel, account, width, single, now)
     -- 3. The activity list: one list, or Daily and Weekly columns when this
     -- is the only visible account.
     local headingY = y + 12
-    local emptyText = #info.observed == 0 and #info.entries == 0 and "No saved activities."
-        or "No matching unclaimed or in-progress activities."
+    local emptyText = #info.observed == 0 and #info.entries == 0 and Text("noSavedActivities")
+        or Text("noMatchingActivities")
     local board = info.newest
     local overviewRows = #ready + #paid
     UI.SetVisible(panel.heading, not single)
@@ -668,10 +670,12 @@ local function FillPanel(panel, account, width, single, now)
                 weekly[#weekly + 1] = entry
             end
         end
-        Place(panel.daily, 16, headingY, columnWidth, "DAILY  /  "
-            .. (board and ("Reset " .. ResetText(board.dailyResetAt, now)) or "Reset time unknown"))
-        Place(panel.weekly, rightX, headingY, columnWidth, "WEEKLY & ONE-TIME  /  "
-            .. (board and ("Weekly reset " .. ResetText(board.weeklyResetAt, now)) or "Reset time unknown"))
+        Place(panel.daily, 16, headingY, columnWidth, Text("dailyHeading", {
+            reset = board and ResetText(board.dailyResetAt, now) or Text("resetUnknown"),
+        }))
+        Place(panel.weekly, rightX, headingY, columnWidth, Text("weeklyOneTimeHeading", {
+            reset = board and ResetText(board.weeklyResetAt, now) or Text("resetUnknown"),
+        }))
         local leftBottom = PlaceColumn(panel, daily, overviewRows, 16, headingY + 38, columnWidth,
             panel.emptyDaily, emptyText)
         local rightBottom = PlaceColumn(panel, weekly, overviewRows + #daily, rightX, headingY + 38, columnWidth,
@@ -694,12 +698,11 @@ end
 -------------------------------------------------------------------------------
 
 local function BuildActivities(parent)
-    local page = UI.Page(parent, "Rewards worth coming back for",
-        "Daily and weekly Call Board activities are separate from the current run's Death contract.")
+    local page = UI.Page(parent, Text("activitiesPageTitle"), Text("activitiesPageSubtitle"))
     local scroll, body = UI.Scroll(page, "AshoholicActivityScroll", 0, 91, CONTENT_WIDTH, VIEWPORT)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
-    local empty = UI.Label(body, "No visible accounts. Use the account filter above to show one.",
+    local empty = UI.Label(body, Text("noVisibleAccountsFilter"),
         0, 0, SCROLL_WIDTH, 12, MUTED)
     local footer = UI.Label(page, "", 0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
     local panels = {}
@@ -721,7 +724,7 @@ local function BuildActivities(parent)
     end
     local function RenderCharacterMenu()
         local selecting = next(filters.characters) ~= nil
-        local choices = { { kind = "all", label = "All characters", checked = not selecting } }
+        local choices = { { kind = "all", label = Text("allCharacters"), checked = not selecting } }
         for _, account in ipairs(UI.model.accounts) do
             if account.visible then
                 local selected = 0
@@ -808,25 +811,27 @@ local function BuildActivities(parent)
     end)
     UI.AddDropdownArrow(characterButton)
     UI.TipProvider(characterButton, function()
-        UI.TipTitle("Character filter")
+        UI.TipTitle(Text("characterFilter"))
         for key in pairs(filters.characters) do
             local character = UI.model.byKey[key]
             if character then
-                UI.TipLine(character.name, character.account.name .. (character.account.visible and "" or " (hidden)"))
+                UI.TipLine(character.name, character.account.name
+                    .. (character.account.visible and "" or " (" .. Text("hidden") .. ")"))
             end
         end
-        UI.TipLine("No selection shows all characters. Shared activities remain visible for selected accounts.", nil, MUTED)
+        UI.TipLine(Text("characterFilterHint"), nil, MUTED)
     end)
 
     -- The other filters are single-choice menus; show all choices at once.
     local function FilterButton(key, options, x, width, title, explanation)
+        local titleText = Text(title)
         local menu = UI.Surface(page, x, 87, width, #options * 30 + 8)
         menu:SetFrameLevel(page:GetFrameLevel() + 20)
         menu:EnableMouse(true)
         menu:Hide()
         optionMenus[#optionMenus + 1] = menu
         for index, option in ipairs(options) do
-            local row = UI.Button(menu, option[2], 4, 4 + (index - 1) * 30, width - 8, 28, function(self)
+            local row = UI.Button(menu, Text(option[2]), 4, 4 + (index - 1) * 30, width - 8, 28, function(self)
                 filters[key] = self.value
                 HideMenus()
                 page.Refresh()
@@ -843,21 +848,22 @@ local function BuildActivities(parent)
         button.Update = function()
             for _, option in ipairs(options) do
                 if option[1] == filters[key] then
-                    button.text:SetText(title .. ": " .. option[2])
+                    button.text:SetText(titleText .. ": " .. Text(option[2]))
                     return
                 end
             end
         end
-        UI.Tip(button, title .. " filter", explanation .. " Click to choose.")
+        UI.Tip(button, Text("filterTitle", { title = titleText }),
+            Text("filterChoose", { explanation = Text(explanation) }))
         return button
     end
-    local cadenceButton = FilterButton("cadence", CADENCE_FILTERS, 278, 190, "Cadence",
-        "Filter daily, weekly or one-time activities.")
-    local rewardButton = FilterButton("reward", REWARD_FILTERS, 476, 210, "Reward",
-        "Filter by reported currency rewards; unknown rewards do not match a currency.")
-    local costButton = FilterButton("cost", COST_FILTERS, 694, 180, "Cost",
-        "Filter by the claim cost reported on the saved board.")
-    UI.Button(page, "Clear filters", 882, 57, 130, 28, function()
+    local cadenceButton = FilterButton("cadence", CADENCE_FILTERS, 278, 190, "cadence",
+        "cadenceFilterHint")
+    local rewardButton = FilterButton("reward", REWARD_FILTERS, 476, 210, "reward",
+        "rewardFilterHint")
+    local costButton = FilterButton("cost", COST_FILTERS, 694, 180, "cost",
+        "costFilterHint")
+    UI.Button(page, Text("clearFilters"), 882, 57, 130, 28, function()
         wipe(filters.characters)
         filters.cadence, filters.reward, filters.cost = "all", "all", "all"
         HideMenus()
@@ -890,9 +896,9 @@ local function BuildActivities(parent)
             end
         end
         local selecting = selectedCount > 0
-        characterButton.text:SetText(not selecting and "Character: All"
-            or selectedCount == 1 and ("Character: " .. selectedCharacter.name)
-            or ("Character: " .. selectedCount .. " selected"))
+        characterButton.text:SetText(not selecting and Text("characterAll")
+            or selectedCount == 1 and Text("characterSelectedOne", { character = selectedCharacter.name })
+            or Text("charactersSelected", { count = selectedCount }))
         if characterMenu:IsShown() then RenderCharacterMenu() end
         cadenceButton.Update()
         rewardButton.Update()
@@ -953,16 +959,16 @@ local function BuildActivities(parent)
         for index = count + 1, #panels do
             panels[index]:Hide()
         end
-        empty:SetText(selecting and "No selected characters in visible accounts. Change the character or account filter."
-            or "No visible accounts. Use the account filter above to show one.")
+        empty:SetText(selecting and Text("noSelectedVisibleCharacters") or Text("noVisibleAccountsFilter"))
         UI.SetVisible(empty, count == 0)
 
         if newest then
-            footer:SetText("Daily reset " .. ResetText(newest.dailyResetAt, now) .. "  /  Weekly reset "
-                .. ResetText(newest.weeklyResetAt, now) .. "  /  Shared activities count once per account.")
+            footer:SetText(Text("activityResetFooter", {
+                daily = ResetText(newest.dailyResetAt, now),
+                weekly = ResetText(newest.weeklyResetAt, now),
+            }))
         else
-            footer:SetText("Reset times appear once a Call Board has been opened. "
-                .. "Shared activities count once per account.")
+            footer:SetText(Text("activityNoResetFooter"))
         end
         UI.FitFooter(footer, UI.SIDEBAR_BOTTOM - 6)
 

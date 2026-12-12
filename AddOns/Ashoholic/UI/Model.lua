@@ -37,6 +37,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local UI, Data = addon.UI, addon.Data
+local Text = addon.Locale.Text
 local state = UI.state
 
 local model = { accounts = {}, characters = {}, byKey = {}, rules = nil, stamp = 0 }
@@ -115,11 +116,11 @@ local function UpdateCharacterTime(view, now)
     view.sortValues.seen = lastSeen and now - lastSeen
     view.stale = lastSeen ~= nil and now - lastSeen >= UI.STALE_SECONDS
     if view.isPlayer then
-        view.action = "Currently playing"
+        view.action = Text("rosterCurrentlyPlaying")
     elseif view.stale then
-        view.action = "Snapshot over 7 days old; log in to refresh."
+        view.action = Text("rosterStaleSnapshot")
     else
-        view.action = "Saved character snapshot"
+        view.action = Text("rosterSavedSnapshot")
     end
     return textChanged
 end
@@ -140,14 +141,14 @@ local function CharacterView(account, character, rules, now)
 
     -- Text for every roster column (see UI.COLUMNS in UI/Widgets.lua).
     local values = view.values
-    values.level = character.level and tostring(character.level) or "Unknown"
-    values.ilvl = character.itemLevel and tostring(character.itemLevel) or "Unknown"
+    values.level = character.level and tostring(character.level) or Text("unknown")
+    values.ilvl = character.itemLevel and tostring(character.itemLevel) or Text("unknown")
     values.runAsh = UI.FormatCurrency(character.runAsh, "ash")
     values.runShards = UI.FormatCurrency(character.runShards, "shard")
     values.gold = UI.FormatCopper(character.gold, false, not state.rosterGoldDenominations)
-    values.bonus, values.offerings = "Unknown", "Unknown"
-    values.anchor, values.build = "Unknown", "Unknown"
-    values.location = character.location or "Unknown"
+    values.bonus, values.offerings = Text("unknown"), Text("unknown")
+    values.anchor, values.build = Text("unknown"), Text("unknown")
+    values.location = character.location or Text("unknown")
     values.note = NotePreview(character.note)
 
     -- Offerings and the Soul Anchor come from one server reply (contracts).
@@ -157,23 +158,23 @@ local function CharacterView(account, character, rules, now)
         values.bonus = "+" .. tostring(contracts.offeringBonusPct) .. "%"
         values.offerings = remaining .. " / " .. contracts.offeringsMax
         if contracts.anchorState == 0 then
-            values.anchor = "None"
+            values.anchor = Text("none")
         elseif contracts.anchorPlace ~= nil and contracts.anchorPlace ~= "" then
             values.anchor = contracts.anchorPlace
         else
             -- The anchor is set, but the reply did not say where.
-            values.anchor = "Set (place unknown)"
+            values.anchor = Text("anchorPlaceUnknown")
         end
     end
 
     -- A disabled loadout system has no slot or name (see Data/Schema.lua).
     if build then
         if not build.enabled then
-            values.build = "Unavailable"
+            values.build = Text("loadoutUnavailable")
         elseif build.name ~= "" then
             values.build = build.name
         else
-            values.build = "Loadout " .. tostring(build.slot)
+            values.build = Text("loadoutSlot", { number = build.slot })
         end
     end
 

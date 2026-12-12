@@ -38,6 +38,7 @@
 local addonName = ...
 local addon = _G[addonName]
 local UI, Data = addon.UI, addon.Data
+local Text = addon.Locale.Text
 
 if not UI or not UI.Profiles then
     error("Ashoholic UI/Settings.lua loaded before UI/Theme.lua.")
@@ -54,6 +55,25 @@ local Settings = {
     current = nil, -- name of the section shown now
 }
 UI.Settings = Settings
+local function SectionTitle(name)
+    return addon.Locale.Text("settingsSection" .. string.gsub(name, "[^%w]", ""))
+end
+
+-- Search labels are translated text. Files load before the saved language is
+-- activated, so each Settings file registers a function that fills its
+-- sections' search lists, and the lists are rebuilt whenever the display
+-- language differs from the one they were last built in.
+local searchBuilders, searchLocale = {}, nil
+function Settings.AddSearchBuilder(builder)
+    searchBuilders[#searchBuilders + 1] = builder
+    builder()
+end
+function Settings.RefreshSearchOptions()
+    local code = addon.Locale.Active()
+    if searchLocale == code then return end
+    searchLocale = code
+    for _, builder in ipairs(searchBuilders) do builder() end
+end
 
 local frame              -- the Settings window, created on first open
 local maximizeButton
@@ -73,6 +93,7 @@ local NAV_GROUPS = {
     { name = "Inventory", sections = { "Inventory", "Item Groups" } },
     { name = "Alerts", sections = { "Alerts" } },
     { name = "Accounts & Sharing", sections = { "Accounts", "Profiles & Sharing", "Sync" } },
+    { name = "Language", sections = { "Language" } },
     { name = "Help", sections = { "Help" } },
 }
 -- These stay compact as the window grows, with extra room for longer labels.
@@ -100,9 +121,9 @@ function Settings.Trim(text)
 end
 
 -- Errors raised with error("text") start with "Path\File.lua:123: ".
--- Players only need the text itself.
+-- Players only need the text itself, in their own language when it is known.
 function Settings.CleanError(problem)
-    return (tostring(problem):gsub("^.-:%d+: ", ""))
+    return addon.Locale.Message((tostring(problem):gsub("^.-:%d+: ", "")))
 end
 
 -- Write all local preferences now. Used after single clicks; sliders save
@@ -392,17 +413,17 @@ end
 function Settings.CheckThemeName(name, exceptId)
     name = Settings.Trim(name)
     if name == "" or #name > 40 or name:find("[%c|]") then
-        return nil, "Use a plain-text name of 1-40 characters, without control codes or |."
+        return nil, Text("themeNameInvalid")
     end
     local lower = string.lower(name)
     for _, preset in ipairs(UI.THEMES) do
         if string.lower(preset.name) == lower then
-            return nil, "That name belongs to a default preset."
+            return nil, Text("themeNameDefaultConflict")
         end
     end
     for _, theme in ipairs(UI.customThemes) do
         if theme.id ~= exceptId and string.lower(theme.name) == lower then
-            return nil, "A custom preset already has that name."
+            return nil, Text("themeNameCustomConflict")
         end
     end
     return name
@@ -412,9 +433,9 @@ end
 -- onSaved (optional) runs after a successful save; the close prompt uses it
 -- to finish closing.
 function Settings.SaveCustomTheme(onSaved)
-    UI.Dialog("Save custom preset", "Save colors, fonts and row layout as a custom preset on this installation.", {
-        box = "My Ashoholic theme", singleLine = true,
-        primary = "Save",
+    UI.Dialog(Text("saveCustomPreset"), Text("saveCustomPresetPrompt"), {
+        box = Text("customThemeDefaultName"), singleLine = true,
+        primary = Text("save"),
         validate = function(value)
             local _, problem = Settings.CheckThemeName(value)
             return problem
@@ -431,7 +452,7 @@ function Settings.SaveCustomTheme(onSaved)
             state.theme, state.customTheme = name, theme.id
             UI.RememberTheme()
             Settings.ShowSection("Themes")
-            Settings.Say("Saved '" .. name .. "' on this installation.")
+            Settings.Say(Text("themeSavedOnInstallation", { name = name }))
             if onSaved then
                 onSaved()
             end
@@ -444,13 +465,13 @@ end
 function Settings.UpdateCustomTheme()
     local theme = state.customTheme and UI.FindCustomTheme(state.customTheme)
     if not theme then
-        Settings.Say("Apply or edit a custom preset first, or use Save as new.")
+        Settings.Say(Text("themeNeedCustomPreset"))
         return false
     end
     theme.appearance = UI.CaptureTheme()
     state.theme = theme.name
     UI.RememberTheme()
-    Settings.Say("Updated '" .. theme.name .. "' on this installation.")
+    Settings.Say(Text("themeUpdatedOnInstallation", { name = theme.name }))
     Settings.Persist()
     UI.RefreshSettings()
     return true
@@ -509,7 +530,7 @@ function Settings.ShowSection(name)
         tab.section = tabName
         UI.SetVisible(tab, type(tabName) == "string")
         if tabName then
-            tab.text:SetText(tabName)
+            tab.text:SetText(SectionTitle(tabName))
             tab:SetBackdropBorderColor(unpack(tabName == name and GOLD or BUTTON_BORDER))
             UI.Paint(tab.text, tabName == name and GOLD or STYLE.buttonText)
         end
@@ -519,8 +540,8 @@ function Settings.ShowSection(name)
     PaintNav()
     for _, entry in ipairs(UI.SECTIONS) do
         if entry.name == name then
-            frame.sectionTitle:SetText(string.upper(name))
-            frame.sectionText:SetText(entry.text)
+            frame.sectionTitle:SetText(SectionTitle(name))
+            frame.sectionText:SetText(addon.Locale.Text(UI.SECTION_TEXT_KEYS[name]))
         end
     end
     Settings.UpdateAll()
@@ -538,14 +559,14 @@ local function RevealSearchResult(section, label)
         local body = Settings.bodies[section]
         local target = body and body.SearchTarget and body.SearchTarget(label)
         if not target then
-            Settings.Say("This option is not currently available on this page.")
+            Settings.Say(Text("settingsSearchOptionUnavailable"))
             return
         end
         if target.scroll then
             local child = target.scroll:GetScrollChild()
             local childTop, parentTop = child:GetTop(), target.parent:GetTop()
             if not childTop or not parentTop then
-                Settings.Say("Unable to locate this option. Please scroll to it manually.")
+                Settings.Say(Text("settingsSearchOptionNotFound"))
                 return
             end
             local top = childTop - parentTop + target.y
@@ -589,7 +610,7 @@ end
 -- Search metadata is available before a section is built. Searching must
 -- not construct every hidden page or run its refresh/save side effects.
 local function SearchSettings(query)
-    query = string.lower(Settings.Trim(query))
+    query = addon.Locale.Lower(Settings.Trim(query))
     UI.SetVisible(frame.searchHint, query == "")
     UI.SetVisible(frame.searchClear, frame.search:GetText() ~= "")
     if query == "" then
@@ -598,12 +619,15 @@ local function SearchSettings(query)
     end
     local words, matches = {}, {}
     for word in query:gmatch("%S+") do words[#words + 1] = word end
+    Settings.RefreshSearchOptions()
     for _, entry in ipairs(UI.SECTIONS) do
         local section = Settings.sections[entry.name]
         for _, option in ipairs(section.search or {}) do
             local label = type(option) == "table" and option[1] or option
             local keywords = type(option) == "table" and option[2] or ""
-            local text = string.lower(entry.name .. " " .. label .. " " .. keywords)
+            if type(label) == "function" then label = label() end
+            -- Match both the internal English section name and its translation.
+            local text = addon.Locale.Lower(entry.name .. " " .. SectionTitle(entry.name) .. " " .. label .. " " .. keywords)
             local match = true
             for _, word in ipairs(words) do
                 if not text:find(word, 1, true) then match = false; break end
@@ -627,7 +651,7 @@ local function SearchSettings(query)
             end
         end
         scroll:HookScript("OnVerticalScroll", scroll.ClipRows)
-        scroll.empty = UI.Label(list, "No matching options. Try another word, such as font, gold or profile.",
+        scroll.empty = UI.Label(list, Text("noMatchingSettings"),
             8, 12, 620, 11, MUTED)
         frame.searchResults = scroll
     end
@@ -654,8 +678,10 @@ local function SearchSettings(query)
         row.label = match.label
         row.text:SetText(match.label)
         local group = sectionGroups[match.section]
-        row.sectionText:SetText("Settings > " .. (group and #group.sections > 1 and (group.name .. " > ") or "")
-            .. match.section)
+        local localizedGroup = group and Text("settingsGroup" .. string.gsub(group.name, "[^%w]", ""))
+        local localizedSection = Text("settingsSection" .. string.gsub(match.section, "[^%w]", ""))
+        row.sectionText:SetText(Text("settings") .. " > "
+            .. (group and #group.sections > 1 and (localizedGroup .. " > ") or "") .. localizedSection)
         row:Show()
     end
     for index = #matches + 1, #results.rows do
@@ -672,8 +698,8 @@ local function SearchSettings(query)
     LayoutSearch()
     for _, body in pairs(Settings.bodies) do body:Hide() end
     frame.resetButton:Disable()
-    frame.sectionTitle:SetText("SEARCH RESULTS")
-    frame.sectionText:SetText(#matches .. " matching options. Select a result to open its section.")
+    frame.sectionTitle:SetText(Text("searchResults"))
+    frame.sectionText:SetText(Text("matchingSettingsCount", { count = #matches }))
     results:Show()
     PaintNav()
 end
@@ -683,19 +709,22 @@ local function ResetSection()
     local name = Settings.current
     local section = name and Settings.sections[name]
     if not section or not section.reset then
-        Settings.Say("This section has no resettable preferences.")
+        Settings.Say(Text("sectionCannotReset"))
         return
     end
     local message = name == "Customize Theme"
-        and "Reset the entire theme to Ember & Ash, including colors, fonts and layout?"
-        or ("Restore the default settings for '" .. name .. "'?")
-    UI.Dialog("Reset " .. name, message, {
-        primary = "Reset",
+        and Text("resetThemePrompt")
+        or Text("resetSectionPrompt", {
+            section = Text("settingsSection" .. string.gsub(name, "[^%w]", "")),
+        })
+    local sectionName = Text("settingsSection" .. string.gsub(name, "[^%w]", ""))
+    UI.Dialog(Text("resetSectionTitle", { section = sectionName }), message, {
+        primary = Text("reset"),
         onAccept = function()
             section.reset()
             UI.Refresh()
             Settings.ShowSection(name)
-            Settings.Say(name .. " reset.")
+            Settings.Say(Text("sectionReset", { section = sectionName }))
         end,
     })
 end
@@ -727,9 +756,9 @@ local function BuildClosePrompt()
             closeWindow = false
         end
     end)
-    UI.Label(closePrompt, "Unsaved theme changes", 18, 16, 484, 16, GOLD)
+    UI.Label(closePrompt, Text("unsavedThemeChanges"), 18, 16, 484, 16, GOLD)
     closePrompt.text = UI.Label(closePrompt, "", 18, 48, 484, 11)
-    UI.Button(closePrompt, "Save as new...", 18, 118, 236, 30, function()
+    UI.Button(closePrompt, Text("saveAsNew"), 18, 118, 236, 30, function()
         -- Hiding the prompt clears closeWindow (see OnHide above), so the
         -- request is kept in a local and restored for after the save.
         local alsoWindow = closeWindow
@@ -737,16 +766,16 @@ local function BuildClosePrompt()
         closeWindow = alsoWindow
         Settings.SaveCustomTheme(FinishClose)
     end)
-    closePrompt.update = UI.Button(closePrompt, "Update current", 266, 118, 236, 30, function()
+    closePrompt.update = UI.Button(closePrompt, Text("updateCurrent"), 266, 118, 236, 30, function()
         if Settings.UpdateCustomTheme() then
             FinishClose()
         end
     end)
-    UI.Button(closePrompt, "Discard changes and close", 18, 164, 236, 30, function()
+    UI.Button(closePrompt, Text("discardChangesClose"), 18, 164, 236, 30, function()
         UI.RestoreThemeCheckpoint()
         FinishClose()
     end)
-    UI.Button(closePrompt, "Continue editing", 266, 164, 236, 30, function()
+    UI.Button(closePrompt, Text("continueEditing"), 266, 164, 236, 30, function()
         closeWindow = false
         closePrompt:Hide()
     end)
@@ -779,11 +808,9 @@ function Settings.RequestClose(withWindow)
     end
     local custom = state.customTheme and UI.FindCustomTheme(state.customTheme)
     if custom then
-        closePrompt.text:SetText("Save your edits as a new custom preset, update '" .. custom.name
-            .. "', or discard them. Presets are saved on this installation.")
+        closePrompt.text:SetText(Text("unsavedCustomChanges", { name = custom.name }))
     else
-        closePrompt.text:SetText("Default presets are read-only. Save your edits as a new custom preset"
-            .. " or discard them. Presets are saved on this installation.")
+        closePrompt.text:SetText(Text("unsavedDefaultChanges"))
     end
     UI.SetVisible(closePrompt.update, custom ~= nil)
     closePrompt:SetScale(frame:GetScale())
@@ -840,7 +867,7 @@ local function BuildWindow()
     frame.logo:SetPoint("TOPLEFT", 18, -14)
     frame.logo:SetSize(32, 32)
     frame.logo:SetTexture(state.logo)
-    UI.Label(frame, "ASHOHOLIC SETTINGS", 60, 15, 500, 18, GOLD)
+    UI.Label(frame, "ASHOHOLIC " .. Text("settings"), 60, 15, 500, 18, GOLD)
     maximizeButton = UI.MaximizeButton(frame, 820, 14, 26, function()
         return UI.BaseScale and UI.BaseScale() or 1
     end, function()
@@ -878,7 +905,7 @@ local function BuildWindow()
     end)
     close:ClearAllPoints()
     close:SetPoint("TOPRIGHT", -16, -14)
-    UI.Tip(close, "Close window")
+    UI.Tip(close, Text("closeWindow"))
 
     -- Search stays above the navigation; results use the normal page area.
     local nav = UI.Surface(frame, 16, 70, 186, 476)
@@ -887,11 +914,11 @@ local function BuildWindow()
     frame.search = CreateFrame("EditBox", nil, nav)
     frame.search:SetPoint("TOPLEFT", 14, -9)
     frame.search:SetSize(132, 26)
-    frame.search:SetFontObject(ChatFontNormal)
+    UI.ApplyEditBoxFont(frame.search)
     frame.search:SetAutoFocus(false)
     frame.search:SetMaxLetters(100)
     -- Parent the hint to the input so the search background cannot cover it.
-    frame.searchHint = UI.Label(frame.search, "Search", 0, 8, 132, 10, MUTED)
+    frame.searchHint = UI.Label(frame.search, Text("search"), 0, 8, 132, 10, MUTED)
     frame.searchClear = UI.Button(nav, "X", 151, 9, 26, 26, function()
         frame.search:SetText("")
         frame.search:ClearFocus()
@@ -924,7 +951,8 @@ local function BuildWindow()
     frame.navScroll:HookScript("OnVerticalScroll", frame.ClipNavigation)
     for index, entry in ipairs(NAV_GROUPS) do
         local group = entry
-        frame.nav[group.name] = UI.Button(frame.navList, group.name, 0, (index - 1) * 38, frame.navList:GetWidth(), 34, function()
+        local title = addon.Locale.Text("settingsGroup" .. string.gsub(group.name, "[^%w]", ""))
+        frame.nav[group.name] = UI.Button(frame.navList, title, 0, (index - 1) * 38, frame.navList:GetWidth(), 34, function()
             frame.search:ClearFocus()
             Settings.Say("")
             Settings.ShowSection(group.last or group.sections[1])
@@ -945,10 +973,10 @@ local function BuildWindow()
     frame.status = UI.Label(frame, "", 222, 567, 340, 10, TEAL)
     frame.status:ClearAllPoints()
     frame.status:SetPoint("BOTTOMLEFT", 222, 23)
-    frame.resetButton = UI.Button(frame, "Reset section", 582, 558, 140, 30, ResetSection)
+    frame.resetButton = UI.Button(frame, Text("resetSection"), 582, 558, 140, 30, ResetSection)
     frame.resetButton:ClearAllPoints()
     frame.resetButton:SetPoint("BOTTOMRIGHT", -178, 12)
-    local closeBottom = UI.Button(frame, "Close", 732, 558, 152, 30, function()
+    local closeBottom = UI.Button(frame, Text("close"), 732, 558, 152, 30, function()
         Settings.RequestClose()
     end)
     closeBottom:ClearAllPoints()
@@ -976,7 +1004,7 @@ local function BuildWindow()
         handle:SetScript("OnMouseUp", function(_, button)
             if button == "LeftButton" then StopSizing() end
         end)
-        UI.Tip(handle, "Resize Settings", "Drag to resize. Right-click to reset size.")
+        UI.Tip(handle, Text("resizeSettings"), Text("resizeWindowTip"))
         UI.ResizeGrip(handle, corner)
         frame.resizeHandles[#frame.resizeHandles + 1] = handle
     end

@@ -8,8 +8,21 @@ in-game or see the [detailed reference](TECHNICAL_REFERENCE.md).
 1. Download Ashoholic from the [main page](README.md) and extract the ZIP into
    your game's `Interface\AddOns` folder.
 2. Enable **ProjectEbonhold** and **Ashoholic**, then log in.
-3. Type `/ash` or left-click the minimap icon to open the dashboard.
-4. Log in to your other characters so Ashoholic can observe their data.
+3. On a new WoW account, choose a language and preview a theme in the setup
+   window. Select **Install** to save both choices and reload the UI.
+4. Type `/ash` or left-click the minimap icon to open the dashboard.
+5. Log in to your other characters so Ashoholic can observe their data.
+
+Setup is once per WoW account, not per character. If you close it before
+selecting **Install**, it returns on your next login. Existing users skip
+setup. To change the language at any time, open **Settings > Language**.
+If you postpone the reload, the choice takes effect on your next reload or login.
+For Russian labels, Ashoholic includes its own Cyrillic-capable PT Sans Narrow
+font, licensed under the SIL Open Font License (see `Ashoholic/Fonts/OFL-1.1.txt`).
+When updating, copy the complete addon folder, including `Fonts`, then fully
+restart the game so it can discover newly installed font files.
+WoW's own chat and tooltip fonts are separate; if those still show question
+marks, check your client fonts.
 
 Ashoholic shows the **last observed** information. Offline characters may have
 older data, and **Unknown** means a value has not been observed—not zero.
