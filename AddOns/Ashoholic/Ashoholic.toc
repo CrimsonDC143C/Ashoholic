@@ -5,9 +5,7 @@
 ## Version: 3.0
 ## SavedVariables: AshoholicDB
 ## Dependencies: ProjectEbonhold
-## OptionalDeps: Ace3, FastSwap, Nexus
-
-Libraries\Load_Libraries.xml
+## OptionalDeps: FastSwap, Nexus
 
 Core\Bootstrap.lua
 Localization\Locale.lua
