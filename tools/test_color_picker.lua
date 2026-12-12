@@ -108,11 +108,11 @@ owner:SetFrameLevel(40)
 -- ColorPicker reads translated labels, so load the locale module and English first.
 env.GetLocale = function() return "enUS" end
 for _, file in ipairs({ "Locale", "enUS" }) do
-    local chunk = assert(loadfile("AddOns\\Ashoholic\\Localization\\" .. file .. ".lua"))
+    local chunk = assert(loadfile("AddOns/Ashoholic/Localization/" .. file .. ".lua"))
     setfenv(chunk, env)
     chunk("Ashoholic", env.Ashoholic)
 end
-local load = assert(loadfile("AddOns\\Ashoholic\\UI\\ColorPicker.lua"))
+local load = assert(loadfile("AddOns/Ashoholic/UI/ColorPicker.lua"))
 setfenv(load, env)
 load("Ashoholic")
 

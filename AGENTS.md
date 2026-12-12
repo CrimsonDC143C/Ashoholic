@@ -12,6 +12,7 @@ Ashoholic is a World of Warcraft addon for Project Ebonhold on WotLK 3.3.5. Its 
 - `AddOns/Ashoholic/Data/Schema.lua` defines the approved saved-data contract; the `Data/Store*.lua` family initializes, reads, writes, validates, and merges the database. `Data/Encounters.lua` provides dungeon names and expansion mappings. Collectors save basics, run and account currencies, Ebonhold progression and contracts, complete raid loot, Call Board observations, and Trials. All companion access stays in `Integrations/ProjectEbonhold.lua`.
 - `AddOns/Ashoholic/Sync/` holds the bounded data-only codec and trusted in-game sharing; imports always go through the public `Data` API implemented by `Data/Store*.lua`.
 - `Archive/` contains the old Ashoholic implementation, offline merge, and design preview. They are references, not part of the active addon.
+- `vendor/Altoholic/` and `vendor/AdiBags/` are reference sources for inventory and UI behavior, not runtime dependencies. Like `Archive/`, they are excluded from source ZIP exports and release packages.
 - `AddOns/FastSwap/` is a separate addon and character-selection hook. Keep its installation helper separate from character-data syncing.
 
 ## Live Addon Architecture
@@ -34,7 +35,7 @@ Store character records as Account -> Realm -> Character -> information plus las
 
 Run currencies, contracts, Echo builds, and raid loot have independent freshness. Raid snapshots are saved only after a complete companion reply, including all chunks; each lock retains its server-reported end time. Dungeon entries show Tracked for catalogue/planning only, never a kill or loot claim. Torment access is account-wide: merge observed unlock evidence across its characters and imports without inventing lower tiers. Only selected Torment difficulty is character-specific. Prestige stores complete server replies, never a mixture of a new result count and an old reward.
 
-Call Board and Trials data are passive observations. The roster's equipped item level comes from the last Call Board reply and uses that reply's timestamp. Sync exports only the current account, never settings or the local account alias; imports validate the full packet and merge each group by timestamp while protecting character GUID changes.
+Call Board and Trials data are passive observations. The roster shows the newer of the equipped-gear and Call Board item-level observations, with its source timestamp. Sync exports only the current account's character data plus explicitly chosen shared aliases; it never exports settings or a detected login name. Imports validate the full packet and merge each group by timestamp while protecting character GUID changes.
 
 Keep live tab data adapters separate from the dashboard widgets. Update the `.toc` load order with each move. Local profiles/theme strings must not enter character-data sync. FastSwap may warn when its Glue hook is not detected, but must not block a swap on that check alone; launcher updates can overwrite `ebonhold_glue.lua`, so `Sync-FastSwapGlue.ps1` restores it.
 

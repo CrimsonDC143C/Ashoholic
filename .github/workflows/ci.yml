@@ -48,3 +48,9 @@ jobs:
 
       - name: Parse addon and test Lua files
         run: python3 tools/check_lua.py
+
+      - name: Run mocked Lua suites
+        run: |
+          for suite in tools/test_*.lua; do
+            lua5.1 "$suite"
+          done

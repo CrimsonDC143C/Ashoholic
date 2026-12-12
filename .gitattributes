@@ -2,6 +2,7 @@
 .gitignore export-ignore
 .gitattributes export-ignore
 README.md export-ignore
-readme.txt export-ignore
-images/ export-ignore
-vendor/** export-ignore
+/images export-ignore
+/Archive export-ignore
+/tools export-ignore
+/vendor export-ignore
