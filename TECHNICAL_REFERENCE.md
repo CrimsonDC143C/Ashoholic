@@ -17,6 +17,11 @@ For installation and everyday use, start with the [user guide](USER_GUIDE.md).
   character may still be sending if cancellation cannot be confirmed.
 - Custom sync requires matching data schema versions. Updating both
   installations to the same addon version is recommended.
+- Removing a saved account removes local trust for characters uniquely
+  associated with it. Shared or unknown identities stay trusted, and other
+  installations are unchanged.
+- An Online badge based on an addon reply can remain visible until the picker
+  closes, even if the peer goes offline.
 
 ## Inventory and item groups
 
@@ -34,6 +39,9 @@ Raid statuses describe the last received loot information, not whether a
 character can enter a raid. Dungeon **Tracked** is a watchlist entry;
 **Slayed** is a temporary observation from the current dungeon's live tracker.
 Dungeon counts are last-observed server information and can become outdated.
+Violet Hold uses First and Second Prisoner; Zul'Farrak lists Nekrum and
+Sezz'ziz separately. Existing watchlists and presets upgrade automatically:
+an old Violet Hold prisoner selection selects both slots.
 
 The Encounter widget follows **Group by expansion** in Raids & Dungeons.
 Its **I** button temporarily focuses on the current instance; leaving restores
@@ -51,6 +59,12 @@ For **Customize Theme**, it resets the entire theme, including colors, fonts,
 and layout.
 
 ## Diagnostics
+
+For Russian labels, Ashoholic includes PT Sans Narrow under the SIL Open Font
+License (see `Ashoholic/Fonts/OFL-1.1.txt`). When updating, copy the complete
+addon folder, including `Fonts`, and fully restart the game to load new fonts.
+WoW's chat and tooltip fonts are separate; check client fonts if they still
+show question marks.
 
 If you need help, use **Settings > Help > Troubleshooting** to generate a
 diagnostics report. It is not sent automatically; review it before sharing.
