@@ -90,7 +90,7 @@ end
 
 function Groups.DecodeImport(code)
     if type(code) ~= "string" then Fail("Paste a complete group export code.") end
-    code = code:match("^%s*(.-)%s*$")
+    code = code:gsub("%s+", "")
     if #code > Groups.MAX_CODE or code:sub(1, #PREFIX) ~= PREFIX then Fail("Paste a supported ASHG1 group export.") end
     return CheckPacket(Codec.Decode(code:sub(#PREFIX + 1)))
 end

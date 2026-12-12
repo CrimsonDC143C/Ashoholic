@@ -26,6 +26,7 @@ refresh its contents; use **Load details** when item details are missing.
 In **Settings > Inventory > Item Groups**, you can assign items manually or
 set automatic rules. Assigning an item changes its Ashoholic group; it does not
 move the real item. Manual assignments take priority over automatic rules.
+Item Group import codes can include pasted spaces or line breaks.
 
 ## Encounters
 

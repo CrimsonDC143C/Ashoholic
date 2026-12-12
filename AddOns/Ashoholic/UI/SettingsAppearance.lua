@@ -420,7 +420,8 @@ local function FontMenu()
             if choice then
                 row.text:SetText(choice[2])
                 PreviewFont(row.text, choice[1] == "inherit" and state.font or choice[1])
-                row.text:SetTextColor(unpack(choice[1] == menu.get() and GOLD or STYLE.buttonText))
+                row.text:SetTextColor(unpack(
+                    string.lower(choice[1]) == string.lower(menu.get()) and GOLD or STYLE.buttonText))
                 row:Show()
             else
                 row:Hide()
@@ -469,11 +470,17 @@ local function FontDropdown(parent, x, y, get, set, allowInherit)
         if allowInherit then options[#options + 1] = { "inherit", Text("globalFont") } end
         for _, font in ipairs(fontList) do options[#options + 1] = font end
         menu.anchor, menu.get, menu.set, menu.options = button, get, set, options
-        menu.maximum = math.max(0, #options - FONT_MENU_ROWS)
+        local visibleRows = math.min(FONT_MENU_ROWS, #options)
+        menu:SetHeight(visibleRows * FONT_ROW_HEIGHT + 8)
+        menu.slider:SetHeight(visibleRows * FONT_ROW_HEIGHT - 2)
+        menu.maximum = #options - visibleRows
         local level = UI.settingsFrame:GetFrameLevel() + 10
         menu:SetFrameLevel(level)
         menu.slider:SetFrameLevel(level + 1)
-        for _, row in ipairs(menu.rows) do row:SetFrameLevel(level + 1) end
+        for _, row in ipairs(menu.rows) do
+            row:SetFrameLevel(level + 1)
+            row:SetWidth(menu.maximum > 0 and 286 or 302)
+        end
         menu:ClearAllPoints()
         if button:GetBottom() - UI.settingsFrame:GetBottom() >= menu:GetHeight() then
             menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -2)
@@ -491,6 +498,7 @@ local function FontDropdown(parent, x, y, get, set, allowInherit)
     end)
     button.Update()
     Settings.AddGroup(button)
+    return button
 end
 
 -- Text roles with their own font and size adjustment (see UI.FontFor).
@@ -598,6 +606,22 @@ local function BuildColors(editor)
         end
         colorBody:SetHeight(y)
     end
+    colorBody.RefreshHitRects = function(top, bottom)
+        local y = 0
+        for _, group in ipairs(groups) do
+            UI.ClipScrollMouse(group.heading, y, 26, top, bottom)
+            y = y + 32
+            if group.expanded then
+                for index, row in ipairs(group.rows) do
+                    local rowTop = y + math.floor((index - 1) / 2) * 52
+                    UI.ClipScrollMouse(row, rowTop, 44, top, bottom)
+                    UI.ClipScrollMouse(row.change, rowTop + 8, 28, top, bottom)
+                end
+                y = y + math.ceil(#group.rows / 2) * 52
+            end
+            y = y + 8
+        end
+    end
     Settings.AddGroup({ Update = function()
         for _, entry in ipairs(swatches) do
             local color = entry.color
@@ -610,9 +634,9 @@ local function BuildColors(editor)
 end
 
 -- Font and size choices for one text role.
-local function BuildRoleFont(parent, role, title, y)
+local function BuildRoleFont(parent, role, title, y, hitTargets, clipOffset)
     UI.Label(parent, Upper(Text("fontRoleTitle", { role = title })), 0, y, 630, 11, GOLD)
-    FontDropdown(parent, 0, y + 22,
+    local dropdown = FontDropdown(parent, 0, y + 22,
         function()
             return RoleValue(role, "font") or "inherit"
         end,
@@ -620,7 +644,7 @@ local function BuildRoleFont(parent, role, title, y)
             SetRoleValue(role, "font", value ~= "inherit" and value or nil)
             UI.ApplyAppearance()
         end, true)
-    Settings.SliderRow(parent, title .. " " .. Text("sizeAdjustment"), 0, y + 64, -2, 4, 1,
+    local slider = Settings.SliderRow(parent, title .. " " .. Text("sizeAdjustment"), 0, y + 64, -2, 4, 1,
         function()
             return RoleValue(role, "delta") or 0
         end,
@@ -628,6 +652,8 @@ local function BuildRoleFont(parent, role, title, y)
             SetRoleValue(role, "delta", value ~= 0 and value or nil)
             UI.NextFrame(UI.ApplyAppearance)
         end, Pixels)
+    hitTargets[#hitTargets + 1] = { widget = dropdown, top = clipOffset + y + 22, height = 28 }
+    hitTargets[#hitTargets + 1] = { widget = slider, top = clipOffset + y + 88, height = 14 }
 end
 
 -- Global font, text size and the six text roles. Returns the height used.
@@ -635,9 +661,10 @@ local function BuildFonts(editor)
     local textBody = CreateFrame("Frame", nil, editor)
     textBody:SetPoint("TOPLEFT", 0, 0)
     textBody:SetWidth(634)
+    local hitTargets = {}
     CollectFonts()
     UI.Label(textBody, Text("globalFont"), 0, 0, 300, 11, GOLD)
-    FontDropdown(textBody, 0, 22,
+    local globalFont = FontDropdown(textBody, 0, 22,
         function()
             return state.font
         end,
@@ -650,7 +677,7 @@ local function BuildFonts(editor)
     for index, option in ipairs(TEXT_SIZES) do
         textSizes[index] = { option[1], Text(option[2]) }
     end
-    Settings.Choices(textBody, textSizes, 0, 94, 152, 4,
+    local sizeChoices = Settings.Choices(textBody, textSizes, 0, 94, 152, 4,
         function()
             return state.fontDelta
         end,
@@ -658,12 +685,13 @@ local function BuildFonts(editor)
             state.fontDelta = value
             UI.ApplyAppearance()
         end)
+    hitTargets[#hitTargets + 1] = { widget = globalFont, top = 22, height = 28 }
+    for index, button in ipairs(sizeChoices) do
+        hitTargets[#hitTargets + 1] = { widget = button, top = 94 + math.floor((index - 1) / 4) * 34, height = 28 }
+    end
     local advanced = CreateFrame("Frame", nil, textBody)
     advanced:SetPoint("TOPLEFT", 0, -190)
     advanced:SetSize(634, #FONT_ROLES * 132)
-    for index, entry in ipairs(FONT_ROLES) do
-        BuildRoleFont(advanced, entry[1], Text(entry[2]), (index - 1) * 132)
-    end
     textBody.advanced, textBody.advancedOpen = advanced, false
     local toggle = UI.Button(textBody, "", 0, 150, 630, 26, function()
         textBody.advancedOpen = not textBody.advancedOpen
@@ -671,6 +699,25 @@ local function BuildFonts(editor)
         if textBody.OnLayout then textBody.OnLayout() end
     end)
     textBody.toggle = toggle
+    hitTargets[#hitTargets + 1] = { widget = toggle, top = 150, height = 26 }
+    for index, entry in ipairs(FONT_ROLES) do
+        BuildRoleFont(advanced, entry[1], Text(entry[2]), (index - 1) * 132, hitTargets, 190)
+    end
+    textBody.RefreshHitRects = function(top, bottom)
+        if not textBody.advancedOpen then
+            for index = #hitTargets, 1, -1 do
+                if hitTargets[index].widget:GetParent() == advanced then
+                    -- Keep hidden advanced controls from receiving input through the scroll frame.
+                    UI.ClipScrollMouse(hitTargets[index].widget, 0, 1, 0, 0)
+                end
+            end
+        end
+        for _, target in ipairs(hitTargets) do
+            if target.widget:GetParent() ~= advanced or textBody.advancedOpen then
+                UI.ClipScrollMouse(target.widget, target.top, target.height, top, bottom)
+            end
+        end
+    end
     textBody.Reflow = function()
         UI.SetVisible(advanced, textBody.advancedOpen)
         toggle.text:SetText((textBody.advancedOpen and "- " or "+ ") .. Text("advancedTextStyling"))
@@ -687,6 +734,7 @@ local function BuildLayout(editor)
     layoutBody:SetPoint("TOPLEFT", 0, 0)
     layoutBody:SetWidth(634)
     local y, targets = 0, {}
+    local hitTargets = {}
     local function Heading(title)
         UI.Label(layoutBody, Text(title), 0, y, 630, 13, GOLD)
         y = y + 28
@@ -694,10 +742,11 @@ local function BuildLayout(editor)
     local function Slider(title, low, high, step, get, set, format)
         title = Text(title)
         targets[title] = y
-        Settings.SliderRow(layoutBody, Upper(title), 0, y, low, high, step, get, function(value)
+        local slider = Settings.SliderRow(layoutBody, Upper(title), 0, y, low, high, step, get, function(value)
             set(value)
             UI.NextFrame(Settings.UpdateAll)
         end, format)
+        hitTargets[#hitTargets + 1] = { widget = slider, top = y + 24, height = 14 }
         y = y + 60
     end
     local function Opacity(title, key)
@@ -727,7 +776,7 @@ local function BuildLayout(editor)
     for index, option in ipairs(DENSITIES) do
         densities[index] = { option[1], Text(option[2]) }
     end
-    Settings.Choices(layoutBody, densities, 0, y + 22, 204, 3,
+    local densityChoices = Settings.Choices(layoutBody, densities, 0, y + 22, 204, 3,
         function()
             return state.density
         end,
@@ -736,6 +785,11 @@ local function BuildLayout(editor)
             state.density, state.rowHeight = value, nil
             UI.Refresh()
         end)
+    for index, button in ipairs(densityChoices) do
+        hitTargets[#hitTargets + 1] = {
+            widget = button, top = y + 22 + math.floor((index - 1) / 3) * 34, height = 28,
+        }
+    end
     y = y + 74
     Slider("layoutRosterRowHeight", 30, 70, 1,
         function()
@@ -771,6 +825,11 @@ local function BuildLayout(editor)
     UI.Label(layoutBody, Text("layoutWidgetOpacityHelp"), 0, y, 630, 10, MUTED)
     y = y + 24
     layoutBody:SetHeight(y)
+    layoutBody.RefreshHitRects = function(top, bottom)
+        for _, target in ipairs(hitTargets) do
+            UI.ClipScrollMouse(target.widget, target.top, target.height, top, bottom)
+        end
+    end
     return layoutBody, targets
 end
 
@@ -787,17 +846,26 @@ local function BuildCustomize(body)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local lastScroll = scroll:GetVerticalScroll()
+    local selected, bodies
+    local function RefreshHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        local active = bodies and bodies[selected]
+        if active and active.RefreshHitRects then active.RefreshHitRects(top, bottom) end
+    end
     scroll:HookScript("OnVerticalScroll", function(_, offset)
         if offset ~= lastScroll then CloseFontMenu() end
         lastScroll = offset
+        RefreshHitRects()
     end)
 
     local colorBody, colorTargets = BuildColors(editor)
     local textBody = BuildFonts(editor)
     local layoutBody, layoutTargets = BuildLayout(editor)
-    local bodies = { Colors = colorBody, Fonts = textBody, Layout = layoutBody }
+    bodies = { Colors = colorBody, Fonts = textBody, Layout = layoutBody }
     local tabLabels = { Colors = "customizeColors", Fonts = "customizeFonts", Layout = "customizeLayout" }
-    local selected, tabs = "Colors", {}
+    selected = "Colors"
+    local tabs = {}
     local bar = _G[scroll:GetName() .. "ScrollBar"]
     local function UpdateLayout()
         local width = Settings.ScrollWidth(body:GetWidth(), bodies[selected]:GetHeight(), scroll:GetHeight())
@@ -811,6 +879,7 @@ local function BuildCustomize(body)
         textBody.advanced:SetWidth(width)
         editor:SetHeight(math.max(1, bodies[selected]:GetHeight()))
         UI.ClampScroll(scroll, editor:GetHeight(), scroll:GetHeight())
+        RefreshHitRects()
     end
     colorBody.OnLayout, textBody.OnLayout = UpdateLayout, UpdateLayout
     local function SelectTab(name)
@@ -820,6 +889,7 @@ local function BuildCustomize(body)
         UpdateLayout()
         bar:SetValue(0)
         scroll:SetVerticalScroll(0)
+        RefreshHitRects()
         for key, button in pairs(tabs) do
             button:SetBackdropBorderColor(unpack(key == selected and GOLD or BUTTON_BORDER))
         end

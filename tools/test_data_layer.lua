@@ -102,19 +102,19 @@ local function CountPrinted(text)
 end
 
 for _, name in ipairs({ "Locale", "enUS", "deDE", "esES", "frFR", "ruRU" }) do
-    Load("AddOns\\Ashoholic\\Localization\\" .. name .. ".lua")
+    Load("AddOns/Ashoholic/Localization/" .. name .. ".lua")
 end
-Load("AddOns\\Ashoholic\\Data\\Schema.lua")
-Load("AddOns\\Ashoholic\\Data\\Store.lua")
-Load("AddOns\\Ashoholic\\Data\\StoreSync.lua")
-Load("AddOns\\Ashoholic\\Data\\StoreSettings.lua")
-Load("AddOns\\Ashoholic\\Data\\StoreRoster.lua")
-Load("AddOns\\Ashoholic\\Integrations\\ProjectEbonhold.lua")
-Load("AddOns\\Ashoholic\\Collectors\\Currencies.lua")
-Load("AddOns\\Ashoholic\\Libraries\\LibDeflateBounded.lua")
-Load("AddOns\\Ashoholic\\Sync\\Codec.lua")
+Load("AddOns/Ashoholic/Data/Schema.lua")
+Load("AddOns/Ashoholic/Data/Store.lua")
+Load("AddOns/Ashoholic/Data/StoreSync.lua")
+Load("AddOns/Ashoholic/Data/StoreSettings.lua")
+Load("AddOns/Ashoholic/Data/StoreRoster.lua")
+Load("AddOns/Ashoholic/Integrations/ProjectEbonhold.lua")
+Load("AddOns/Ashoholic/Collectors/Currencies.lua")
+Load("AddOns/Ashoholic/Libraries/LibDeflateBounded.lua")
+Load("AddOns/Ashoholic/Sync/Codec.lua")
 local frameCount = #frames
-Load("AddOns\\Ashoholic\\Sync\\Transport.lua")
+Load("AddOns/Ashoholic/Sync/Transport.lua")
 assert(#frames == frameCount + 1, "Transport should create one frame")
 local transportFrame = frames[#frames]
 local addon = environment.Ashoholic
@@ -182,6 +182,59 @@ if arg[1] == "--account-currency-replies" then
     Fire("CHAT_MSG_ADDON", "AAM0x9", "1\t1,101,201,3,14,15,16,17,18,19,invalid")
     assert(#snapshots == 4, "Unrecognized headers must not overwrite balances")
     print("Account currency loadout reply checks passed.")
+    return
+end
+
+if arg[1] == "--passive-project-replies" then
+    local runData, runUpdates, runSnapshots
+    runUpdates, runSnapshots = 0, {}
+    environment.ProjectEbonhold.PlayerRunService = { GetCurrentData = function() return runData end }
+    environment.ProjectEbonhold.PlayerRunUI = { UpdateData = function() runUpdates = runUpdates + 1 end }
+    Integration.WatchRunCurrencies(function(snapshot) runSnapshots[#runSnapshots + 1] = snapshot end)
+    local errorsBefore = #errors
+    runData = "unrecognized"
+    environment.ProjectEbonhold.PlayerRunUI.UpdateData()
+    assert(runUpdates == 1 and #errors == errorsBefore + 1,
+        "Run currency observer errors must be reported without interrupting the companion hook.")
+    runData = { soulPoints = 12, soulShards = 3 }
+    environment.ProjectEbonhold.PlayerRunUI.UpdateData()
+    assert(runUpdates == 2 and #runSnapshots == 1
+        and runSnapshots[1].soulAsh == 12 and runSnapshots[1].soulShards == 3)
+
+    environment.ProjectEbonhold.SS.SEND_RAID_LOOT_LOCKOUTS = 71
+    environment.ProjectEbonhold.SS.SEND_DUNGEON_INFO = 72
+    environment.ProjectEbonhold.SS.SEND_INSTANCE_TRACKER = 73
+    local loot, dungeons, activities = {}, {}, {}
+    local firstListener = #frames + 1
+    Integration.WatchRaidLoot(function(snapshot) loot[#loot + 1] = snapshot end)
+    Integration.WatchDungeonInfo(function(hour, saved) dungeons[#dungeons + 1] = { hour, saved } end)
+    Integration.WatchDungeonActivity(function(activity, changed)
+        activities[#activities + 1] = { activity, changed }
+    end)
+    local function Receive(id, body)
+        local message = tostring(id) .. "\t" .. body
+        for index = firstListener, #frames do
+            local frame = frames[index]
+            if frame.events.CHAT_MSG_ADDON then
+                frame.scripts.OnEvent(frame, "CHAT_MSG_ADDON", "AAM0x9", message)
+            end
+        end
+    end
+    Receive(71, "101:50")
+    assert(#loot == 1 and loot[1].lockedUntil[101] == clock + 50)
+    Receive(71, "invalid raid payload")
+    Receive(71, "@malformed")
+    assert(#loot == 1, "Unrecognized raid layouts and chunks must be ignored.")
+    Receive(72, "1|0|Boss~30~0|Boss~0~2~0")
+    assert(#dungeons == 1)
+    Receive(72, "not Dungeon Info")
+    assert(#dungeons == 1, "Unrecognized Dungeon Info layouts must be ignored.")
+    Receive(73, "Dungeon|0|0|0|0|0|0|0|Boss~0~0")
+    assert(#activities == 1 and activities[1][1].name == "Dungeon")
+    Receive(73, "future tracker layout")
+    assert(#activities == 1, "Unrecognized instance tracker layouts must be ignored.")
+    assert(#errors == errorsBefore + 1, "Ignored companion layouts must not surface parser errors.")
+    print("Passive ProjectEbonhold reply checks passed.")
     return
 end
 
@@ -271,7 +324,7 @@ if arg[1] == "--sync-presence" then
         return guild[index][1], nil, nil, nil, nil, nil, nil, nil, guild[index][2]
     end
     Data.OnRosterChanged(function() changes = changes + 1 end)
-    Load("AddOns\\Ashoholic\\Collectors\\Presence.lua")
+    Load("AddOns/Ashoholic/Collectors/Presence.lua")
     Fire("FRIENDLIST_UPDATE")
     assert(Data.IsSyncPeerOnline(Sync.PeerKey("Alt")))
     assert(Data.IsSyncPeerOnline(Sync.PeerKey("Remote-OtherRealm")))
@@ -325,8 +378,8 @@ if arg[1] == "--sync-availability" then
         Data.SetTrustedPeer(Sync.PeerKey(name), name)
     end
     Data.SetTrustedPeer(Sync.PeerKey("Horsegirl"), "Horsegirl-Realm")
-    Load("AddOns\\Ashoholic\\Collectors\\Presence.lua")
-    Load("AddOns\\Ashoholic\\Sync\\Presence.lua")
+    Load("AddOns/Ashoholic/Collectors/Presence.lua")
+    Load("AddOns/Ashoholic/Sync/Presence.lua")
     Fire("PLAYER_LOGIN")
     assert(not IsFiltered(NotFound("Horsegirl")), "Messages before a check must remain visible.")
     assert(Data.IsKnownSyncPeer(Sync.PeerKey("Offline"))
@@ -534,6 +587,8 @@ end
 
 if arg[1] == "--equipment" then
     local equipped, levels = {}, {}
+    local qualities = { heirloom = 7, starter = 1 }
+    environment.GetItemInfo = function(link) return link, nil, qualities[link] end
     environment.UnitGUID = function() return "main-guid" end
     environment.UnitClass = function() return "Mage", "MAGE" end
     environment.UnitLevel = function() return 80 end
@@ -553,8 +608,9 @@ if arg[1] == "--equipment" then
         local tooltip = NewFrame()
         function tooltip:SetOwner() end
         function tooltip:SetHyperlink(link)
+            assert(link == "heirloom", "Ordinary gear must not require a heirloom tooltip scan.")
             environment.AshoholicEquipmentScanTextLeft2 = {
-                GetText = function() return link == "heirloom" and "Item Level 160" or "" end,
+                GetText = function() return "Item Level 160" end,
             }
         end
         function tooltip:NumLines() return 2 end
@@ -564,7 +620,7 @@ if arg[1] == "--equipment" then
         if slot ~= 4 and slot ~= 17 then equipped[slot] = "gear" .. slot; levels[equipped[slot]] = 200 end
     end
     levels[equipped[1]] = nil
-    Load("AddOns\\Ashoholic\\Collectors\\Character.lua")
+    Load("AddOns/Ashoholic/Collectors/Character.lua")
     Fire("ADDON_LOADED", "Ashoholic")
     Fire("PLAYER_LOGIN")
     Tick(1)
@@ -584,6 +640,9 @@ if arg[1] == "--equipment" then
     character = Data.GetRoster()[1].characters[1]
     assert(character.itemLevel == 210 and character.itemLevelUpdatedAt == 1002
         and character.itemLevelSource == "Call Board")
+    equipped[1], levels.starter = "starter", 1
+    assert(Integration.ReadEquippedItemLevel() == 187,
+        "Ordinary level-1 gear must count as level 1 in the average.")
     equipped[1], levels.heirloom = "heirloom", 1
     equipped[17], levels.offhand = "offhand", 220
     Fire("PLAYER_EQUIPMENT_CHANGED")
@@ -955,6 +1014,15 @@ end
 local packetShaped = { schemaVersion = 6, accounts = {} }
 Schema.Migrate(packetShaped)
 assert(packetShaped.schemaVersion == Schema.VERSION)
+local brokenRaidMigration = { schemaVersion = 3, accounts = { a = { realms = { Realm = {
+    { raids = { looted = { [1] = true }, resetAt = 123 } },
+    { raids = { looted = { [2] = false }, resetAt = 456 } },
+} } } } }
+ExpectError("invalid raid encounter", function() Schema.Migrate(brokenRaidMigration) end)
+local preservedRaid = brokenRaidMigration.accounts.a.realms.Realm[1].raids
+assert(brokenRaidMigration.schemaVersion == 3 and preservedRaid.looted[1] == true
+    and preservedRaid.lockedUntil == nil and preservedRaid.resetAt == 123,
+    "A failed raid migration must not partially update earlier characters.")
 
 -- Theme icons move into profiles, while existing theme snapshots drop them.
 local oldTheme = { options = { iconStyle = "text", classIcons = false, logo = "old-logo" } }
@@ -1307,8 +1375,11 @@ if arg[1] == "--extended-bank" then
     })
     local packetHex = string.gsub(rawPacket, ".", function(byte) return ("%02X"):format(string.byte(byte)) end)
     addon.Collectors = addon.Collectors or {}
-    addon.Collectors.Character = { Collect = function() return "Realm", "Main", "main-guid" end }
-    Load("AddOns\\Ashoholic\\Collectors\\Items.lua")
+    local identityReady = true
+    addon.Collectors.Character = { Collect = function()
+        if identityReady then return "Realm", "Main", "main-guid" end
+    end }
+    Load("AddOns/Ashoholic/Collectors/Items.lua")
     environment.ExtBank_OnPacket(packetHex)
     local warbandPacket = string.sub(rawPacket, 1, -11) .. U8(1) .. U32(0) .. U32(0) .. U8(1)
     environment.ExtBank_OnPacket((string.gsub(warbandPacket, ".", function(byte)
@@ -1316,16 +1387,43 @@ if arg[1] == "--extended-bank" then
     end)))
     assert(Data.GetRoster()[1].warbandItems == nil,
         "A Warband packet received before login must wait for database readiness.")
-    Fire("PLAYER_LOGIN")
     local character = Data.GetRoster()[1].characters[1]
+    assert(not character or not character.extendedBank,
+        "An Extended Bank packet must not save before login even if identity is available.")
+    for _ = 1, 33 do Tick(0.25) end
+    identityReady = false
+    clock = 1001
+    environment.GetAuctionItemClasses = function() return "Armor", "Trade Goods" end
+    environment.GetAuctionItemSubClasses = function(index)
+        if index == 1 then return "Cloth", "Plate" end
+        return "Materials"
+    end
+    Fire("PLAYER_LOGIN")
+    local auction = assert(Data.GetAuctionCategories())
+    assert(auction[1].name == "Armor" and auction[1].subclasses[2] == "Plate")
+    auction[1].subclasses[2] = "Changed"
+    assert(Data.GetAuctionCategories()[1].subclasses[2] == "Plate")
+    character = Data.GetRoster()[1].characters[1]
+    assert(not character or not character.extendedBank, "Login without identity must leave the snapshot pending.")
+    environment.NUM_BAG_SLOTS = 0
+    environment.GetContainerNumSlots = Noop
+    environment.GetInventoryItemLink, environment.GetInventoryItemID = Noop, Noop
+    identityReady = true
+    clock = 1002
+    Tick(0.25)
+    character = Data.GetRoster()[1].characters[1]
     local savedItem = character.extendedBank.containers[1].items[1]
     assert(savedItem.variantComplete == false and savedItem.enchant == 12
         and savedItem.randomProperty == -4 and savedItem.count == 2,
         "The passive collector must persist available variants through the Data API.")
+    assert(character.extendedBank.updatedAt == 1000, "Saving after a retry must preserve when the packet arrived.")
     assert(Data.GetRoster()[1].warbandItems.containers[1].items[1].count == 2,
         "The passive collector must save Warband items at account scope.")
-    clock = 1001
-    Data.SaveItemDetails(link, { name = "Bank item", maxStack = 20, itemType = "Trade Goods", requiredLevel = 42 })
+    clock = 1003
+    Data.SaveItemDetails(link, { name = "Bank item", maxStack = 20, itemType = "Trade Goods" })
+    ExpectError("unknown item detail", function()
+        Data.SaveItemDetails(link, { requiredLevel = 42 })
+    end)
     character = Data.GetRoster()[1].characters[1]
     assert(character.extendedBank.containers[1].items[1].name == "Bank item"
         and character.extendedBank.updatedAt == 1000,
@@ -1342,7 +1440,6 @@ if arg[1] == "--extended-bank" then
     local shared = packet.account.realms.Realm.Main.extendedBank
     assert(shared and shared.containers[1].items[1].variantComplete == false
         and shared.containers[1].bagItemId == 555
-        and shared.containers[1].items[1].requiredLevel == 42
         and packet.account.warbandItems.containers[1].items[1].count == 2
         and packet.account.realms.Realm.Main.gear == nil,
         "Custom Inventory sync must include Extended Bank without the Equipment group.")
@@ -1354,9 +1451,8 @@ if arg[1] == "--extended-bank" then
     end
     assert(importedAccount and importedAccount.characters[1].extendedBank.containers[1].items[1].variantComplete == false,
         "Imports must preserve the Extended Bank variant-completeness marker.")
-    assert(importedAccount.characters[1].extendedBank.containers[1].bagItemId == 555
-        and importedAccount.characters[1].extendedBank.containers[1].items[1].requiredLevel == 42,
-        "Imports must preserve optional physical bag identity and required level.")
+    assert(importedAccount.characters[1].extendedBank.containers[1].bagItemId == 555,
+        "Imports must preserve optional physical bag identity.")
     assert(importedAccount.warbandItems.containers[1].items[1].count == 2,
         "Inventory sync must import the account-wide Warband snapshot.")
     local older = Data.ExportCurrentAccount()
@@ -1389,15 +1485,58 @@ if arg[1] == "--extended-bank" then
     previousVersion.schemaVersion = 29
     previousVersion.accountId = "previous-items-peer"
     previousVersion.account.realms.Realm.Main.extendedBank.containers[1].bagItemId = nil
-    previousVersion.account.realms.Realm.Main.extendedBank.containers[1].items[1].requiredLevel = nil
     Data.ImportAccount(previousVersion)
     local previous
     for _, account in ipairs(Data.GetRoster()) do
         if account.id == "previous-items-peer" then previous = account; break end
     end
-    assert(previous and previous.characters[1].extendedBank.containers[1].bagItemId == nil
-        and previous.characters[1].extendedBank.containers[1].items[1].requiredLevel == nil,
-        "Older imports must keep unobserved bag identity and required level unknown.")
+    assert(previous and previous.characters[1].extendedBank.containers[1].bagItemId == nil,
+        "Older imports must keep unobserved bag identity unknown.")
+    -- Versions 35-43 only changed local UI settings; Full Sync must still
+    -- upgrade them instead of rejecting the packet.
+    for version = 35, 43 do
+        previousVersion.schemaVersion = version
+        previousVersion.accountId = "ui-only-peer-" .. version
+        assert(Data.ImportAccount(previousVersion), "Full Sync must import schema version " .. version .. ".")
+    end
+    -- Version 46 packets may still carry the removed required level.
+    previousVersion.schemaVersion = 46
+    previousVersion.accountId = "required-level-peer"
+    previousVersion.account.realms.Realm.Main.extendedBank.containers[1].items[1].requiredLevel = 42
+    Data.ImportAccount(previousVersion)
+    for _, account in ipairs(Data.GetRoster()) do
+        if account.id == "required-level-peer" then previous = account; break end
+    end
+    assert(previous.characters[1].extendedBank.containers[1].items[1].requiredLevel == nil,
+        "Imported items must not keep the removed required level.")
+    local levelled = { schemaVersion = 46, accounts = { a = {
+        warbandItems = { updatedAt = 1, containers = { { items = { { requiredLevel = 10 } } } } },
+        realms = { Realm = { Hero = {
+            gear = { updatedAt = 1, slots = { { requiredLevel = 20 } } },
+            bags = { updatedAt = 1, containers = { { items = { { requiredLevel = 30 } } } } },
+            keyring = { updatedAt = 1, containers = { { items = { { requiredLevel = 40 } } } } },
+            personalBank = { updatedAt = 1, containers = { { items = { { requiredLevel = 50 } } } } },
+            extendedBank = { updatedAt = 1, containers = { { items = { { requiredLevel = 60 } } } } },
+        } } },
+    } } }
+    Schema.Migrate(levelled)
+    local hero = levelled.accounts.a.realms.Realm.Hero
+    assert(levelled.schemaVersion == Schema.VERSION
+        and levelled.accounts.a.warbandItems.containers[1].items[1].requiredLevel == nil
+        and hero.gear.slots[1].requiredLevel == nil
+        and hero.bags.containers[1].items[1].requiredLevel == nil
+        and hero.keyring.containers[1].items[1].requiredLevel == nil
+        and hero.personalBank.containers[1].items[1].requiredLevel == nil
+        and hero.extendedBank.containers[1].items[1].requiredLevel == nil,
+        "Version 47 must remove saved required levels from every item record.")
+    local broken = { schemaVersion = 46, accounts = { a = { realms = { Realm = {
+        Good = { bags = { updatedAt = 1, containers = { { items = { { requiredLevel = 5 } } } } } },
+        Bad = { gear = { updatedAt = 1, slots = "broken" } },
+    } } } } }
+    ExpectError("invalid equipped gear", function() Schema.Migrate(broken) end)
+    assert(broken.accounts.a.realms.Realm.Good.bags.containers[1].items[1].requiredLevel == 5
+        and broken.schemaVersion == 46,
+        "A failed migration must leave every record unchanged.")
     local old = { schemaVersion = 26, accounts = {} }
     Schema.Migrate(old)
     assert(old.schemaVersion == Schema.VERSION)
@@ -2028,8 +2167,8 @@ if arg[1] == "--diagnostics" then
     environment.IsAddOnLoaded = function(name) return name == "ProjectEbonhold" or name == "FastSwap" end
     environment.FastSwap_PerformSwap = function() error("Diagnostics attempted a character swap") end
     environment.FastSwap_IsHookReady = function() return true end
-    Load("AddOns\\Ashoholic\\Integrations\\FastSwap.lua")
-    Load("AddOns\\Ashoholic\\Integrations\\Diagnostics.lua")
+    Load("AddOns/Ashoholic/Integrations/FastSwap.lua")
+    Load("AddOns/Ashoholic/Integrations/Diagnostics.lua")
     Data.SetTrustedPeer("privatepeer-realm", "PrivatePeer")
     Fire("CHAT_MSG_ADDON", "ASHO_SYNCCTL", "H:abcd:2:" .. Schema.VERSION, "WHISPER", "PrivatePeer")
     Fire("CHAT_MSG_ADDON", "ASHO_SYNC2", "D:beef:1:1:invalid", "WHISPER", "PrivatePeer")
@@ -2468,6 +2607,13 @@ if arg[1] == "--sync-liveness" then
     Sync.Cancel("Other")
     Tick(0.3)
     Tick(0.3)
+    local sentBeforeBlockedProbe = #sentMessages
+    Receive("ASHO_SYNCLIVE", "Slow", "P:beef:1")
+    Tick(0.3)
+    for index = sentBeforeBlockedProbe + 1, #sentMessages do
+        assert(not sentMessages[index].message:match("^R:beef:"),
+            "A locally cancelled peer must not receive liveness replies.")
+    end
 
     id, sequence = Start("Legacy")
     Tick(10)
@@ -2554,6 +2700,22 @@ if arg[1] == "--sync-liveness" then
     Tick(40)
     assert(Transfer("Confirmed").send == "Import confirmed",
         "A completed import must not be changed by later liveness timeouts")
+    Data.SetTrustedPeer("revoke-realm", "Revoke")
+    id, sequence = Start("Revoke")
+    Reply("Revoke", id, sequence)
+    Tick(0.3)
+    local sending = Transfer("Revoke")
+    assert(sending.send == "Sending" or sending.send == "Waiting for import confirmation",
+        "The test peer should have an active snapshot before trust is removed.")
+    Sync.Untrust("Revoke")
+    local revoked = Transfer("Revoke")
+    assert(revoked.send == "Trust removed" and revoked.receive == "Not started" and not revoked.active,
+        "Removing trust must immediately clear active transfer state.")
+    local sentBeforeRevokedTick = #sentMessages
+    Tick(1)
+    for index = sentBeforeRevokedTick + 1, #sentMessages do
+        assert(sentMessages[index].target ~= "Revoke", "Removing trust must discard queued messages.")
+    end
     print("Peer response capability, pause, recovery, timeout and queue isolation checks passed.")
     return
 end
@@ -2899,6 +3061,14 @@ namesPacket.accountNames["other-account"].name = "Older tie"
 Data.ImportAccount(namesPacket)
 assert(OtherAccount().name == "Remote name")
 
+-- A backwards local clock must not make a rename older than its predecessor.
+local currentClock = clock
+clock = revision.updatedAt - 10
+Data.SetAccountName("other-account", "Clock-safe name")
+local clockSafe = Data.ExportCurrentAccount().accountNames["other-account"]
+assert(clockSafe.updatedAt == revision.updatedAt and clockSafe.revision == revision.revision + 1)
+clock = currentClock
+
 -- Resetting a local default shares no potentially private login name.
 Data.RestoreAccountName("account", "Account")
 local resetExport = Data.ExportCurrentAccount()
@@ -3087,7 +3257,7 @@ addon.Integrations.ProjectEbonhold = {
     WatchContracts = function(callback) callbacks.contracts = callback end,
     WatchEchoBuild = function(callback) callbacks.echoBuild = callback end,
 }
-Load("AddOns\\Ashoholic\\Collectors\\Ebonhold.lua")
+Load("AddOns/Ashoholic/Collectors/Ebonhold.lua")
 local ebonholdFrame = frames[#frames]
 addon.Data, addon.Integrations.ProjectEbonhold, addon.Collectors = originalData, originalIntegration, originalCollectors
 callbacks.prestige({ updatedAt = 101 })

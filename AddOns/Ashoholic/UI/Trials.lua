@@ -344,6 +344,21 @@ local function BuildLeaderboard(page)
         PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 126)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local function RefreshLeaderboardHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for _, row in ipairs(rows) do
+            if row:IsShown() then
+                UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(), top, bottom)
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", function()
+        for _, row in ipairs(rows) do
+            if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+        end
+        RefreshLeaderboardHitRects()
+    end)
     local empty = UI.Label(body, "", 16, 12, SCROLL_WIDTH - 32, 12, MUTED)
     local footer = UI.Label(panel, Text("trialLeaderboardFooter"),
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
@@ -470,6 +485,7 @@ local function BuildLeaderboard(page)
                 row.gap:Hide()
             end
             row:ClearAllPoints()
+            row.scrollTop = y
             row:SetPoint("TOPLEFT", 0, -y)
             row:SetSize(scrollWidth, rowHeight)
             CenterCell(row.rank, 16, cellHeight, rowHeight)
@@ -508,6 +524,7 @@ local function BuildLeaderboard(page)
         local height = y
         body:SetHeight(math.max(viewport, height))
         UI.ClampScroll(scroll, height, viewport)
+        RefreshLeaderboardHitRects()
     end
     panel.Refresh = Refresh
     return panel
@@ -533,6 +550,26 @@ local function BuildTrials(parent)
     local empty = UI.Label(body, "", 16, 15, SCROLL_WIDTH - 32, 12, MUTED)
     local footer = UI.Label(records, "", 16, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH - 32, 11, TEAL)
     local rows, headers = {}, {}
+    local function RefreshRecordHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for _, header in ipairs(headers) do
+            if header:IsShown() then
+                UI.ClipScrollMouse(header, header.scrollTop, header:GetHeight(), top, bottom)
+            end
+        end
+        for _, row in ipairs(rows) do
+            if row:IsShown() then
+                UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(), top, bottom)
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", function()
+        for _, row in ipairs(rows) do
+            if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+        end
+        RefreshRecordHitRects()
+    end)
 
     local function RefreshRecords()
         local width, height = page:GetWidth(), page:GetHeight()
@@ -573,6 +610,7 @@ local function BuildTrials(parent)
                     headers[headerCount] = header
                 end
                 header.account = account
+                header.scrollTop = y
                 header.text:SetText((account.collapsed and "+ " or "- ") .. account.name)
                 UI.Paint(header.text, account.color or STYLE.accountText)
                 header:SetBackdropColor(unpack(STYLE.rowAccount))
@@ -591,6 +629,7 @@ local function BuildTrials(parent)
                             row = NewRow(body)
                             rows[count] = row
                         end
+                        row.scrollTop = y
                         row:ClearAllPoints()
                         row:SetPoint("TOPLEFT", 0, -y)
                         row:SetSize(scrollWidth, rowHeight)
@@ -637,6 +676,7 @@ local function BuildTrials(parent)
         local contentHeight = y
         body:SetHeight(math.max(viewport, contentHeight))
         UI.ClampScroll(scroll, contentHeight, viewport)
+        RefreshRecordHitRects()
     end
 
     page.Refresh = function()

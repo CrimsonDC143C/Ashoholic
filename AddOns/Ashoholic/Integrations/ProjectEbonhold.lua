@@ -9,6 +9,7 @@ local Integration = addon.Integrations.ProjectEbonhold
 -- Read the same upgraded item levels used by the companion's character pane.
 -- A missing cached item or unresolved heirloom is not a zero-level item.
 local equipmentTooltip
+local HEIRLOOM_QUALITY = 7
 function Integration.ReadEquippedItemLevel()
     local upgrades = LibStub and LibStub("LibItemUpgradeInfo-1.0", true)
     if not upgrades or type(upgrades.GetUpgradedItemLevel) ~= "function" then
@@ -28,26 +29,31 @@ function Integration.ReadEquippedItemLevel()
                 local level = upgrades:GetUpgradedItemLevel(link)
                 if not level then return nil, "equipped item information is still loading" end
                 if level == 1 then
-                    if type(HEIRLOOMILVL) ~= "string" or HEIRLOOMILVL == "" then
-                        error("Ashoholic cannot read heirloom item levels: the companion's item-level label is unavailable.")
-                    end
-                    if not equipmentTooltip then
-                        equipmentTooltip = CreateFrame("GameTooltip", "AshoholicEquipmentScan", UIParent, "GameTooltipTemplate")
-                    end
-                    equipmentTooltip:SetOwner(UIParent, "ANCHOR_NONE")
-                    equipmentTooltip:SetHyperlink(link)
-                    local heirloom
-                    for index = 2, equipmentTooltip:NumLines() do
-                        local line = _G["AshoholicEquipmentScanTextLeft" .. index]
-                        local text = line and line:GetText()
-                        if text and string.find(text, HEIRLOOMILVL, 1, true) then
-                            heirloom = tonumber(string.match(text, "%d+"))
-                            break
+                    local quality = select(3, GetItemInfo(link))
+                    if quality == nil then return nil, "equipped item information is still loading" end
+                    -- Ordinary gear can also have a level of 1.
+                    if quality == HEIRLOOM_QUALITY then
+                        if type(HEIRLOOMILVL) ~= "string" or HEIRLOOMILVL == "" then
+                            error("Ashoholic cannot read heirloom item levels: the companion's item-level label is unavailable.")
                         end
+                        if not equipmentTooltip then
+                            equipmentTooltip = CreateFrame("GameTooltip", "AshoholicEquipmentScan", UIParent, "GameTooltipTemplate")
+                        end
+                        equipmentTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+                        equipmentTooltip:SetHyperlink(link)
+                        local heirloom
+                        for index = 2, equipmentTooltip:NumLines() do
+                            local line = _G["AshoholicEquipmentScanTextLeft" .. index]
+                            local text = line and line:GetText()
+                            if text and string.find(text, HEIRLOOMILVL, 1, true) then
+                                heirloom = tonumber(string.match(text, "%d+"))
+                                break
+                            end
+                        end
+                        equipmentTooltip:Hide()
+                        if not heirloom or heirloom <= 0 then return nil, "an heirloom item level is not available" end
+                        level = heirloom
                     end
-                    equipmentTooltip:Hide()
-                    if not heirloom or heirloom <= 0 then return nil, "an heirloom item level is not available" end
-                    level = heirloom
                 end
                 if type(level) ~= "number" or level <= 0 or level ~= math.floor(level) then
                     error("Ashoholic received an invalid equipped item level.")
@@ -209,9 +215,10 @@ function Integration.WatchRunCurrencies(onSnapshot)
         })
     end
 
-    hooksecurefunc(runUI, "UpdateData", Observe)
+    local protectedObserve = ProtectObserver(Observe)
+    hooksecurefunc(runUI, "UpdateData", protectedObserve)
     -- The server may have answered before Ashoholic registered its observer.
-    Observe()
+    protectedObserve()
 end
 
 -- Returns one currency's spendable and banked balances, or nothing when the
@@ -1216,7 +1223,7 @@ local function ParseRaidLoot(body)
 
     -- Both an empty body and one trailing semicolon are valid complete replies.
     if string.sub(body, 1, 1) == ";" or string.find(body, ";;", 1, true) then
-        error("Ashoholic received an invalid raid loot reply.")
+        return nil
     end
     if string.sub(body, -1) == ";" then
         body = string.sub(body, 1, -2)
@@ -1225,18 +1232,18 @@ local function ParseRaidLoot(body)
         for entry in string.gmatch(body, "[^;]+") do
             local rawId, rawSeconds = string.match(entry, "^(%d+):(%d+)$")
             if not rawId or not rawSeconds then
-                error("Ashoholic received an invalid raid loot entry.")
+                return nil
             end
             local bossId, seconds = tonumber(rawId), tonumber(rawSeconds)
             if not bossId or bossId <= 0 or bossId >= math.huge
                 or not seconds or seconds >= math.huge or seen[bossId] then
-                error("Ashoholic received an invalid raid loot entry.")
+                return nil
             end
             seen[bossId] = true
             if seconds > 0 then
                 local endsAt = observedAt + seconds
                 if endsAt >= math.huge then
-                    error("Ashoholic received an invalid raid loot reset time.")
+                    return nil
                 end
                 lockedUntil[bossId] = endsAt
             end
@@ -1260,7 +1267,7 @@ local function UpdateLabel(label)
     return key and addon.Locale.Text(key) or label
 end
 
-local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInvalid)
+local function WatchChunkedReply(messageId, label, onReply, resetOnZone)
     local inflight = {}
     local nextSequence, latestAppliedSequence = 0, 0
     local function ApplyReply(body, sequence)
@@ -1269,19 +1276,9 @@ local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInval
         if sequence <= latestAppliedSequence then
             return
         end
-        if resetOnZone then latestAppliedSequence = sequence end
-        onReply(body)
-        latestAppliedSequence = sequence
+        if onReply(body) ~= false then latestAppliedSequence = sequence end
     end
     local listener = CreateFrame("Frame")
-    local function Reject(message)
-        if onInvalid then
-            nextSequence = nextSequence + 1
-            latestAppliedSequence = nextSequence
-            onInvalid()
-        end
-        error(message)
-    end
     listener:RegisterEvent("CHAT_MSG_ADDON")
     if resetOnZone then listener:RegisterEvent("PLAYER_ENTERING_WORLD") end
     listener:SetScript("OnEvent", ProtectObserver(function(_, event, prefix, message)
@@ -1318,11 +1315,11 @@ local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInval
             body, "^@(%x%x%x%x)\t(%x%x%x)/(%x%x%x)\t(.*)$"
         )
         if not messageKey then
-            Reject("Ashoholic received an invalid chunked " .. label .. " reply.")
+            return
         end
         local index, total = tonumber(rawIndex, 16), tonumber(rawTotal, 16)
         if total < 1 or index < 1 or index > total then
-            Reject("Ashoholic received an invalid " .. label .. " chunk number.")
+            return
         end
         messageKey = string.upper(messageKey)
         local record = inflight[messageKey]
@@ -1332,11 +1329,11 @@ local function WatchChunkedReply(messageId, label, onReply, resetOnZone, onInval
             inflight[messageKey] = record
         elseif record.total ~= total then
             inflight[messageKey] = nil
-            Reject("Ashoholic received conflicting " .. label .. " chunks.")
+            return
         end
         if record.parts[index] and record.parts[index] ~= part then
             inflight[messageKey] = nil
-            Reject("Ashoholic received conflicting copies of a " .. label .. " chunk.")
+            return
         end
         if not record.parts[index] then
             record.parts[index] = part
@@ -1356,7 +1353,9 @@ function Integration.WatchRaidLoot(onSnapshot)
         error("Ashoholic cannot collect raid loot: ProjectEbonhold's message ID is unavailable.")
     end
     WatchChunkedReply(ids.SEND_RAID_LOOT_LOCKOUTS, "raid loot", function(body)
-        onSnapshot(ParseRaidLoot(body))
+        local snapshot = ParseRaidLoot(body)
+        if not snapshot then return false end
+        onSnapshot(snapshot)
     end)
 end
 
@@ -1366,7 +1365,7 @@ local function ParseDungeonInfo(body)
     if (#fields ~= 4 and #fields ~= 5) or not fields[1]:match("^%d+$")
         or not fields[2]:match("^%d+$")
         or (#fields == 5 and fields[5] ~= "0" and fields[5] ~= "1") then
-        error("Ashoholic received an unrecognized Dungeon Info reply.")
+        return nil
     end
     local observedAt = time()
     local hour = { cap = tonumber(fields[1]), entries = {}, updatedAt = observedAt }
@@ -1374,7 +1373,7 @@ local function ParseDungeonInfo(body)
     if #fields == 5 then saved.held = fields[5] == "1" end
     local function Entries(text, hourly)
         if text:sub(1, 1) == ";" or text:find(";;", 1, true) then
-            error("Ashoholic received invalid dungeon entries.")
+            return false
         end
         for entry in text:gmatch("[^;]+") do
             local name, first, second, third = entry:match("^([^~]*)~(%d+)~(%d+)~(%d+)$")
@@ -1383,7 +1382,7 @@ local function ParseDungeonInfo(body)
                 third = nil
             end
             if not name or (not hourly and third ~= "0" and third ~= "1") then
-                error("Ashoholic received an invalid dungeon entry.")
+                return false
             end
             if hourly then
                 hour.entries[#hour.entries + 1] = {
@@ -1397,9 +1396,9 @@ local function ParseDungeonInfo(body)
                 }
             end
         end
+        return true
     end
-    Entries(fields[3], true)
-    Entries(fields[4], false)
+    if not Entries(fields[3], true) or not Entries(fields[4], false) then return nil end
     return hour, saved
 end
 
@@ -1411,6 +1410,7 @@ function Integration.WatchDungeonInfo(onSnapshot)
     end
     WatchChunkedReply(ids.SEND_DUNGEON_INFO, "Dungeon Info", function(body)
         local hour, saved = ParseDungeonInfo(body)
+        if not hour then return false end
         onSnapshot(hour, saved)
     end)
     return true
@@ -1437,11 +1437,7 @@ function Integration.WatchDungeonActivity(onActivity)
         end
         local name, raid, torment, cleared, shards, orbs, item, level, bosses =
             body:match("^([^|]+)|([01])|(%d+)|([01])|([%-]?%d+)|(%d+)|(%d+)|(%d+)|(.*)$")
-        if not ValidName(name) then
-            previous = nil
-            onActivity(nil, false)
-            error("Ashoholic received an invalid instance tracker reply.")
-        end
+        if not ValidName(name) then return false end
         if raid == "1" or bosses == "" then
             previous = nil
             onActivity(nil, false)
@@ -1449,17 +1445,13 @@ function Integration.WatchDungeonActivity(onActivity)
         end
         local states, observed, duplicates = {}, {}, {}
         if bosses:sub(1, 1) == ";" or bosses:sub(-1) == ";" or bosses:find(";;", 1, true) then
-            previous = nil
-            onActivity(nil, false)
-            error("Ashoholic received an invalid instance tracker boss list.")
+            return false
         end
         for boss in bosses:gmatch("[^;]+") do
             local bossName, dead = boss:match("^([^~]+)~([01])~[01]$")
             if bossName then bossName = bossName:match("^%s*(.-)%s*$") end
             if not ValidName(bossName) then
-                previous = nil
-                onActivity(nil, false)
-                error("Ashoholic received an invalid instance tracker boss.")
+                return false
             end
             states[#states + 1] = bossName .. "~" .. dead
             if observed[bossName] ~= nil then duplicates[bossName] = true end
@@ -1470,10 +1462,7 @@ function Integration.WatchDungeonActivity(onActivity)
         local changed = signature ~= previous
         previous = signature
         onActivity({ name = name, bosses = observed }, changed)
-    end, true, function()
-        previous = nil
-        onActivity(nil, false)
-    end)
+    end, true)
     return true
 end
 

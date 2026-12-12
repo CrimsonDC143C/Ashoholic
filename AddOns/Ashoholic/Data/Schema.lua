@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 46,             -- which version of this blueprint the data uses
+     schemaVersion = 48,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -446,7 +446,7 @@
     server snapshot as its baseline and applies validated item deltas; a delta
     without a baseline is ignored. A missing group means unobserved, not empty.
      gear.slots       table   { slot, itemId, link, name?, icon?, quality?,
-                                itemLevel?, requiredLevel?, itemType?, itemSubType?, equipLoc?,
+                                itemLevel?, itemType?, itemSubType?, equipLoc?,
                                 itemInfoUpdatedAt?, unique?, soulbound?, affixName?, affixRank?,
                                 affixState? ("known", "none" or "unknown") }
    stats              GROUP: { kind = "latest", values = sections/fields,
@@ -463,9 +463,11 @@
                                 bagIcon is the last observed equipped bag
                                 texture; older observations may not have one.
      items            table   { slot, itemId, count, link, name?, icon?,
-                                quality?, itemLevel?, requiredLevel?, maxStack?, itemType?,
+                                quality?, itemLevel?, maxStack?, itemType?,
                                 itemSubType?, equipLoc?, itemInfoUpdatedAt?, unique?, soulbound?,
                                 enchant?, randomProperty?, variantComplete? }
+   Item records do not store a required level: Project Ebonhold lets a
+   character of any level equip any gear, so that value has no meaning here.
    Extended Bank item variants may not include all gems or upgrade details in
    the companion packet. Those items set variantComplete = false and are never
    combined with another entry.
@@ -644,6 +646,10 @@
                                use their names, not invented server IDs
      ui.raids.presets    table   { [preset name] = { [encounter key] = true } }
                                local snapshots; never included in sync
+                               Version 48 remaps corrected dungeon names in both
+                               selections and presets. Split encounters keep
+                               both selections; any old Violet Hold prisoner
+                               selection becomes both prisoner slots.
      ui.minimap          table   { angle = number, hidden = boolean }
                                local icon placement; visibility is also a
                                profile option. Older profiles retain the
@@ -771,7 +777,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 46
+Schema.VERSION = 48
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -914,14 +920,14 @@ local function MigrateRaidSnapshots(database)
                             migrations[#migrations + 1] = { raids = raids, lockedUntil = lockedUntil }
                         end
                     end
-                    for _, migration in ipairs(migrations) do
-                        migration.raids.lockedUntil = migration.lockedUntil
-                        migration.raids.looted = nil
-                        migration.raids.resetAt = nil
-                    end
                 end
             end
         end
+    end
+    for _, migration in ipairs(migrations) do
+        migration.raids.lockedUntil = migration.lockedUntil
+        migration.raids.looted = nil
+        migration.raids.resetAt = nil
     end
 end
 
@@ -1139,6 +1145,127 @@ local function MigrateCharacterStats(database)
     end
 end
 
+-- Version 47: Project Ebonhold removed item level requirements, so the saved
+-- requiredLevel field is dropped from every item record.
+-- Like the other migrations, this first walks and checks everything, then
+-- changes records only after the whole database proved readable. A broken
+-- record therefore stops the upgrade before anything has been touched.
+local ITEM_CONTAINER_GROUPS_WITH_LEVELS = { "bags", "keyring", "personalBank", "extendedBank" }
+
+local function CollectContainerItems(snapshot, found)
+    if snapshot == nil then return end
+    if type(snapshot) ~= "table" or type(snapshot.containers) ~= "table" then
+        error("Ashoholic cannot migrate an invalid item snapshot.")
+    end
+    for _, container in ipairs(snapshot.containers) do
+        if type(container) ~= "table" or type(container.items) ~= "table" then
+            error("Ashoholic cannot migrate an invalid item container.")
+        end
+        for _, item in ipairs(container.items) do
+            if type(item) ~= "table" then error("Ashoholic cannot migrate an invalid item.") end
+            found[#found + 1] = item
+        end
+    end
+end
+
+local function MigrateRemovedRequiredLevels(database)
+    if database.accounts == nil then return end
+    if type(database.accounts) ~= "table" then error("Ashoholic cannot migrate invalid item accounts.") end
+    local items = {}
+    for _, account in pairs(database.accounts) do
+        if type(account) ~= "table" then error("Ashoholic cannot migrate an invalid item account.") end
+        -- The Warband bank belongs to the whole account.
+        CollectContainerItems(account.warbandItems, items)
+        if account.realms ~= nil then
+            if type(account.realms) ~= "table" then error("Ashoholic cannot migrate invalid item realms.") end
+            for _, realm in pairs(account.realms) do
+                if type(realm) ~= "table" then error("Ashoholic cannot migrate invalid item characters.") end
+                for _, character in pairs(realm) do
+                    if type(character) ~= "table" then error("Ashoholic cannot migrate an invalid item character.") end
+                    for _, group in ipairs(ITEM_CONTAINER_GROUPS_WITH_LEVELS) do
+                        CollectContainerItems(character[group], items)
+                    end
+                    -- Equipped gear is a flat list of slots, not containers.
+                    if character.gear ~= nil then
+                        if type(character.gear) ~= "table" or type(character.gear.slots) ~= "table" then
+                            error("Ashoholic cannot migrate invalid equipped gear.")
+                        end
+                        for _, item in ipairs(character.gear.slots) do
+                            if type(item) ~= "table" then error("Ashoholic cannot migrate an invalid gear item.") end
+                            items[#items + 1] = item
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- Every record was readable: now it is safe to change them.
+    for _, item in ipairs(items) do
+        item.requiredLevel = nil
+    end
+end
+
+-- Version 48 aligns local dungeon selections with Ebonhold's encounter rows.
+-- Validate and prepare every list before applying, including saved presets.
+local function MigrateDungeonWatchlists(database)
+    -- Like the older UI migrations, leave malformed parent preferences to the
+    -- settings loader; there is no watchlist to transform inside those values.
+    if type(database.settings) ~= "table" then return end
+    local ui = database.settings.ui
+    if type(ui) ~= "table" then return end
+    local raids = ui.raids
+    if type(raids) ~= "table" then return end
+    local replacements = {}
+    local function Remap(dungeon, oldName, newNames)
+        local prefix = "dungeon:" .. #dungeon .. ":" .. dungeon .. ":"
+        local keys = {}
+        for _, name in ipairs(newNames) do keys[#keys + 1] = prefix .. name end
+        replacements[prefix .. oldName] = keys
+    end
+    Remap("Utgarde Keep", "Skarvald & Dalronn", { "Skarvold & Dalronn" })
+    Remap("The Nexus", "Commander Stoutbeard / Commander Kolurg", { "Frozen Commander" })
+    Remap("The Culling of Stratholme", "Salramm the Fleshcrafter", { "Salram the Fleshcrafter" })
+    Remap("The Culling of Stratholme", "Mal'Ganis", { "Mal'ganis" })
+    Remap("The Culling of Stratholme", "Infinite Corruptor", {})
+    Remap("Pit of Saron", "Ick & Krick", { "Krick" })
+    Remap("Pit of Saron", "Scourgelord Tyrannus", { "Overlord Tyrannus" })
+    Remap("Halls of Reflection", "Escape from the Lich King", { "Escaped from Arthas" })
+    Remap("The Mechanar", "Gatewatcher Gyro-Kill", {})
+    Remap("The Mechanar", "Gatewatcher Iron-Hand", {})
+    Remap("Uldaman", "Obsidian Sentinel", {})
+    Remap("Zul'Farrak", "Gahz'rilla", { "Ghaz'rilla" })
+    Remap("Zul'Farrak", "Nekrum & Sezz'ziz", { "Nekrum Gutchewer", "Shadowpriest Sezz'ziz" })
+    Remap("Stratholme", "Ramstein the Gorger", { "Ramnstein the Gorger" })
+    for _, name in ipairs({ "Erekem", "Moragg", "Ichoron", "Xevozz", "Lavanthor", "Zuramat the Obliterator" }) do
+        Remap("The Violet Hold", name, { "First Prisoner", "Second Prisoner" })
+    end
+    local pending = {}
+    local function Prepare(owner, field)
+        local watched = owner[field]
+        if watched == nil then return end
+        if type(watched) ~= "table" then error("Ashoholic cannot migrate an invalid encounter watchlist.") end
+        local copy = {}
+        for key, selected in pairs(watched) do
+            if type(key) ~= "string" or key == "" or selected ~= true then
+                error("Ashoholic cannot migrate an invalid encounter selection.")
+            end
+            local keys = replacements[key]
+            if keys then
+                for _, replacement in ipairs(keys) do copy[replacement] = true end
+            else
+                copy[key] = true
+            end
+        end
+        pending[#pending + 1] = { owner = owner, field = field, copy = copy }
+    end
+    Prepare(raids, "watched")
+    if raids.presets ~= nil then
+        if type(raids.presets) ~= "table" then error("Ashoholic cannot migrate invalid encounter presets.") end
+        for name in pairs(raids.presets) do Prepare(raids.presets, name) end
+    end
+    for _, entry in ipairs(pending) do entry.owner[entry.field] = entry.copy end
+end
+
 function Schema.Migrate(database)
     local version = database.schemaVersion
     if type(version) ~= "number" then
@@ -1313,6 +1440,12 @@ function Schema.Migrate(database)
         elseif version == 45 then
             -- Existing accounts have no setupPending flag and skip setup.
             version = 46
+        elseif version == 46 then
+            MigrateRemovedRequiredLevels(database)
+            version = 47
+        elseif version == 47 then
+            MigrateDungeonWatchlists(database)
+            version = 48
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

@@ -1291,6 +1291,30 @@ local function BuildRaids(parent)
     local selectedPreset, presetMenu, presetPopup
     local presetRows, manageRows = {}, {}
     local RefreshPresets
+    local function RefreshPresetMenuHitRects()
+        if presetMenu then
+            local top = presetMenu.scroll:GetVerticalScroll()
+            local bottom = top + presetMenu.scroll:GetHeight()
+            for index, row in ipairs(presetRows) do
+                if row:IsShown() then
+                    UI.ClipScrollMouse(row, (index - 1) * 30, row:GetHeight(), top, bottom)
+                end
+            end
+        end
+        if presetPopup then
+            local top = presetPopup.scroll:GetVerticalScroll()
+            local bottom = top + presetPopup.scroll:GetHeight()
+            for index, row in ipairs(manageRows) do
+                if row:IsShown() then
+                    local rowTop = (index - 1) * 36
+                    UI.ClipScrollMouse(row, rowTop, row:GetHeight(), top, bottom)
+                    for _, button in ipairs({ row.load, row.overwrite, row.rename, row.delete }) do
+                        UI.ClipScrollMouse(button, rowTop + 3, 26, top, bottom)
+                    end
+                end
+            end
+        end
+    end
     local function SavePresets()
         addon.Data.SaveEncounterPresets(presets)
         RefreshPresets()
@@ -1338,6 +1362,7 @@ local function BuildRaids(parent)
             presetMenu.scroll, presetMenu.body = UI.Scroll(presetMenu, "AshoholicRaidPresetMenu", 4, 4, 214, 212)
             presetMenu.scroll:EnableMouseWheel(true)
             presetMenu.scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            presetMenu.scroll:HookScript("OnVerticalScroll", RefreshPresetMenuHitRects)
             presetMenu.empty = UI.Label(presetMenu.body, Text("noPresetsManage"), 6, 8, 175, 10, MUTED)
             presetMenu:Hide()
         end
@@ -1368,6 +1393,7 @@ local function BuildRaids(parent)
                 18, 108, 524, 310)
             presetPopup.scroll:EnableMouseWheel(true)
             presetPopup.scroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            presetPopup.scroll:HookScript("OnVerticalScroll", RefreshPresetMenuHitRects)
         end
         RefreshPresets()
         presetPopup:Show()
@@ -1401,6 +1427,7 @@ local function BuildRaids(parent)
             local height = #names * 30
             presetMenu.body:SetHeight(math.max(212, height))
             UI.ClampScroll(presetMenu.scroll, height, 212)
+            RefreshPresetMenuHitRects()
         end
         if presetPopup then
             for index, name in ipairs(names) do
@@ -1453,6 +1480,7 @@ local function BuildRaids(parent)
             local height = #names * 36
             presetPopup.body:SetHeight(math.max(310, height))
             UI.ClampScroll(presetPopup.scroll, height, 310)
+            RefreshPresetMenuHitRects()
         end
     end
     page:HookScript("OnHide", function()
@@ -1512,7 +1540,20 @@ local function BuildRaids(parent)
         end
     end
 
+    local hitRectRefresh = {}
     local pickerRows = {}
+    hitRectRefresh.picker = function()
+        local top = pickerScroll:GetVerticalScroll()
+        local bottom = top + pickerScroll:GetHeight()
+        for _, row in ipairs(pickerRows) do
+            if row:IsShown() then
+                UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(), top, bottom)
+                UI.ClipScrollMouse(row.expand, row.scrollTop, row.expand:GetHeight(), top, bottom)
+                UI.ClipScrollMouse(row.select, row.scrollTop, row.select:GetHeight(), top, bottom)
+            end
+        end
+    end
+    pickerScroll:HookScript("OnVerticalScroll", hitRectRefresh.picker)
     local function PickerRow(index)
         local row = pickerRows[index]
         if not row then
@@ -1534,6 +1575,7 @@ local function BuildRaids(parent)
         local watched = UI.Watchlist()
         local width = PICKER_ROW_WIDTH - depth * 14
         row.node, row.boss = node, boss
+        row.scrollTop = pickerY
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", depth * 14, -pickerY)
         row.select:ClearAllPoints()
@@ -1567,6 +1609,12 @@ local function BuildRaids(parent)
         end
         row.select.text:SetWidth(math.max(1, row.select:GetWidth() - 39))
         row:Show()
+        UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(),
+            pickerScroll:GetVerticalScroll(), pickerScroll:GetVerticalScroll() + pickerScroll:GetHeight())
+        UI.ClipScrollMouse(row.expand, row.scrollTop, row.expand:GetHeight(),
+            pickerScroll:GetVerticalScroll(), pickerScroll:GetVerticalScroll() + pickerScroll:GetHeight())
+        UI.ClipScrollMouse(row.select, row.scrollTop, row.select:GetHeight(),
+            pickerScroll:GetVerticalScroll(), pickerScroll:GetVerticalScroll() + pickerScroll:GetHeight())
         UI.RefreshTip(row.select)
     end
 
@@ -1598,6 +1646,16 @@ local function BuildRaids(parent)
     local matrixY, matrixCount = 0, 0
     local statusTexts, now = StatusTexts().words, 0
     local instances = {}
+    hitRectRefresh.matrix = function()
+        local top = matrixScroll:GetVerticalScroll()
+        local bottom = top + matrixScroll:GetHeight()
+        for _, row in ipairs(matrixRows) do
+            if row:IsShown() then
+                UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(), top, bottom)
+            end
+        end
+    end
+    matrixScroll:HookScript("OnVerticalScroll", hitRectRefresh.matrix)
 
     -- text is what the row shows; title is the plain name for its tooltip.
     local function AddMatrixRow(text, title, category, instance, boss, group, groupKind)
@@ -1609,6 +1667,7 @@ local function BuildRaids(parent)
             + (boss and 14 or 0)) or 0)
         row.category, row.instance, row.boss, row.group, row.groupKind, row.title =
             category, instance, boss, group, groupKind, title
+        row.scrollTop = matrixY
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -matrixY)
         row:SetSize(matrixWidth, height)
@@ -1665,6 +1724,8 @@ local function BuildRaids(parent)
             row.cells[index]:Hide()
         end
         row:Show()
+        UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(),
+            matrixScroll:GetVerticalScroll(), matrixScroll:GetVerticalScroll() + matrixScroll:GetHeight())
         UI.RefreshTip(row)
         matrixY = matrixY + height
     end

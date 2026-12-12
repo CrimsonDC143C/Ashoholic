@@ -267,6 +267,32 @@ local function BuildProgression(parent)
         0, PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM + 6, CONTENT_WIDTH, 10, MUTED)
 
     local rows, panels = {}, {}
+    local function RefreshLadderHitRects()
+        local top = ladderScroll:GetVerticalScroll()
+        local bottom = top + ladderScroll:GetHeight()
+        for index, row in ipairs(rows) do
+            if row:IsShown() then
+                local rowTop = row.scrollTop
+                UI.ClipScrollMouse(row, rowTop, ROW_HEIGHT, top, bottom)
+                for _, pip in ipairs(row.pips) do
+                    if pip:IsShown() then
+                        UI.ClipScrollMouse(pip, rowTop + PIP_Y, PIP_HEIGHT, top, bottom)
+                    end
+                end
+            end
+        end
+    end
+    local function RefreshPrestigeHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for _, panel in ipairs(panels) do
+            if panel:IsShown() then
+                UI.ClipScrollMouse(panel, panel.scrollTop, panel:GetHeight(), top, bottom)
+            end
+        end
+    end
+    ladderScroll:HookScript("OnVerticalScroll", RefreshLadderHitRects)
+    scroll:HookScript("OnVerticalScroll", RefreshPrestigeHitRects)
 
     page.Refresh = function()
         local viewport = page:GetHeight() + UI.PAGE_CONTENT_BOTTOM - 57
@@ -297,8 +323,9 @@ local function BuildProgression(parent)
                     row = NewLadderRow(ladderBody)
                     rows[count] = row
                 end
+                row.scrollTop = LADDER_FIRST + (count - 1) * LADDER_STEP
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", 0, -(LADDER_FIRST + (count - 1) * LADDER_STEP))
+                row:SetPoint("TOPLEFT", 0, -row.scrollTop)
                 row:Show()
                 FillLadderRow(row, account, rules, pipCount, inner)
 
@@ -307,8 +334,9 @@ local function BuildProgression(parent)
                     panel = NewPrestigePanel(body)
                     panels[count] = panel
                 end
+                panel.scrollTop = (count - 1) * PRESTIGE_STEP
                 panel:ClearAllPoints()
-                panel:SetPoint("TOPLEFT", 0, -((count - 1) * PRESTIGE_STEP))
+                panel:SetPoint("TOPLEFT", 0, -panel.scrollTop)
                 panel:SetWidth(halfWidth)
                 panel.title:SetWidth(inner)
                 panel.status:SetWidth(inner)
@@ -342,6 +370,8 @@ local function BuildProgression(parent)
         local prestigeHeight = count > 0 and (count - 1) * PRESTIGE_STEP + PRESTIGE_HEIGHT or 0
         body:SetHeight(math.max(viewport, prestigeHeight))
         UI.ClampScroll(scroll, prestigeHeight, viewport)
+        RefreshLadderHitRects()
+        RefreshPrestigeHitRects()
     end
 
     return page

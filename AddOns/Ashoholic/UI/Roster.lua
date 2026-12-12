@@ -660,6 +660,26 @@ local function BuildRoster(parent)
         return label
     end
 
+    local function RefreshRowHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for _, label in ipairs(page.accountLabels) do
+            if label:IsShown() then
+                UI.ClipScrollMouse(label, label.scrollTop, label:GetHeight(), top, bottom)
+            end
+        end
+        for _, row in ipairs(page.rows) do
+            if row:IsShown() then
+                UI.ClipScrollMouse(row, row.scrollTop, row:GetHeight(), top, bottom)
+                UI.ClipScrollMouse(row.nameHit, row.cellTop, row.cellHeight, top, bottom)
+                UI.ClipScrollMouse(row.seenHit, row.cellTop, row.cellHeight, top, bottom)
+                UI.ClipScrollMouse(row.noteHit, row.cellTop, row.cellHeight, top, bottom)
+                UI.ClipScrollMouse(row.swap, row.scrollTop + 5, 24, top, bottom)
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", RefreshRowHitRects)
+
     -- Shown when there is nothing to list.
     page.empty = UI.Label(body, "", 12, 0, 660, 11, MUTED)
 
@@ -833,6 +853,7 @@ local function BuildRoster(parent)
                 local label = page.accountLabels[labelCount] or NewAccountLabel()
                 page.accountLabels[labelCount] = label
                 label.account = account
+                label.scrollTop = y
                 label:ClearAllPoints()
                 label:SetPoint("TOPLEFT", 0, -y)
                 label:SetWidth(contentWidth)
@@ -860,6 +881,8 @@ local function BuildRoster(parent)
                         local row = page.rows[rowCount] or NewRow()
                         page.rows[rowCount] = row
                         row.character = character
+                        row.scrollTop = y
+                        row.cellTop, row.cellHeight = y + cellY, cellHeight
                         row:SetWidth(contentWidth - indent)
                         row:SetHeight(rowHeight)
                         row:ClearAllPoints()
@@ -971,6 +994,7 @@ local function BuildRoster(parent)
             end
             detail.note:SetText(selected.action)
         end
+        RefreshRowHitRects()
     end
 
     return page

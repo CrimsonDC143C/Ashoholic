@@ -31,6 +31,16 @@ local CopyRaids = Store.CopyRaids
 local CopyActivities = Store.CopyActivities
 local CopyCharacterTrials = Store.CopyCharacterTrials
 local AccountSyncTime = Store.AccountSyncTime
+local auctionCategories, auctionCategoryError
+
+function Data.SetAuctionCategories(categories, problem)
+    auctionCategories, auctionCategoryError = categories, problem
+end
+
+function Data.GetAuctionCategories()
+    if auctionCategories then return Store.CopyTree(auctionCategories) end
+    return nil, auctionCategoryError or "Client auction categories have not been collected yet."
+end
 
 -- A deliberately small diagnostic view. Never return identifiers, free text,
 -- balances, exact observation times or the saved records themselves.

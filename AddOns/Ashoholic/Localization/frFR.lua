@@ -26,6 +26,7 @@ _G[...].Locale.Register("frFR", {
     runObservation = "« {currency} » n'est pas en banque : la valeur provient du dernier relevé de chaque personnage.",
     runSeparate = "Les gains de la partie sont comptés séparément du solde partagé du compte.",
     cardAccountScope = "Les cartes affichent le compte actuel ; le détail utilise les comptes visibles.",
+    cardHoldShift = "Maintenez Maj pour afficher les explications et les heures d’observation.",
     cardTotalScope = "Les totaux incluent les comptes masqués. * indique un total partiel.",
     allAccounts = "Tous les comptes", noAccounts = "Aucun compte sélectionné",
     accountsSelected = { one = "{count} compte sélectionné", other = "{count} comptes sélectionnés" },

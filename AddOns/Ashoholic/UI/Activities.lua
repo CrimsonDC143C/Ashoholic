@@ -496,6 +496,7 @@ local function PlaceLine(panel, index, character, y, width, now)
     local railY = wrapRail and 29 + extra or 1
     local barY = 20 + extra
     line.character = character
+    line.scrollTop = y
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", 16, -y)
     line:SetWidth(width)
@@ -532,6 +533,7 @@ local function PlaceRow(panel, index, entry, x, y, width)
     local titleWidth = width - STATUS_WIDTH - 12
     local quest = entry.quest
     row.entry = entry
+    row.scrollTop = y
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", x, -y)
     row:SetWidth(width)
@@ -593,6 +595,7 @@ local function FillPanel(panel, account, width, single, now)
         end
     end
     if #warning.characters > 0 then
+        warning.scrollTop = y
         warning:ClearAllPoints()
         warning:SetPoint("TOPLEFT", 16, -y)
         warning:SetWidth(inner)
@@ -629,6 +632,7 @@ local function FillPanel(panel, account, width, single, now)
     local missing = panel.missing
     missing.characters = info.missing
     if #info.missing > 0 then
+        missing.scrollTop = y
         missing:ClearAllPoints()
         missing:SetPoint("TOPLEFT", 16, -y)
         missing:SetWidth(inner)
@@ -718,6 +722,18 @@ local function BuildActivities(parent)
     menuScroll:EnableMouseWheel(true)
     menuScroll:SetScript("OnMouseWheel", UI.ScrollBy)
     local characterRows, collapsedAccounts, optionMenus = {}, {}, {}
+    local function RefreshCharacterMenuHitRects()
+        local top = menuScroll:GetVerticalScroll()
+        local bottom = top + menuScroll:GetHeight()
+        for index, row in ipairs(characterRows) do
+            if row:IsShown() then
+                local rowTop = (index - 1) * 30
+                UI.ClipScrollMouse(row, rowTop, 28, top, bottom)
+                UI.ClipScrollMouse(row.arrow, rowTop, 28, top, bottom)
+            end
+        end
+    end
+    menuScroll:HookScript("OnVerticalScroll", RefreshCharacterMenuHitRects)
     local function HideMenus()
         characterMenu:Hide()
         for _, menu in ipairs(optionMenus) do menu:Hide() end
@@ -800,6 +816,7 @@ local function BuildActivities(parent)
         local height = #choices * 30
         menuBody:SetHeight(math.max(244, height))
         UI.ClampScroll(menuScroll, height, 244)
+        RefreshCharacterMenuHitRects()
     end
     local characterButton = UI.Button(page, "", 0, 57, 270, 28, function()
         local open = characterMenu:IsShown()
@@ -871,6 +888,36 @@ local function BuildActivities(parent)
     end)
     page:HookScript("OnHide", HideMenus)
 
+    local function RefreshActivityHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for _, panel in ipairs(panels) do
+            if panel:IsShown() then
+                local panelTop = panel.scrollTop
+                UI.ClipScrollMouse(panel, panelTop, panel:GetHeight(), top, bottom)
+                for _, row in ipairs(panel.rows) do
+                    if row:IsShown() then
+                        UI.ClipScrollMouse(row, panelTop + row.scrollTop, row:GetHeight(), top, bottom)
+                    end
+                end
+                for _, line in ipairs(panel.lines) do
+                    if line:IsShown() then
+                        UI.ClipScrollMouse(line, panelTop + line.scrollTop, line:GetHeight(), top, bottom)
+                    end
+                end
+                if panel.missing:IsShown() then
+                    UI.ClipScrollMouse(panel.missing, panelTop + panel.missing.scrollTop,
+                        panel.missing:GetHeight(), top, bottom)
+                end
+                if panel.warning:IsShown() then
+                    UI.ClipScrollMouse(panel.warning, panelTop + panel.warning.scrollTop,
+                        panel.warning:GetHeight(), top, bottom)
+                end
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", RefreshActivityHitRects)
+
     page.Refresh = function()
         local contentWidth = page:GetWidth()
         local scrollWidth = contentWidth - UI.SCROLLBAR_WIDTH
@@ -938,6 +985,7 @@ local function BuildActivities(parent)
                     newest = board
                 end
                 local height = math.max(viewport, FillPanel(panel, account, width, single, now))
+                panel.scrollTop = rowY
                 local column = (count - 1) % 2
                 panel:ClearAllPoints()
                 if column == 0 then
@@ -975,6 +1023,7 @@ local function BuildActivities(parent)
         local contentHeight = count > 0 and rowY + rowHeight or 0
         body:SetHeight(math.max(viewport, contentHeight))
         UI.ClampScroll(scroll, contentHeight, viewport)
+        RefreshActivityHitRects()
     end
 
     return page

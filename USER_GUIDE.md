@@ -28,6 +28,12 @@ Ashoholic shows the **last observed** information. Offline characters may have
 older data, and **Unknown** means a value has not been observed—not zero.
 Hover values for more details and observation times.
 
+**Total Gold** shows the current account's character pockets and Warband gold.
+The tooltip includes an all-account total (even hidden accounts), plus a
+breakdown of visible accounts. An asterisk marks a total with missing balances.
+Hold **Shift** while hovering any currency card to show explanations and
+observation times, including **Balance updated** and **Updated**.
+
 ## Find your way around
 
 Use the sidebar to switch pages. Some useful places to start:
@@ -51,6 +57,10 @@ Use the sidebar to switch pages. Some useful places to start:
   character's dungeon. This observation is temporary and is not synced.
 - Dungeon counts and cleared status come from the last observed server reply
   and may be outdated after more activity or a reset.
+  Boss rows follow Ebonhold's encounters rather than every possible WoW boss:
+  Violet Hold uses First and Second Prisoner, while Zul'Farrak lists Nekrum
+  and Sezz'ziz separately. Existing watchlists and presets are upgraded
+  automatically; an old Violet Hold prisoner selection selects both slots.
 
 The **Dungeon widget** shows observed dungeon information for the current
 account. The **Encounter widget** shows the current character's watchlist.
@@ -130,10 +140,13 @@ close the game and launcher and repeat these steps.
 | Command | Action |
 | --- | --- |
 | `/ash` | Open or close the dashboard |
+| `/ashoholic`, `/ash roster` | Also open or close the dashboard |
 | `/ash settings` | Open Settings |
 | `/ash inventory` | Open Inventory |
 | `/ash equipment` | Open Equipment |
 | `/ash search` | Open Search All |
+| `/ash sync [all\|character]` | Sync with all trusted peers or one named peer |
+| `/ash sync trust <character>`, `/ash sync remove <character>`, `/ash sync list` | Manage trusted peers |
 | `/ash help` | Show available commands |
 
 For additional sync, item-group, and settings details, see

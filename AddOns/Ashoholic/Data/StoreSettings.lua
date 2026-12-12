@@ -93,7 +93,7 @@ local function SetAccountName(accountId, name, reset)
     local account = RequireTable(database.accounts[accountId], "account to rename")
     local names = CopySharedAccountNames(database.sharedAccountNames)
     local previous = names[accountId]
-    local updatedAt = time()
+    local updatedAt = math.max(time(), previous and previous.updatedAt or 0)
     local revision = previous and updatedAt == previous.updatedAt and previous.revision + 1 or 1
     names[accountId] = {
         name = not reset and name or nil,

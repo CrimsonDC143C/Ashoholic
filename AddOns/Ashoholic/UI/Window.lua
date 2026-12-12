@@ -199,6 +199,7 @@ end
 
 local function CardTip(card)
     local definition = card.definition
+    local detailed = IsShiftKeyDown()
     UI.TipTitle(Text(definition.title))
     if definition.field then
         local allSpendable, allBanked, allKnown, allMissing = CurrencyTotals(definition.field, "all")
@@ -213,7 +214,9 @@ local function CardTip(card)
                 UI.TipLine(account.name, available ~= nil and UI.FormatNumber(available) or Text("unknown"), GOLD)
                 if available ~= nil and committed ~= nil then
                     UI.TipLine("  " .. Text("banked"), UI.FormatNumber(committed))
-                    UI.TipLine("  " .. Text("balanceUpdated"), UI.FormatLastSeen(balances.updatedAt), MUTED)
+                    if detailed then
+                        UI.TipLine("  " .. Text("balanceUpdated"), UI.FormatLastSeen(balances.updatedAt), MUTED)
+                    end
                 end
                 if definition.runField then
                     local total, known, missingRuns = RunTotals(account, definition.runField)
@@ -221,12 +224,12 @@ local function CardTip(card)
                 end
             end
         end
-        if missing > 0 then UI.TipLine(Text("partialBalances"), nil, MUTED) end
-        if definition.runField then
+        if detailed and missing > 0 then UI.TipLine(Text("partialBalances"), nil, MUTED) end
+        if detailed and definition.runField then
             local fields = { currency = Text(definition.runLabel) }
             UI.TipLine(Text("cardIncludesRun", fields), nil, MUTED)
             UI.TipLine(Text("runObservation", fields), nil, MUTED)
-        else
+        elseif detailed then
             UI.TipLine(Text("runSeparate"), nil, MUTED)
         end
     else
@@ -241,13 +244,17 @@ local function CardTip(card)
                 local bank = account.source.warband
                 UI.TipLine(Text("accountWarband", { account = account.name }),
                     bank and UI.FormatCopper(bank.gold, true) or Text("unknown"))
-                if bank then UI.TipLine("  " .. Text("updated"), UI.FormatLastSeen(bank.updatedAt), MUTED) end
+                if detailed and bank then UI.TipLine("  " .. Text("updated"), UI.FormatLastSeen(bank.updatedAt), MUTED) end
             end
         end
-        if missing > 0 then UI.TipLine(Text("partialGold"), nil, MUTED) end
+        if detailed and missing > 0 then UI.TipLine(Text("partialGold"), nil, MUTED) end
     end
-    UI.TipLine(Text("cardAccountScope"), nil, MUTED)
-    UI.TipLine(Text("cardTotalScope"), nil, MUTED)
+    if detailed then
+        UI.TipLine(Text("cardAccountScope"), nil, MUTED)
+        UI.TipLine(Text("cardTotalScope"), nil, MUTED)
+    else
+        UI.TipLine(Text("cardHoldShift"), nil, MUTED)
+    end
 end
 
 local function RefreshCards()
@@ -284,17 +291,11 @@ local function RefreshCards()
 end
 
 local function EscapeSetting()
-    local name, found = "AshoholicRosterFrame", false
-    for index = #UISpecialFrames, 1, -1 do
-        if UISpecialFrames[index] == name then
-            if state.window.escClose and not found then
-                found = true
-            else
-                table.remove(UISpecialFrames, index)
-            end
-        end
-    end
-    if state.window.escClose and not found then tinsert(UISpecialFrames, name) end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local name = "AshoholicRosterFrame"
+    local entry = state.window.escClose and name or nil
+    -- 3.3.5 iterates with pairs; a private key avoids shifting other frames' entries.
+    if UISpecialFrames[name] ~= entry then UISpecialFrames[name] = entry end
 end
 
 local function EnsureChecks()
@@ -676,7 +677,20 @@ local function BuildWindow()
     windowBuilt = true
     frame:SetScript("OnSizeChanged", LayoutWindow)
     frame:RegisterEvent("UI_SCALE_CHANGED")
-    frame:SetScript("OnEvent", function()
+    frame:RegisterEvent("MODIFIER_STATE_CHANGED")
+    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    frame:SetScript("OnEvent", function(_, event, key)
+        if event == "PLAYER_REGEN_ENABLED" then
+            EscapeSetting()
+            return
+        end
+        if event == "MODIFIER_STATE_CHANGED" then
+            -- Refresh the owned card tooltip without requiring another mouse hover.
+            if key == "LSHIFT" or key == "RSHIFT" then
+                for _, card in ipairs(cards) do UI.RefreshTip(card) end
+            end
+            return
+        end
         if frame:IsShown() then FitWindow(); LayoutWindow() end
     end)
     UIParent:HookScript("OnSizeChanged", function()

@@ -137,15 +137,15 @@ local function Character(name)
     error("Character not found: " .. name)
 end
 
-Load("vendor\\ProjectEbonhold\\modules\\raidLockout\\raid_lockout_data.lua")
-Load("AddOns\\Ashoholic\\Data\\Schema.lua")
-Load("AddOns\\Ashoholic\\Data\\Encounters.lua")
-Load("AddOns\\Ashoholic\\Data\\Store.lua")
-Load("AddOns\\Ashoholic\\Data\\StoreSync.lua")
-Load("AddOns\\Ashoholic\\Data\\StoreSettings.lua")
-Load("AddOns\\Ashoholic\\Data\\StoreRoster.lua")
-Load("AddOns\\Ashoholic\\Integrations\\ProjectEbonhold.lua")
-Load("AddOns\\Ashoholic\\Collectors\\Raids.lua")
+Load("vendor/ProjectEbonhold/modules/raidLockout/raid_lockout_data.lua")
+Load("AddOns/Ashoholic/Data/Schema.lua")
+Load("AddOns/Ashoholic/Data/Encounters.lua")
+Load("AddOns/Ashoholic/Data/Store.lua")
+Load("AddOns/Ashoholic/Data/StoreSync.lua")
+Load("AddOns/Ashoholic/Data/StoreSettings.lua")
+Load("AddOns/Ashoholic/Data/StoreRoster.lua")
+Load("AddOns/Ashoholic/Integrations/ProjectEbonhold.lua")
+Load("AddOns/Ashoholic/Collectors/Raids.lua")
 
 -- A complete reply can arrive in pieces, out of order, before login and before
 -- the character identity is ready. No partial observation should be saved.
@@ -177,6 +177,7 @@ local dungeonNames = {
 }
 local encounterCatalog = Data.GetEncounterCatalog()
 local upperBlackrockFound = false
+local stockadeWardKey
 for _, category in ipairs(encounterCatalog) do
     for _, group in ipairs(category.children) do
         for _, instance in ipairs(group.children) do
@@ -184,6 +185,11 @@ for _, category in ipairs(encounterCatalog) do
             -- Ebonhold reuses both Argent Tournament instances as Trials arenas.
             assert(instance.name ~= "Trial of the Champion", "Trial of the Champion must not be selectable.")
             assert(instance.key ~= "Raids:map:649", "Trial of the Crusader must not be selectable.")
+            if instance.name == "The Stockade" then
+                for _, boss in ipairs(instance.bosses) do
+                    if boss.name == "Dextren Ward" then stockadeWardKey = boss.key end
+                end
+            end
             if instance.name == "Upper Blackrock Spire" then
                 upperBlackrockFound = true
                 local bosses = { "Pyroguard Emberseer", "Warchief Rend Blackhand", "The Beast", "General Drakkisath" }
@@ -205,6 +211,65 @@ for _, category in ipairs(encounterCatalog) do
 end
 assert(not next(dungeonNames), "Both renamed dungeons must remain in the catalogue.")
 assert(upperBlackrockFound, "Upper Blackrock Spire must remain selectable.")
+
+do
+    local function Key(dungeon, boss)
+        return "dungeon:" .. #dungeon .. ":" .. dungeon .. ":" .. boss
+    end
+    local oldPair = Key("Zul'Farrak", "Nekrum & Sezz'ziz")
+    local oldPrisoner = Key("The Violet Hold", "Erekem")
+    local oldCommander = Key("The Nexus", "Commander Stoutbeard / Commander Kolurg")
+    local removed = Key("The Culling of Stratholme", "Infinite Corruptor")
+    local old = {
+        schemaVersion = 47,
+        settings = { ui = { raids = {
+            watched = { [oldPair] = true, [oldPrisoner] = true, [oldCommander] = true, [removed] = true,
+                ["raid:673"] = true },
+            presets = { Weekly = { [oldPair] = true, [oldPrisoner] = true } },
+        } } },
+    }
+    environment.Ashoholic.Schema.Migrate(old)
+    local raids = old.settings.ui.raids
+    for _, watched in ipairs({ raids.watched, raids.presets.Weekly }) do
+        assert(watched[Key("Zul'Farrak", "Nekrum Gutchewer")]
+            and watched[Key("Zul'Farrak", "Shadowpriest Sezz'ziz")],
+            "The old paired encounter must preserve both Ebonhold selections.")
+        assert(watched[Key("The Violet Hold", "First Prisoner")]
+            and watched[Key("The Violet Hold", "Second Prisoner")],
+            "An old random prisoner selection must preserve both possible slots.")
+        assert(not watched[oldPair] and not watched[oldPrisoner])
+    end
+    assert(raids.watched[Key("The Nexus", "Frozen Commander")] and raids.watched["raid:673"]
+        and not raids.watched[oldCommander] and not raids.watched[removed],
+        "Migration must rename encounters, preserve raid choices and remove untracked bosses.")
+    local supported = {}
+    for _, category in ipairs(Data.GetEncounterCatalog()) do
+        for _, boss in ipairs(category.bosses) do supported[boss.key] = true end
+    end
+    for key in pairs(raids.watched) do
+        assert(supported[key], "Migrated selections must resolve to selectable encounters: " .. key)
+    end
+    local brokenWatchlist = { [oldCommander] = true }
+    local broken = { schemaVersion = 47, settings = { ui = { raids = {
+        watched = brokenWatchlist, presets = { Broken = { [oldPair] = false } },
+    } } } }
+    assert(not pcall(environment.Ashoholic.Schema.Migrate, broken))
+    assert(broken.schemaVersion == 47 and broken.settings.ui.raids.watched == brokenWatchlist
+        and brokenWatchlist[oldCommander], "Invalid presets must not partially migrate the watchlist.")
+
+    -- Both spellings occur in the companion's normal/heroic encounter rows.
+    for canonical, alternate in pairs({
+        ["Ormorok the Tree-Shaper"] = "Ormrok the Tree-Shaper",
+        ["Overlord Tyrannus"] = "Overlrod Tyrannus",
+    }) do
+        Data.SetLiveDungeonTracker({ name = "Test", zone = "Test", bosses = { [alternate] = true } })
+        assert(Data.IsLiveDungeonBossSlayed(canonical), "An Ebonhold spelling variant must match its boss.")
+        Data.SetLiveDungeonTracker({ name = "Test", zone = "Test",
+            bosses = { [canonical] = false, [alternate] = true } })
+        assert(not Data.IsLiveDungeonBossSlayed(canonical), "Conflicting variants must not claim a kill.")
+    end
+    Data.SetLiveDungeonTracker(nil)
+end
 assert(environment.AshoholicDB.schemaVersion == environment.Ashoholic.Schema.VERSION)
 assert(Character("Legacy").raids.lockedUntil[673] == 1050)
 Fire("PLAYER_LOGIN")
@@ -219,10 +284,14 @@ Send("673:40;674:0;")
 assert(Character("Main").raids.lockedUntil[673] == 1040)
 assert(Character("Main").raids.lockedUntil[674] == nil)
 Send("673:40;invalid")
-assert(#errors == 1 and Character("Main").raids.lockedUntil[673] == 1040)
+assert(#errors == 0 and Character("Main").raids.lockedUntil[673] == 1040)
 Send("@BEEF\t001/002\t673:")
 Send("@BEEF\t002/003\t40")
-assert(#errors == 2 and Character("Main").raids.lockedUntil[673] == 1040)
+assert(#errors == 0 and Character("Main").raids.lockedUntil[673] == 1040)
+Send("@BABE\t001/002\t673:")
+Send("future raid layout")
+Send("@BABE\t002/002\t45")
+assert(#errors == 0 and Character("Main").raids.lockedUntil[673] == 1045)
 Send("@FACE\t001/002\t673:")
 Send("673:50")
 Send("@FACE\t002/002\t10")
@@ -244,12 +313,14 @@ assert(Character("Main").raids.lockedUntil[673] == 1040)
 
 local raidKey = "raid:673"
 local dungeonKey = "dungeon:12:Utgarde Keep:Prince Keleseth"
-Data.SaveEncounterWatchlist({ [raidKey] = true, [dungeonKey] = true })
+assert(stockadeWardKey, "Dextren Ward must be selectable in the Stockade watchlist.")
+Data.SaveEncounterWatchlist({ [raidKey] = true, [dungeonKey] = true, [stockadeWardKey] = true })
 local watched = Data.GetEncounterWatchlist()
 watched[raidKey] = nil
 assert(Data.GetEncounterWatchlist()[raidKey])
 Data.Initialize()
 assert(Data.GetEncounterWatchlist()[raidKey] and Data.GetEncounterWatchlist()[dungeonKey])
+assert(Data.GetEncounterWatchlist()[stockadeWardKey], "Dextren Ward's watchlist selection must survive reload.")
 Data.SaveEncounterWatchlist({})
 assert(next(Data.GetEncounterWatchlist()) == nil)
 Data.SaveEncounterPresets({ Weekly = { [raidKey] = true, [dungeonKey] = true } })
@@ -272,7 +343,7 @@ assert(dungeon.held and dungeon.entries[1].name == "Utgarde Keep"
 local account = Data.GetRoster()[1]
 assert(account.dungeonHour.cap == 10 and account.dungeonHour.entries[1].endsAt == 1060)
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1298\t10|60|bad~x~0||1")
-assert(#errors == 3 and Character("Main").dungeons.entries[1].dead == 1)
+assert(#errors == 0 and Character("Main").dungeons.entries[1].dead == 1)
 
 -- Full sync carries both observations without changing their timestamps.
 local packet = Data.ExportCurrentAccount()
@@ -435,10 +506,10 @@ Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0;Boss
 assert(not Data.IsLiveDungeonBossSlayed("Boss"))
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~bad~0")
-assert(not Data.GetLiveDungeonName() and errors[#errors]:find("invalid instance tracker boss", 1, true))
+assert(Data.IsLiveDungeonBossSlayed("Boss") and #errors == 0)
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t@invalid")
-assert(not Data.GetLiveDungeonName() and errors[#errors]:find("invalid chunked instance tracker", 1, true))
+assert(Data.IsLiveDungeonBossSlayed("Boss") and #errors == 0)
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\tThe Stockade|0|0|0|0|0|0|0|Boss~1~0")
 Fire("CHAT_MSG_ADDON", "AAM0x9", "1293\t")
 assert(not Data.GetLiveDungeonName())

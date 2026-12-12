@@ -305,7 +305,7 @@ local minimapSettings = { angle = 225, hidden = false }
 function Data.GetMinimapSettings() return { angle = minimapSettings.angle, hidden = minimapSettings.hidden } end
 function Data.SaveMinimapSettings(angle, hidden) minimapSettings = { angle = angle, hidden = hidden } end
 local trustedPeers, onlinePeers, responsivePeers, syncTargets = {}, {}, {}, {}
-local presenceChecks, presenceCancels, presenceRosterRefreshes = 0, 0, 0
+local presenceChecks, presenceCancels = 0, 0
 local syncTransfers, cancelledTarget, fallbackTarget = {}, nil, nil
 function Data.GetTrustedPeers() return trustedPeers end
 function Data.IsSyncPeerOnline(key) return onlinePeers[key] == true end
@@ -328,13 +328,8 @@ local addon = {
     Data = Data,
     Collectors = {
         Currencies = { RequestBalancesIfNeeded = Noop },
-        Presence = { Refresh = function() presenceRosterRefreshes = presenceRosterRefreshes + 1 end },
         Items = {
             MAX_DETAIL_BATCH = 20,
-            GetAuctionCategories = function()
-                return { { name = "Armor", subclasses = { "Cloth", "Plate" } },
-                    { name = "Trade Goods", subclasses = { "Materials" } } }
-            end,
             ResolveItemHyperlink = function() return nil end,
             RequestItemDetails = function(links) return #links end,
             IsItemDetailsLoading = function() return false end,
@@ -372,17 +367,21 @@ local addon = {
     Minimap = { SetIcon = Noop, Refresh = Noop },
     CloseColorPicker = Noop,
 }
+function Data.GetAuctionCategories()
+    return { { name = "Armor", subclasses = { "Cloth", "Plate" } },
+        { name = "Trade Goods", subclasses = { "Materials" } } }
+end
 env.Ashoholic = addon
 for _, name in ipairs({ "Locale", "enUS", "deDE", "esES", "frFR", "ruRU" }) do
-    setfenv(assert(loadfile("AddOns\\Ashoholic\\Localization\\" .. name .. ".lua")), env)("Ashoholic")
+    setfenv(assert(loadfile("AddOns/Ashoholic/Localization/" .. name .. ".lua")), env)("Ashoholic")
 end
-setfenv(assert(loadfile("AddOns\\Ashoholic\\Data\\Schema.lua")), env)("Ashoholic")
+setfenv(assert(loadfile("AddOns/Ashoholic/Data/Schema.lua")), env)("Ashoholic")
 if arg[1] == "--item-groups" or arg[1] == "--widget-opacity" or arg[1] == "--profile-sharing" then
-    setfenv(assert(loadfile("AddOns\\Ashoholic\\Sync\\Codec.lua")), env)("Ashoholic")
+    setfenv(assert(loadfile("AddOns/Ashoholic/Sync/Codec.lua")), env)("Ashoholic")
 end
 
 local function Load(name)
-    setfenv(assert(loadfile("AddOns\\Ashoholic\\UI\\" .. name .. ".lua")), env)("Ashoholic")
+    setfenv(assert(loadfile("AddOns/Ashoholic/UI/" .. name .. ".lua")), env)("Ashoholic")
 end
 for _, name in ipairs({ "Widgets", "ItemGroups", "ItemGroupSharing", "Theme", "Model", "Alerts", "Roster", "Progression", "Raids",
     "Activities", "Trials", "Items", "Settings", "SettingsAppearance", "SettingsGeneral", "SettingsItemGroups",
@@ -404,7 +403,7 @@ if arg[1] == "--localized-dashboard" then
     env.SlashCmdList = {}
     env.print = function(message) printed = message end
     UI.ToggleSettings = function() section = "settings" end
-    setfenv(assert(loadfile("AddOns\\Ashoholic\\Core\\Commands.lua")), env)("Ashoholic")
+    setfenv(assert(loadfile("AddOns/Ashoholic/Core/Commands.lua")), env)("Ashoholic")
     env.SlashCmdList.ASHOHOLIC("help")
     assert(printed:find("Charakterübersicht öffnen oder schließen", 1, true))
     assert(printed:find("/ash settings", 1, true) and printed:find("[all|Charakter]", 1, true))
@@ -623,7 +622,7 @@ if arg[1] == "--items-search" then
     local sharedStack = {
         itemId = 100, link = "item:100", name = "Ash Shard", icon = "item-icon",
         count = 5, maxStack = 20, quality = 2, itemType = "Trade Goods",
-        itemSubType = "Materials", itemInfoUpdatedAt = 90000, requiredLevel = 80, itemLevel = 40,
+        itemSubType = "Materials", itemInfoUpdatedAt = 90000, itemLevel = 40,
     }
     local secondStack = UI.Clone(sharedStack)
     secondStack.slot, secondStack.count = 2, 3
@@ -648,7 +647,7 @@ if arg[1] == "--items-search" then
     hero.gear = { updatedAt = 88000, slots = {
         { slot = 1, itemId = 100, link = "item:100", name = "Ash Shard",
             icon = "item-icon", quality = 2, itemType = "Armor", itemSubType = "Cloth",
-            requiredLevel = 1, itemLevel = 80, maxStack = 1 },
+            itemLevel = 80, maxStack = 1 },
     } }
 end
 if arg[1] == "--dungeon-counter-restore" then
@@ -688,6 +687,62 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--card-tooltips" then
+    local shifted = false
+    env.IsShiftKeyDown = function() return shifted end
+    local Text = addon.Locale.Text
+    local function Lines()
+        local lines = {}
+        for _, line in ipairs(env.GameTooltip.lines) do lines[line] = true end
+        return lines
+    end
+    local count = 0
+    for _, card in ipairs(objects) do
+        if card.definition then
+            count = count + 1
+            card.scripts.OnEnter(card)
+            local normal = Lines()
+            assert(normal[Text("cardHoldShift")], "Every card must explain the Shift gesture.")
+            for _, line in ipairs(env.GameTooltip.lines) do
+                assert(line ~= Text("cardAccountScope") and line ~= Text("cardTotalScope")
+                    and line ~= Text("partialBalances") and line ~= Text("partialGold")
+                    and line ~= Text("runSeparate")
+                    and not line:find("  " .. Text("balanceUpdated") .. ":", 1, true)
+                    and not line:find("  " .. Text("updated") .. ":", 1, true),
+                    "Normal hover must hide explanations and timestamps.")
+            end
+            shifted = true
+            UI.frame.scripts.OnEvent(UI.frame, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+            local detailed = Lines()
+            assert(detailed[Text("cardAccountScope")] and detailed[Text("cardTotalScope")]
+                and not detailed[Text("cardHoldShift")], "Pressing Shift must expand the open tooltip.")
+            for line in pairs(normal) do
+                if line ~= Text("cardHoldShift") then
+                    assert(detailed[line], "Shift must retain all balance rows and partial markers.")
+                end
+            end
+            if card.definition.field == "ash" then
+                assert(detailed["  " .. Text("balanceUpdated") .. ": " .. UI.FormatLastSeen(90000)])
+                assert(detailed[Text("partialBalances")])
+                assert(detailed[Text("cardIncludesRun", { currency = Text(card.definition.runLabel) })])
+            elseif not card.definition.field then
+                assert(detailed["  " .. Text("updated") .. ": " .. UI.FormatLastSeen(90000)])
+                assert(detailed[Text("partialGold")])
+            end
+            shifted = false
+            UI.frame.scripts.OnEvent(UI.frame, "MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+            assert(UI.SameTheme(Lines(), normal), "Releasing Shift must restore the compact tooltip.")
+            shifted = true
+            UI.frame.scripts.OnEvent(UI.frame, "MODIFIER_STATE_CHANGED", "RSHIFT", 1)
+            assert(UI.SameTheme(Lines(), detailed), "Either Shift key must show the same details.")
+            card.scripts.OnLeave(card)
+            shifted = false
+        end
+    end
+    assert(count == 5, "All five currency cards must be checked.")
+    print("Currency card Shift tooltip checks passed.")
+    return
+end
 if arg[1] == "--profile-sharing" then
     local function Button(parent, text)
         for _, object in ipairs(objects) do
@@ -754,6 +809,15 @@ if arg[1] == "--profile-sharing" then
     assert(UI.state.profile == "Imported" and UI.state.sidebarSide == "right"
         and Data.GetMinimapSettings().hidden and Data.GetMinimapSettings().angle == 135,
         "Imported profile choices must survive a settings reload")
+    local originalPrint, warning = env.print
+    env.print = function(message) warning = message end
+    dashboard.state.itemGroupConfig = { order = "not a list", parents = {}, rules = {} }
+    UI.state.profile, UI.loaded = nil, false
+    UI.LoadSettings()
+    env.print = originalPrint
+    assert(UI.state.profile == "Imported" and UI.state.itemGroupConfig.order[1] == "Crafting"
+        and warning == "Ashoholic: " .. addon.Locale.Text("itemGroupSettingsIgnored"),
+        "A malformed dashboard layout must be reported without preventing the profile from loading.")
     local legacy = UI.Profiles.Capture()
     legacy.options.sidebarSide, legacy.minimapHidden = nil, nil
     UI.Profiles.store.saved.Legacy = legacy
@@ -1173,6 +1237,8 @@ if arg[1] == "--item-groups" then
     local packet = Groups.DecodeImport(exported)
     assert(#packet.groups == 2 and packet.assignments[100] == "Child",
         "Branch exports include descendants and assignments without character snapshots.")
+    local wrapped = exported:gsub(string.rep(".", 24), "%0 \n")
+    assert(UI.SameTheme(Groups.DecodeImport(wrapped), packet), "Wrapped group codes must import without changes.")
     local single = Groups.DecodeImport(Groups.Export("Child", "single"))
     assert(#single.groups == 1 and not single.groups[1].parent, "A single exported child is detached from its parent.")
     local saved = UI.Clone(UI.state.itemGroupConfig)
@@ -2389,7 +2455,7 @@ frame = assert(env.AshoholicInventoryFrame)
         if row.item.searchUnresolved then foundUnknown = true end
     end
     assert(foundGear and not foundBag and foundUnknown,
-        "Item-level filters must ignore required level and retain unknown item levels.")
+        "Item-level filters must use item level and retain unknown item levels.")
     frame.maxLevel:SetText("70")
     frame.maxLevel.scripts.OnTextChanged(frame.maxLevel)
     for _, row in ipairs(SearchRows()) do
@@ -2879,8 +2945,9 @@ if arg[1] == "--sidebar" then
     heroRow.nameHit.scripts.OnLeave(heroRow.nameHit)
     heroRow.nameHit.scripts.OnClick(heroRow.nameHit)
     assert(UI.SelectedCharacter().name == "Hero", "Clicking the name must still select the character")
-    assert(accountButton.points[1] == "TOPRIGHT" and accountButton.points[2] == -218
-        and accountButton.points[3] == -14)
+    assert(accountButton.points[1] == "TOPRIGHT" and accountButton.points[2] == UI.frame
+        and accountButton.points[3] == "TOPLEFT"
+        and accountButton.points[4] == UI.frame:GetWidth() - 24 - 202 and accountButton.points[5] == -14)
     accountButton.scripts.OnClick(accountButton)
     local accountMenu
     for _, object in ipairs(objects) do
@@ -2970,9 +3037,9 @@ if arg[1] == "--sidebar" then
         if object.rail and object.track and object.character then cacheLine = object; break end
     end
     local iconExtra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
-    assert(cacheLine and cacheLine.rail.points[3] == -(18 + iconExtra),
-        "Narrow account panels must put the rail on a separate line")
-    assert(cacheLine.track.points[3] == -(38 + iconExtra))
+    assert(cacheLine and -cacheLine.rail.points[3] >= -cacheLine.track.points[3] + cacheLine.track:GetHeight()
+        and -cacheLine.rail.points[3] + cacheLine.rail:GetHeight() <= cacheLine:GetHeight(),
+        "In narrow panels the rail must fit below the progress bar.")
     frame:SetSize(1520, 720)
     assert(cacheLine.rail.points[3] == -1 and cacheLine.track.points[3] == -(20 + iconExtra),
         "Wider panels must restore the single-line cache layout")
@@ -4583,6 +4650,16 @@ if arg[1] == "--diagnostics" then
         if object.text and object.text:GetText() == "Generate diagnostics report..." then generate = object end
     end
     assert(generate and generated == 0, "Opening Help must not generate a report automatically")
+    local helpScroll = env.AshoholicSettingsHelp
+    local generateTop = helpScroll.child:GetTop() - generate:GetTop()
+    helpScroll:SetVerticalScroll(generateTop + 8)
+    helpScroll.scripts.OnVerticalScroll(helpScroll, helpScroll:GetVerticalScroll())
+    assert(generate.mouseEnabled and generate.hitInsets[3] == 8,
+        "A partly visible diagnostics button must clip only its hidden portion.")
+    helpScroll:SetVerticalScroll(generateTop - 20)
+    helpScroll.scripts.OnVerticalScroll(helpScroll, helpScroll:GetVerticalScroll())
+    assert(generate.mouseEnabled and generate.hitInsets[3] == 0,
+        "Scrolling the diagnostics button fully into view must restore its hit area.")
     generate.scripts.OnClick()
     local window, box = env.AshoholicDiagnosticsReport, env.AshoholicDiagnosticsScroll.child
     assert(window:IsShown() and box:GetText() == "Approved report 1\nNo identifying data.")
@@ -4643,15 +4720,13 @@ if arg[1] == "--sync-picker" then
     assert(start.disabled, "No recipient must be selected by default")
     Button("Choose characters...").scripts.OnClick()
     local picker = assert(env.AshoholicSyncPicker)
-    assert(presenceChecks == 1 and presenceRosterRefreshes == 1,
-        "Opening the recipient picker must refresh the rosters and start availability checks.")
+    assert(presenceChecks == 1, "Opening the recipient picker must start availability checks.")
     picker.scripts.OnUpdate(picker, 0.5)
     assert(presenceChecks == 1, "Availability checks should not run every frame.")
     picker.scripts.OnUpdate(picker, 0.5)
-    assert(presenceChecks == 2 and presenceRosterRefreshes == 1)
+    assert(presenceChecks == 2)
     picker.scripts.OnUpdate(picker, 9)
-    assert(presenceChecks == 3 and presenceRosterRefreshes == 2,
-        "The open picker must keep checking and re-read friend and guild rosters every ten seconds.")
+    assert(presenceChecks == 3, "The open picker must keep checking availability.")
     assert(Row("Alt").peerAccount == "Account two")
     assert(Row("Ambiguous").peerAccount == "Unknown account")
     assert(Row("Stranger").peerAccount == "Unknown account")
@@ -4747,7 +4822,7 @@ end
 if arg[1] == "--sync-settings" then
     trustedPeers["friend-otherrealm"] = "Friend-OtherRealm"
     UI.ShowSettings("Sync")
-    local choose, manage, start, trustInstruction, reciprocalInstruction
+    local choose, manage, start, openMonitor, trustInstruction, reciprocalInstruction
     for _, object in ipairs(objects) do
         if object:IsVisible() then
             assert(object:GetText() ~= "OFFLINE MERGE", "The retired offline merge should not appear")
@@ -4760,9 +4835,26 @@ if arg[1] == "--sync-settings" then
             if object.text and object.text:GetText() == "Choose characters..." then choose = object end
             if object.text and object.text:GetText() == "Manage sync characters..." then manage = object end
             if object.text and object.text:GetText() == "Start sync" then start = object end
+            if object.text and object.text:GetText() == "Open monitor" then openMonitor = object end
         end
     end
-    assert(choose and manage and start and start.disabled)
+    assert(choose and manage and start and openMonitor and start.disabled)
+    local outer = env.AshoholicSyncPage
+    local function ScrollToButton(button, clippedTop)
+        local top = outer.child:GetTop() - button:GetTop()
+        outer:SetVerticalScroll(top + (clippedTop or -40))
+        outer.scripts.OnVerticalScroll(outer, outer:GetVerticalScroll())
+    end
+    assert(not start.mouseEnabled and not openMonitor.mouseEnabled,
+        "Sync actions below the viewport must not intercept clicks.")
+    ScrollToButton(openMonitor)
+    assert(openMonitor.mouseEnabled and openMonitor.hitInsets[3] == 0
+        and openMonitor.hitInsets[4] == 0, "A visible Monitor button must accept mouse input after scrolling.")
+    openMonitor.scripts.OnClick(openMonitor)
+    assert(env.AshoholicSyncMonitor:IsShown(), "The monitor must open even with no exchanges.")
+    env.AshoholicSyncMonitor:Hide()
+    outer:SetVerticalScroll(0)
+    outer.scripts.OnVerticalScroll(outer, 0)
     assert(trustInstruction and reciprocalInstruction, "Sync instructions should show character names without realms")
     local trustInput, trustButton
     for _, object in ipairs(objects) do
@@ -4836,6 +4928,12 @@ if arg[1] == "--sync-settings" then
     row.scripts.OnClick(row)
     apply.scripts.OnClick(apply)
     assert(not start.disabled, "Selecting a trusted peer must enable start")
+    ScrollToButton(start, 8)
+    assert(start.mouseEnabled and start.hitInsets[3] == 8,
+        "A partly visible Start button must clip only the hidden portion.")
+    ScrollToButton(start)
+    assert(start.mouseEnabled and start.hitInsets[3] == 0 and start.hitInsets[4] == 0,
+        "A selected peer's visible Start button must accept mouse input after scrolling.")
     start.scripts.OnClick(start)
     assert(syncTargets[#syncTargets] == "Friend-OtherRealm", "Start must use the chosen peer")
     manage.scripts.OnClick(manage)
@@ -5755,7 +5853,9 @@ if arg[1] == "--roster-hints" then
     end
     assert(toggle and not UI.state.indentRoster)
     toggle.scripts.OnClick(toggle)
-    assert(UI.state.indentRoster and player.points[2] == 12 and player:GetWidth() == originalWidth - 12)
+    assert(UI.state.indentRoster and player.points[2] == 12
+        and player.points[2] + player:GetWidth() == scroll.child:GetWidth(),
+        "Indented rows must still reach the content's right edge.")
     assert(player.points[2] + player.cells[2].points[2] == page.headers[2].points[2],
         "Indenting the row must keep its other columns aligned with their headers")
     assert(player.points[2] + player.noteHit.points[2] == page.headers[3].points[2],
@@ -6164,7 +6264,16 @@ if arg[1] == "--class-icons" then
         assert(found, tab .. " must show the selected class icon size")
     end
     local raidScroll = assert(env.AshoholicLiveRaidMatrix)
-    assert(raidScroll.points[3] == -145)
+    local raidHeader
+    for _, object in ipairs(objects) do
+        if object.parent and object.parent.parent == raidScroll.parent
+            and object:GetText() == addon.Locale.Text("encounter") then
+            raidHeader = object.parent
+            break
+        end
+    end
+    assert(raidHeader and -raidScroll.points[3] >= -raidHeader.points[3] + raidHeader:GetHeight(),
+        "The raid matrix must sit below the encounter header.")
     UI.Settings.sections["Icons"].reset()
     assert(UI.state.classIconSize == 22)
     print("Class icon size checks passed.")
@@ -6225,6 +6334,52 @@ if arg[1] == "--theme-icons" then
     UI.Profiles.Use("NewIcons")
     assert(UI.state.classIcons == false and UI.state.classIconSize == 22)
     print("Theme and icon separation checks passed.")
+    return
+end
+if arg[1] == "--theme-import" then
+    local function Button(parent, text)
+        for _, object in ipairs(objects) do
+            if object.kind == "Button" and object.parent == parent and object.text
+                and object.text:GetText() == text and object:IsVisible() then return object end
+        end
+        error("Missing button: " .. text)
+    end
+    local function Click(button) button.scripts.OnClick(button) end
+    local codec, encoded = addon.Sync.Codec, {}
+    local originalEncode, originalDecode = codec.Encode, codec.Decode
+    local sequence = 0
+    codec.Encode = function(packet)
+        sequence = sequence + 1
+        encoded[tostring(sequence)] = packet
+        return tostring(sequence)
+    end
+    codec.Decode = function(value) return encoded[value] end
+    local function Import(name)
+        Click(Button(UI.Settings.bodies["Profiles & Sharing"], addon.Locale.Text("importTheme") .. "..."))
+        local dialog = assert(env.AshoholicLiveDialog)
+        dialog.box:SetText("ASHT1:" .. addon.Sync.Codec.Encode({
+            name = name, appearance = UI.CaptureTheme(),
+        }))
+        Click(dialog.primary)
+        return dialog
+    end
+    UI.ShowSettings("Profiles & Sharing")
+    local customCount = #UI.customThemes
+    local dialog = Import("Ember & Ash")
+    assert(dialog:IsShown() and #UI.customThemes == customCount
+        and dialog.text:GetText():find(addon.Locale.Text("themeNameDefaultConflict"), 1, true),
+        "Import must reject built-in theme names: shown=" .. tostring(dialog:IsShown())
+            .. " count=" .. #UI.customThemes .. "/" .. customCount .. " text=" .. dialog.text:GetText())
+    dialog = Import("  Imported test  ")
+    assert(not dialog:IsShown() and #UI.customThemes == customCount + 1
+        and UI.customThemes[#UI.customThemes].name == "Imported test",
+        "Import must trim a valid custom theme name.")
+    dialog = Import("imported TEST")
+    assert(dialog:IsShown() and #UI.customThemes == customCount + 1
+        and dialog.text:GetText():find(addon.Locale.Text("themeNameCustomConflict"), 1, true),
+        "Import must reject case-insensitive duplicate custom names.")
+    codec.Encode, codec.Decode = originalEncode, originalDecode
+    print("Theme import name validation checks passed.")
     return
 end
 if arg[1] == "--settings-search-profiles" then
@@ -6676,7 +6831,9 @@ if arg[1] == "--windows-cards" then
         error("Custom card not found: " .. id)
     end
     local first, second, third = Card(1), Card(2), Card(3)
-    assert(first.points[2] == 0 and second.points[2] == 320)
+    assert(first.points[2] == 0 and first.points[3] == second.points[3])
+    Near(second.points[2], first:GetWidth() + 10)
+    Near(second:GetWidth(), first:GetWidth())
     assert(third.points[3] < first.points[3])
     assert(first.swatches[1].vertexColor[1] == 0.1 and first.swatches[4].vertexColor[1] == 0.7)
     assert(second.star.text:GetText() == "" and second.star.icon.vertexColor[4] == 0.3,
@@ -6709,6 +6866,15 @@ if arg[1] == "--fonts" or arg[1] == "--fonts-no-media" then
     assert(morpheus.text.font[1] == "Fonts\\MORPHEUS.TTF")
     local menu = morpheus.parent
     assert(#menu.options == 4, "The font menu must offer the four built-in fonts")
+    assert(menu:GetHeight() == 4 * 24 + 8 and not menu.slider:IsShown()
+        and not menu.rows[5]:IsShown(), "The font menu must not reserve blank rows or scrollbar space.")
+    local originalGet = menu.get
+    menu.get = function() return string.lower("Fonts\\FRIZQT__.TTF") end
+    menu.SetOffset(0)
+    assert(UI.SameTheme(menu.rows[2].text.textColor, UI.GOLD),
+        "The active font row must match font paths case-insensitively.")
+    menu.get = originalGet
+    menu.SetOffset(0)
     UI.RefreshSettings()
     assert(menu:IsVisible(), "A data refresh must not close an open font dropdown")
     local editorScroll = assert(env.AshoholicThemeEditor)
@@ -6749,6 +6915,62 @@ if arg[1] == "--fonts" or arg[1] == "--fonts-no-media" then
     inheritChoice.scripts.OnClick(inheritChoice)
     assert(not UI.state.fontRoles.title and inheritFont.text.font[1] == "Fonts\\MORPHEUS.TTF")
     print("Font dropdown checks passed.")
+    return
+end
+if arg[1] == "--items-tab-settings" then
+    UI.ShowSettings("Tabs & Views")
+    local body = UI.Settings.bodies["Tabs & Views"]
+    local itemsToggle, itemsChoice
+    for _, object in ipairs(objects) do
+        if object.parent == body and object.value == "Items" then
+            itemsChoice = object
+        elseif object.parent == body and object.text and object.text:GetText() == addon.Locale.Text("items") then
+            itemsToggle = object
+        end
+    end
+    assert(itemsToggle and itemsChoice,
+        "Items tab controls not found: toggle=" .. tostring(itemsToggle) .. " choice=" .. tostring(itemsChoice))
+    itemsToggle.scripts.OnClick(itemsToggle)
+    assert(UI.state.hiddenTabs.Items == true, "The Items tab visibility setting must be saved in state.")
+    itemsToggle.scripts.OnClick(itemsToggle)
+    itemsChoice.scripts.OnClick(itemsChoice)
+    assert(UI.state.openTab == "Items", "Items must be selectable as the tab opened with the window.")
+    UI.SaveSettings()
+    UI.loaded = false
+    UI.LoadSettings()
+    assert(UI.state.openTab == "Items", "The Items open-tab choice must survive settings reload.")
+    print("Items tab settings checks passed.")
+    return
+end
+if arg[1] == "--escape-special-frame" then
+    local specialFrames = env.UISpecialFrames
+    local otherFrame = env.CreateFrame("Frame", "OtherSpecialFrame", env.UIParent)
+    local function CheckEscape(dashboardCloses)
+        UI.ShowWindow()
+        otherFrame:Show()
+        for _, name in pairs(specialFrames) do
+            if env[name]:IsShown() then env[name]:Hide() end
+        end
+        assert(not otherFrame:IsShown(), "Escape must still close other special frames.")
+        assert(UI.frame:IsShown() ~= dashboardCloses, "Escape must honor the applied dashboard setting.")
+    end
+    UI.state.window.escClose = true
+    UI.Refresh()
+    local index = #specialFrames + 1
+    specialFrames[index] = otherFrame:GetName()
+    CheckEscape(true)
+    env.InCombatLockdown = function() return true end
+    UI.state.window.escClose = false
+    UI.Refresh()
+    CheckEscape(true)
+    env.InCombatLockdown = function() return false end
+    UI.frame.scripts.OnEvent(UI.frame, "PLAYER_REGEN_ENABLED")
+    assert(specialFrames[index] == otherFrame:GetName(), "Disabling Escape must not shift other entries.")
+    CheckEscape(false)
+    UI.state.window.escClose = true
+    UI.Refresh()
+    CheckEscape(true)
+    print("Escape frame registration checks passed.")
     return
 end
 local function VisibleText(fragment)
@@ -7193,30 +7415,44 @@ local function Card(title)
     end
     error("Card not found: " .. title)
 end
--- Money cards draw coin icons; turn them back into g/s/c letters for simple checks.
-local function CardText(title)
-    local text = Card(title).value:GetText()
-    text = text:gsub("|TInterface\\MoneyFrame\\UI%-GoldIcon[^|]*|t", "g")
-    text = text:gsub("|TInterface\\MoneyFrame\\UI%-SilverIcon[^|]*|t", "s")
-    return (text:gsub("|TInterface\\MoneyFrame\\UI%-CopperIcon[^|]*|t", "c"))
+do
+    -- Normalize coin icons without dropping the denominations or partial marker.
+    local function CoinText(text)
+        text = text:gsub("|TInterface\\MoneyFrame\\UI%-GoldIcon[^|]*|t", "g")
+        text = text:gsub("|TInterface\\MoneyFrame\\UI%-SilverIcon[^|]*|t", "s")
+        return (text:gsub("|TInterface\\MoneyFrame\\UI%-CopperIcon[^|]*|t", "c"))
+    end
+    local goldCard = Card("TOTAL GOLD")
+    local function CheckCards(visiblePockets)
+        assert(Card("SOUL ASH").value:GetText() == "100")
+        assert(CoinText(goldCard.value:GetText()) == "15g",
+            "The gold card must show the current account regardless of the visibility filter.")
+        goldCard.scripts.OnEnter(goldCard)
+        local tooltip = {}
+        for _, line in ipairs(env.GameTooltip.lines) do tooltip[CoinText(line)] = true end
+        assert(tooltip["All accounts / Total: 17g 0s 0c *"],
+            "The all-account tooltip total must include hidden accounts and mark unknown banks.")
+        assert(tooltip["Character pockets: " .. visiblePockets],
+            "The tooltip's pocket breakdown must use only visible accounts.")
+        goldCard.scripts.OnLeave(goldCard)
+    end
+    CheckCards("12g 0s 0c")
+    UI.SetAccountVisible(UI.model.accounts[2], false)
+    UI.Refresh()
+    CheckCards("10g 0s 0c")
+    UI.SetAccountVisible(UI.model.accounts[1], false)
+    UI.Refresh()
+    CheckCards("Unknown")
+    UI.SetAccountVisible(UI.model.accounts[1], true)
+    UI.SetAccountVisible(UI.model.accounts[2], true)
+    UI.Refresh()
 end
-assert(Card("SOUL ASH").value:GetText() == "100")
-assert(CardText("TOTAL GOLD") == "17g *")
-UI.SetAccountVisible(UI.model.accounts[2], false)
-UI.Refresh()
-assert(Card("SOUL ASH").value:GetText() == "100")
-assert(CardText("TOTAL GOLD") == "15g")
-UI.SetAccountVisible(UI.model.accounts[1], false)
-UI.Refresh()
-assert(Card("SOUL ASH").value:GetText() == "100")
-assert(CardText("TOTAL GOLD") == "Unknown")
-UI.SetAccountVisible(UI.model.accounts[1], true)
-UI.SetAccountVisible(UI.model.accounts[2], true)
-UI.Refresh()
 
 -- The Soul Ash tooltip sums last-observed run earnings separately per account,
 -- marking a partial total rather than treating an unknown character as zero.
 local originalCharacters = roster[1].characters
+local originalAshFormat = UI.state.numberFormats.ash
+UI.state.numberFormats.ash = "full"
 local first = UI.Clone(originalCharacters[1])
 local second = UI.Clone(first)
 local unknownRun = UI.Clone(first)
@@ -7249,6 +7485,7 @@ shardCard.scripts.OnEnter(shardCard)
 assert(not TooltipHas("  Run Ash: 3,698,418"))
 shardCard.scripts.OnLeave(shardCard)
 roster[1].characters = originalCharacters
+UI.state.numberFormats.ash = originalAshFormat
 UI.SetAccountVisible(UI.model.accounts[2], true)
 listener()
 UI.Refresh()
@@ -7401,10 +7638,10 @@ for _, object in ipairs(objects) do
         break
     end
 end
-assert(heroRow)
-heroRow.scripts.OnEnter(heroRow)
-assert(TooltipHas("Run Soul Ash: 3,698,381"))
-heroRow.scripts.OnLeave(heroRow)
+assert(heroRow and heroRow.nameHit)
+heroRow.nameHit.scripts.OnEnter(heroRow.nameHit)
+assert(TooltipHas("Run Ash: 3,698,381"))
+heroRow.nameHit.scripts.OnLeave(heroRow.nameHit)
 hero.runAsh = originalRunAsh
 UI.state.numberFormats.gold = "compact"
 assert(UI.FormatCopper(294911763) == "29.491Kg")

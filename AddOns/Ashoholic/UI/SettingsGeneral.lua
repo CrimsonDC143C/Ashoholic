@@ -201,16 +201,17 @@ end
 local function BuildTabs(body)
     UI.Label(body, Text("showTabsHeading"), 0, 0, 400, 11, GOLD)
     for index, entry in ipairs({ { "Raids", "raids" }, { "Activities", "activities" },
-        { "Progression", "progression" }, { "Trials", "trials" } }) do
+        { "Progression", "progression" }, { "Trials", "trials" }, { "Items", "items" } }) do
         local key = entry[1]
-        Settings.Toggle(body, Text(entry[2]), ((index - 1) % 2) * 330, 22 + math.floor((index - 1) / 2) * 34, 320,
+        Settings.Toggle(body, Text(entry[2]), ((index - 1) % 3) * 218, 22 + math.floor((index - 1) / 3) * 34, 210,
             function() return not state.hiddenTabs[key] end,
             function(value) state.hiddenTabs[key] = not value; UI.Refresh() end)
     end
     UI.Label(body, Upper(Text("whenWindowOpens")), 0, 100, 400, 11, GOLD)
     Settings.Choices(body, { { "last", Text("lastUsedTab") }, { "Roster", Text("roster") },
         { "Raids", Text("raids") }, { "Activities", Text("activities") },
-        { "Progression", Text("progression") }, { "Trials", Text("trials") } }, 0, 122, 210, 3,
+        { "Progression", Text("progression") }, { "Trials", Text("trials") }, { "Items", Text("items") } },
+        0, 122, 156, 4,
         function() return state.openTab end, function(value) state.openTab = value end)
     UI.Label(body, Upper(Text("sidebarPosition")), 0, 202, 320, 11, GOLD)
     Settings.Choices(body, { { "left", Text("left") }, { "right", Text("right") } }, 0, 224, 155, 2,
@@ -370,7 +371,8 @@ local function BuildAccounts(body)
                 onAccept = function()
                     local removeTrust = AccountTrustToRemove(id)
                     Data.RemoveAccount(id)
-                    for key in pairs(removeTrust) do Data.SetTrustedPeer(key, nil) end
+                    local trusted = Data.GetTrustedPeers()
+                    for key in pairs(removeTrust) do Sync.Untrust(trusted[key]) end
                     UI.accountConfig[id] = nil
                     Settings.Persist()
                     UI.Refresh()
@@ -411,6 +413,30 @@ local function BuildAccounts(body)
         return row
     end
 
+    local function RefreshAccountHitRects()
+        local top = scroll:GetVerticalScroll()
+        local bottom = top + scroll:GetHeight()
+        for index, row in ipairs(rows) do
+            if row:IsShown() then
+                local rowTop = row.scrollTop or (index - 1) * 80
+                for _, button in ipairs({ row.color, row.rename, row.collapsed }) do
+                    ClipScrollMouse(button, rowTop + 6, 28, top, bottom)
+                end
+                for _, button in ipairs({ row.characters, row.restore, row.remove }) do
+                    ClipScrollMouse(button, rowTop + 40, 28, top, bottom)
+                end
+            end
+        end
+        for index, row in ipairs(characterRows) do
+            if row:IsShown() then
+                local rowTop = row.scrollTop or (index - 1) * 46
+                ClipScrollMouse(row.note, rowTop + 6, 28, top, bottom)
+                ClipScrollMouse(row.remove, rowTop + 6, 28, top, bottom)
+            end
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", RefreshAccountHitRects)
+
     body.Refresh = function()
         local accounts = UI.ReadModel().accounts
         local selected
@@ -436,6 +462,7 @@ local function BuildAccounts(body)
                 local row = characterRows[index]
                 if not row then row = NewCharacterRow(index); characterRows[index] = row end
                 row.character, row.account = character, selected
+                row.scrollTop = (index - 1) * 46
                 row:SetWidth(rowWidth)
                 row.name:SetWidth(rowWidth - 234)
                 row.note:ClearAllPoints()
@@ -455,6 +482,7 @@ local function BuildAccounts(body)
                 local row = rows[index]
                 if not row then row = NewRow(index); rows[index] = row end
                 row.account = account
+                row.scrollTop = (index - 1) * 80
                 row:SetWidth(rowWidth)
                 row.name:SetWidth(145 + extraWidth)
                 row.name:SetText(account.isCurrent and Text("currentAccount", { account = account.name }) or account.name)
@@ -485,6 +513,7 @@ local function BuildAccounts(body)
         local height = math.max(viewportHeight, selected and count * 46 or #accounts * 80)
         list:SetHeight(height)
         UI.ClampScroll(scroll, height, viewportHeight)
+        RefreshAccountHitRects()
         Settings.UpdateAll()
     end
     body.Layout = function(width, height)
@@ -575,6 +604,16 @@ end
 local function BuildProfiles(body)
     local picker, pickerScroll, pickerList, pickerEmpty, pickerHelp
     local profileRows = {}
+    local function RefreshProfileHitRects()
+        if not pickerScroll then return end
+        local top = pickerScroll:GetVerticalScroll()
+        local bottom = top + pickerScroll:GetHeight()
+        for index, row in ipairs(profileRows) do
+            if row:IsShown() then
+                ClipScrollMouse(row, (index - 1) * 36, row:GetHeight(), top, bottom)
+            end
+        end
+    end
     local function OpenProfiles(copy)
         if not picker then
             picker = UI.Popup("AshoholicProfilePicker", 520, 410)
@@ -584,6 +623,7 @@ local function BuildProfiles(body)
             pickerScroll, pickerList = UI.Scroll(picker, "AshoholicProfileList", 18, 90, 484, 260)
             pickerScroll:EnableMouseWheel(true)
             pickerScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+            pickerScroll:HookScript("OnVerticalScroll", RefreshProfileHitRects)
             pickerEmpty = UI.Label(pickerList, Text("noOtherProfilesToCopy"),
                 8, 12, 440, 11, MUTED)
             UI.Button(picker, Text("close"), 344, 364, 158, 28, function() picker:Hide() end)
@@ -652,6 +692,7 @@ local function BuildProfiles(body)
         pickerList:SetHeight(height)
         pickerScroll:SetVerticalScroll(0)
         UI.ClampScroll(pickerScroll, height, 260)
+        RefreshProfileHitRects()
         picker:Show()
         picker:Raise()
     end
@@ -718,8 +759,10 @@ local function BuildProfiles(body)
                     if code:sub(1, 6) ~= "ASHT1:" then error(Text("expectedThemeCode")) end
                     local packet = Sync.Codec.Decode(code:sub(7))
                     if type(packet) ~= "table" or type(packet.name) ~= "string" or packet.name == ""
-                        or #packet.name > 40 or packet.name:find("[%c|]") then error(Text("invalidThemeName")) end
-                    return { name = packet.name, appearance = UI.ValidAppearance(packet.appearance) }
+                        then error(Text("invalidThemeName")) end
+                    local name, problem = Settings.CheckThemeName(packet.name)
+                    if not name then error(problem) end
+                    return { name = name, appearance = UI.ValidAppearance(packet.appearance) }
                 end)
                 if not ok then return Settings.CleanError(result) end
                 imported = result
@@ -1383,7 +1426,7 @@ local function BuildSync(body)
         Run(Sync.Trust, input:GetText())
     end
     input:SetScript("OnEnterPressed", TrustInput)
-    UI.Button(body, Text("trust"), 350, 42, 100, 28, TrustInput)
+    local trustButton = UI.Button(body, Text("trust"), 350, 42, 100, 28, TrustInput)
     startButton = UI.Button(body, Text("startSync"), 0, 0, 160, 32, function() Run(StartSelected) end)
     UI.Paint(startButton.text, UI.BACKGROUND)
     local manageButton = UI.Button(body, Text("manageSyncCharacters") .. "...", 376, 184, 260, 30, function()
@@ -1399,6 +1442,27 @@ local function BuildSync(body)
             local empty = UI.Label(list, Text("noKnownSyncCharacters"),
                 8, 8, 570, 11, MUTED)
             local headers, rows, collapsed = {}, {}, {}
+            local function RefreshReviewHitRects()
+                local top = scroll:GetVerticalScroll()
+                local bottom = top + scroll:GetHeight()
+                for _, header in ipairs(headers) do
+                    if header:IsShown() then
+                        ClipScrollMouse(header, header.scrollTop, header:GetHeight(), top, bottom)
+                    end
+                end
+                for _, row in ipairs(rows) do
+                    if row:IsShown() then
+                        ClipScrollMouse(row, row.scrollTop, row:GetHeight(), top, bottom)
+                        ClipScrollMouse(row.action, row.scrollTop + 3, 28, top, bottom)
+                    end
+                end
+            end
+            scroll:HookScript("OnVerticalScroll", function()
+                for _, row in ipairs(rows) do
+                    if GameTooltip:IsOwned(row) then GameTooltip:Hide() end
+                end
+                RefreshReviewHitRects()
+            end)
             local function NewHeader()
                 local header = UI.Button(list, "", 0, 0, 590, 30, function(self)
                     collapsed[self.groupKey] = not collapsed[self.groupKey]
@@ -1434,6 +1498,7 @@ local function BuildSync(body)
                         local header = headers[headerCount] or NewHeader()
                         headers[headerCount] = header
                         header.groupKey = group.key
+                        header.scrollTop = y
                         header.text:SetText((collapsed[group.key] and "+ " or "- ") .. group.name:gsub("|", "||"))
                         header:ClearAllPoints()
                         header:SetPoint("TOPLEFT", 0, -y)
@@ -1448,6 +1513,7 @@ local function BuildSync(body)
                                 row.trusted = entry.trusted
                                 row.displayTarget = entry.display:gsub("|", "||")
                                 row.displayAccount = group.name:gsub("|", "||")
+                                row.scrollTop = y
                                 row.text:SetText(row.displayTarget .. (entry.invalid and "  (" .. Text("invalidName") .. ")"
                                     or (entry.trusted and "  (" .. Text("trusted") .. ")" or "  (" .. Text("notTrusted") .. ")")))
                                 row.action.text:SetText(entry.trusted and Text("remove") or Text("trust"))
@@ -1468,6 +1534,7 @@ local function BuildSync(body)
                 local height = math.max(318, y)
                 list:SetHeight(height)
                 UI.ClampScroll(scroll, height, 318)
+                RefreshReviewHitRects()
             end
             UI.Button(review, Text("close"), 500, 428, 142, 30, function() review:Hide() end)
             body:HookScript("OnHide", function() review:Hide() end)
@@ -1648,11 +1715,6 @@ local function BuildSync(body)
             picker:HookScript("OnHide", function() Sync.CancelPresenceChecks() end)
             picker:SetScript("OnUpdate", function(self, delta)
                 self.presenceElapsed = self.presenceElapsed + delta
-                self.rosterElapsed = self.rosterElapsed + delta
-                if self.rosterElapsed >= 10 then
-                    self.rosterElapsed = 0
-                    addon.Collectors.Presence.Refresh()
-                end
                 if self.presenceElapsed >= 1 then
                     self.presenceElapsed = 0
                     CheckPickerAvailability()
@@ -1660,10 +1722,9 @@ local function BuildSync(body)
             end)
         end
         pickerNotice:SetText("")
-        picker.presenceProblem, picker.presenceElapsed, picker.rosterElapsed = nil, 0, 0
+        picker.presenceProblem, picker.presenceElapsed = nil, 0
         picker:SetScale(UI.settingsFrame:GetScale())
         picker:Show()
-        addon.Collectors.Presence.Refresh()
         CheckPickerAvailability()
         RefreshPicker()
         picker:Raise()
@@ -1673,6 +1734,25 @@ local function BuildSync(body)
         OpenTransferMonitor()
     end)
     UI.Tip(openMonitorButton, Text("openTransferMonitor"), Text("openTransferMonitorHelp"))
+    local function RefreshSyncPageHitRects()
+        local offset = pageScroll:GetVerticalScroll()
+        local top, bottom = offset, offset + pageScroll:GetHeight()
+        local bodyTop = body:GetTop()
+        if not bodyTop then return end
+        local function Clip(widget)
+            if not widget or not widget:IsShown() then return end
+            local widgetTop = widget:GetTop()
+            if widgetTop then
+                ClipScrollMouse(widget, bodyTop - widgetTop, widget:GetHeight(), top, bottom)
+            end
+        end
+        for _, widget in ipairs({ input, trustButton, recipientButton, recipientDetails, toggleAll,
+            fullButton, customButton, manageButton, details, startButton, openMonitorButton }) do
+            Clip(widget)
+        end
+        for _, button in ipairs(categoryButtons) do Clip(button) end
+    end
+    pageScroll:HookScript("OnVerticalScroll", RefreshSyncPageHitRects)
     RefreshSummary = function(narrow)
         -- Measure with the full width first. If the page overflows, reflow it
         -- once more with room for the scrollbar at the right edge.
@@ -1846,6 +1926,7 @@ local function BuildSync(body)
         body:SetHeight(height)
         UI.ClampScroll(pageScroll, height, pageScroll:GetHeight())
         RefreshTransferHitRects()
+        RefreshSyncPageHitRects()
     end
     local elapsed = 0
     body:SetScript("OnUpdate", function(_, delta)
@@ -1970,6 +2051,15 @@ local function BuildHelp(body)
     end)
     generate:ClearAllPoints()
     generate:SetPoint("TOPLEFT", diagnosticsText, "BOTTOMLEFT", 0, -14)
+    local function RefreshHelpHitRects()
+        local top = scroll:GetVerticalScroll()
+        local contentTop, buttonTop = content:GetTop(), generate:GetTop()
+        if contentTop and buttonTop then
+            ClipScrollMouse(generate, contentTop - buttonTop, generate:GetHeight(),
+                top, top + scroll:GetHeight())
+        end
+    end
+    scroll:HookScript("OnVerticalScroll", RefreshHelpHitRects)
     local swapHeading = UI.Label(content, Upper(Text("settingUpSwap")), 0, 0, 620, 11, GOLD)
     swapHeading:ClearAllPoints()
     swapHeading:SetPoint("TOPLEFT", generate, "BOTTOMLEFT", 0, -24)
@@ -2017,6 +2107,7 @@ local function BuildHelp(body)
         height = math.max(scroll:GetHeight(), height)
         content:SetHeight(height)
         UI.ClampScroll(scroll, height, scroll:GetHeight())
+        RefreshHelpHitRects()
     end
     body.Layout = function(width, height)
         scroll:SetSize(width, height)
@@ -2117,7 +2208,7 @@ Settings.sections["Profiles & Sharing"] = { build = BuildProfiles, reset = funct
     Profiles.Use("Default")
 end }
 Settings.sections.Sync = { build = BuildSync, reset = function()
-    for key in pairs(Data.GetTrustedPeers()) do Data.SetTrustedPeer(key, nil) end
+    for _, name in pairs(Data.GetTrustedPeers()) do Sync.Untrust(name) end
 end }
 Settings.sections.Help = { build = BuildHelp }
 
@@ -2141,8 +2232,8 @@ Settings.AddSearchBuilder(function()
         { Text("goldDenominations"), "letters coin icons g s c" }, Text("showSilverCopper"),
     }
     Settings.sections["Tabs & Views"].search = {
-        { Text("showTabsHeading"), "raids dungeons activities progression trials" },
-        { Text("whenWindowOpens"), "last used tab roster raids dungeons activities progression trials" },
+        { Text("showTabsHeading"), "raids dungeons activities progression trials items" },
+        { Text("whenWindowOpens"), "last used tab roster raids dungeons activities progression trials items" },
         { Text("sidebarPosition"), "navigation left right" },
         Text("openAshoholicLogin"), Text("hideInCombat"), Text("lockWindowPosition"),
         Text("escapeClosesWindow"), Text("showSwapButtons"), Text("indentCharacterRows"),

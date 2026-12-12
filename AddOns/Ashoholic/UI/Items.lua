@@ -1221,7 +1221,7 @@ local function BuildInventoryWindow()
     frame.loadDetails:ClearAllPoints()
     frame.loadDetails:SetPoint("TOPRIGHT", -18, -44)
     frame.status = UI.Label(frame, "", 18, 120, 808, 11, UI.MUTED)
-    frame.status:SetWordWrap(false)
+    UI.NoWrap(frame.status)
     frame.queryLabel = UI.Label(frame, Text("name") .. ":", 18, 126, 54, 11, UI.MUTED)
     frame.query = UI.EditBox(frame, nil, 80, 120, 808, 24)
     frame.query:SetScript("OnTextChanged", function(self)
@@ -1392,7 +1392,7 @@ local function BuildInventoryWindow()
         for _, heading in pairs(self.bagSections or {}) do heading:Hide() end
         if self.searchMode then
             if not self.auctionCategories then
-                local categories, problem = ItemCollector.GetAuctionCategories()
+                local categories, problem = Data.GetAuctionCategories()
                 if not categories then error("Ashoholic: " .. problem) end
                 self.auctionCategories = categories
             end

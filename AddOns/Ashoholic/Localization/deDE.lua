@@ -26,6 +26,7 @@ _G[...].Locale.Register("deDE", {
     runObservation = "„{currency}“ ist nicht eingelagert und stammt aus der letzten Erfassung je Charakter.",
     runSeparate = "Erträge aus Läufen werden getrennt vom gemeinsamen Account-Guthaben erfasst.",
     cardAccountScope = "Die Karten zeigen den aktuellen Account; die Aufschlüsselung nutzt sichtbare Accounts.",
+    cardHoldShift = "Umschalt gedrückt halten für Erklärungen und Beobachtungszeiten.",
     cardTotalScope = "Gesamtsummen enthalten auch ausgeblendete Accounts. * kennzeichnet eine Teilsumme.",
     allAccounts = "Alle Accounts", noAccounts = "Keine Accounts ausgewählt",
     accountsSelected = { one = "{count} Account ausgewählt", other = "{count} Accounts ausgewählt" },

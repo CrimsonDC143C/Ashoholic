@@ -47,13 +47,13 @@ local addon = {
 environment.Ashoholic = addon
 
 -- Chat messages come from the English dictionary.
-for _, path in ipairs({ "AddOns\\Ashoholic\\Localization\\Locale.lua", "AddOns\\Ashoholic\\Localization\\enUS.lua" }) do
+for _, path in ipairs({ "AddOns/Ashoholic/Localization/Locale.lua", "AddOns/Ashoholic/Localization/enUS.lua" }) do
     local localeChunk = assert(loadfile(path))
     setfenv(localeChunk, environment)
     localeChunk("Ashoholic")
 end
 
-local chunk = assert(loadfile("AddOns\\Ashoholic\\Collectors\\Items.lua"))
+local chunk = assert(loadfile("AddOns/Ashoholic/Collectors/Items.lua"))
 setfenv(chunk, environment)
 chunk("Ashoholic")
 
@@ -219,6 +219,54 @@ frame.scripts.OnEvent(frame, "PLAYER_EQUIPMENT_CHANGED")
 frame.scripts.OnUpdate(frame, 0.25); frame.scripts.OnUpdate(frame, 0.25)
 assert(savedGear.slots[1].soulbound == true and savedGear.slots[2].soulbound == false,
     "Equipment binding must come from its real inventory-slot tooltip.")
+
+local savedKeyring, savedPersonalBank
+addon.Data.SaveCharacterItemContainers = function(_, _, _, group, snapshot)
+    if group == "bags" then savedBags = snapshot end
+    if group == "keyring" then savedKeyring = snapshot end
+    if group == "personalBank" then savedPersonalBank = snapshot end
+end
+environment.NUM_BANKBAGSLOTS = 0
+environment.GetContainerNumSlots = function(bag) return bag == 0 and 2 or 1 end
+environment.GetContainerItemLink = function(bag, slot)
+    if bag == -1 or (bag == 0 and slot == 1) then return firstLink end
+    return secondLink
+end
+environment.BankButtonIDToInvSlotID = function(slot, isBag)
+    assert(slot == 1 and not isBag)
+    return 39
+end
+environment.KeyRingButtonIDToInvSlotID = function(slot)
+    assert(slot == 1)
+    return 86
+end
+function methods:SetBagItem(bag, slot)
+    assert(bag == 0, "Main bank and keyring items must not use the bag tooltip API.")
+    if slot == 1 then Tooltip({ "Hearthstone", "Soulbound", "Unique" })
+    else Tooltip({ "Mining Pick", "Tool" }) end
+end
+function methods:SetInventoryItem(unit, slot)
+    assert(unit == "player")
+    if slot == 39 then Tooltip({ "Hearthstone", "Soulbound", "Unique" })
+    elseif slot == 86 then Tooltip({ "Mining Pick", "Tool" })
+    else self:SetBagItem(0, slot) end
+end
+frame.scripts.OnEvent(frame, "BANKFRAME_OPENED")
+frame.scripts.OnEvent(frame, "BAG_UPDATE")
+frame.scripts.OnUpdate(frame, 0.25); frame.scripts.OnUpdate(frame, 0.25)
+local mainBankItem = savedPersonalBank.containers[1].items[1]
+local keyringItem = savedKeyring.containers[1].items[1]
+assert(mainBankItem.unique == true and mainBankItem.soulbound == true
+    and keyringItem.unique == false and keyringItem.soulbound == false,
+    "Main bank and keyring flags must come from their converted inventory slots.")
+environment.KeyRingButtonIDToInvSlotID = nil
+frame.scripts.OnEvent(frame, "BAG_UPDATE")
+frame.scripts.OnUpdate(frame, 0.25); frame.scripts.OnUpdate(frame, 0.25)
+keyringItem = savedKeyring.containers[1].items[1]
+assert(keyringItem.unique == nil and keyringItem.soulbound == nil and #hyperlinkRequests == passiveRequests,
+    "Without the slot API, leave flags unknown without making a generic item-cache request.")
+frame.scripts.OnEvent(frame, "BANKFRAME_CLOSED")
+
 environment.ITEM_SOULBOUND, environment.ITEM_UNIQUE, environment.ITEM_UNIQUE_EQUIPPABLE = nil, nil, nil
 frame.scripts.OnEvent(frame, "BAG_UPDATE")
 frame.scripts.OnUpdate(frame, 0.25); frame.scripts.OnUpdate(frame, 0.25)

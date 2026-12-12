@@ -287,9 +287,6 @@ local function CopyItemContainerSnapshot(snapshot, description)
             if item.itemLevel ~= nil and not IsNonNegativeInteger(item.itemLevel) then
                 error("Ashoholic received an invalid " .. description .. " item level.")
             end
-            if item.requiredLevel ~= nil and not IsNonNegativeInteger(item.requiredLevel) then
-                error("Ashoholic received an invalid " .. description .. " required level.")
-            end
             if item.maxStack ~= nil and (not IsNonNegativeInteger(item.maxStack) or item.maxStack == 0) then
                 error("Ashoholic received an invalid " .. description .. " stack size.")
             end
@@ -321,7 +318,6 @@ local function CopyItemContainerSnapshot(snapshot, description)
             items[itemIndex] = {
                 slot = item.slot, itemId = item.itemId, count = item.count, link = item.link,
                 name = item.name, icon = item.icon, quality = item.quality, itemLevel = item.itemLevel,
-                requiredLevel = item.requiredLevel,
                 maxStack = item.maxStack, itemType = item.itemType, itemSubType = item.itemSubType,
                 equipLoc = item.equipLoc, itemInfoUpdatedAt = item.itemInfoUpdatedAt,
                 enchant = item.enchant, randomProperty = item.randomProperty,
@@ -364,7 +360,6 @@ local function CopyGearSnapshot(snapshot)
             or (item.icon ~= nil and (type(item.icon) ~= "string" or #item.icon > 256))
             or (item.quality ~= nil and (not IsNonNegativeInteger(item.quality) or item.quality > 7))
             or (item.itemLevel ~= nil and not IsNonNegativeInteger(item.itemLevel))
-            or (item.requiredLevel ~= nil and not IsNonNegativeInteger(item.requiredLevel))
             or (item.itemType ~= nil and (type(item.itemType) ~= "string" or #item.itemType > 128))
             or (item.itemSubType ~= nil and (type(item.itemSubType) ~= "string" or #item.itemSubType > 128))
             or (item.equipLoc ~= nil and (type(item.equipLoc) ~= "string" or #item.equipLoc > 64))
@@ -389,7 +384,6 @@ local function CopyGearSnapshot(snapshot)
         slots[index] = {
             slot = item.slot, itemId = item.itemId, link = item.link, name = item.name,
             icon = item.icon, quality = item.quality, itemLevel = item.itemLevel,
-            requiredLevel = item.requiredLevel,
             itemType = item.itemType, itemSubType = item.itemSubType,
             equipLoc = item.equipLoc, itemInfoUpdatedAt = item.itemInfoUpdatedAt,
             affixName = item.affixName, affixRank = item.affixRank, affixState = item.affixState,
@@ -588,7 +582,17 @@ function Data.GetLiveDungeonName()
 end
 
 function Data.IsLiveDungeonBossSlayed(name)
-    return liveDungeonTracker ~= nil and liveDungeonTracker.bosses[name] == true
+    if not liveDungeonTracker then return false end
+    local bosses = liveDungeonTracker.bosses
+    local dead = bosses[name]
+    local aliases = Data.EncounterCatalog and Data.EncounterCatalog.dungeonBossAliases[name]
+    for _, alias in ipairs(aliases or {}) do
+        if bosses[alias] ~= nil then
+            if dead ~= nil and dead ~= bosses[alias] then return false end
+            dead = bosses[alias]
+        end
+    end
+    return dead == true
 end
 
 -- WoW has no account-ID API. Keep a generated ID in SavedVariables so it stays
@@ -599,8 +603,8 @@ local function NewAccountId()
     return string.format(
         "%d-%08x-%08x",
         time(),
-        math.random(0, 2147483647),
-        math.random(0, 2147483647)
+        math.random(0, 0xffffff),
+        math.random(0, 0xffffff)
     )
 end
 
@@ -832,7 +836,7 @@ end
 
 local ITEM_CONTAINER_GROUPS = { "bags", "keyring", "personalBank", "extendedBank" }
 local ITEM_DETAILS_FIELDS = {
-    name = true, icon = true, quality = true, itemLevel = true, requiredLevel = true, maxStack = true,
+    name = true, icon = true, quality = true, itemLevel = true, maxStack = true,
     itemType = true, itemSubType = true, equipLoc = true, unique = true,
 }
 local itemDetailsCache, itemDetailsCacheKeys, nextItemDetailsCacheKey = {}, {}, 1
@@ -959,12 +963,6 @@ local function ValidateItemDetails(link, details)
     if details.itemLevel ~= nil then
         if not IsNonNegativeInteger(details.itemLevel) then
             error("Ashoholic received an invalid item level.")
-        end
-        if details.requiredLevel ~= nil then
-            if not IsNonNegativeInteger(details.requiredLevel) then
-                error("Ashoholic received an invalid required level.")
-            end
-            hasValue = true
         end
         hasValue = true
     end

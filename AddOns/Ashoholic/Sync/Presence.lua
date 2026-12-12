@@ -8,6 +8,7 @@ local COOLDOWN, REPLY_WAIT = 10, 10
 local SEND_INTERVAL, MAX_QUEUE = 1, 64
 local queue, queued, pending, lastCheck, lastReply, results = {}, {}, {}, {}, {}, {}
 local recentNotFound = {}
+local lastRosterRefresh
 local warned, warningCount = {}, 0
 local ready, available, lastSent, nextToken, elapsed = false, true, nil, 0, 0
 local session = string.format("%x%06x", time(), math.random(0, 0xffffff))
@@ -58,10 +59,15 @@ end
 -- Called while the recipient picker is open. Known friends and guildmates
 -- already have a higher-priority roster observation, even when offline.
 function Sync.CheckPresence()
+    local now = GetTime()
+    if not lastRosterRefresh or now - lastRosterRefresh >= COOLDOWN then
+        addon.Collectors.Presence.Refresh()
+        lastRosterRefresh = now
+    end
     if not ready or not available then
         return false, "Availability checks are unavailable: the addon message prefix is not ready."
     end
-    local trusted, names, now = Data.GetTrustedPeers(), {}, GetTime()
+    local trusted, names = Data.GetTrustedPeers(), {}
     RemoveUntrustedResults(trusted)
     for message, expires in pairs(recentNotFound) do
         if now >= expires then recentNotFound[message] = nil end
@@ -89,6 +95,7 @@ end
 
 -- Closing the picker discards both pending checks and its temporary badges.
 function Sync.CancelPresenceChecks()
+    lastRosterRefresh = nil
     for index = #queue, 1, -1 do
         local job = queue[index]
         if job.request then

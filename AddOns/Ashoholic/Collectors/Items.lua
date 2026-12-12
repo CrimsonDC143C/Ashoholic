@@ -87,7 +87,7 @@ local function ReadItemFlags(name, method, first, second)
 end
 
 -- Auction categories are client-provided labels; reading them sends no search request.
-function ItemCollector.GetAuctionCategories()
+local function ReadAuctionCategories()
     if type(GetAuctionItemClasses) ~= "function" or type(GetAuctionItemSubClasses) ~= "function" then
         return nil, "The client auction item categories are unavailable."
     end
@@ -109,11 +109,13 @@ function ItemCollector.ResolveItemHyperlink(rawLink)
 end
 
 local function ItemDetails(link)
-    local name, _, quality, itemLevel, requiredLevel, itemType, itemSubType, maxStack, equipLoc, icon = GetItemInfo(link)
+    -- The 5th GetItemInfo value (required level) is skipped on purpose:
+    -- Project Ebonhold lets every level equip any gear.
+    local name, _, quality, itemLevel, _, itemType, itemSubType, maxStack, equipLoc, icon = GetItemInfo(link)
     if not name then return nil end
     local unique = ReadItemFlags(name, "SetHyperlink", link)
     return {
-        name = name, icon = icon, quality = quality, itemLevel = itemLevel, requiredLevel = requiredLevel,
+        name = name, icon = icon, quality = quality, itemLevel = itemLevel,
         maxStack = maxStack, itemType = itemType, itemSubType = itemSubType, equipLoc = equipLoc,
         unique = unique,
     }
@@ -125,14 +127,31 @@ local function ItemRecord(link, count, icon)
     if not itemId or type(count) ~= "number" or count < 1 or count ~= math.floor(count) then
         return false
     end
-    local name, _, quality, itemLevel, requiredLevel, itemType, itemSubType, maxStack, equipLoc, itemIcon = GetItemInfo(link)
+    local name, _, quality, itemLevel, _, itemType, itemSubType, maxStack, equipLoc, itemIcon = GetItemInfo(link)
     return {
         itemId = itemId, count = count, link = link, name = name,
         icon = type(icon) == "string" and icon or itemIcon,
-        quality = quality, itemLevel = itemLevel, requiredLevel = requiredLevel, maxStack = maxStack,
+        quality = quality, itemLevel = itemLevel, maxStack = maxStack,
         itemType = itemType, itemSubType = itemSubType, equipLoc = equipLoc,
         itemInfoUpdatedAt = name and time() or nil,
     }
+end
+
+local function ReadContainerItemFlags(name, bag, slot)
+    if not name then return nil end
+    -- Wrath exposes main bank and keyring tooltip slots as inventory slots.
+    local inventorySlot
+    if bag == -1 then
+        if type(BankButtonIDToInvSlotID) ~= "function" then return nil end
+        inventorySlot = BankButtonIDToInvSlotID(slot, false)
+    elseif bag == KEYRING_CONTAINER then
+        if type(KeyRingButtonIDToInvSlotID) ~= "function" then return nil end
+        inventorySlot = KeyRingButtonIDToInvSlotID(slot)
+    else
+        return ReadItemFlags(name, "SetBagItem", bag, slot)
+    end
+    if type(inventorySlot) ~= "number" or inventorySlot <= 0 then return nil end
+    return ReadItemFlags(name, "SetInventoryItem", "player", inventorySlot)
 end
 
 local function ReadContainer(bag)
@@ -162,11 +181,10 @@ local function ReadContainer(bag)
         if link then
             local item = ItemRecord(link, count, texture)
             if item == false then return nil end
-            local unique, soulbound = ReadItemFlags(item.name, "SetBagItem", bag, slot)
+            local unique, soulbound = ReadContainerItemFlags(item.name, bag, slot)
             table.insert(container.items, {
                 slot = slot, itemId = item.itemId, count = item.count, link = item.link,
                 name = item.name, icon = item.icon, quality = item.quality, itemLevel = item.itemLevel,
-                requiredLevel = item.requiredLevel,
                 maxStack = item.maxStack, itemType = item.itemType, itemSubType = item.itemSubType,
                 equipLoc = item.equipLoc, itemInfoUpdatedAt = item.itemInfoUpdatedAt,
                 unique = unique, soulbound = soulbound,
@@ -217,13 +235,13 @@ local function ReadGear()
         if link then
             itemId = itemId or tonumber(string.match(link, "item:(%d+)"))
             if not itemId or not string.find(link, "item:" .. itemId .. ":", 1, true) then return nil end
-            local name, _, quality, itemLevel, requiredLevel, itemType, itemSubType, _, equipLoc, icon = GetItemInfo(link)
+            local name, _, quality, itemLevel, _, itemType, itemSubType, _, equipLoc, icon = GetItemInfo(link)
             local affix = Integration.GetItemAffix(link)
             local unique, soulbound = ReadItemFlags(name, "SetInventoryItem", "player", slot)
             table.insert(snapshot.slots, {
                 slot = slot, itemId = itemId, link = link, name = name,
                 icon = icon or GetInventoryItemTexture("player", slot), quality = quality,
-                itemLevel = itemLevel, requiredLevel = requiredLevel,
+                itemLevel = itemLevel,
                 itemType = itemType, itemSubType = itemSubType, equipLoc = equipLoc,
                 itemInfoUpdatedAt = name and time() or nil,
                 affixName = affix and affix.name or nil, affixRank = affix and affix.rank or nil,
@@ -359,7 +377,7 @@ local function Signature(snapshot)
                 parts[#parts + 1] = table.concat({
                     item.slot, item.itemId, item.count, #item.link, item.link,
                     item.name or "-", item.icon or "-", item.quality or "-",
-                    item.itemLevel or "-", item.requiredLevel or "-", item.maxStack or "-",
+                    item.itemLevel or "-", item.maxStack or "-",
                     item.itemType or "-", item.itemSubType or "-",
                     item.equipLoc or "-",
                 }, ":")
@@ -369,7 +387,7 @@ local function Signature(snapshot)
         for _, item in ipairs(snapshot.slots) do
             parts[#parts + 1] = table.concat({
                 item.slot, item.itemId, #item.link, item.link, item.name or "-", item.icon or "-",
-                item.quality or "-", item.itemLevel or "-", item.requiredLevel or "-",
+                item.quality or "-", item.itemLevel or "-",
                 item.itemType or "-", item.itemSubType or "-",
                 item.equipLoc or "-", item.affixState or "-", item.affixName or "-", item.affixRank or "-",
             }, ":")
@@ -464,7 +482,7 @@ local function FinishItemDetails(cancelled)
     itemDetailsJob = nil
     if GameTooltip:IsOwned(job.owner) then GameTooltip:Hide() end
     ReportItemDetails(job, true, cancelled)
-    if not next(pending) and not bankDetailsPending and not pendingExtendedBank then frame:Hide() end
+    if not next(pending) and not bankDetailsPending and not (databaseReady and pendingExtendedBank) then frame:Hide() end
 end
 
 local function StartNextItemDetail(job)
@@ -616,9 +634,10 @@ local function StartBankDetails()
 end
 
 local function TrySaveExtendedBank(snapshot)
+    if not databaseReady then return false end
     local realm, name, guid = CharacterCollector.Collect()
     if not realm then return false end
-    snapshot.updatedAt = time()
+    -- Keep the packet's observation time even if we had to wait to save it.
     Data.SaveCharacterItemContainers(realm, name, guid, "extendedBank", snapshot)
     bankDetailsPending = bankDetailSession
     if bankDetailSession then frame:Show() end
@@ -633,7 +652,7 @@ local function SaveExtendedBank(snapshot)
     pendingExtendedBank = snapshot
     pendingExtendedAttempts = 0
     pendingExtendedElapsed = 0
-    frame:Show()
+    if databaseReady then frame:Show() end
     return true
 end
 
@@ -666,6 +685,8 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function(_, event, unit)
     if event == "PLAYER_LOGIN" then
         databaseReady = true
+        Data.SetAuctionCategories(ReadAuctionCategories())
+        if pendingExtendedBank then SaveExtendedBank(pendingExtendedBank) end
         if pendingWarbandItems then
             local snapshot = pendingWarbandItems
             pendingWarbandItems = nil
@@ -713,7 +734,7 @@ end)
 frame:SetScript("OnUpdate", function(self, elapsed)
     local active = false
     if bankDetailsPending and not itemDetailsJob then StartBankDetails() end
-    if pendingExtendedBank then
+    if databaseReady and pendingExtendedBank then
         pendingExtendedElapsed = pendingExtendedElapsed + elapsed
         if pendingExtendedElapsed >= STABLE_DELAY then
             pendingExtendedElapsed = 0

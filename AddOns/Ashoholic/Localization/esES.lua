@@ -26,6 +26,7 @@ _G[...].Locale.Register("esES", {
     runObservation = "«{currency}» no está en el banco: se usa el último dato guardado de cada personaje.",
     runSeparate = "Las ganancias de la partida se registran aparte del saldo compartido de la cuenta.",
     cardAccountScope = "Las tarjetas muestran la cuenta actual; el desglose usa las cuentas visibles.",
+    cardHoldShift = "Mantén Mayús para ver explicaciones y horas de observación.",
     cardTotalScope = "Los totales incluyen las cuentas ocultas. * indica un total parcial.",
     allAccounts = "Todas las cuentas", noAccounts = "Ninguna cuenta seleccionada",
     accountsSelected = { one = "{count} cuenta seleccionada", other = "{count} cuentas seleccionadas" },

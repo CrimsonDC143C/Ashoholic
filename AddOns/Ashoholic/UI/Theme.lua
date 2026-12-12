@@ -573,7 +573,8 @@ local CHOICES = {
     density = { compact = true, comfortable = true, spacious = true },
     statusStyle = { words = true, icons = true },
     alertStyle = { chat = true, center = true, silent = true },
-    openTab = { last = true, Roster = true, Raids = true, Activities = true, Progression = true, Trials = true },
+    openTab = { last = true, Roster = true, Raids = true, Activities = true, Progression = true,
+        Trials = true, Items = true },
     sidebarSide = { left = true, right = true },
     tab = KNOWN_TABS,
     profileScope = { character = true, account = true },
@@ -739,7 +740,18 @@ local function LoadState(saved)
         return
     end
     for key, value in pairs(saved) do
-        local clean = CleanStateValue(key, value)
+        local clean
+        if key == "itemGroupConfig" then
+            -- A damaged dashboard layout must not prevent the saved profile from loading.
+            local ok, result = pcall(UI.ItemGroups.CleanConfig, value)
+            if ok then
+                clean = result
+            else
+                print("Ashoholic: " .. Text("itemGroupSettingsIgnored"))
+            end
+        else
+            clean = CleanStateValue(key, value)
+        end
         if clean ~= nil then
             state[key] = clean
         end

@@ -420,22 +420,13 @@ function Data.ImportAccount(packet)
     if packet.selection and packet.schemaVersion ~= Schema.VERSION then
         error("Ashoholic Custom sync requires matching data schema versions.")
     end
-    -- Packets before version 9 have no shared alias revisions. Never infer
-    -- one from their account name: it may be a login name or local-only alias.
-    if packet.schemaVersion == 5 or packet.schemaVersion == 6
-        or packet.schemaVersion == 7 or packet.schemaVersion == 8
-        or packet.schemaVersion == 9 or packet.schemaVersion == 10
-        or packet.schemaVersion == 11 or packet.schemaVersion == 12
-        or packet.schemaVersion == 13 or packet.schemaVersion == 14
-        or packet.schemaVersion == 15 or packet.schemaVersion == 16
-        or packet.schemaVersion == 17 or packet.schemaVersion == 18
-        or packet.schemaVersion == 19 or packet.schemaVersion == 20 or packet.schemaVersion == 21
-        or packet.schemaVersion == 22 or packet.schemaVersion == 23
-        or packet.schemaVersion == 24 or packet.schemaVersion == 25
-        or packet.schemaVersion == 26 or packet.schemaVersion == 27 or packet.schemaVersion == 28
-        or packet.schemaVersion == 29 or packet.schemaVersion == 30
-        or packet.schemaVersion == 31 or packet.schemaVersion == 32 or packet.schemaVersion == 33
-        or packet.schemaVersion == 34 or packet.schemaVersion == 44 or packet.schemaVersion == 45 then
+    -- Full Sync packets from any older schema since version 5 are upgraded
+    -- with the same migrations used for saved data. Packets before version 9
+    -- have no shared alias revisions: never infer one from their account name,
+    -- because it may be a login name or local-only alias.
+    local version = packet.schemaVersion
+    if type(version) == "number" and version >= 5 and version < Schema.VERSION
+        and version == math.floor(version) then
         local migrated = {
             schemaVersion = packet.schemaVersion,
             accounts = { imported = Store.CopyTree(packet.account) },

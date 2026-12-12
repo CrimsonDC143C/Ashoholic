@@ -96,6 +96,7 @@ local outgoing, incoming, lastRequest, warned = {}, {}, {}, {}
 local discardedIncoming = {}
 local awaiting, requests = {}, {}
 local peers, exchanges, blocked = {}, {}, {}
+local ClearPeer, MarkUntrusted
 local ready, controlReady, liveReady, batchReady, largeReady, compressReady, elapsed =
     false, true, true, true, true, true, 0
 local lastMessage
@@ -187,6 +188,7 @@ function Sync.Untrust(name)
     local key, target = NormalizePeer(name)
     if not Data.GetTrustedPeers()[key] then error(L("syncErrNotTrustedPeer", { peer = Sync.DisplayPeer(target) })) end
     Data.SetTrustedPeer(key, nil)
+    MarkUntrusted(key)
     Say(L("syncMsgRemoved", { peer = Sync.DisplayPeer(target) }))
 end
 
@@ -227,7 +229,7 @@ local function QueueControl(target, message, probeToken, prefix, liveOwner)
 end
 
 -- Only an identified peer's work is removed; other queued peers continue.
-local function ClearPeer(key)
+ClearPeer = function(key)
     for index = #outgoing, 1, -1 do
         if NormalizePeer(outgoing[index].target) == key then table.remove(outgoing, index) end
     end
@@ -235,6 +237,18 @@ local function ClearPeer(key)
     for id, record in pairs(awaiting) do if record.key == key then awaiting[id] = nil end end
     requests[key], lastRequest[key] = nil, nil
     if peers[key] then peers[key].checking, peers[key].probeSentAt = false, nil end
+end
+
+MarkUntrusted = function(key, reason)
+    ClearPeer(key)
+    local exchange = exchanges[key]
+    if exchange then
+        exchange.send, exchange.receive = "Trust removed", "Not started"
+        exchange.error, exchange.canRetry, exchange.canFallback = reason, nil, nil
+        exchange.cancel, exchange.cancelAt, exchange.cancelToken = nil, nil, nil
+        exchange.finishedAt = GetTime()
+    end
+    peers[key], blocked[key] = nil, nil
 end
 
 local function PeerHasTransfer(key)
@@ -739,12 +753,7 @@ end
 
 local function RemoveUntrustedBatch(job)
     local key = NormalizePeer(job.target)
-    ClearPeer(key)
-    local exchange = exchanges[key]
-    if exchange then
-        exchange.send, exchange.receive = "Trust removed", "Not started"
-        exchange.error, exchange.canRetry = L("syncErrorTrustRemovedLarge"), nil
-    end
+    MarkUntrusted(key, L("syncErrorTrustRemovedLarge"))
 end
 
 local function FailBatchCheck(job, reason)
@@ -831,11 +840,12 @@ local function SendNext()
             RemoveUntrustedBatch(job.batchProbe or job.compressionProbe)
         elseif job.probeToken then
             local key = NormalizePeer(job.target)
-            ClearPeer(key)
             NoProbeReply(key, job.target, L("syncReasonTrustRemovedBeforeCheck"))
+            MarkUntrusted(key)
+        else
+            MarkUntrusted(NormalizePeer(job.target))
         end
         Say(L("syncMsgCancelledQueuedTrust", { peer = Sync.DisplayPeer(job.target) }))
-        if not job.probeToken and not job.batchProbe and not job.compressionProbe then table.remove(outgoing, jobIndex) end
         return
     end
     if job.parts and not job.requestFirst and liveReady and not job.live then
@@ -1259,7 +1269,9 @@ local function Receive(prefix, message, distribution, sender)
         end
         return
     end
+    if blocked[key] and GetTime() >= blocked[key].untilTime then blocked[key] = nil end
     if prefix == LIVENESS_PREFIX then
+        if blocked[key] then return end
         if liveReady then ReceiveLiveness(key, sender, message) end
         return
     end
@@ -1268,7 +1280,6 @@ local function Receive(prefix, message, distribution, sender)
         ReceiveControl(key, sender, message)
         return
     end
-    if blocked[key] and GetTime() >= blocked[key].untilTime then blocked[key] = nil end
     if blocked[key] then return end
     if prefix == BATCH_PREFIX or prefix == LARGE_PREFIX or prefix == COMPRESS_PREFIX then
         if (prefix == BATCH_PREFIX and not batchReady) or (prefix == LARGE_PREFIX and not largeReady)
