@@ -7,7 +7,7 @@ in-game or see the [detailed reference](TECHNICAL_REFERENCE.md).
 
 1. Download Ashoholic from the [main page](README.md) and extract the ZIP into
    your game's `Interface\AddOns` folder.
-2. Enable **ProjectEbonhold** and **Ashoholic**, then log in.
+2. Enable **Ashoholic** in the addon list, then log in.
 3. On a new WoW account, choose a language and preview a theme in the setup
    window. Select **Install** to save both choices and reload the UI.
 4. Type `/ash` or left-click the minimap icon to open the dashboard.
