@@ -219,8 +219,105 @@ local function send(op, body)
     if PE and PE.sendToServer and PE.CS and PE.CS[op] then PE.sendToServer(PE.CS[op], body or "") end
 end
 function ez:SetFormLookHiddenOnServer(hidden) send("REQUEST_FORM_LOOK_SET", hidden and "1" or "0") end
+
+--=============================================================================
+-- Wardrobe unlocks: a look of Data/transmog_unlock_data.lua (the server's
+-- world.transmog_unlock) can be added to the collection without the item, for
+-- Coins of Forgotten Appearances (taken). The server checks everything again and
+-- answers with SEND_APPEARANCE_LEARNED (or a chat line saying why not).
+-- The Archive's Torment pieces are not unlocked by hand any more (owner,
+-- 2026-12-01): their raid's Torment XX / XXX achievement adds them all to the
+-- account. Their old trophy token (reqItem) only says which achievement.
+--=============================================================================
+ez.UnlockCoinItem = 190225
+local unlockPrice, collectors, torment, tormentAchievement
+local function BuildUnlock()
+    if unlockPrice then return end
+    unlockPrice, collectors, torment, tormentAchievement = {}, {}, {}, {}
+    local E = _G.Ebonhold or {}
+    local tokenAchievement = {}
+    local pairsFlat = E.TransmogTormentAchievementFlat or {}
+    for i = 1, #pairsFlat - 1, 2 do tokenAchievement[pairsFlat[i]] = pairsFlat[i + 1] end
+    local flat = E.TransmogUnlockFlat or {}
+    for i = 1, #flat - 2, 3 do
+        local item, coins, req = flat[i], flat[i + 1], flat[i + 2]
+        if req == 0 then
+            unlockPrice[item] = coins
+        elseif tokenAchievement[req] then
+            tormentAchievement[item] = tokenAchievement[req]
+        end
+    end
+    for _, item in ipairs(E.TransmogCollectorsFlat or {}) do collectors[item] = true end
+    for _, item in ipairs(E.TransmogTormentFlat or {}) do torment[item] = true end
+    E.TransmogUnlockFlat, E.TransmogCollectorsFlat, E.TransmogTormentFlat, E.TransmogTormentAchievementFlat = nil, nil, nil, nil
+end
+
+-- coins, itemID, reqItem of the coin unlock offered for this visual (the cheapest
+-- first); nil when collected or not unlockable. reqItem is always 0 now.
+function ez:GetVisualUnlock(visualID)
+    BuildUnlock()
+    if not visualID or ez:IsVisualCollected(visualID) then return nil end
+    local best, bestItem
+    for _, item in ipairs(ez:GetVisualSourceItems(visualID) or { visualID }) do
+        local coins = unlockPrice[item]
+        if coins and (not best or coins < best) then best, bestItem = coins, item end
+    end
+    if best then return best, bestItem, 0 end
+end
+
+-- The Torment XX / XXX achievement that adds this Torment look to the account, or nil.
+function ez:GetVisualUnlockAchievement(visualID)
+    BuildUnlock()
+    if not visualID then return nil end
+    for _, item in ipairs(ez:GetVisualSourceItems(visualID) or { visualID }) do
+        if tormentAchievement[item] then return tormentAchievement[item] end
+    end
+end
+
+local function sourcesIn(set, visualID)
+    BuildUnlock()
+    for _, item in ipairs(ez:GetVisualSourceItems(visualID) or { visualID }) do
+        if set[item] then return true end
+    end
+    return false
+end
+-- "Collector's": the Archive's coin cosmetics. "Torment": the Archive's Torment pieces.
+function ez:IsCollectorsVisual(visualID) return sourcesIn(collectors, visualID) end
+function ez:IsTormentVisual(visualID) return sourcesIn(torment, visualID) end
+
+-- Short price text: "12 Coins".
+function ez:GetUnlockPriceText(coins)
+    return format(ProjectEbonhold.L["%d |4Coin:Coins;"], coins)
+end
+
+function ez:UnlockAppearanceOnServer(itemID) send("REQUEST_UNLOCK_APPEARANCE", tostring(itemID)) end
+
+StaticPopupDialogs["EBONHOLD_UNLOCK_APPEARANCE"] = {
+    text = ProjectEbonhold.L["Unlock this appearance?|n|n%s|n|nCost: %s"],
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function(self, itemID) ez:UnlockAppearanceOnServer(itemID) end,
+    timeout = 0,
+    whileDead = 1,
+    hideOnEscape = 1,
+}
+
+-- Confirm, then ask the server. Refuses early (chat line) when the bags lack the price.
+function ez:PromptUnlockAppearance(visualID)
+    local coins, itemID = ez:GetVisualUnlock(visualID)
+    if not coins then return end
+    local have = GetItemCount(ez.UnlockCoinItem) or 0
+    if have < coins then
+        DEFAULT_CHAT_FRAME:AddMessage(ProjectEbonhold.T("|cffff2020You need {cost} Coins of Forgotten Appearances to unlock this appearance (you have {have}).|r", { cost = coins, have = have }))
+        return
+    end
+    local name, link = GetItemInfo(itemID)
+    local price = format(ProjectEbonhold.L["%d |4Coin:Coins; of Forgotten Appearances"], coins)
+    local dialog = StaticPopup_Show("EBONHOLD_UNLOCK_APPEARANCE", link or name or ProjectEbonhold.T("item {id}", { id = itemID }), price)
+    if dialog then dialog.data = itemID end
+end
 -- id present -> overwrite that outfit; 255 -> new. Body: "id|name|slot:entry,..."
-function ez:SaveOutfitToServer(id, name, sourcesCsv) send("REQUEST_OUTFIT_SAVE", tostring(id or 255) .. "|" .. (name or "Outfit") .. "|" .. (sourcesCsv or "")) end
+function ez:SaveOutfitToServer(id, name, sourcesCsv) send("REQUEST_OUTFIT_SAVE", tostring(id or 255) .. "|" .. (name or ProjectEbonhold.L["Outfit"]) .. "|" .. (sourcesCsv or "")) end
 function ez:RenameOutfitOnServer(id, name)       send("REQUEST_OUTFIT_RENAME", tostring(id) .. "|" .. (name or "")) end
 function ez:DeleteOutfitOnServer(id)             send("REQUEST_OUTFIT_DELETE", tostring(id)) end
 function ez:ApplyOutfitOnServer(id)              send("REQUEST_OUTFIT_APPLY", tostring(id)) end

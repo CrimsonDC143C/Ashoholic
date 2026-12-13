@@ -9,10 +9,7 @@ local defaultSettings = {
     autoLearnTalents = true,
     autoPlaceSpells = true,
     showFloatingText = true,
-    hideLevelUpFrame = false,
     -- Perk Selection UI options
-    noPerkFadeAnimations = false,
-    noRerollConfirm = false,
     rerollAutoRepopulate = true,
     -- One-time stamp for rerollAutoRepopulate, see Initialize below.
     rerollAutoRepopulateMigrated = false,
@@ -21,8 +18,9 @@ local defaultSettings = {
     echoesLevelUpOptionMigrated = false,
     autoShowEchoes = false,
     autoAcceptLoadoutEchoes = false,
-    perkDirectBanish = false,
     perkShowSelectCount = false,
+    -- Echo and loot cards without the deal / turn / pick animations (perks.lua, cache_cards.lua checkboxes)
+    skipCardAnimations = false,
     hideTomeLearnedAlert = false,
     perkUIScale = 1.0,
     transparentDesign = false,
@@ -32,18 +30,6 @@ local defaultSettings = {
     classVisualsMode = 0,
     -- Dragonflight-style quest tracker (modules/questTracker)
     dfQuestTracker = true,
-    -- WoW-style nameplate reskin (modules/nameplates). Off by default while the
-    -- in-combat freeze reports are being worked through -- note the module also
-    -- carries its own MODULE_DISABLED kill switch, which is what actually takes
-    -- effect on accounts that already have this persisted as true.
-    nameplatesEnabled = false,
-    nameplatesClassColor = true,
-    nameplatesShowLevel = false,
-    nameplatesCastBar = true,
-    nameplatesHealthFormat = "BOTH",   -- OFF | VALUE | PERCENT | BOTH
-    nameplatesBarWidth = 130,
-    nameplatesBarHeight = 14,
-    nameplatesFontSize = 12,
     -- Skip the "Looting X will bind it to you" confirmation (modules/lootBind)
     autoConfirmLootBind = false,
     -- Merchant / junk selling options
@@ -66,8 +52,16 @@ local defaultSettings = {
     sellTypeGlyph = false,
     sellTypeMisc = false,
     -- Tracks whether we've performed the one-time CVar defaults application
-    -- (Font Rendering enabled, Stance Patch enabled). See cvar_options.lua.
+    -- (Font Rendering enabled). See cvar_options.lua.
     cvarInitialDefaultsApplied = false,
+}
+
+-- Settings nothing reads anymore (their options were removed from the panel):
+-- cleared from the saved profile on load so they stop piling up.
+local retiredSettings = {
+    "hideLevelUpFrame", "noPerkFadeAnimations", "noRerollConfirm", "perkDirectBanish",
+    "nameplatesEnabled", "nameplatesClassColor", "nameplatesShowLevel", "nameplatesCastBar",
+    "nameplatesHealthFormat", "nameplatesBarWidth", "nameplatesBarHeight", "nameplatesFontSize",
 }
 
 function OptionsService:Initialize()
@@ -105,6 +99,10 @@ function OptionsService:Initialize()
     if not ProjectEbonholdDB.settings.rerollAutoRepopulateMigrated then
         ProjectEbonholdDB.settings.rerollAutoRepopulate = true
         ProjectEbonholdDB.settings.rerollAutoRepopulateMigrated = true
+    end
+
+    for _, key in ipairs(retiredSettings) do
+        ProjectEbonholdDB.settings[key] = nil
     end
 
     return ProjectEbonholdDB.settings

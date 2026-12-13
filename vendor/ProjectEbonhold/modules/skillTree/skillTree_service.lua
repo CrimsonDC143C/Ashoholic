@@ -45,6 +45,11 @@ local function parseLoadoutData(dataString)
     totalCommitedSoulPoints = totalCommitedSoulPoints or 0,
     maximumPermanentEchoes = maximumPermanentEchoes,
     pools = pools,
+    -- 11th number (2026-12-01): lifetime Soul Ashes, for the infinite node lock (skillTree_infinite.lua)
+    lifetimeSoulAshes = nums[11],
+    -- 12th number (2026-12-08): rank cap of the class nodes and Endless branches on this realm,
+    -- 0 or absent = no cap (Legacy, 12/05 values); set = Fresh values (skillTree_infinite.lua)
+    nodeRankCap = nums[12],
     loadouts = {}
   }
   if loadoutsPart and loadoutsPart ~= "" then
@@ -103,7 +108,7 @@ local function encodeLoadoutData(loadoutData)
   end
 
   local loadoutId = loadoutData.id or "0"
-  local name = loadoutData.name or "Unnamed"
+  local name = loadoutData.name or ProjectEbonhold.L["Unnamed"]
   local nodesString = table.concat(nodeParts, ",")
 
   local encoded = loadoutId .. "|" .. name .. "|" .. nodesString
@@ -188,7 +193,7 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PLAYER_UPDATED_COMMITTED
     if prev and ProjectEbonhold.PlayerRunService and ProjectEbonhold.PlayerRunService.ShowChangeAnimation
        and not (ProjectEbonholdOptionsService and not ProjectEbonholdOptionsService:GetSetting("showFloatingText")) then
       local n = 0
-      for _, cur in ipairs({ { "shard", "Soul Shard(s)" }, { "essence", "Soul Essence" }, { "artisan", "Artisan Soul" } }) do
+      for _, cur in ipairs({ { "shard", ProjectEbonhold.L["Soul Shard(s)"] }, { "essence", ProjectEbonhold.L["Soul Essence"] }, { "artisan", ProjectEbonhold.L["Artisan Soul"] } }) do
         local key, label = cur[1], cur[2]
         local gained = (pools[key].banked or 0) - (prev[key] or 0)
         if gained > 0 then

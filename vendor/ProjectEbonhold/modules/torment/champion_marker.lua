@@ -53,6 +53,14 @@ local function MarkerOf(plate)
     return m
 end
 
+-- Whether a plate shows the champion icon (was read by nameplate_dots.lua, removed 2026-11-12
+-- when DragonUI's nameplates replaced ours; kept as a cheap query).
+ProjectEbonhold = ProjectEbonhold or {}
+function ProjectEbonhold.IsChampionPlate(plate)
+    local m = markers[plate]
+    return m ~= nil and m:IsShown()
+end
+
 local function Look()
     local plates = C_NamePlate.GetNamePlates()
     local n = math.min(MAX_TOKENS, (plates and #plates or 0) + 10)

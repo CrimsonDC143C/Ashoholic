@@ -1,3 +1,4 @@
+local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- ============================================================================
 -- Prestige service: client state + server communication.
 --
@@ -124,14 +125,27 @@ function PrestigeService.IsGateProgressKnown()
   return gateProgress ~= nil
 end
 
---- Eclats a banquer avant qu'un prestige ait le moindre interet : de quoi frapper une essence.
---- Doit rester en accord avec SHARDS_PER_ESSENCE (PrestigeHandler.h).
-PrestigeService.SHARDS_PER_ESSENCE = 750
+--- Eclats pour une essence au PROCHAIN prestige : 50 au premier, 50 de plus a chaque fois,
+--- 375 a partir du 8e (750 jusqu'au 26/11/2026). C'est aussi ce qu'il faut banquer pour qu'un prestige
+--- paie quelque chose. Doit rester en accord avec ShardsPerEssence (PrestigeHandler.h).
+function PrestigeService.GetShardsPerEssence()
+  return math.min(50 + 50 * (totalPrestiges or 0), 375)
+end
+
+--- Eclats que le prochain prestige convertit : les 15 premiers frappent au plus autant d'essences
+--- que leur taux, le surplus reste en banque. Doit rester en accord avec
+--- ShardsConsumedByPrestige (PrestigeHandler.h).
+function PrestigeService.GetShardsConsumed()
+  local shards = select(1, PrestigeService.GetPendingEssence())
+  if (totalPrestiges or 0) >= 15 then return shards end
+  local rate = PrestigeService.GetShardsPerEssence()
+  return math.min(shards, rate * rate)
+end
 
 --- Les eclats manquants pour ouvrir la seconde porte (0 quand elle est ouverte).
 function PrestigeService.GetMissingShards()
   local have = select(1, PrestigeService.GetPendingEssence())
-  local need = PrestigeService.SHARDS_PER_ESSENCE
+  local need = PrestigeService.GetShardsPerEssence()
   return (have < need) and (need - have) or 0
 end
 
@@ -151,6 +165,8 @@ function PrestigeService.RequestPrestigeData()
 end
 
 function PrestigeService.DoPrestige()
+  -- The tree as validated now, for the skill tree's Rebuild button (skillTree_rebuild.lua).
+  if ProjectEbonhold.SkillTreeRebuild then ProjectEbonhold.SkillTreeRebuild.CaptureBeforePrestige() end
   ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_DO_PRESTIGE, "")
 end
 
@@ -199,9 +215,9 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PRESTIGE_DATA,
 
 -- Failure codes sent by the server (see PrestigeHandler::HandleDoPrestige)
 local FAIL_REASONS = {
-  gate   = "You have not reached the final Soul Ashes milestone.",
-  combat = "You cannot prestige while in combat.",
-  dead   = "You cannot prestige while dead.",
+  gate   = L["You have not reached the final Soul Ashes milestone."],
+  combat = L["You cannot prestige while in combat."],
+  dead   = L["You cannot prestige while dead."],
 }
 
 ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PRESTIGE_RESULT,
@@ -209,15 +225,18 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PRESTIGE_RESULT,
     if not body or body == "" then return end
 
     local status, payload = body:match("^(%a+),(.*)$")
+    if ProjectEbonhold.SkillTreeRebuild then ProjectEbonhold.SkillTreeRebuild.OnPrestigeResult(status == "OK") end
     if status == "OK" then
+      -- 4547/4639: take the kept tree (Endless and permanent ranks, now free) straight from
+      -- the server again, so the ranks and the validated state of the tree, and the pools
+      -- built on them, cannot stay on the pre-Prestige build. Same request as opening the tree.
+      if ProjectEbonhold.RequestLoadoutFromServer then ProjectEbonhold.RequestLoadoutFromServer() end
       totalPrestiges = tonumber(payload) or totalPrestiges
       DEFAULT_CHAT_FRAME:AddMessage(
-        "|cff00FF00[Prestige] Prestige complete! Total prestiges: " ..
-        totalPrestiges .. ".|r")
+        T("|cff00FF00[Prestige] Prestige complete! Total prestiges: {totalPrestiges}.|r", { totalPrestiges = totalPrestiges }))
     else
       DEFAULT_CHAT_FRAME:AddMessage(
-        "|cffFF0000[Prestige] Prestige failed: " ..
-        (FAIL_REASONS[payload] or tostring(payload)) .. "|r")
+        T("|cffFF0000[Prestige] Prestige failed: {payload}|r", { payload = (FAIL_REASONS[payload] or tostring(payload)) }))
     end
 
     NotifyUI()

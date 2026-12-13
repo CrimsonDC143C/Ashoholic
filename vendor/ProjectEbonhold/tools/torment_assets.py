@@ -125,9 +125,93 @@ def glow():
     save(down(img, w, h), "torment_glow")
 
 
+# ---------------------------------------------------------------- Torment bar pieces (2026-11-26)
+# The Torment tier selector draws its bar with the CLIENT's own textures (owner's "sober" pick:
+# achievement bar border, red status-bar fill, Streak2, cast-bar spark and flash, rested-XP ticks,
+# the Heroic skull over LAVAGROUND). Only the soft pieces the client has no equivalent for are here:
+#
+#   torment_bar_sheen   64x32  soft vertical streak (ADD), slid across the fill and the tier name
+#   torment_bar_edge    32x32  radial glow (ADD, vertex-coloured), behind the skull
+#   torment_bar_halo    64x32  soft rounded glow (ADD, vertex-coloured), the red ground of the tier name
+#   torment_bar_marker  16x16  small up-pointing triangle, the tier in force (vertex-coloured)
+
+
+def _ramp(stops):
+    """f(k) -> RGBA along colour stops [(k, rgba), ...]."""
+    def f(k):
+        for i in range(len(stops) - 1):
+            if stops[i][0] <= k <= stops[i + 1][0]:
+                (k0, c0), (k1, c1) = stops[i], stops[i + 1]
+                t = (k - k0) / (k1 - k0) if k1 > k0 else 0
+                return tuple(int(c0[j] + (c1[j] - c0[j]) * t) for j in range(4))
+        return stops[-1][1]
+    return f
+
+
+def bar_sheen():
+    w, h = 64, 32
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    col = hexrgb("#ffe8e0")
+    for x in range(w):
+        f = x / (w - 1)
+        a = 0.0 if f < 0.2 or f > 0.8 else (1 - abs(f - 0.5) / 0.3)
+        a = a * a * (3 - 2 * a) * 0.67
+        for y in range(h):
+            px[x, y] = col[:3] + (int(255 * a),)
+    save(img, "torment_bar_sheen")
+
+
+def _radial(w, h, stops):
+    img = Image.new("RGBA", (w, h))
+    px = img.load()
+    f = _ramp(stops)
+    for y in range(h):
+        for x in range(w):
+            r = (((x + 0.5 - w / 2) / (w / 2)) ** 2 + ((y + 0.5 - h / 2) / (h / 2)) ** 2) ** 0.5
+            px[x, y] = f(r) if r <= 1 else (0, 0, 0, 0)
+    return img
+
+
+def bar_edge():
+    save(_radial(32, 32, [(0, hexrgb("#ffd0d0")), (0.5, hexrgb("#ff1a1a", 153)), (1, hexrgb("#ff1a1a", 0))]),
+         "torment_bar_edge")
+
+
+def bar_halo():
+    w, h = 64, 32
+    W, H = w * SS, h * SS
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle((8 * SS, 9 * SS, W - 1 - 8 * SS, H - 1 - 9 * SS), 4 * SS,
+                                          fill=(255, 255, 255, 255))
+    img = img.filter(ImageFilter.GaussianBlur(3.5 * SS))
+    save(down(img, w, h), "torment_bar_halo")
+
+
+def bar_marker():
+    w = 16
+    W = w * SS
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ImageDraw.Draw(img).polygon([(W / 2, 3 * SS), (W - 2 * SS, W - 4 * SS), (2 * SS, W - 4 * SS)],
+                                fill=(255, 255, 255, 255))
+    save(down(img, w, w), "torment_bar_marker")
+
+
+def demonic_bar():
+    bar_sheen()
+    bar_edge()
+    bar_halo()
+    bar_marker()
+
+
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1:] == ["bar"]:      # only the demonic bar's pieces
+        demonic_bar()
+        sys.exit(0)
     banner()
     plate()
     buttons()
     glow()
+    demonic_bar()

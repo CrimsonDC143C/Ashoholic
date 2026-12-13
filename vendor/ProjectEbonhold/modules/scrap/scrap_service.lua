@@ -1,3 +1,4 @@
+local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 local addonName, addon = ...
 
 local CHAT_PREFIX = "|cff00ff00[Project Ebonhold]|r "
@@ -49,8 +50,10 @@ local QUALITY_FLAG = {
 -- Localized item class name -> setting key, built from GetAuctionItemClasses
 -- so the mapping works on any client locale.
 local TYPE_FLAG = {}
+local QUEST_TYPE   -- the server never sells quest items, so they are never counted either
 do
-    local weapon, armor, _, consumable, glyph, tradeGoods, _, _, recipe, gem, misc = GetAuctionItemClasses()
+    local weapon, armor, _, consumable, glyph, tradeGoods, _, _, recipe, gem, misc, quest = GetAuctionItemClasses()
+    QUEST_TYPE = quest or "Quest"
     TYPE_FLAG[weapon or "Weapon"]           = "sellTypeWeapon"
     TYPE_FLAG[armor or "Armor"]             = "sellTypeArmor"
     TYPE_FLAG[consumable or "Consumable"]   = "sellTypeConsumable"
@@ -94,7 +97,7 @@ local function ForEachSellable(fn)
                 local _, _, quality, _, _, itemType, _, _, _, _, vendorPrice = GetItemInfo(link)
 
                 -- Legendary and above (5+) are never bulk-sold; the server refuses them too.
-                if vendorPrice and vendorPrice > 0 and quality and quality < 5 then
+                if vendorPrice and vendorPrice > 0 and quality and quality < 5 and itemType ~= QUEST_TYPE then
                     local shouldSell = db.alwaysSell[itemID]
                         or GetSetting("sellEverything")
                         or (quality == 0 and SellsPoorQuality())
@@ -197,37 +200,44 @@ local function SellJunk()
 end
 
 -- ── Alt-click on bag items: toggle protect / always-sell ────────────────────
+-- A marked item is unmarked. An unmarked item the current rules WOULD sell (sell
+-- everything, greys, or its quality and type ticked) is protected; one they would
+-- not sell is marked always-sell. Before, any white/green/blue item was always
+-- marked always-sell, so nothing but greys could be protected and Alt-click on
+-- potions or orbs queued them for the next auto-sale (tickets 4701, 4714).
 local function ToggleItemRule(link)
     local itemID = GetItemID(link)
     if not itemID then return end
 
-    local quality = select(3, GetItemInfo(link))
+    local _, _, quality, _, _, itemType = GetItemInfo(link)
     if not quality then return end
 
     local db = GetScrapDB()
+    local msg
 
-    if quality == 0 then
-        db.neverSell[itemID] = not db.neverSell[itemID] or nil
-        if DEFAULT_CHAT_FRAME then
-            if db.neverSell[itemID] then
-                DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. link .. " is now |cff00ff00protected|r and will never be sold.")
-            else
-                DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. link .. " is no longer protected.")
-            end
-        end
-    elseif quality <= 3 then
-        db.alwaysSell[itemID] = not db.alwaysSell[itemID] or nil
-        if DEFAULT_CHAT_FRAME then
-            if db.alwaysSell[itemID] then
-                DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. link .. " will now |cffff5555always be sold|r with your junk.")
-            else
-                DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. link .. " removed from the always-sell list.")
-            end
-        end
+    if db.neverSell[itemID] then
+        db.neverSell[itemID] = nil
+        msg = T("{CHATPREFIX}{link} is no longer protected.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif db.alwaysSell[itemID] then
+        db.alwaysSell[itemID] = nil
+        msg = T("{CHATPREFIX}{link} removed from the always-sell list.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif GetSetting("sellEverything")
+        or (quality == 0 and SellsPoorQuality())
+        or MatchesSellFilters(quality, itemType) then
+        db.neverSell[itemID] = true
+        msg = T("{CHATPREFIX}{link} is now |cff00ff00protected|r and will never be sold.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif quality >= 1 and quality <= 3 then
+        db.alwaysSell[itemID] = true
+        msg = T("{CHATPREFIX}{link} will now |cffff5555always be sold|r with your junk.", { CHATPREFIX = CHAT_PREFIX, link = link })
+    elseif quality == 0 then
+        db.neverSell[itemID] = true      -- greys while grey selling is off: protect, as before
+        msg = T("{CHATPREFIX}{link} is now |cff00ff00protected|r and will never be sold.", { CHATPREFIX = CHAT_PREFIX, link = link })
     else
-        if DEFAULT_CHAT_FRAME then
-            DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. "Epic and higher quality items cannot be marked for automatic sale.")
-        end
+        msg = T("{CHATPREFIX}Epic and higher quality items cannot be marked for automatic sale.", { CHATPREFIX = CHAT_PREFIX })
+    end
+
+    if msg and DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage(msg)
     end
 
     if ProjectEbonholdScrapButton and MerchantFrame and MerchantFrame:IsShown() then
@@ -255,10 +265,10 @@ GameTooltip:HookScript("OnTooltipSetItem", function(self)
 
     local db = GetScrapDB()
     if db.neverSell[itemID] then
-        self:AddLine("Protected: never sold as junk (Alt-click to unmark)", 0.1, 1, 0.1)
+        self:AddLine(L["Protected: never sold as junk (Alt-click to unmark)"], 0.1, 1, 0.1)
         self:Show()
     elseif db.alwaysSell[itemID] then
-        self:AddLine("Always sold with junk (Alt-click to unmark)", 1, 0.35, 0.35)
+        self:AddLine(L["Always sold with junk (Alt-click to unmark)"], 1, 0.35, 0.35)
         self:Show()
     end
 end)

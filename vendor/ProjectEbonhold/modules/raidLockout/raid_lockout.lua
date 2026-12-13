@@ -1,3 +1,4 @@
+local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- ==============================================================================
 -- Raid loot lockout (2026-10-05): raids have no ID any more. Each character may loot each raid
 -- boss once a week, until Tuesday 03:00 UTC. The server pushes the bosses looted this week
@@ -6,14 +7,30 @@
 --
 -- Shown in the stock Raid Information window (Social, Raid, Raid Info): the 3.3.5 client can only
 -- list one line per raid ID there, so this module replaces the window's list with its own: every
--- raid with at least one boss looted, "looted / total", and a click opens its bosses.
+-- open raid with the item level of its Normal gear, highest first, "looted / total", and a click
+-- opens its bosses. A raid outside the list still shows once one of its bosses is looted.
 -- Boss names and order come from raid_lockout_data.lua (generated from the DBC).
 -- ==============================================================================
 ProjectEbonhold = ProjectEbonhold or {}
 local RL = {}
 ProjectEbonhold.RaidLockout = RL
 
-local DATA = ProjectEbonhold.RaidLockoutData or {}
+local DATA = {}
+for i, raid in ipairs(ProjectEbonhold.RaidLockoutData or {}) do
+    DATA[i] = raid
+    raid.order = i
+end
+table.sort(DATA, function(a, b)
+    local levelA, levelB = a.ilvl or 0, b.ilvl or 0
+    if levelA ~= levelB then return levelA > levelB end
+    return a.order < b.order
+end)
+
+-- The realm's release, known once the server has answered (raid_finder.lua keeps it).
+local function CurrentRelease()
+    local finder = ProjectEbonhold.RaidFinder
+    return finder and finder.GetRelease and finder.GetRelease() or nil
+end
 
 -- [encounter id] = GetTime() at which the lock ends
 local locks = {}
@@ -37,13 +54,14 @@ local function FormatLeft(left)
         local ok, text = pcall(SecondsToTime, left, true, nil, 3)
         if ok and text then return text end
     end
-    return math.floor(left / 3600) .. " Hours"
+    return T("{left} Hours", { left = math.floor(left / 3600) })
 end
 
 -- ------------------------------------------------------------------ window content
 local ROW_RAID = 20
 local ROW_BOSS = 15
-local content, scroll, child, footer, empty
+local ROW_NOTE = 18
+local content, scroll, child, footer, empty, note
 local rows = {}
 
 local function BuildContent()
@@ -51,9 +69,10 @@ local function BuildContent()
 
     content = CreateFrame("Frame", "ProjectEbonholdRaidLockoutFrame", RaidInfoFrame)
     content:SetPoint("TOPLEFT", RaidInfoFrame, "TOPLEFT", 16, -58)
-    content:SetPoint("BOTTOMRIGHT", RaidInfoFrame, "BOTTOMRIGHT", -16, 36)
+    content:SetPoint("BOTTOMRIGHT", RaidInfoFrame, "BOTTOMRIGHT", -16, 52)
 
     scroll = CreateFrame("ScrollFrame", "ProjectEbonholdRaidLockoutScroll", content, "UIPanelScrollFrameTemplate")
+    utils.UseDragonScrollBar(scroll)  -- DragonUI's scroll bar (utils.lua)
     scroll:SetPoint("TOPLEFT", 0, 0)
     scroll:SetPoint("BOTTOMRIGHT", -24, 0)
     child = CreateFrame("Frame", nil, scroll)
@@ -65,11 +84,18 @@ local function BuildContent()
     empty:SetPoint("TOPLEFT", 4, -8)
     empty:SetPoint("RIGHT", -4, 0)
     empty:SetJustifyH("LEFT")
-    empty:SetText("You have not looted any raid boss this week.")
+    empty:SetText(L["You have not looted any raid boss this week."])
 
+    note = child:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    note:SetPoint("TOPLEFT", child, "TOPLEFT", 2, -2)
+    note:SetPoint("RIGHT", child, "RIGHT", -2, 0)
+    note:SetJustifyH("LEFT")
+    note:SetText(L["Item level of the gear on Normal difficulty."])
+
+    -- Above the button row: the Dungeon Info button (dungeon_info.lua) sits bottom left, beside Close.
     footer = RaidInfoFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    footer:SetPoint("BOTTOMLEFT", RaidInfoFrame, "BOTTOMLEFT", 18, 18)
-    footer:SetPoint("RIGHT", RaidInfoCancelButton, "LEFT", -8, 0)
+    footer:SetPoint("BOTTOMLEFT", RaidInfoFrame, "BOTTOMLEFT", 18, 36)
+    footer:SetWidth(RaidInfoFrame:GetWidth() - 36)
     footer:SetJustifyH("LEFT")
 end
 
@@ -107,9 +133,10 @@ local function SetRaidRow(row, raid, looted, y)
     row.map = raid.map
     Place(row, ROW_RAID, y, 2)
     row.name:SetFontObject(GameFontNormal)
-    row.name:SetText((expanded[raid.map] and "- " or "+ ") .. raid.name)
+    row.name:SetText((expanded[raid.map] and "- " or "+ ") .. L[raid.name])   -- display only
     row.state:SetFontObject(GameFontHighlight)
-    row.state:SetText(looted .. "/" .. #raid.bosses)
+    local count = looted .. "/" .. #raid.bosses
+    row.state:SetText(raid.ilvl and T("|cffffd100ilvl {ilvl}|r   {count}", { ilvl = raid.ilvl, count = count }) or count)
     row:EnableMouse(true)
     row:Show()
 end
@@ -120,11 +147,11 @@ local function SetBossRow(row, boss, y)
     row.name:SetFontObject(GameFontHighlightSmall)
     row.state:SetFontObject(GameFontHighlightSmall)
     if RL.IsLooted(boss.id) then
-        row.name:SetText("|cff808080" .. boss.name .. "|r")
-        row.state:SetText("|cffff4040Looted|r")
+        row.name:SetText("|cff808080" .. L[boss.name] .. "|r")   -- display only
+        row.state:SetText(L["|cffff4040Looted|r"])
     else
-        row.name:SetText(boss.name)
-        row.state:SetText("|cff1eff00Available|r")
+        row.name:SetText(L[boss.name])   -- display only
+        row.state:SetText(L["|cff1eff00Available|r"])
     end
     row:EnableMouse(false)
     row:Show()
@@ -134,7 +161,8 @@ function RL.Refresh()
     BuildContent()
     if not content then return end
 
-    local n, y, soonest = 0, 0, nil
+    local release = CurrentRelease()
+    local n, y, soonest = 0, ROW_NOTE, nil
     for _, raid in ipairs(DATA) do
         local looted = 0
         for _, boss in ipairs(raid.bosses) do
@@ -144,7 +172,7 @@ function RL.Refresh()
                 if not soonest or left < soonest then soonest = left end
             end
         end
-        if looted > 0 then
+        if looted > 0 or (release and raid.release and raid.release <= release) then
             n = n + 1
             SetRaidRow(Row(n), raid, looted, y)
             y = y + ROW_RAID
@@ -161,12 +189,32 @@ function RL.Refresh()
     for i = n + 1, #rows do rows[i]:Hide() end
 
     child:SetHeight(math.max(y, 1))
-    if n == 0 then empty:Show() else empty:Hide() end
+    if n == 0 then
+        empty:Show()
+        note:Hide()
+    else
+        empty:Hide()
+        note:Show()
+    end
 
     if soonest then
-        footer:SetText("Each boss can be looted once a week. Resets in " .. FormatLeft(soonest) .. ".")
+        footer:SetText(T("Each boss can be looted once a week. Resets in {soonest}.", { soonest = FormatLeft(soonest) }))
     else
-        footer:SetText("Each boss can be looted once a week (Tuesday 03:00 UTC).")
+        footer:SetText(L["Each boss can be looted once a week (Tuesday 03:00 UTC)."])
+    end
+end
+
+-- The Dungeon Info view (dungeon_info.lua) uses the same window: it hides this list while it shows.
+function RL.SetVisible(visible)
+    BuildContent()
+    if not content then return end
+    if visible then
+        content:Show()
+        footer:Show()
+        RL.Refresh()
+    else
+        content:Hide()
+        footer:Hide()
     end
 end
 
@@ -176,10 +224,18 @@ local function OnRaidInfoShow()
         local frame = _G[name]
         if frame then frame:Hide() end
     end
-    if RaidInfoInstanceLabel and RaidInfoInstanceLabel.text then RaidInfoInstanceLabel.text:SetText("Raid") end
-    if RaidInfoIDLabel and RaidInfoIDLabel.text then RaidInfoIDLabel.text:SetText("Bosses looted") end
+    if RaidInfoInstanceLabel and RaidInfoInstanceLabel.text then RaidInfoInstanceLabel.text:SetText(L["Raid"]) end
+    if RaidInfoIDLabel and RaidInfoIDLabel.text then RaidInfoIDLabel.text:SetText(L["Item level, looted"]) end
     RL.Refresh()
+    -- The view last chosen with the Dungeon Info button stays: it sets its own labels.
+    local dungeons = ProjectEbonhold.DungeonInfo
+    if dungeons and dungeons.OnWindowShown then dungeons.OnWindowShown() end
+    -- Answered by the raid loot locks and the Dungeon Info (SS.SEND_DUNGEON_INFO).
     if RequestRaidInfo then RequestRaidInfo() end
+    -- The answer carries the realm's release, which opens the raid list (raid_finder.lua calls Refresh).
+    if not CurrentRelease() and ProjectEbonhold.sendToServer and ProjectEbonhold.CS and ProjectEbonhold.CS.REQUEST_RAID_FINDER_DATA then
+        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_RAID_FINDER_DATA, "")
+    end
 end
 
 -- Raid Info is greyed out when the character has no raid ID, which is now always: keep it usable.
@@ -205,11 +261,15 @@ local function SetUpNotInRaid()
     note:SetPoint("CENTER", RaidFrameNotInRaid, "CENTER", -15, -80)
     note:SetWidth(320)
     note:SetJustifyH("CENTER")
-    note:SetText("|cffFFCC00Raids have no ID: join any group, any time.\nEach boss can be looted once a week.\nRaid Info lists the bosses you looted.|r")
+    note:SetText(L["|cffFFCC00Raids have no ID: join any group, any time.\nEach boss can be looted once a week.\nRaid Info lists the bosses you looted.|r"])
 end
 
+-- A child frame's OnShow, not a hook on RaidInfoFrame's: ElvUI's Friends skin SetScript()s
+-- RaidInfoFrame's OnShow and threw our hook away, leaving the window blank (bug 4451). A child
+-- fires its own OnShow each time its parent is shown, whatever the parent's script is.
 if RaidInfoFrame then
-    RaidInfoFrame:HookScript("OnShow", OnRaidInfoShow)
+    local watcher = CreateFrame("Frame", nil, RaidInfoFrame)
+    watcher:SetScript("OnShow", OnRaidInfoShow)
 end
 if RaidFrame then
     RaidFrame:HookScript("OnShow", EnableRaidInfoButton)

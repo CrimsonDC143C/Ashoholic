@@ -1,0 +1,62 @@
+name: Package PTR addon
+
+on:
+  push:
+    branches:
+      - PTR-main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ashoholic-ptr-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/PTR-main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Ashoholic-PTR.zip
+        run: python3 tools/check_package.py --zip Ashoholic-PTR.zip
+
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install --yes lua5.1
+
+      - name: Parse addon and test Lua files
+        run: python3 tools/check_lua.py
+
+      - name: Publish latest PTR prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="ptr-latest"
+          notes="Latest PTR build from PTR-main, commit ${GITHUB_SHA}. Extract Ashoholic-PTR.zip into Interface/AddOns. The archive contains Ashoholic and FastSwap addon folders. This rolling prerelease is replaced after each successful PTR publication."
+
+          release_id="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.tag_name == "ptr-latest") | .id')"
+          if [ -n "$release_id" ]; then
+            gh release upload "$tag" Ashoholic-PTR.zip --clobber
+            git push origin "+${GITHUB_SHA}:refs/tags/${tag}"
+            gh release edit "$tag" \
+              --title "Ashoholic PTR - latest build" \
+              --notes "$notes" \
+              --prerelease \
+              --latest=false
+          else
+            gh release create "$tag" Ashoholic-PTR.zip \
+              --target "$GITHUB_SHA" \
+              --title "Ashoholic PTR - latest build" \
+              --notes "$notes" \
+              --prerelease \
+              --latest=false
+            # A tag may have survived a previous publication attempt.
+            git push origin "+${GITHUB_SHA}:refs/tags/${tag}"
+          fi
