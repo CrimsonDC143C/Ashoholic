@@ -5,7 +5,7 @@
 Ashoholic helps you keep track of your characters, currencies, items,
 activities, and encounters—without logging into every character to check.
 
-[![Download Ashoholic](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FCrimsonDC143C%2FAshoholic%2Fmain%2FAddOns%2FAshoholic%2FAshoholic.toc&search=%23%23%20Version%3A%5B%20%5D%2A%28%5B%5E%5Cr%5Cn%5D%2B%29&replace=%241&label=Download%20Ashoholic&color=blue&style=for-the-badge)](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip)
+[![Download Ashoholic](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FCrimsonDC143C%2FAshoholic%2Fmain%2FAddOns%2FAshoholic%2FAshoholic.toc&search=%23%23%20Version%3A%5B%20%5D%2A%28%5B%5E%5Cr%5Cn%5D%2B%29&replace=v%241&label=Download%20Ashoholic&color=blue&style=for-the-badge)](https://github.com/CrimsonDC143C/Ashoholic/releases/latest/download/Ashoholic.zip)
 
 ## Your entire roster at a glance
 
