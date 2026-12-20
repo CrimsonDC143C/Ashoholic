@@ -118,6 +118,7 @@ end
 ---   CanStep()    false greys both arrows (optional)
 ---   ShiftMax()   tier the shift-clicked ">" jumps to (optional, defaults to GetMax)
 ---   OnSelect(t)  the user picked t (arrow, wheel, bar, label); the caller decides what to do
+---   noWheel      true: the mouse wheel does not change the tier (it passes to the parent)
 ---   OnRungEnter(btn, t)  fills GameTooltip for a tier (optional)
 function TS.Create(parent, cfg)
   local width = cfg.width
@@ -160,11 +161,15 @@ function TS.Create(parent, cfg)
   wheel:SetPoint("TOPLEFT", prev, "TOPRIGHT", 0, 0)
   wheel:SetPoint("BOTTOMRIGHT", nxt, "BOTTOMLEFT", 0, 0)
   wheel:EnableMouse(true)
-  wheel:EnableMouseWheel(true)
+  wheel:EnableMouseWheel(not cfg.noWheel)
   wheel:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText(L["Mouse wheel: previous / next Torment"], 1, 1, 1)
-    GameTooltip:AddLine(L["Shift-click the arrows: Normal / highest unlocked"], 0.7, 0.7, 0.7)
+    if cfg.noWheel then
+      GameTooltip:SetText(L["Shift-click the arrows: Normal / highest unlocked"], 1, 1, 1)
+    else
+      GameTooltip:SetText(L["Mouse wheel: previous / next Torment"], 1, 1, 1)
+      GameTooltip:AddLine(L["Shift-click the arrows: Normal / highest unlocked"], 0.7, 0.7, 0.7)
+    end
     GameTooltip:Show()
   end)
   wheel:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -371,11 +376,13 @@ function TS.Create(parent, cfg)
     Pick(IsShiftKeyDown() and ((cfg.ShiftMax and cfg.ShiftMax()) or cfg.GetMax()) or frame.value + 1)
   end)
   local function OnWheel(_, delta) Pick(frame.value + (delta > 0 and 1 or -1)) end
-  wheel:SetScript("OnMouseWheel", OnWheel)
+  if not cfg.noWheel then wheel:SetScript("OnMouseWheel", OnWheel) end
 
   for _, btn in ipairs(hits) do
-    btn:EnableMouseWheel(true)
-    btn:SetScript("OnMouseWheel", OnWheel)
+    if not cfg.noWheel then
+      btn:EnableMouseWheel(true)
+      btn:SetScript("OnMouseWheel", OnWheel)
+    end
     btn:SetScript("OnClick", function(self) Pick(RungTier(self)) end)
     btn:SetScript("OnEnter", function(self)
       if cfg.OnRungEnter then cfg.OnRungEnter(self, RungTier(self)) end

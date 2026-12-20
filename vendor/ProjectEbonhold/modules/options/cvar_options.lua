@@ -270,39 +270,35 @@ local function buildModeDropdown(parent, def, yOffset, hookWheel, contentWidth)
     yOffset = buildLabelAndDesc(parent, def, yOffset, contentWidth)
     yOffset = yOffset - 4
 
-    local dropdown = CreateFrame("Frame", uniqueName("Dropdown"), parent, "UIDropDownMenuTemplate")
-    dropdown:SetPoint("TOPLEFT", 6, yOffset)
-    UIDropDownMenu_SetWidth(dropdown, 240)
-
-    local function labelFor(value)
-        for _, m in ipairs(def.modes) do
-            if m.value == value then return m.label end
-        end
-        return tostring(value)
-    end
-
-    UIDropDownMenu_Initialize(dropdown, function(self, level)
-        local cur = tonumber(GetCVar(def.name))
-        for _, m in ipairs(def.modes) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = m.label
-            info.value = m.value
-            info.checked = (cur == m.value)
-            info.func = function()
-                UIDropDownMenu_SetSelectedValue(dropdown, m.value)
-                UIDropDownMenu_SetText(dropdown, m.label)
-                applyCVar(def, m.value)
-                CloseDropDownMenus()
-            end
-            UIDropDownMenu_AddButton(info, level)
-        end
-    end)
-
-    local refresh = function()
+    local function currentValue()
         local v = tonumber(GetCVar(def.name))
         if v == nil then v = def.default end
-        UIDropDownMenu_SetSelectedValue(dropdown, v)
-        UIDropDownMenu_SetText(dropdown, labelFor(v))
+        return v
+    end
+
+    local items = {}
+    for _, m in ipairs(def.modes) do
+        items[#items + 1] = { value = m.value, text = m.label }
+    end
+
+    local dropdown = utils.Dropdown(parent, {
+        width = 250,
+        items = items,
+        get = currentValue,
+        set = function(value) applyCVar(def, value) end,
+        -- A CVar value outside the known modes shows as the raw number, as before.
+        text = function()
+            local v = currentValue()
+            for _, m in ipairs(def.modes) do
+                if m.value == v then return nil end
+            end
+            return tostring(v)
+        end,
+    })
+    dropdown:SetPoint("TOPLEFT", 22, yOffset - 3)
+
+    local refresh = function()
+        dropdown:Refresh()
     end
 
     yOffset = yOffset - 36

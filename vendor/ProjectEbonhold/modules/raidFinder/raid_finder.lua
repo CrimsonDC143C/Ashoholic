@@ -31,7 +31,7 @@
 --   DATA:  "<release>|<maxQueueable>|<maxTier>|<roles>|<classRoles>|<map>,<lootable>,<bosses>;..."
 -- The raid list is static (owner 2026-11-02): no open / closed state from the server. The item level each
 -- raid asks for is shown and pre-checked here on the player's own average (same slots as
--- Player::GetAverageItemLevel); the server checks it again for every member, and the realm's phase.
+-- the character sheet, RaidFinderMgr QueueItemLevel); the server checks it again for every member, and the realm's phase.
 --   STATE: "0" | "1|map|tier|tank|healer|damage|players|soakLeft|inRaid|queuedSecs"
 --          | "2|map|tier|tanks|healers|damage|players|secondsLeft|accepted|total|answered|myRole|refill"
 --          | "3|map|tier|tank|healer|damage|players|target|searching|leader|searchSecs"  (in a Raid Finder raid)
@@ -86,11 +86,12 @@ local function RequiredItemLevel(raid)
   return 200 + 13 * (raid.release - 1)
 end
 
--- The player's average item level, the server's way (Player::GetAverageItemLevel): 15 slots, every
--- slot but the shirt (4), the off hand (17), the ranged slot (18) and the tabard (19); empty = 0.
-local AVERAGE_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }
+-- The player's average item level, the character sheet's way, which the server now checks too
+-- (RaidFinderMgr QueueItemLevel, bug 4969): slots 1 to 18 but the shirt (4); the off hand (17) only
+-- when one is worn; empty = 0.
+local AVERAGE_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18 }
 local function PlayerItemLevel()
-  local sum = 0
+  local sum, count = 0, #AVERAGE_SLOTS
   for _, slot in ipairs(AVERAGE_SLOTS) do
     local link = GetInventoryItemLink("player", slot)
     if link then
@@ -98,7 +99,12 @@ local function PlayerItemLevel()
       sum = sum + (ilvl or 0)
     end
   end
-  return sum / #AVERAGE_SLOTS
+  local offHand = GetInventoryItemLink("player", 17)
+  if offHand then
+    local _, _, _, ilvl = GetItemInfo(offHand)
+    sum, count = sum + (ilvl or 0), count + 1
+  end
+  return math.floor(sum / count)
 end
 
 local function MeetsItemLevel(raid)
@@ -401,32 +407,40 @@ local function CreateSeat(parent, role, index)
   return seat
 end
 
-local function RaidDropdown_Initialize(self, level)
+-- The raid picker's list (DragonUI.Menu entries, utils.Dropdown opts.menu): 26 rows, no scrolling needed
+local function RaidDropdownMenu()
   -- One section per patch (release), its item level on the header; the raids of the three expansions inside.
+  local entries = {}
   for release = 1, LAST_RELEASE do
     local req = RequiredItemLevel({ release = release })
-    local info = UIDropDownMenu_CreateInfo()
-    info.text = PlayerItemLevel() >= req and T("Patch {release} |cff808080(item level {req})|r", { release = release, req = req })
-          or T("Patch {release} |cffff4040(item level {req})|r", { release = release, req = req })
-    info.isTitle = true
-    info.notCheckable = true
-    UIDropDownMenu_AddButton(info, level)
+    entries[#entries + 1] = {
+      text = PlayerItemLevel() >= req and T("Patch {release} |cff808080(item level {req})|r", { release = release, req = req })
+          or T("Patch {release} |cffff4040(item level {req})|r", { release = release, req = req }),
+      isTitle = true,
+    }
     for _, raid in ipairs(RAIDS) do
       if raid.release == release then
-        info = UIDropDownMenu_CreateInfo()
-        info.text = L[raid.name] -- display only
-        info.value = raid.map
-        info.checked = state.selected[raid.map] and true or false
-        info.disabled = not MeetsItemLevel(raid)
-        info.keepShownOnClick = true   -- several raids can be ticked: the list stays open
-        info.func = function(btn)
-          state.selected[btn.value] = not state.selected[btn.value] or nil
-          RefreshPanel()
-        end
-        UIDropDownMenu_AddButton(info, level)
+        local map = raid.map
+        entries[#entries + 1] = {
+          text = L[raid.name], -- display only
+          checked = function() return state.selected[map] and true or false end,
+          disabled = not MeetsItemLevel(raid),
+          keepShown = true,   -- several raids can be ticked: the list stays open
+          func = function()
+            state.selected[map] = not state.selected[map] or nil
+            RefreshPanel()
+          end,
+        }
       end
     end
   end
+  return entries
+end
+
+-- The text of the raid picker's box
+local function RaidDropdownText()
+  local raids = SelectedRaids()
+  return #raids == 1 and L[raids[1].name] or #raids > 1 and T("{n} raids", { n = #raids }) or L["Pick raids"] -- raid name: display only
 end
 
 local function CreatePanel()
@@ -469,10 +483,8 @@ local function CreatePanel()
   panel.raidLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   panel.raidLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", X, -124)
   panel.raidLabel:SetText(L["Raid:"])
-  panel.dropdown = CreateFrame("Frame", "ProjectEbonholdRaidFinderDropDown", panel, "UIDropDownMenuTemplate")
-  panel.dropdown:SetPoint("LEFT", panel.raidLabel, "RIGHT", -8, -2)
-  UIDropDownMenu_SetWidth(panel.dropdown, 200)
-  UIDropDownMenu_Initialize(panel.dropdown, RaidDropdown_Initialize)
+  panel.dropdown = utils.Dropdown(panel, { width = 210, menu = RaidDropdownMenu, text = RaidDropdownText })
+  panel.dropdown:SetPoint("LEFT", panel.raidLabel, "RIGHT", 10, 0)
 
   -- Torment: the same stepper and ladder as the Dungeons tab.
   panel.selector = TS.Create(panel, {
@@ -666,9 +678,8 @@ RefreshPanel = function()
     SelectOnly(DefaultRaid())
     state.pickedOnce = true
   end
-  local raids = SelectedRaids()
-  UIDropDownMenu_SetText(panel.dropdown, #raids == 1 and L[raids[1].name] or #raids > 1 and T("{n} raids", { n = #raids }) or L["Pick raids"]) -- raid name: display only
-  if busy then UIDropDownMenu_DisableDropDown(panel.dropdown) else UIDropDownMenu_EnableDropDown(panel.dropdown) end
+  panel.dropdown:SetEnabled(not busy)
+  panel.dropdown:Refresh()   -- RaidDropdownText
 
   state.tier = math.max(1, math.min(MaxTier(), state.tier))
   panel.selector:SetValue(state.tier)

@@ -211,10 +211,19 @@ end)
 -- click never reaches the OnClick hook (that's why the log showed shift=nil).
 -- We hook both and funnel through one helper, with a debounce so the two hooks
 -- can't double-fire the same equip.
--- first empty slot in the currently selected (active) ext bag, or nil if none/full
-local function FirstFreeActiveSlot()
+-- first empty slot in the currently selected (active) ext bag, or nil if none/full,
+-- or if the active bag is a profession bag the item does not fit (bug 4885: the first
+-- bag, selected by default, was a profession bag and every other item was refused there;
+-- nil lets the server pick the first bag that takes it)
+local function FirstFreeActiveSlot(srcBag, srcSlot)
     local bag = bags[activeBag]
     if not bag then return nil end
+    local bagFamily = GetItemFamily(bag.itemId) or 0
+    if bagFamily ~= 0 then
+        local link = GetContainerItemLink(srcBag, srcSlot)
+        local itemFamily = link and GetItemFamily(link) or 0
+        if bit.band(itemFamily, bagFamily) == 0 then return nil end
+    end
     local page = cells[activeBag] or {}
     for s = 0, (bag.size or 0) - 1 do
         if not page[s] then return s end
@@ -259,7 +268,7 @@ local function InvRightClick(self, button, source)
         -- "first free slot anywhere" if that bag is full or none is selected.
         -- A partial stack of the same item in the store: let the server top it up first
         -- (AUTO_EXT folds into partial stacks, 31 + 20 -> 50 + 1, bug 4477).
-        local freeSlot = not HasPartialStack(bag, slot) and FirstFreeActiveSlot() or nil
+        local freeSlot = not HasPartialStack(bag, slot) and FirstFreeActiveSlot(bag, slot) or nil
         if freeSlot ~= nil then
             DepositToSlot(bag, slot, activeBag, freeSlot)
         else

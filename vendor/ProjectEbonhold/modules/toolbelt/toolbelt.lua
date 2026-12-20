@@ -752,6 +752,7 @@ local function BuildEye(panel, c)
         L["Remote looting"], L["The loot of everything that dies near you is picked up for you, filtered by the rules below."])
     panel.master.text:SetFontObject(GameFontNormal)
 
+    -- Gear only (bug #4951, server ToolbeltMgr::DecideLootAction): other types follow their type box, Poor rows aside.
     SectionHeader(c, L["What Happens to Each Quality"], -98)
     for i, a in ipairs(EYE_ACTIONS) do
         local head = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")

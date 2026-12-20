@@ -210,6 +210,7 @@ local function BagSlotTarget(bag, slot, target)
 end
 
 function ExtractionService.RequestLegendaryUpgradeInfo(bag, slot, target)
+    ExtractionService.upgradeAsked = target
     ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LEGENDARY_UPGRADE_INFO, BagSlotTarget(bag, slot, target))
 end
 
@@ -217,10 +218,12 @@ function ExtractionService.RequestLegendaryUpgrade(bag, slot, target)
     ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_LEGENDARY_UPGRADE, BagSlotTarget(bag, slot, target))
 end
 
--- SEND_LEGENDARY_UPGRADE_INFO (516): "NONE" or "tokenId,needed,held,nextEntry,label"
+-- SEND_LEGENDARY_UPGRADE_INFO (516): "NONE", "CAP,<ilvl>" (a set piece at the realm's release item
+-- level) or "tokenId,needed,held,nextEntry,label"
 ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_LEGENDARY_UPGRADE_INFO, function(body)
     ExtractionService.upgradeInfo = nil
-    if body and body ~= "NONE" then
+    ExtractionService.upgradeCap = body and tonumber(body:match("^CAP,(%d+)$")) or nil
+    if body and body ~= "NONE" and not ExtractionService.upgradeCap then
         local tokenStr, neededStr, heldStr, nextStr, label = body:match("^(%d+),(%d+),(%d+),(%d+),(.+)$")
         if tokenStr then
             ExtractionService.upgradeInfo = {
@@ -231,8 +234,14 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_LEGENDARY_UPGRADE_INFO, 
                 label      = label,
                 bracket    = math.floor(tonumber(nextStr) / 1000000),   -- the bracket quoted
             }
+            -- asked higher than quoted: the realm's release stops the set piece there (no higher arrow)
+            local asked = ExtractionService.upgradeAsked
+            if asked and asked > ExtractionService.upgradeInfo.bracket then
+                ExtractionService.upgradeTop = ExtractionService.upgradeInfo.bracket
+            end
         end
     end
+    ExtractionService.upgradeAsked = nil
     if ExtractionUI and ExtractionUI.OnUpgradeInfoReceived then
         ExtractionUI.OnUpgradeInfoReceived(ExtractionService.upgradeInfo)
     end

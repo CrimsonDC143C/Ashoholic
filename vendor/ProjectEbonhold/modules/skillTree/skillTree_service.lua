@@ -48,7 +48,8 @@ local function parseLoadoutData(dataString)
     -- 11th number (2026-12-01): lifetime Soul Ashes, for the infinite node lock (skillTree_infinite.lua)
     lifetimeSoulAshes = nums[11],
     -- 12th number (2026-12-08): rank cap of the class nodes and Endless branches on this realm,
-    -- 0 or absent = no cap (Legacy, 12/05 values); set = Fresh values (skillTree_infinite.lua)
+    -- 0 or absent = no cap (Legacy, 12/05 values). Not read any more: the add-on knows its realm's
+    -- rules itself (modules/realm/realm_spells.lua, 2026-12-11)
     nodeRankCap = nums[12],
     loadouts = {}
   }

@@ -300,6 +300,9 @@ local SS = {
     -- RESULT body: "OK,<totalPrestiges>" or "FAIL,<reason>" (gate|combat|dead).
     SEND_PRESTIGE_DATA                        = 1200,
     SEND_PRESTIGE_RESULT                      = 1201,
+    -- Milestone reward set of the realm: "1" Legacy (fire rewards), "0" the others (mauve).
+    -- Sent right after every SEND_PRESTIGE_DATA (2026-12-09).
+    SEND_PRESTIGE_REWARD_SET                  = 1202,
 
     -- Current aura-experience-bonus opt-out state: "0" (bonuses active) or "1" (suppressed).
     -- Pushed on login and after every REQUEST_XP_AURA_BONUS_SET.

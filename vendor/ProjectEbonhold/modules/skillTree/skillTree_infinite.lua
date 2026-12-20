@@ -9,7 +9,7 @@
 --     Main Stat -> Movement Speed, both -> Mastery on Gear -> Endless Vitality / Endless Growth);
 --   * class nodes (32010-32039, one per spec) need their class at class level 90 in its class tree
 --     (ProjectEbonhold.ClassTree, skillTree_classes.lua); rank r costs r x 1 M, no rank cap on Legacy,
---     IT.nodeRankCap elsewhere (Fresh, 2026-12-08, see below).
+--     IT.nodeRankCap elsewhere (Fresh, 2026-12-08, hard-coded with the realm, see below).
 -- A rank the account already holds in any of its loadouts is never locked again (the server
 -- checks only the ranks an update buys).
 --
@@ -91,15 +91,32 @@ IT.CLASS_NODE = {
     [32039] = 11, -- Druid Restoration
 }
 
--- Fresh realms (owner, 2026-12-08; server Ashendor::InfiniteTree::FRESH_*): on every realm but Legacy the
--- server sends a rank cap (12th number of the loadout header). Then a branch rank gives +1 % to its spell
--- and a class node rank +0.5 % to each spell of its list, whatever the spell's share, and neither counts
--- more than the cap (links included). The healing nodes keep their value per rank, capped too. Ranks held
--- above the cap stay, they give nothing more; buying past it is refused. Cap 0 = Legacy: 12/05 values.
-IT.FRESH_BRANCH_PCT_PER_RANK = 1
-IT.FRESH_CLASS_NODE_PCT_PER_RANK = 0.5
+-- Fresh realms (owner, 2026-12-08; server Ashendor::InfiniteTree::FRESH_*): on every realm but Legacy a
+-- branch rank gives +1 % to its spell and a class node rank +0.5 % to each spell of its list, whatever the
+-- spell's share, and neither counts more than the cap (links included). The healing nodes keep their value
+-- per rank, capped too. Ranks held above the cap stay, they give nothing more; buying past it is refused.
+-- Cap 0 = Legacy: 12/05 values. Hard-coded with the realm (modules/realm/realm_spells.lua, owner
+-- 2026-12-11), no longer read from the loadout header (its 12th number is still sent, for older add-ons).
+local realmRules = ProjectEbonhold.RealmSkillTree
+IT.FRESH_BRANCH_PCT_PER_RANK = realmRules.branchPctPerRank
+IT.FRESH_CLASS_NODE_PCT_PER_RANK = realmRules.classNodePctPerRank
 IT.HEALER_NODE = { [32013] = true, [32022] = true, [32023] = true, [32030] = true, [32039] = true }
-IT.nodeRankCap = 0
+IT.nodeRankCap = ProjectEbonhold.RealmNodeRankCap()
+-- Other infinite nodes capped on the same realms, at their own rank (server Ashendor::InfiniteTree::
+-- BastionRankCap, owner 2026-12-09): applied when IT.nodeRankCap > 0, i.e. everywhere but Legacy.
+IT.FRESH_NODE_CAP = realmRules.nodeCaps
+-- Endless Harvest: capped on PTR and Fresh, not on Legacy (server Ashendor::InfiniteTree::HarvestRankCap).
+IT.harvestRankCap = ProjectEbonhold.RealmHarvestRankCap()
+
+--- Realm rank cap of a node that is not a class node (Bastion and Harvest off Legacy), nil
+--- when this realm does not cap it or for any other node.
+local function freshNodeCap(nodeId)
+    if nodeId == realmRules.harvestNodeId then
+        return (IT.harvestRankCap or 0) > 0 and IT.harvestRankCap or nil
+    end
+    if (IT.nodeRankCap or 0) <= 0 then return nil end
+    return IT.FRESH_NODE_CAP[nodeId]
+end
 
 -- Filled from the loadout packet (skillTree.lua, after skillTree_service.lua parsed it).
 IT.lifetimeAshes = 0
@@ -123,7 +140,7 @@ function IT.MaxRank(nodeId)
     local tier = IT.TIER[nodeId]
     if tier == 1 or tier == 2 then return IT.CAPPED_MAX_RANK end
     if IT.CLASS_NODE[nodeId] and (IT.nodeRankCap or 0) > 0 then return IT.nodeRankCap end
-    return nil
+    return freshNodeCap(nodeId)
 end
 
 --- True for a class node or a branch on a capped (Fresh) realm.
@@ -141,6 +158,21 @@ end
 --- The rank a node's bonus is computed at: held to the realm's cap on class nodes and branches.
 function IT.CountedRank(nodeId, rank)
     if IT.IsCappedClassNode(nodeId) then return math.min(rank, IT.nodeRankCap) end
+    local cap = freshNodeCap(nodeId)
+    if cap then return math.min(rank, cap) end
+    return rank
+end
+
+--- True for a node capped on this realm whose ranks above the cap are simply not shown (Bastion, owner
+--- 2026-12-10: "juste limiter à 50/50", no "ranks above" line).
+function IT.HidesRanksOverCap(nodeId)
+    return freshNodeCap(nodeId) ~= nil
+end
+
+--- The rank shown on screen ("N/50", tooltip): held to the cap for those nodes, the real rank otherwise.
+function IT.ShownRank(nodeId, rank)
+    local cap = freshNodeCap(nodeId)
+    if cap then return math.min(rank, cap) end
     return rank
 end
 
@@ -183,7 +215,8 @@ end
 
 -- A prerequisite as the player reads it: its spell's name in the client's language.
 local function parentName(nodeId)
-    return (IT.SPELL[nodeId] and GetSpellInfo(IT.SPELL[nodeId])) or tostring(nodeId)
+    local spellId = IT.SPELL[nodeId] and ProjectEbonhold.RealmSpell(IT.SPELL[nodeId])
+    return (spellId and GetSpellInfo(spellId)) or tostring(nodeId)
 end
 
 --- The red tooltip line for a lock reason (nodeId: the locked node, for "parents"; rankOf: the rank
@@ -226,7 +259,6 @@ function IT.OnLoadoutData(parsed)
     -- lifetime = banked + burned by prestiges; the burned part only moves with a prestige (which resends
     -- this packet), so the pool packets can keep the lifetime current (IT.OnBankedChanged)
     IT.burnedAshes = math.max(0, IT.lifetimeAshes - (parsed.totalCommitedSoulPoints or 0))
-    IT.nodeRankCap = parsed.nodeRankCap or 0
     local owned = {}
     for _, loadout in ipairs(parsed.loadouts or {}) do
         for nodeId, rank in pairs(loadout.nodeRanks or {}) do

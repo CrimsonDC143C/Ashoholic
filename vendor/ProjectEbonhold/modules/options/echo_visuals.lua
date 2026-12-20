@@ -70,58 +70,56 @@ if panel then
     local dropDowns = {}
     local previous
 
-    for i, option in ipairs(OPTIONS) do
-        local dropDown = CreateFrame("Frame", name .. "HiddenVisuals" .. i, panel, "UIDropDownMenuTemplate")
+    local items = {}
+    for mode = 0, 2 do items[#items + 1] = { value = mode, text = MODE_LABELS[mode] } end
+
+    for _, option in ipairs(OPTIONS) do
+        local dropDown = utils.Dropdown(panel, {
+            width = 165,
+            items = items,
+            get = function() return GetMode(option.key) end,
+            set = function(mode)
+                ProjectEbonholdOptionsService:SetSetting(option.key, mode)
+                SendState()
+            end,
+            text = function() return option.label .. ": " .. MODE_LABELS[GetMode(option.key)] end,
+        })
         if previous then
-            dropDown:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, 2)
+            dropDown:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -5)
         elseif shaders then
-            -- Where "Death Effect" sat (Shaders + 180, -8); the template has a 16-pixel left inset.
-            dropDown:SetPoint("TOPLEFT", shaders, "TOPLEFT", 164, -4)
+            -- Where "Death Effect" sat (Shaders + 180, -8).
+            dropDown:SetPoint("TOPLEFT", shaders, "TOPLEFT", 180, -6)
         else
-            dropDown:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 180, 44)
+            dropDown:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 196, 47)
         end
-        UIDropDownMenu_SetWidth(dropDown, 155)
-
-        local function Refresh()
-            UIDropDownMenu_SetText(dropDown, option.label .. ": " .. MODE_LABELS[GetMode(option.key)])
-        end
-
-        UIDropDownMenu_Initialize(dropDown, function(self, level)
-            local current = GetMode(option.key)
-            for mode = 0, 2 do
-                local info = UIDropDownMenu_CreateInfo()
-                info.text = MODE_LABELS[mode]
-                info.value = mode
-                info.checked = (mode == current)
-                info.func = function()
-                    ProjectEbonholdOptionsService:SetSetting(option.key, mode)
-                    Refresh()
-                    SendState()
-                end
-                UIDropDownMenu_AddButton(info, level)
-            end
-        end)
-
-        local button = _G[dropDown:GetName() .. "Button"]
-        if button then
-            button:HookScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(option.label, 1, 1, 1)
-                GameTooltip:AddLine(option.tooltip, nil, nil, nil, true)
-                GameTooltip:Show()
-            end)
-            button:HookScript("OnLeave", function(self)
-                if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
-            end)
-        end
-
-        dropDown.Refresh = Refresh
+        dropDown.option = option
         dropDowns[#dropDowns + 1] = dropDown
         previous = dropDown
     end
 
+    -- The real drop-down button exists from PLAYER_LOGIN on, before the panel can first be shown:
+    -- its tooltip is hooked on the first show.
+    local function HookTooltip(dropDown)
+        local button = dropDown.dropdown
+        if not button or dropDown.tooltipHooked then return end
+        dropDown.tooltipHooked = true
+        local option = dropDown.option
+        button:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(option.label, 1, 1, 1)
+            GameTooltip:AddLine(option.tooltip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        button:HookScript("OnLeave", function(self)
+            if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
+    end
+
     panel:HookScript("OnShow", function()
-        for _, dropDown in ipairs(dropDowns) do dropDown.Refresh() end
+        for _, dropDown in ipairs(dropDowns) do
+            HookTooltip(dropDown)
+            dropDown:Refresh()
+        end
     end)
 end
 

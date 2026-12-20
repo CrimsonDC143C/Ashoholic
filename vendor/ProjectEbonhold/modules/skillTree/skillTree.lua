@@ -567,11 +567,6 @@ local function addInfiniteSpellTooltip(tooltip, btn, spellName, rank)
 
     tooltip:AddLine(string.format(ProjectEbonhold.L[btn.computedDesc], unpack(values)), 1, 1, 1, true)   -- translated template, same %s slots
 
-    -- Ranks held above the realm's cap (bought before it existed) still show, but give nothing more.
-    if countedRank < effRank then
-        tooltip:AddLine(ProjectEbonhold.T("Ranks above {cap} add nothing more.", { cap = countedRank }), 1, 0.5, 0.25, true)
-    end
-
     -- Endless branches: where the ranks come from, and the link rule.
     if tiers.BRANCH and tiers.BRANCH[btn.id] then
         if linkRanks > 0 then
@@ -1593,12 +1588,12 @@ function RefreshLoadoutDropdown()
         (currentLoadoutName or "nil") .. "|r")
 
 
+    -- The box reads currentLoadoutName itself (its text option, see CreateBottomBar)
+    loadoutDropdown:Refresh()
     if currentLoadoutName and currentLoadoutName ~= "" then
-        UIDropDownMenu_SetText(loadoutDropdown, currentLoadoutName)
         DebugPrint("|cff00FF00Dropdown text set to: " .. currentLoadoutName ..
             "|r")
     else
-        UIDropDownMenu_SetText(loadoutDropdown, ProjectEbonhold.L["Select Build"])
         DebugPrint("|cffFFFF00Dropdown text set to: Select Build|r")
     end
 end
@@ -1771,86 +1766,79 @@ local function CreateBottomBar()
     skillTreeFrame.pointsText = pointsText
 
 
-    local dropdown = CreateFrame("Frame", "skillTreeLoadoutDropdown", bottomBar,
-        "UIDropDownMenuTemplate")
-    dropdown:SetPoint("LEFT", pointsText, "RIGHT", 20, -2)
-    UIDropDownMenu_SetWidth(dropdown, 150)
-    dropdown:Hide()
-
-
-    UIDropDownMenu_Initialize(dropdown, function(self, level)
-        local info = UIDropDownMenu_CreateInfo()
-
-
-        info.text = ProjectEbonhold.L["|cff00FF00+ New Build...|r"]
-        info.func = function()
-            StaticPopupDialogs["SKILLTREE_NEW_BUILD"] = {
-                text = ProjectEbonhold.L["Enter build name:"],
-                button1 = ProjectEbonhold.L["Create"],
-                button2 = CANCEL,
-                hasEditBox = true,
-                timeout = 0,
-                whileDead = true,
-                hideOnEscape = true,
-                OnAccept = function(self)
-                    local name = self.editBox:GetText()
-                    if name and name ~= "" then
-                        saveCurrentLoadout(name)
-                        UIDropDownMenu_SetText(dropdown, name)
-                    end
+    -- Build selector (DragonUI drop-down): the box names the current build,
+    -- the list offers New Build and every saved build.
+    local function BuildMenuEntries()
+        local entries = {
+            {
+                text = ProjectEbonhold.L["|cff00FF00+ New Build...|r"],
+                func = function()
+                    StaticPopupDialogs["SKILLTREE_NEW_BUILD"] = {
+                        text = ProjectEbonhold.L["Enter build name:"],
+                        button1 = ProjectEbonhold.L["Create"],
+                        button2 = CANCEL,
+                        hasEditBox = true,
+                        timeout = 0,
+                        whileDead = true,
+                        hideOnEscape = true,
+                        OnAccept = function(self)
+                            local name = self.editBox:GetText()
+                            if name and name ~= "" then
+                                saveCurrentLoadout(name)
+                                RefreshLoadoutDropdown()
+                            end
+                        end,
+                        EditBoxOnEnterPressed = function(self)
+                            local name = self:GetText()
+                            if name and name ~= "" then
+                                saveCurrentLoadout(name)
+                                RefreshLoadoutDropdown()
+                            end
+                            self:GetParent():Hide()
+                        end,
+                        EditBoxOnEscapePressed = function(self)
+                            self:GetParent():Hide()
+                        end
+                    }
+                    StaticPopup_Show("SKILLTREE_NEW_BUILD")
                 end,
-                EditBoxOnEnterPressed = function(self)
-                    local name = self:GetText()
-                    if name and name ~= "" then
-                        saveCurrentLoadout(name)
-                        UIDropDownMenu_SetText(dropdown, name)
-                    end
-                    self:GetParent():Hide()
-                end,
-                EditBoxOnEscapePressed = function(self)
-                    self:GetParent():Hide()
-                end
-            }
-            StaticPopup_Show("SKILLTREE_NEW_BUILD")
-        end
-        UIDropDownMenu_AddButton(info)
-
-
-        info = UIDropDownMenu_CreateInfo()
-        info.text = ""
-        info.disabled = true
-        info.notCheckable = true
-        UIDropDownMenu_AddButton(info)
-
+            },
+            { isDivider = true },
+        }
 
         local loadouts = getLoadoutsList()
         if #loadouts > 0 then
             for _, name in ipairs(loadouts) do
-                info = UIDropDownMenu_CreateInfo()
-                info.text = name
-                info.func = function()
-                    loadLoadout(name, true)
-                    UIDropDownMenu_SetText(dropdown, name)
-                end
-                info.checked = (currentLoadoutName == name)
-                UIDropDownMenu_AddButton(info)
+                entries[#entries + 1] = {
+                    text = name,
+                    checked = function() return currentLoadoutName == name end,
+                    func = function()
+                        loadLoadout(name, true)
+                        RefreshLoadoutDropdown()
+                    end,
+                }
             end
         else
-            info = UIDropDownMenu_CreateInfo()
-            info.text = ProjectEbonhold.L["|cff888888No saved builds|r"]
-            info.disabled = true
-            info.notCheckable = true
-            UIDropDownMenu_AddButton(info)
+            entries[#entries + 1] = { text = ProjectEbonhold.L["|cff888888No saved builds|r"], disabled = true }
         end
-    end)
+        return entries
+    end
 
+    local dropdown = utils.Dropdown(bottomBar, {
+        width = 190,
+        items = {},
+        text = function()
+            if currentLoadoutName and currentLoadoutName ~= "" then return currentLoadoutName end
+            return ProjectEbonhold.L["Select Build"]
+        end,
+        menu = BuildMenuEntries,
+    })
+    dropdown:SetPoint("LEFT", pointsText, "RIGHT", 36, 0)
+    dropdown:Hide()
 
     if currentLoadoutName and currentLoadoutName ~= "" then
-        UIDropDownMenu_SetText(dropdown, currentLoadoutName)
         DebugPrint("|cff00FF00Dropdown initialized with loadout: " ..
             currentLoadoutName .. "|r")
-    else
-        UIDropDownMenu_SetText(dropdown, ProjectEbonhold.L["Select Build"])
     end
 
     loadoutDropdown = dropdown
@@ -2891,7 +2879,7 @@ local function applyNodeVisual(btn)
             btn.rankText:SetText("")
         else
             local maxRank = nodeMaxRank(btn)
-            btn.rankText:SetText(currentRank .. "/" .. maxRank)
+            btn.rankText:SetText(ProjectEbonhold.SkillTree.InfiniteTiers.ShownRank(btn.id, currentRank) .. "/" .. maxRank)
 
             -- Same code as the ring: orange at max rank, green while it can be taken
             -- (or learned below max), grey when locked or unaffordable.
@@ -3616,7 +3604,7 @@ local function updateNodeDisplay(btn, nodeId)
         -- (50 ranks) show "N/50" like applyNodeVisual does.
         btn.rankText:SetText("")
     else
-        btn.rankText:SetText(currentRank .. "/" .. maxRank)
+        btn.rankText:SetText(ProjectEbonhold.SkillTree.InfiniteTiers.ShownRank(nodeId, currentRank) .. "/" .. maxRank)
     end
 end
 
@@ -3927,7 +3915,7 @@ local function CreateNodes()
                                 -- "Stacks" only on the nodes with no rank cap; the 50-rank ones read "Rank: N/50"
                                 node.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(node.id)
                                 and (ProjectEbonhold.T("\n|cff00FF00Stacks: {currentRank}|r", { currentRank = currentRank }))
-                                or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = currentRank, maxRank = maxRank })),
+                                or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = ProjectEbonhold.SkillTree.InfiniteTiers.ShownRank(node.id, currentRank), maxRank = maxRank })),
                                 1, 1, 1)
 
                             if currentRank < maxRank then
@@ -3974,14 +3962,14 @@ local function CreateNodes()
                 -- (owner 2026-11-25: one word per rule, "permanent" no longer shown to players).
                 if node.permanent and not node.infinite then
                     CurrentRankTooltip:AddLine(
-                        ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                        ProjectEbonhold.L["|cffFFD700Stays when you Prestige|r"], 1, 1, 1, true)
                 end
                 if node.state == "active" then
                     if node.infinite then
                         -- Infinite nodes: no unlearn hint, but say they survive a Prestige
                         -- (SkillTreeHandler::RemoveAllExceptInfiniteAndPermanent keeps every rank).
                         CurrentRankTooltip:AddLine(
-                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige|r"], 1, 1, 1, true)
                     elseif (getNodeRank(node.id) or 0) <= getValidatedRank(node.id) then
                         -- Every rank held is applied: locked in for good, so no
                         -- unlearn hint (and no need to state the obvious)
@@ -3995,7 +3983,7 @@ local function CreateNodes()
                 elseif node.state == "ready" then
                     if node.infinite then
                         CurrentRankTooltip:AddLine(
-                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige|r"], 1, 1, 1, true)
                     end
                     CurrentRankTooltip:AddLine(
                         ProjectEbonhold.L["|cff00FF00Left-click to learn|r"], 1, 1, 1, true)
@@ -4085,7 +4073,7 @@ local function CreateNodes()
                                     -- "Stacks" only on the nodes with no rank cap; the 50-rank ones read "Rank: N/50"
                                     self.infinite and not ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
                                     and (ProjectEbonhold.T("\n|cff00FF00Stacks: {currentRank}|r", { currentRank = currentRank }))
-                                    or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = currentRank, maxRank = maxRank })),
+                                    or (ProjectEbonhold.T("\n|cff00FF00Rank: {currentRank}/{maxRank}|r", { currentRank = ProjectEbonhold.SkillTree.InfiniteTiers.ShownRank(self.id, currentRank), maxRank = maxRank })),
                                     1, 1, 1)
 
                                 if maxRank > 1 and currentRank < maxRank then
@@ -4137,19 +4125,25 @@ local function CreateNodes()
                     -- Permanent (octagon) nodes say they survive a Prestige, like the infinite ones.
                     if self.permanent and not self.infinite then
                         CurrentRankTooltip:AddLine(
-                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                            ProjectEbonhold.L["|cffFFD700Stays when you Prestige|r"], 1, 1, 1, true)
                     end
                     if self.state == "active" then
                         if self.infinite then
                             -- Infinite nodes: no unlearn hint, but say they survive a Prestige
                             -- (SkillTreeHandler::RemoveAllExceptInfiniteAndPermanent keeps every rank).
                             CurrentRankTooltip:AddLine(
-                                ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
-                            CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
-                                and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
-                                or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
-                            CurrentRankTooltip:AddLine(
-                                ProjectEbonhold.L["|cff00FF00Ctrl-click to learn every rank you can afford|r"], 1, 1, 1, true)
+                                ProjectEbonhold.L["|cffFFD700Stays when you Prestige|r"], 1, 1, 1, true)
+                            -- The learn hints only when the next rank can really be bought (owner, 2026-12-10: no call
+                            -- to action at max rank, behind a lock or without the Soul Ashes for it).
+                            local heldRank = nodeRanks[self.id] or 0
+                            if heldRank < nodeMaxRank(self) and not self.infiniteBlock
+                                and poolGet(getNodeCurrency(self)) >= getNodeCost(self, heldRank + 1) then
+                                CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
+                                    and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
+                                    or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)
+                                CurrentRankTooltip:AddLine(
+                                    ProjectEbonhold.L["|cff00FF00Ctrl-click to learn every rank you can afford|r"], 1, 1, 1, true)
+                            end
                         elseif (getNodeRank(self.id) or 0) <= getValidatedRank(self.id) then
                             -- Every rank held is applied: locked in for good, so
                             -- no unlearn hint (and no need to state the obvious)
@@ -4163,11 +4157,11 @@ local function CreateNodes()
                     elseif self.state == "ready" then
                         if self.infinite then
                             CurrentRankTooltip:AddLine(
-                                ProjectEbonhold.L["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"], 1, 1, 1, true)
+                                ProjectEbonhold.L["|cffFFD700Stays when you Prestige|r"], 1, 1, 1, true)
                         end
                         CurrentRankTooltip:AddLine(
                             ProjectEbonhold.L["|cff00FF00Left-click to learn|r"], 1, 1, 1, true)
-                        if self.infinite then
+                        if self.infinite and not self.infiniteBlock then
                             CurrentRankTooltip:AddLine(ProjectEbonhold.SkillTree.InfiniteTiers.MaxRank(self.id)
                                 and ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 ranks|r"]
                                 or ProjectEbonhold.L["|cff00FF00Shift-click to learn 10 stacks|r"], 1, 1, 1, true)

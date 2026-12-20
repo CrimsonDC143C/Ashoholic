@@ -60,7 +60,7 @@ local function EditSpecName(specIndex)
 
             
             if specDropdown and selectedSpecIndex == specIndex then
-                UIDropDownMenu_SetText(specDropdown, GetSpecName(specIndex))
+                specDropdown:Refresh()
             end
             NotifyListeners()
         end,
@@ -74,7 +74,7 @@ local function EditSpecName(specIndex)
             end
 
             if specDropdown and selectedSpecIndex == specIndex then
-                UIDropDownMenu_SetText(specDropdown, GetSpecName(specIndex))
+                specDropdown:Refresh()
             end
             NotifyListeners()
             self:GetParent():Hide()
@@ -87,66 +87,11 @@ local function EditSpecName(specIndex)
     StaticPopup_Show("EDIT_SPEC_NAME")
 end
 
--- Per-row cog on the spec dropdown, the same one the Echo Journal hangs off its
--- loadout rows (Interface\WorldMap\GEAR_64GREY, dim until hovered). It replaces
--- the submenu arrow that used to bury "Edit Name" one level down: renaming a
--- spec is now a single click, on the row that owns the name.
---
--- The cogs are children of the shared DropDownList1 row buttons, which every
--- dropdown in the game recycles, so they are shown only by our own initialize
--- and hidden again the moment that list hides (which is also what happens right
--- before any other menu redraws into the same buttons).
+-- The rename cog the old list hung on each row (Interface\WorldMap\GEAR_64GREY)
+-- is now the icon of a "Rename" row under the specs, whose submenu lists the
+-- five specs: renaming stays one hover + one click away, without borrowing
+-- another menu's row buttons.
 local GEAR_TEXTURE = [[Interface\WorldMap\GEAR_64GREY]]
-local gearButtons = {}
-local gearHideHooked = false
-
-local function HideRowGears()
-    for _, gear in pairs(gearButtons) do
-        gear:Hide()
-    end
-end
-
-local function GetRowGear(rowIndex)
-    if gearButtons[rowIndex] then return gearButtons[rowIndex] end
-
-    local row = _G["DropDownList1Button" .. rowIndex]
-    if not row then return nil end
-
-    local gear = CreateFrame("Button", nil, row)
-    gear:SetSize(14, 14)
-    -- Rows are sized to their text plus fixed padding, so the right edge is
-    -- free space; the cog sits in it without pushing the name around.
-    gear:SetPoint("RIGHT", row, "RIGHT", -5, 0)
-    gear:SetFrameLevel(row:GetFrameLevel() + 2)
-
-    gear.tex = gear:CreateTexture(nil, "ARTWORK")
-    gear.tex:SetAllPoints()
-    gear.tex:SetTexture(GEAR_TEXTURE)
-    gear.tex:SetAlpha(0.5)
-
-    gear:SetScript("OnEnter", function(self)
-        self.tex:SetAlpha(1)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Rename"], 1, 1, 1)
-        GameTooltip:AddLine(L["Give this specialization your own name."], 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    gear:SetScript("OnLeave", function(self)
-        self.tex:SetAlpha(0.5)
-        GameTooltip:Hide()
-    end)
-    gear:SetScript("OnClick", function(self)
-        PlaySound("igMainMenuOptionCheckBoxOn")
-        -- Read the index before closing: CloseDropDownMenus hides the cog, and
-        -- the next open may hand this same row to another spec.
-        local specIndex = self.specIndex
-        CloseDropDownMenus()
-        if specIndex then EditSpecName(specIndex) end
-    end)
-
-    gearButtons[rowIndex] = gear
-    return gear
-end
 
 -- Asks the server to switch to this spec. Shared by the dropdown on the stock
 -- talent frame and the spec tabs of the three-tree talent frame.
@@ -156,59 +101,69 @@ local function SelectSpec(specIndex)
     selectedSpecIndex = specIndex
     ProjectEbonhold.SpecService.ApplySpec(specIndex)
     if specDropdown then
-        UIDropDownMenu_SetText(specDropdown, GetSpecName(specIndex))
+        specDropdown:Refresh()
     end
     print(T("|cff00FF00Switching to {specIndex}...|r", { specIndex = GetSpecName(specIndex) }))
     NotifyListeners()
 end
 
+local function SpecItems()
+    local items = {}
+    for i = 1, 5 do
+        items[i] = { value = i, text = GetSpecName(i) }
+    end
+    return items
+end
+
+local function SpecMenuEntries()
+    local entries = {}
+    for i = 1, 5 do
+        entries[#entries + 1] = {
+            text = GetSpecName(i),
+            checked = function() return selectedSpecIndex == i end,
+            func = function()
+                SelectSpec(i)
+            end,
+        }
+    end
+    entries[#entries + 1] = { isDivider = true }
+    entries[#entries + 1] = {
+        text = L["Rename"],
+        icon = GEAR_TEXTURE,
+        tooltip = function(tip)
+            tip:AddLine(L["Rename"], 1, 1, 1)
+            tip:AddLine(L["Give this specialization your own name."], 0.8, 0.8, 0.8, true)
+        end,
+        menu = function()
+            local names = {}
+            for i = 1, 5 do
+                names[i] = {
+                    text = GetSpecName(i),
+                    func = function()
+                        EditSpecName(i)
+                    end,
+                }
+            end
+            return names
+        end,
+    }
+    return entries
+end
+
 local function CreateSpecDropdown()
     if specDropdown then return specDropdown end
 
-    local dropdown = CreateFrame("Frame", "SpecDropdownFrame", PlayerTalentFrame, "UIDropDownMenuTemplate")
-    dropdown:SetPoint("TOP", PlayerTalentFrame, "TOP", -38, -40)
-    UIDropDownMenu_SetWidth(dropdown, 140)
-
-    
-    UIDropDownMenu_Initialize(dropdown, function(self, level)
-        if level == 1 then
-            for i = 1, 5 do
-                local info = UIDropDownMenu_CreateInfo()
-                local specName = GetSpecName(i)
-                info.text = specName
-                info.checked = (selectedSpecIndex == i)
-                info.value = i
-                info.func = function()
-                    SelectSpec(i)
-                end
-                UIDropDownMenu_AddButton(info, level)
-
-                -- The row button exists now: hang this spec's cog off it. The
-                -- list numbers its buttons as they are added, so that count is
-                -- the row we just created.
-                local gear = GetRowGear(DropDownList1.numButtons)
-                if gear then
-                    gear.specIndex = i
-                    gear:Show()
-                end
-            end
-        end
-    end)
-
-    -- One hook, the first time the dropdown is built: any list hide (closing
-    -- our menu, or another dropdown taking these row buttons over) takes the
-    -- cogs down with it.
-    if DropDownList1 and not gearHideHooked then
-        DropDownList1:HookScript("OnHide", HideRowGears)
-        gearHideHooked = true
-    end
-
-    
-    if selectedSpecIndex then
-        UIDropDownMenu_SetText(dropdown, GetSpecName(selectedSpecIndex))
-    else
-        UIDropDownMenu_SetText(dropdown, L["Select Specialization"])
-    end
+    -- DragonUI drop-down: the box shows the selected spec's name (get), the list
+    -- is SpecMenuEntries.
+    local dropdown = utils.Dropdown(PlayerTalentFrame, {
+        width = 180,
+        builder = SpecItems,
+        get = function() return selectedSpecIndex end,
+        set = SelectSpec,
+        placeholder = L["Select Specialization"],
+        menu = SpecMenuEntries,
+    })
+    dropdown:SetPoint("TOP", PlayerTalentFrame, "TOP", -38, -42)
 
     specDropdown = dropdown
     return dropdown
@@ -279,6 +234,27 @@ local function CreateResetButton()
 end
 
 
+-- The stock window only shows pet talents now (the player's talents have their own
+-- window, talent_frame.lua): the spec drop-down and this Reset button act on the
+-- player's tree, so they stay hidden over the pet tree (bug #4910: Reset there wiped
+-- the main talents and left the pet's untouched).
+local function UpdateStockWidgets()
+    local show = PlayerTalentFrame and not PlayerTalentFrame.pet
+    for _, w in ipairs({ specDropdown, resetButton }) do
+        if w then
+            if show then w:Show() else w:Hide() end
+        end
+    end
+end
+
+-- PlayerTalentFrame_Open refreshes once before it sets .pet: look again next frame.
+local stockWidgetsDefer = CreateFrame("Frame")
+stockWidgetsDefer:Hide()
+stockWidgetsDefer:SetScript("OnUpdate", function(self)
+    self:Hide()
+    UpdateStockWidgets()
+end)
+
 local initFrame = CreateFrame("Frame")
 initFrame:RegisterEvent("ADDON_LOADED")
 initFrame:SetScript("OnEvent", function(self, event, loadedAddon)
@@ -287,11 +263,16 @@ initFrame:SetScript("OnEvent", function(self, event, loadedAddon)
             PlayerTalentFrame:HookScript("OnShow", function()
                 CreateSpecDropdown()
                 CreateResetButton()
-                
+
                 if selectedSpecIndex and specDropdown then
-                    UIDropDownMenu_SetText(specDropdown, GetSpecName(selectedSpecIndex))
+                    specDropdown:Refresh()
                 end
+                UpdateStockWidgets()
+                stockWidgetsDefer:Show()
             end)
+            if PlayerTalentFrame_Refresh then
+                hooksecurefunc("PlayerTalentFrame_Refresh", UpdateStockWidgets)
+            end
             self:UnregisterEvent("ADDON_LOADED")
         end
     end
@@ -308,7 +289,7 @@ local function UpdateSelectedSpec(specIndex)
 
     
     if specDropdown then
-        UIDropDownMenu_SetText(specDropdown, GetSpecName(specIndex))
+        specDropdown:Refresh()
         
     end
     NotifyListeners()

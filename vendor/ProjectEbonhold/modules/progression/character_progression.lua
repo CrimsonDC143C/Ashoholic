@@ -6,13 +6,14 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- background/border/portrait; the other systems get reparented into it with
 -- their own chrome hidden.
 --
--- Tab layout on CollectionsJournal (6 total; 1-5 defined in
--- Blizzard_Collections.xml, tab 6 created below in Lua), left to right as
+-- Tab layout on CollectionsJournal (7 total; 1-5 defined in
+-- Blizzard_Collections.xml, tabs 6-7 created below in Lua), left to right as
 -- requested:
 --   1 Echoes (merged My Echoes + All Echoes; loadout saving/switching lives
 --   in its My Run panel footer, not a separate tab), 2 Skill Tree,
 --   3 Transmogrify (embeds WardrobeFrame -- see below), 4 Mounts (native),
---   5 Companions (native), 6 Prestige (modules\prestige).
+--   5 Companions (native), 6 Prestige (modules\prestige), 7 Adventure Journal
+--   (modules\journal, boss loot).
 --
 -- Transmogrify embeds the FULL WardrobeFrame (character model, slot buttons,
 -- Apply button, cost), not just WardrobeCollectionFrame (the browsing grid
@@ -241,6 +242,7 @@ local ICONS = {
 -- sit here is 32x32 art built for a chat line, and blowing it up read as
 -- broken. Aliased rather than copied so the two can never drift apart.
 ICONS.prestige = ICONS.skilltree
+ICONS.journal = ProjectEbonhold.Journal and ProjectEbonhold.Journal.ICON or ICONS.echoes
 
 local function EmbedEchoJournal()
     local f = _G.ProjectEbonholdEchoJournal
@@ -348,7 +350,10 @@ local function RaiseOwnTabs()
     if _G.EbonholdPrestigeFrame and _G.EbonholdPrestigeFrame:IsShown() then
         maxLevel = math.max(maxLevel, _G.EbonholdPrestigeFrame:GetFrameLevel())
     end
-    for i = 1, 6 do
+    if _G.EbonholdJournalFrame and _G.EbonholdJournalFrame:IsShown() then
+        maxLevel = math.max(maxLevel, _G.EbonholdJournalFrame:GetFrameLevel())
+    end
+    for i = 1, 7 do
         local tab = _G["CollectionsJournalTab" .. i]
         if tab then tab:SetFrameLevel(maxLevel + 10) end
     end
@@ -362,7 +367,7 @@ end
 local TAB_TEXTURE_HEIGHT = 32
 local TAB_PIECE_KEYS = { "Left", "Middle", "Right", "LeftDisabled", "MiddleDisabled", "RightDisabled" }
 local function FixTabHeights()
-    for i = 1, 6 do
+    for i = 1, 7 do
         local tab = _G["CollectionsJournalTab" .. i]
         if tab then
             for _, key in ipairs(TAB_PIECE_KEYS) do
@@ -438,6 +443,18 @@ function CollectionsJournal_UpdateSelectedTab(self)
         _G.EbonholdPrestigeFrame:Hide()
     end
 
+    if (selected == 7) then
+        local f = _G.EbonholdJournalFrame
+        if f then
+            f:Show()
+            local journal = ProjectEbonhold.Journal
+            ResizeCollectionsJournal(f:GetWidth() + 20,
+                f:GetHeight() + (journal and journal.TOP_OFFSET or HEADER_CLEARANCE) + BOTTOM_PADDING)
+        end
+    elseif _G.EbonholdJournalFrame then
+        _G.EbonholdJournalFrame:Hide()
+    end
+
     if (selected == 4 or selected == 5) then
         ResizeCollectionsJournal(nil, nil)
     end
@@ -449,6 +466,7 @@ function CollectionsJournal_UpdateSelectedTab(self)
     elseif (selected == 4) then icon, title = ICONS.mounts, MOUNTS
     elseif (selected == 5) then icon, title = ICONS.companions, COMPANIONS
     elseif (selected == 6) then icon, title = ICONS.prestige, L["Prestige"]
+    elseif (selected == 7) then icon, title = ICONS.journal, L["Adventure Journal"]
     end
     if title then CollectionsJournalTitleText:SetText(title) end
     if icon then SetPortraitToTexture(CollectionsJournalPortrait, icon) end
@@ -491,13 +509,23 @@ PanelTemplates_SetNumTabs(CollectionsJournal, 6)
 PanelTemplates_TabResize(prestigeTab, 0)
 PanelTemplates_DeselectTab(prestigeTab)
 
+-- Tab 7 = Adventure Journal (modules\journal\journal.lua): EbonholdJournalFrame, built at load.
+local journalTab = CreateFrame("Button", "CollectionsJournalTab7",
+    CollectionsJournal, "CollectionsJournalTabCutoff")
+journalTab:SetID(7)
+journalTab:SetText(L["Journal"])
+journalTab:SetPoint("LEFT", prestigeTab, "RIGHT", -16, 0)
+PanelTemplates_SetNumTabs(CollectionsJournal, 7)
+PanelTemplates_TabResize(journalTab, 0)
+PanelTemplates_DeselectTab(journalTab)
+
 -- The shared CollectionsJournalTab template's OnClick has a hardcoded special
 -- case for id==3 (pops the standalone WardrobeFrame out instead of switching
 -- tabs in place) -- a leftover from when Transmogrify used to be id 3, which
 -- (coincidentally) it is again now, but embedded inline rather than popped
--- out. All 6 tabs here embed inline, so replace each one's OnClick with the
+-- out. All 7 tabs here embed inline, so replace each one's OnClick with the
 -- plain switch-tab behavior, bypassing that special case entirely.
-for i = 1, 6 do
+for i = 1, 7 do
     local tabButton = _G["CollectionsJournalTab" .. i]
     if tabButton then
         tabButton:SetScript("OnClick", function(self)

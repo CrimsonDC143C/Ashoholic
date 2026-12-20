@@ -195,6 +195,73 @@ PrestigeData.Milestones = {
     },
 }
 
+-- Rewards by realm (2026-12-09). The table above is the LEGACY realm's (fire
+-- mounts and weapons: world.prestige_milestone.reward_items_legacy); every
+-- other realm gives FRESH_ITEMS instead (reward_items: purple mounts already
+-- in the client, lilac copies 620074-620079 of the six weapons). The server
+-- says which set it gives (SEND_PRESTIGE_REWARD_SET, prestige_service.lua);
+-- until it does, the realm name decides. Only the first reward of a milestone
+-- differs; the class sets prestige_data_sets.lua appends after it stay.
+local FRESH_ITEMS = {
+    [1]  = { type = "mount", itemID = 610214, name = "Violet Arathi Lynx", creatureID = 610214 },
+    [2]  = { type = "mount", itemID = 610046, name = "Cosmic Dragon", creatureID = 610046 },
+    [3]  = { type = "mount", itemID = 610171, name = "Shadow Elemental", creatureID = 610171 },
+    [4]  = { type = "mount", itemID = 610202, name = "Void Dragon", creatureID = 610202 },
+    [5]  = { type = "mount", itemID = 620047, name = "Shadow Infernal", creatureID = 610298 },
+    [6]  = { type = "mount", itemID = 610203, name = "Ethereal King's Void Dragon", creatureID = 610203 },
+    [7]  = { type = "weapon", itemID = 620074, name = "Warswords of the Violet Vigil" },
+    [8]  = { type = "weapon", itemID = 620075, name = "The Umbral Hand" },
+    [9]  = { type = "weapon", itemID = 620076, name = "Twilight Edge of the Pantheon" },
+    [10] = { type = "weapon", itemID = 620077, name = "The Horseman's Spectral Greatblade" },
+    [11] = { type = "weapon", itemID = 620078, name = "Scythe of the Unwoven" },
+    [12] = { type = "weapon", itemID = 620079, name = "Fyr'alath the Voidrender" },
+    [14] = { type = "mount", itemID = 610052, name = "Darkphoenix", creatureID = 610052 },
+}
+
+local LEGACY_ITEMS = {}
+for rank in pairs(FRESH_ITEMS) do
+    LEGACY_ITEMS[rank] = PrestigeData.Milestones[rank] and PrestigeData.Milestones[rank].item
+end
+
+--- Guess before the server has spoken: the mauve rewards when the realm name
+--- has "Fresh" or "PTR" in it, the Legacy ones otherwise (Live / Legacy).
+local function GuessLegacyRealm()
+    local realm = string.lower(GetRealmName() or "")
+    return realm:find("fresh", 1, true) == nil and realm:find("ptr", 1, true) == nil
+end
+
+local legacyRewards = nil
+
+--- True when the milestones show the Legacy (fire) rewards.
+function PrestigeData.IsLegacyRewards()
+    return legacyRewards
+end
+
+--- Puts the first reward of each milestone of the given set in place: the
+--- Legacy one (fire) when @legacy, the mauve one otherwise. Works before and
+--- after prestige_data_sets.lua moved `item` into `items[1]`.
+---@param legacy boolean
+---@return boolean changed true when the shown rewards changed
+function PrestigeData.SetLegacyRewards(legacy)
+    legacy = legacy and true or false
+    if legacyRewards == legacy then return false end
+    legacyRewards = legacy
+    for rank, fresh in pairs(FRESH_ITEMS) do
+        local ms = PrestigeData.Milestones[rank]
+        local item = legacy and LEGACY_ITEMS[rank] or fresh
+        if ms and item then
+            if ms.items and #ms.items > 0 then
+                ms.items[1] = item
+            else
+                ms.item = item
+            end
+        end
+    end
+    return true
+end
+
+PrestigeData.SetLegacyRewards(GuessLegacyRealm())
+
 -- ============================================================================
 -- Accessors (derived from the table above; no balancing below this line)
 -- ============================================================================

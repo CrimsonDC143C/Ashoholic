@@ -286,5 +286,7 @@ if ProjectEbonhold.onEventReceived and ProjectEbonhold.SS and ProjectEbonhold.SS
             locks[tonumber(encounter)] = now + tonumber(secs)
         end
         if RaidInfoFrame and RaidInfoFrame:IsShown() then RL.Refresh() end
+        -- the Adventure Journal's red crosses (modules\journal\journal.lua)
+        if ProjectEbonhold.Journal and ProjectEbonhold.Journal.Refresh then ProjectEbonhold.Journal.Refresh() end
     end)
 end

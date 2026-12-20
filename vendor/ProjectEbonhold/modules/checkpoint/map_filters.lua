@@ -2,11 +2,12 @@
 -- World map filters for Project Ebonhold's own pins (2026-11-15, owner: the DragonUI map's filter
 -- button must list OUR icons, with our logic).
 --
--- Four switches, account-wide in ProjectEbonholdDB.mapFilters, all on by default:
+-- Five switches, account-wide in ProjectEbonholdDB.mapFilters, all on by default:
 --   waystones     - checkpoint pins (modules\checkpoint, kind DEFAULT)
 --   meetingStones - dungeon and raid meeting stones (modules\checkpoint, kind MEETINGSTONE*)
 --   spiritHealers - Spirit Healer graveyards (modules\graveyards)
 --   demonicPortals - Demonic Portals the character has found (modules\torment\portal_pins, 2026-11-20)
+--   bosses        - boss portraits on dungeon and raid maps (modules\journal\journal_pins, 2026-12-09)
 -- Opened from a flight master, the map is the travel window: the waystones and meeting stones show
 -- whatever the filter says, or the player could not pick where to go (checkpoint.lua sets that).
 -- The DragonUI filter menu lists them (DragonUI\modules\worldmap\pins.lua, filterEntries).
@@ -52,5 +53,6 @@ function MF.Entries()
         { key = "meetingStones", text = L["Show Dungeon and Raid Stones"] },
         { key = "spiritHealers", text = L["Show Spirit Healers"] },
         { key = "demonicPortals", text = L["Show Demonic Portals"] },
+        { key = "bosses", text = L["Show Bosses"] },
     }
 end

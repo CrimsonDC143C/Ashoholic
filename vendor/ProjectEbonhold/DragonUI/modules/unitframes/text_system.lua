@@ -325,6 +325,11 @@ end
 -- UTILITY FUNCTIONS
 -- ===============================================================
 
+-- Interface > Display > Status Text (CVar statusText): numbers always on the bars
+function TextSystem.IsStatusTextCVarOn()
+    return GetCVar("statusText") == "1"
+end
+
 -- Detect if the mouse is hovering over a frame
 function TextSystem.IsMouseOverFrame(frame)
     if not frame or not frame:IsVisible() then
@@ -342,11 +347,14 @@ function TextSystem.GetFrameTextConfig(frameType, configKey)
     end
 
     local config = addon.db.profile.unitframe[frameType] or {}
+    -- The game's own Interface > Display > Status Text option (CVar statusText) also keeps
+    -- the numbers on (bug #4887: it did nothing on these frames, text only on hover).
+    local statusTextCVar = TextSystem.IsStatusTextCVarOn()
     return {
         textFormat = config.textFormat or "both",
         breakUpLargeNumbers = config.breakUpLargeNumbers or false,
-        showHealthTextAlways = config.showHealthTextAlways or false,
-        showManaTextAlways = config.showManaTextAlways or false
+        showHealthTextAlways = config.showHealthTextAlways or statusTextCVar,
+        showManaTextAlways = config.showManaTextAlways or statusTextCVar
     }
 end
 
@@ -552,3 +560,10 @@ function TextSystem.SetupHoverEvents(parentFrame, healthBar, manaBar, updateCall
     hoverPoller:Show()
 end
 
+
+-- The Status Text option is applied at once, not at the next health change (bug #4887).
+local statusTextWatcher = CreateFrame("Frame")
+statusTextWatcher:RegisterEvent("CVAR_UPDATE")
+statusTextWatcher:SetScript("OnEvent", function()
+    TextSystem.RefreshFrameTexts()
+end)

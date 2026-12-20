@@ -163,6 +163,7 @@ local function AffixSentence(affix, twoHanded)
 end
 
 local function IsTwoHanded(link)
+    if ExtractionUI and ExtractionUI.IsTwoHandedForAffix then return ExtractionUI.IsTwoHandedForAffix(link) end
     local equipLoc = select(9, GetItemInfo(link))
     return equipLoc == "INVTYPE_2HWEAPON"
 end

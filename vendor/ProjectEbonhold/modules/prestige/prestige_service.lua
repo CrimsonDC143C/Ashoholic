@@ -7,6 +7,7 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 --   CS.REQUEST_DO_PRESTIGE   (1201)  body: ""
 --   SS.SEND_PRESTIGE_DATA    (1200)  body: "<totalPrestiges>;<committedSoulAshes>;<prestigeBonusPct>[;<soulShards>;<essenceFromShards>;<essenceFromAshes>]"
 --   SS.SEND_PRESTIGE_RESULT  (1201)  body: "OK,<totalPrestiges>" or "FAIL,<reason>"
+--   SS.SEND_PRESTIGE_REWARD_SET (1202) body: "1" Legacy milestone rewards, "0" the others (2026-12-09)
 --
 -- Prestiging is a FULL character reset (the Accept Death flow: back to level
 -- 1, ALL echoes cleared - permanent/locked ones included - gear stored, new
@@ -210,6 +211,16 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PRESTIGE_DATA,
       totalPrestiges = tonumber(body) or 0
     end
     NotifyUI()
+  end
+)
+
+-- The milestone reward set this realm gives: "1" Legacy (fire), "0" the others (mauve).
+ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_PRESTIGE_REWARD_SET,
+  function(body)
+    if body ~= "0" and body ~= "1" then return end
+    if ProjectEbonhold.PrestigeData.SetLegacyRewards(body == "1") then
+      NotifyUI()
+    end
   end
 )
 

@@ -393,6 +393,9 @@ local function CreateTormentSelector()
   panel.selector = TS.Create(panel, {
     width      = PANEL_W,
     rungs      = LADDER_TOP,
+    -- A stray scroll over the bar picked a Torment nobody noticed, and the next "Normal" queue
+    -- landed in Torment VI (live report, 2026-12-17): only clicks change the run's difficulty.
+    noWheel    = true,
     cosmetic   = MaxTier() > LADDER_TOP,   -- Torment XI-XXX behind the XI+ skull (owner, 2026-11-28)
     GetMax     = MaxTier,
     GetName    = function(tier)
@@ -1013,8 +1016,27 @@ local function Install()
       if RequestLFDPlayerLockInfo then RequestLFDPlayerLockInfo() end
       return
     end
+    -- Above Normal, every queue asks first, naming the tier the server holds for the run
+    -- (live report, 2026-12-17: a player queued "Normal" into a Torment picked long before).
+    if RunTier() > 1 then
+      local args = { ... }
+      StaticPopup_Show("EBONHOLD_LFD_TORMENT_CONFIRM",
+        T("Queue at {tier}?", { tier = TierName(RunTier()) }), nil,
+        function() origJoin(unpack(args)) end)
+      return
+    end
     return origJoin(...)
   end
+  StaticPopupDialogs["EBONHOLD_LFD_TORMENT_CONFIRM"] = {
+    text = "%s",
+    button1 = ACCEPT,
+    button2 = CANCEL,
+    OnAccept = function(_, join) if join then join() end end,
+    timeout = 0,
+    whileDead = 1,
+    hideOnEscape = 1,
+    showAlert = 1,
+  }
   -- The stock frame falls back to "specific" when it has no random info yet; pull it back.
   hooksecurefunc("LFDQueueFrame_SetType", function(value)
     if value == "specific" then ForceRandomType() end

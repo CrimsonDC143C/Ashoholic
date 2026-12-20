@@ -4392,10 +4392,39 @@ local function ToggleLoadoutMenu()
     if not loadoutMenu then CreateLoadoutMenu() end
     UpdateLoadoutMenu()
     loadoutMenu:ClearAllPoints()
-    -- Right-aligned under the dropdown (whose visible right edge sits ~14px
-    -- inside its frame because of the template's transparent wing art).
-    loadoutMenu:SetPoint("TOPRIGHT", loadoutDD, "BOTTOMRIGHT", -8, 8)
+    -- Right-aligned under the dropdown box (the list's border art sits
+    -- ~6px outside its content, so it lines up with the box's edge).
+    loadoutMenu:SetPoint("TOPRIGHT", loadoutDD, "BOTTOMRIGHT", 6, 2)
     loadoutMenu:Show()
+end
+
+-- Text of the loadout box: the loadout being played, and the highlighted
+-- wishlist after it when there is one.
+local function LoadoutBoxText()
+    local svc = GetService()
+    local slots = svc and svc.GetServerBuildSlots and svc.GetServerBuildSlots() or {}
+    local activeSlot = (svc and svc.GetServerActiveSlot and svc.GetServerActiveSlot()) or 1
+    local live = slots[activeSlot]
+    local text = (live and live.name ~= "" and live.name) or T("Loadout {n}", { n = activeSlot })
+    local wish = GetActiveBuildOverview()
+    if wish then
+        local wname = (wish.name and wish.name ~= "") and wish.name or L["Unnamed"]
+        text = text .. " |cffa080e0/ " .. wname .. "|r"
+    end
+    return text
+end
+
+-- Outfit-dropdown style: the box toggles our own custom list
+-- (ToggleLoadoutMenu, with its per-row gear flyouts) instead of a
+-- DragonUI.Menu. The real drop-down only exists once DragonUI is loaded,
+-- so the click is redirected the first time it is seen.
+local function HookLoadoutBox()
+    local dd = loadoutDD and loadoutDD.dropdown
+    if not dd or dd.ebonholdLoadoutHooked then return end
+    dd.ebonholdLoadoutHooked = true
+    function dd:OpenMenu()
+        ToggleLoadoutMenu()
+    end
 end
 
 local function UpdateLoadoutFooter()
@@ -4441,20 +4470,9 @@ local function UpdateLoadoutFooter()
     end
 
     -- The dropdown names the loadout being played, and the highlighted
-    -- wishlist after it when there is one.
-    do
-        local svc = GetService()
-        local slots = svc and svc.GetServerBuildSlots and svc.GetServerBuildSlots() or {}
-        local activeSlot = (svc and svc.GetServerActiveSlot and svc.GetServerActiveSlot()) or 1
-        local live = slots[activeSlot]
-        local text = (live and live.name ~= "" and live.name) or T("Loadout {n}", { n = activeSlot })
-        local wish = GetActiveBuildOverview()
-        if wish then
-            local wname = (wish.name and wish.name ~= "") and wish.name or L["Unnamed"]
-            text = text .. " |cffa080e0/ " .. wname .. "|r"
-        end
-        UIDropDownMenu_SetText(loadoutDD, text)
-    end
+    -- wishlist after it when there is one (LoadoutBoxText).
+    HookLoadoutBox()
+    loadoutDD:Refresh()
 
     -- Live refresh if the list is open while slot data changes under it
     if loadoutMenu and loadoutMenu:IsShown() then
@@ -4934,29 +4952,11 @@ local function CreateJournalFrame()
     end)
 
     -- ── Single filter dropdown: qualities + families ──
-    -- Same component Mounts uses for its own "Filter" button (a proper
-    -- button graphic + dropdown arrow + reset-x, vs the plain combo-box
-    -- look of a bare UIDropDownMenuTemplate) -- the actual menu is a
-    -- separate invisible UIDropDownMenuTemplate frame toggled open by it.
+    -- A DragonUI drop-down (utils.Dropdown) whose box shows the filter
+    -- summary and whose list is a DragonUI.Menu: toggles keep it open,
+    -- Quality / Family / Tomes open submenus, Family groups specs by class.
     local QUALITY_HEX = { [0] = "ffffff", [1] = "19ff19", [2] = "0066ff", [3] = "cc66ff" }
     local QUALITY_NAMES = { [0] = L["Common"], [1] = L["Uncommon"], [2] = L["Rare"], [3] = L["Epic"] }
-
-    -- Position (both this and searchBox) is set dynamically in Refresh() --
-    -- on the Echoes tab they live inside the catalog column's own header,
-    -- on Loadouts search falls back to a plain top position.
-    filterButton = CreateFrame("Button", "ProjectEbonholdEchoJournalFilterButton", journalFrame,
-        "UIResettableDropdownButtonTemplate")
-    filterButton:SetSize(150, 22)
-    journalFrame.filterDropdown = filterButton
-
-    local filterDropdown = CreateFrame("Frame", "ProjectEbonholdEchoJournalFilterDD", journalFrame,
-        "UIDropDownMenuTemplate")
-    UIDropDownMenu_SetWidth(filterDropdown, 130)
-
-    filterButton:SetScript("OnClick", function(self)
-        PlaySound("igMainMenuOptionCheckBoxOn")
-        ToggleDropDownMenu(1, nil, filterDropdown, self:GetName(), 0, 0)
-    end)
 
     local function GetFilterSummary()
         local parts = {}
@@ -4991,7 +4991,7 @@ local function CreateJournalFrame()
     end
 
     local function UpdateFilterText()
-        filterButton:SetText(GetFilterSummary())
+        filterButton:Refresh()
     end
 
     local function CollectFamilies()
@@ -5030,195 +5030,150 @@ local function CreateJournalFrame()
         return roles, classes, specsByClass
     end
 
-    local function AddFamilyToggle(fam, text, level)
-        local info = UIDropDownMenu_CreateInfo()
-        info.text = L[text]   -- display only: selectedFamilies stays keyed by the English family
-        info.keepShownOnClick = true
-        info.checked = selectedFamilies[fam] and true or false
-        info.func = function()
+    -- A multi-select row: toggles, keeps the menu open, re-reads its check.
+    local function FilterToggle(text, isOn, toggle)
+        return {
+            text = text,
+            keepShown = true,
+            checked = function() return isOn() and true or false end,
+            func = function()
+                toggle()
+                UpdateFilterText()
+                Refresh()
+            end,
+        }
+    end
+
+    local function FamilyToggle(fam, text)
+        -- display only: selectedFamilies stays keyed by the English family
+        return FilterToggle(L[text], function() return selectedFamilies[fam] end, function()
             if selectedFamilies[fam] then
                 selectedFamilies[fam] = nil
             else
                 selectedFamilies[fam] = true
             end
-            UpdateFilterText()
-            Refresh()
-        end
-        UIDropDownMenu_AddButton(info, level)
+        end)
     end
 
-    UIDropDownMenu_Initialize(filterDropdown, function(self, level)
-        level = level or 1
-        local info
-
-        if level == 1 then
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Quality"]
-            info.hasArrow = true
-            info.notCheckable = true
-            info.value = "QUALITY"
-            UIDropDownMenu_AddButton(info, level)
-
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Family"]
-            info.hasArrow = true
-            info.notCheckable = true
-            info.value = "FAMILY"
-            UIDropDownMenu_AddButton(info, level)
-
-            -- All tome-related filters grouped under one submenu (see the
-            -- level-2 "TOMES" branch below)
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Tomes"]
-            info.hasArrow = true
-            info.notCheckable = true
-            info.value = "TOMES"
-            UIDropDownMenu_AddButton(info, level)
-
-            -- Echoes the player's own class can actually obtain (same
-            -- predicate the builder/tome views already force)
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["My class only"]
-            info.keepShownOnClick = true
-            info.checked = selectedMyClassOnly
-            info.func = function()
-                selectedMyClassOnly = not selectedMyClassOnly
-                UpdateFilterText()
-                Refresh()
-            end
-            UIDropDownMenu_AddButton(info, level)
-
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Reset filters"]
-            info.notCheckable = true
-            info.func = function()
-                selectedQualities = {}
-                selectedFamilies = {}
-                selectedTomesOnly = false
-                selectedKnownTomesOnly = false
-                selectedMyClassOnly = false
-                selectedEnabledOnly = false
-                selectedDisabledOnly = false
-                UpdateFilterText()
-                Refresh()
-                CloseDropDownMenus()
-            end
-            UIDropDownMenu_AddButton(info, level)
-        elseif level == 2 and UIDROPDOWNMENU_MENU_VALUE == "TOMES" then
-            -- Replaces the former Tomes tab: restricts the catalog to
-            -- tome-locked echoes (class-filtered, like the old tab).
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Tomes only"]
-            info.keepShownOnClick = true
-            info.checked = selectedTomesOnly
-            info.func = function()
-                selectedTomesOnly = not selectedTomesOnly
-                UpdateFilterText()
-                Refresh()
-            end
-            UIDropDownMenu_AddButton(info, level)
-
-            -- Learned tomes only (golden-halo entries of the catalog)
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Known tomes only"]
-            info.keepShownOnClick = true
-            info.checked = selectedKnownTomesOnly
-            info.func = function()
-                selectedKnownTomesOnly = not selectedKnownTomesOnly
-                UpdateFilterText()
-                Refresh()
-            end
-            UIDropDownMenu_AddButton(info, level)
-
-            -- Enabled/Disabled tome echoes (the right-click toggle state);
-            -- mutually exclusive, so picking one clears the other.
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Enabled only"]
-            info.keepShownOnClick = true
-            info.checked = selectedEnabledOnly
-            info.func = function()
-                selectedEnabledOnly = not selectedEnabledOnly
-                if selectedEnabledOnly then selectedDisabledOnly = false end
-                UpdateFilterText()
-                Refresh()
-            end
-            UIDropDownMenu_AddButton(info, level)
-
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["Disabled only"]
-            info.keepShownOnClick = true
-            info.checked = selectedDisabledOnly
-            info.func = function()
-                selectedDisabledOnly = not selectedDisabledOnly
-                if selectedDisabledOnly then selectedEnabledOnly = false end
-                UpdateFilterText()
-                Refresh()
-            end
-            UIDropDownMenu_AddButton(info, level)
-        elseif level == 2 and UIDROPDOWNMENU_MENU_VALUE == "QUALITY" then
-            -- Multi-select: entries toggle and the menu stays open
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["All Qualities"]
-            info.checked = (next(selectedQualities) == nil)
-            info.func = function()
-                selectedQualities = {}
-                UpdateFilterText()
-                Refresh()
-                CloseDropDownMenus()
-            end
-            UIDropDownMenu_AddButton(info, level)
-
-            for quality = 0, 3 do
-                info = UIDropDownMenu_CreateInfo()
-                info.text = "|cff" .. QUALITY_HEX[quality] .. QUALITY_NAMES[quality] .. "|r"
-                info.keepShownOnClick = true
-                info.checked = selectedQualities[quality] and true or false
-                info.func = function()
+    local function QualityEntries()
+        -- Multi-select: entries toggle and the menu stays open
+        local entries = {
+            {
+                text = L["All Qualities"],
+                checked = function() return next(selectedQualities) == nil end,
+                func = function()
+                    selectedQualities = {}
+                    UpdateFilterText()
+                    Refresh()
+                end,
+            },
+        }
+        for quality = 0, 3 do
+            entries[#entries + 1] = FilterToggle("|cff" .. QUALITY_HEX[quality] .. QUALITY_NAMES[quality] .. "|r",
+                function() return selectedQualities[quality] end, function()
                     if selectedQualities[quality] then
                         selectedQualities[quality] = nil
                     else
                         selectedQualities[quality] = true
                     end
+                end)
+        end
+        return entries
+    end
+
+    local function FamilyEntries()
+        local entries = {
+            {
+                text = L["All Families"],
+                checked = function() return next(selectedFamilies) == nil end,
+                func = function()
+                    selectedFamilies = {}
                     UpdateFilterText()
                     Refresh()
-                end
-                UIDropDownMenu_AddButton(info, level)
-            end
-        elseif level == 2 and UIDROPDOWNMENU_MENU_VALUE == "FAMILY" then
-            info = UIDropDownMenu_CreateInfo()
-            info.text = L["All Families"]
-            info.checked = (next(selectedFamilies) == nil)
-            info.func = function()
-                selectedFamilies = {}
-                UpdateFilterText()
-                Refresh()
-                CloseDropDownMenus()
-            end
-            UIDropDownMenu_AddButton(info, level)
-
-            local roles, classes = GroupFamilies()
-            for _, fam in ipairs(roles) do
-                AddFamilyToggle(fam, fam, level)
-            end
-
-            for _, class in ipairs(classes) do
-                info = UIDropDownMenu_CreateInfo()
-                info.text = L[class]   -- the value below keeps the English class
-                info.hasArrow = true
-                info.notCheckable = true
-                info.value = "FAMILY_CLASS:" .. class
-                UIDropDownMenu_AddButton(info, level)
-            end
-        elseif level == 3 and type(UIDROPDOWNMENU_MENU_VALUE) == "string"
-            and UIDROPDOWNMENU_MENU_VALUE:find("^FAMILY_CLASS:") then
-            local class = UIDROPDOWNMENU_MENU_VALUE:sub(#"FAMILY_CLASS:" + 1)
-            local _, _, specsByClass = GroupFamilies()
-            for _, fam in ipairs(specsByClass[class] or {}) do
-                -- "Priest - Holy" -> "Holy": the class is the parent row
-                AddFamilyToggle(fam, fam:sub(#class + 4), level)
-            end
+                end,
+            },
+        }
+        local roles, classes, specsByClass = GroupFamilies()
+        for _, fam in ipairs(roles) do
+            entries[#entries + 1] = FamilyToggle(fam, fam)
         end
-    end)
+        for _, class in ipairs(classes) do
+            entries[#entries + 1] = {
+                text = L[class],   -- the specs below keep the English class
+                menu = function()
+                    local specs = {}
+                    for _, fam in ipairs(specsByClass[class] or {}) do
+                        -- "Priest - Holy" -> "Holy": the class is the parent row
+                        specs[#specs + 1] = FamilyToggle(fam, fam:sub(#class + 4))
+                    end
+                    return specs
+                end,
+            }
+        end
+        return entries
+    end
+
+    -- Replaces the former Tomes tab: all tome-related filters in one submenu.
+    local function TomeEntries()
+        return {
+            -- tome-locked echoes (class-filtered, like the old tab)
+            FilterToggle(L["Tomes only"], function() return selectedTomesOnly end, function()
+                selectedTomesOnly = not selectedTomesOnly
+            end),
+            -- Learned tomes only (golden-halo entries of the catalog)
+            FilterToggle(L["Known tomes only"], function() return selectedKnownTomesOnly end, function()
+                selectedKnownTomesOnly = not selectedKnownTomesOnly
+            end),
+            -- Enabled/Disabled tome echoes (the right-click toggle state);
+            -- mutually exclusive, so picking one clears the other.
+            FilterToggle(L["Enabled only"], function() return selectedEnabledOnly end, function()
+                selectedEnabledOnly = not selectedEnabledOnly
+                if selectedEnabledOnly then selectedDisabledOnly = false end
+            end),
+            FilterToggle(L["Disabled only"], function() return selectedDisabledOnly end, function()
+                selectedDisabledOnly = not selectedDisabledOnly
+                if selectedDisabledOnly then selectedEnabledOnly = false end
+            end),
+        }
+    end
+
+    local function FilterMenuEntries()
+        return {
+            { text = L["Quality"], menu = QualityEntries },
+            { text = L["Family"], menu = FamilyEntries },
+            { text = L["Tomes"], menu = TomeEntries },
+            -- Echoes the player's own class can actually obtain (same
+            -- predicate the builder/tome views already force)
+            FilterToggle(L["My class only"], function() return selectedMyClassOnly end, function()
+                selectedMyClassOnly = not selectedMyClassOnly
+            end),
+            {
+                text = L["Reset filters"],
+                func = function()
+                    selectedQualities = {}
+                    selectedFamilies = {}
+                    selectedTomesOnly = false
+                    selectedKnownTomesOnly = false
+                    selectedMyClassOnly = false
+                    selectedEnabledOnly = false
+                    selectedDisabledOnly = false
+                    UpdateFilterText()
+                    Refresh()
+                end,
+            },
+        }
+    end
+
+    -- Position (both this and searchBox) is set dynamically in Refresh() --
+    -- on the Echoes tab they live inside the catalog column's own header,
+    -- on Loadouts search falls back to a plain top position.
+    filterButton = utils.Dropdown(journalFrame, {
+        width = 150,
+        items = {},
+        text = GetFilterSummary,
+        menu = FilterMenuEntries,
+    })
+    journalFrame.filterDropdown = filterButton
     UpdateFilterText()
 
     -- ── Context bar (height varies per tab, see Refresh) ──
@@ -5280,37 +5235,28 @@ local function CreateJournalFrame()
 
     -- Class filter lives on the search row, right-aligned like the All Echoes
     -- filter dropdown (only one of the two is visible at a time)
-    local classDD = CreateFrame("Frame", "ProjectEbonholdEchoLoadoutClassDD", lc, "UIDropDownMenuTemplate")
-    classDD:SetPoint("TOPRIGHT", journalFrame, "TOPRIGHT", -9, -35)
-    UIDropDownMenu_SetWidth(classDD, 120)
+    -- DragonUI drop-down (utils.Dropdown); "" stands for All Classes (nil cannot be an item value).
     local function SetClassFilter(token)
         selectedLoadoutClass = token
-        UIDropDownMenu_SetText(classDD, token and ClassDisplay(token) or L["All Classes"])
         if loadoutView == "community" then
             RequestCommunityLoadouts() -- re-query the server with the new class
         end
         Refresh()
-        CloseDropDownMenus()
     end
-
-    UIDropDownMenu_Initialize(classDD, function(self, level)
-        local info = UIDropDownMenu_CreateInfo()
-        info.text = L["All Classes"]
-        info.checked = (selectedLoadoutClass == nil)
-        info.func = function() SetClassFilter(nil) end
-        UIDropDownMenu_AddButton(info, level)
-
-        for _, token in ipairs(LOADOUT_CLASSES) do
-            info = UIDropDownMenu_CreateInfo()
-            info.text = ClassDisplay(token)
-            info.checked = (selectedLoadoutClass == token)
-            info.func = function() SetClassFilter(token) end
-            UIDropDownMenu_AddButton(info, level)
-        end
-    end)
-    -- Default filter: the player's own class
-    UIDropDownMenu_SetText(classDD,
-        selectedLoadoutClass and ClassDisplay(selectedLoadoutClass) or L["All Classes"])
+    local classDD = utils.Dropdown(lc, {
+        width = 150,
+        builder = function()
+            local items = { { value = "", text = L["All Classes"] } }
+            for _, token in ipairs(LOADOUT_CLASSES) do
+                items[#items + 1] = { value = token, text = ClassDisplay(token) }
+            end
+            return items
+        end,
+        -- Default filter: the player's own class
+        get = function() return selectedLoadoutClass or "" end,
+        set = function(value) SetClassFilter(value ~= "" and value or nil) end,
+    })
+    classDD:SetPoint("TOPRIGHT", journalFrame, "TOPRIGHT", -25, -37)
 
     -- The loadout builder's Done/Cancel now live on the loadout footer's
     -- New Wishlist/Import buttons instead of a separate banner here (see
@@ -5456,22 +5402,13 @@ local function CreateJournalFrame()
     loadoutFooter = CreateFrame("Frame", nil, journalFrame)
     loadoutFooter:SetSize(340, 30)
 
-    loadoutDD = CreateFrame("Frame", "ProjectEbonholdEchoJournalLoadoutDD", loadoutFooter, "UIDropDownMenuTemplate")
-    UIDropDownMenu_SetWidth(loadoutDD, 130)
-    -- Outfit-dropdown style: the arrow button toggles our own custom list
-    -- (ToggleLoadoutMenu) instead of a generic UIDropDownMenu -- no
-    -- UIDropDownMenu_Initialize; SetText alone drives the label.
-    local ddButton = _G["ProjectEbonholdEchoJournalLoadoutDDButton"]
-    if ddButton then
-        ddButton:SetScript("OnClick", function()
-            PlaySound("igMainMenuOptionCheckBoxOn")
-            ToggleLoadoutMenu()
-        end)
-    end
+    -- Outfit-dropdown style: the box toggles our own custom list
+    -- (ToggleLoadoutMenu, see HookLoadoutBox); LoadoutBoxText drives the label.
+    loadoutDD = utils.Dropdown(loadoutFooter, { width = 170, items = {}, text = LoadoutBoxText })
+    HookLoadoutBox()
     -- Alone in the footer now (the buttons only appear as draft Done/Cancel)
-    -- -- pinned to the footer's right edge, +14 eating the template's
-    -- transparent right wing so the visible edge lands flush.
-    loadoutDD:SetPoint("RIGHT", loadoutFooter, "RIGHT", 14, -2)
+    -- -- pinned to the footer's right edge.
+    loadoutDD:SetPoint("RIGHT", loadoutFooter, "RIGHT", 0, -2)
 
     -- Draft-only Done/Cancel pair (see UpdateLoadoutFooter): hidden in
     -- normal use -- creating/importing wishlists now happens from rows

@@ -128,7 +128,8 @@ function GP.RefreshWorldMap()
                 if not pin then
                     pin = MakePin(parent, WORLD_PIN_SIZE)
                     pin:SetFrameStrata("FULLSCREEN_DIALOG")
-                    pin:SetToplevel(true)
+                    -- Not toplevel: Show() would raise it above a waystone pin standing on the same
+                    -- spot (Cosmowrench, bug 4954) and steal its click. It stays at +15, under the waystones' +20.
                     worldPins[count] = pin
                 end
                 pin:SetParent(parent)

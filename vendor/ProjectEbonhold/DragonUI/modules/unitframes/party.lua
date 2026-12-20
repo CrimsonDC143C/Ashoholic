@@ -1010,6 +1010,9 @@ local function UpdatePartyBarText(kind, statusBar, forceShow)
         shouldShow = true
     elseif settings and settings[spec.alwaysKey] then
         shouldShow = true
+    elseif addon.TextSystem and addon.TextSystem.IsStatusTextCVarOn() then
+        -- the game's Status Text option (bug #4887)
+        shouldShow = true
     end
 
     if not shouldShow then

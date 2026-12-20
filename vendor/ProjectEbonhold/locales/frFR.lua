@@ -343,6 +343,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Addon comms not ready yet, please retry in a moment."] = "Communication de l'addon pas encore prête, veuillez réessayer dans un instant.",
     -- addon:options.advanced_cvars:text
     ["Advanced (CVars)"] = "Avancé (CVars)",
+    -- addon:core.adventure_journal:text
+    ["Adventure Journal"] = "Journal d'aventure",
     -- addon:data.boss.aeonus:text
     ["Aeonus"] = "Aeonus",
     -- addon:core.aerial_perspective:text
@@ -427,6 +429,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["All bosses defeated"] = "Tous les boss vaincus",
     -- addon:extraction.cat_all:text
     ["All categories"] = "Toutes les catégories",
+    -- addon:core.all_classes:text
+    ["All classes"] = "Toutes les classes",
     -- addon:perks.fail_max:text
     ["All loadout slots are already unlocked."] = "Tous les emplacements de configuration sont déjà débloqués.",
     -- addon:skillTree.all_milestones_completed:text
@@ -437,6 +441,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["All poor quality (junk) items, whatever their type."] = "Tous les objets de qualité médiocre (camelote), quel que soit leur type.",
     -- addon:trials.all_seasons:text
     ["All seasons"] = "Toutes les saisons",
+    -- addon:core.all_slots:text
+    ["All slots"] = "Tous les emplacements",
     -- addon:collections.gs_transmog_all_specializations:text
     ["All specializations"] = "Toutes les spécialisations",
     -- addon:data.waystone.allerian_stronghold_terokkar_forest:text
@@ -481,6 +487,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Always Raise Occluded"] = "Plaques masquées toujours au premier plan",
     -- addon:core.always_choose:text
     ["Always choose"] = "Toujours choisir",
+    -- addon:core.always_drops:text
+    ["Always drops"] = "Butin garanti",
     -- addon:scrap.always_sold_with_junk_alt:text
     ["Always sold with junk (Alt-click to unmark)"] = "Toujours vendu avec la camelote (Alt-clic pour retirer la marque)",
     -- addon:data.mountdesc.59567:text
@@ -573,6 +581,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Anub'arak's Spikes"] = "Pointes d'Anub'arak",
     -- addon:extraction.tab_anvil:text
     ["Anvil"] = "Enclume",
+    -- addon:torment.any_rank_can_drop_on_titan_grip:text
+    ["Any rank can drop on any Torment, Normal included: the Torment only changes how often an item carries one.  Below level 80: rank I only.  Two-handed: affix doubled (not with Titan's Grip on an axe, mace or sword)."] = "Tout rang peut tomber à n'importe quel Tourment, Normal compris : le Tourment ne change que la fréquence à laquelle un objet en porte un.  Sous le niveau 80 : rang I uniquement.  À deux mains : affixe doublé (sauf avec Poigne de titan sur une hache, une masse ou une épée).",
     -- addon:torment.any_rank_can_drop_on:text
     ["Any rank can drop on any Torment, Normal included: the Torment only changes how often an item carries one.  Below level 80: rank I only.  Two-handed: affix doubled."] = "Tout rang peut tomber à n'importe quel Tourment, Normal compris : le Tourment ne change que la fréquence à laquelle un objet en porte un.  Sous le niveau 80 : rang I uniquement.  À deux mains : affixe doublé.",
     -- addon:data.boss.anzu:text
@@ -1859,6 +1869,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Community build."] = "Build de la communauté.",
     -- addon:core.compact_view:text
     ["Compact view"] = "Vue compacte",
+    -- addon:core.complete_every_dungeon_and_raid_meta_ach:text
+    ["Complete every dungeon and raid meta-achievement on Torment XXX."] = "Accomplir tous les méta-hauts faits de donjon et de raid en Tourment XXX.",
     -- addon:achievementBonus.complete_this_achievement_to_get:text
     ["Complete this achievement to get a"] = "Accomplissez ce haut fait pour obtenir un",
     -- addon:trials.complete:text
@@ -1947,6 +1959,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Corruption turns the target's flesh to bone: it deals @value@15%@value@ @range@[3%-15%]@range@ less damage. When it dies, its skeleton rises and fights for you for 10 sec (Does not stack)"] = "Corruption turns the target's flesh to bone: it deals @value@15%@value@ @range@[3%-15%]@range@ less damage. When it dies, its skeleton rises and fights for you for 10 sec (Does not stack)",
     -- addon:collections.gs_item_cosmetic:text
     ["Cosmetic"] = "Cosmétique",
+    -- addon:data.prestige.cosmic_dragon:text
+    ["Cosmic Dragon"] = "Dragon cosmique",
     -- addon:data.waystone.cosmowrench_netherstorm:text
     ["Cosmowrench, Netherstorm"] = "Cosmovrille, Raz-de-Néant",
     -- addon:skillTree.cost_soul_ashes:text
@@ -2075,6 +2089,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Darkmaster Gandling"] = "Sombre Maître Gandling",
     -- addon:data.affix_family.darkness_of_a_thousand_souls:text
     ["Darkness of a Thousand Souls"] = "Ténèbres des mille âmes",
+    -- addon:data.prestige.darkphoenix:text
+    ["Darkphoenix"] = "Phénix sombre",
     -- addon:data.waystone.darkshire_duskwood:text
     ["Darkshire, Duskwood"] = "Sombre-comté, bois de la Pénombre",
     -- addon:data.graveyard.darkshore_auberdine:text
@@ -3087,6 +3103,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Escaped from Arthas"] = "Échappé à Arthas",
     -- addon:data.boss.essence_of_suffering:text
     ["Essence of Suffering"] = "Essence de la souffrance",
+    -- addon:data.prestige.ethereal_king_s_void_dragon:text
+    ["Ethereal King's Void Dragon"] = "Dragon du Vide du roi éthérien",
     -- addon:data.petdesc.49964:text
     ["Ethereal soul-traders will travel with those who can free the essences they need from unruly hosts."] = "Les marchands d'âmes éthériens accompagnent ceux qui savent arracher à leurs hôtes indociles les essences dont ils ont besoin.",
     -- addon:data.affix_family.evasive:text
@@ -3565,6 +3583,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Furious Gladiator's Vindication (Paladin)"] = "Justification de gladiateur furieux (Paladin)",
     -- addon:data.echo_family.fury:text
     ["Fury"] = "Fureur",
+    -- addon:data.prestige.fyr_alath_the_voidrender:text
+    ["Fyr'alath the Voidrender"] = "Fyr'alath, la Déchireuse du Vide",
     -- addon:data.prestige.fyr_alath_the_dreamrender:text
     ["Fyr'alath, the Dreamrender"] = "Fyr'alath, la Déchireuse de rêves",
     -- addon:dungeonFinder.gm_gm_on_you_may:text
@@ -3815,6 +3835,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Hands"] = "Mains",
     -- addon:data.boss.harbinger_skyriss:text
     ["Harbinger Skyriss"] = "Messager Cieuriss",
+    -- addon:core.hard_mode:text
+    ["Hard mode"] = "Mode difficile",
     -- addon:perks.stat_haste:text
     ["Haste"] = "Hâte",
     -- addon:data.waystone.hatchet_hills_ghostlands:text
@@ -4603,6 +4625,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Jin'do's Banish"] = "Bannissement de Jin'do",
     -- addon:worldChannel.join_the_channels_you_checked:text
     ["Join the channels you checked and leave the ones you unchecked"] = "Rejoindre les canaux cochés et quitter les canaux décochés",
+    -- addon:core.journal:text
+    ["Journal"] = "Journal",
     -- addon:data.affix_family.judgement:text
     ["Judgement"] = "Jugement",
     -- addon:data.affix_family.juggernaut:text
@@ -4885,6 +4909,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Level {level}"] = "Niveau {level}",
     -- addon:skillTree.level:text
     ["Level {level}  {frac}%"] = "Niveau {level}  {frac}%",
+    -- addon:core.level_level_n_bosses:text
+    ["Level {level} - {n} bosses"] = "Niveau {level} - {n} boss",
     -- addon:data.boss.ley_guardian_eregos:text
     ["Ley-Guardian Eregos"] = "Gardien-tellurique Eregos",
     -- addon:data.boss.lieutenant_drake:text
@@ -5185,6 +5211,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Marshal's Refuge, Un'Goro Crater"] = "Refuge des Marshal, cratère d'Un'Goro",
     -- addon:data.boss.marwyn:text
     ["Marwyn"] = "Marwyn",
+    -- addon:core.master_of_torment_xxx:text
+    ["Master of Torment XXX"] = "Maître du Tourment XXX",
     -- addon:options.master_switch_for_friendly_units:text
     ["Master switch for friendly units (players and NPCs) getting a nameplate at all."] = "Active ou désactive entièrement les plaques de nom des unités amicales (joueurs et PNJ).",
     -- addon:options.master_switch_for_hostile_units:text
@@ -5693,6 +5721,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Noth's Shell"] = "Carapace de Noth",
     -- addon:core.nothing_affordable_yet_earn_more_to_cont:text
     ["Nothing affordable yet: earn more to continue."] = "Rien d'abordable pour l'instant : gagnez-en plus pour continuer.",
+    -- addon:core.nothing_drops_for_this_choice:text
+    ["Nothing drops for this choice."] = "Rien ne tombe pour ce choix.",
     -- addon:prestige.nothing_forces_you_the_moment:text
     ["Nothing forces you the moment the locks open. Shards keep piling up from the dungeons, raids and Call Board contracts you clear, and every 750 of them is one more Soul Essence when you finally reset. Waiting is worth it."] = "Rien ne vous presse au moment où les verrous s'ouvrent. Les Eclats continuent de s'accumuler grâce aux donjons, aux raids et aux contrats du Tableau des Appels des Héros que vous terminez, et chaque tranche de 750 donne une Essence d'âme de plus à votre réinitialisation. Attendre en vaut la peine.",
     -- addon:prestige.nothing_forces_you_the_moment_the_locks:text
@@ -5867,6 +5897,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Opens the Hero's Call Board right here: take contracts and claim their rewards."] = "Ouvre le Tableau des Appels des Héros ici même : acceptez des contrats et réclamez leurs récompenses.",
     -- addon:toolbelt.menu_auction_tip:text
     ["Opens the auction house right here: browse, bid and sell."] = "Ouvre l'hôtel des ventes ici même : parcourez, enchérissez et vendez.",
+    -- addon:core.opens_with_patch_r:text
+    ["Opens with patch {r}"] = "Ouvre avec la mise à jour {r}",
     -- addon:toolbelt.menu_guild_bank_tip:text
     ["Opens your guild's bank right here, wherever you are."] = "Ouvre la banque de votre guilde ici même, où que vous soyez.",
     -- addon:toolbelt.menu_mailbox_tip:text
@@ -6001,6 +6033,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Patch {release} |cff808080(item level {req})|r"] = "Mise à jour {release} |cff808080(niveau d'objet {req})|r",
     -- addon:raidFinder.patch_release_cffff4040_item_level_req_r:text
     ["Patch {release} |cffff4040(item level {req})|r"] = "Mise à jour {release} |cffff4040(niveau d'objet {req})|r",
+    -- addon:core.patch_r:text
+    ["Patch {r}"] = "Mise à jour {r}",
+    -- addon:core.patch_r_looted_total_looted_this_week:text
+    ["Patch {r} - {looted} / {total} looted this week"] = "Mise à jour {r} - {looted} / {total} pillés cette semaine",
     -- addon:data.boss.patchwerk:text
     ["Patchwerk"] = "Le Recousu",
     -- addon:skillTree.path:text
@@ -6123,6 +6159,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Portals"] = "Portails",
     -- addon:editMode.possess_bar:text
     ["Possess Bar"] = "Barre de possession",
+    -- addon:core.possible_drops:text
+    ["Possible drops"] = "Butin possible",
     -- addon:data.petdesc.15048:text
     ["Possibly explosive, definitely adorable. Keep away from open flame."] = "Peut-être explosif, assurément adorable. À tenir éloigné des flammes nues.",
     -- addon:collections.gs_transmog_outfit_post_in_chat:text
@@ -6263,6 +6301,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Quest items and gold are always picked up."] = "Les objets de quête et l'or sont toujours ramassés.",
     -- addon:questTracker.quests:text
     ["Quests"] = "Quêtes",
+    -- addon:core.queue_at_tier:text
+    ["Queue at {tier}?"] = "Rejoindre la file en {tier} ?",
     -- addon:journal.queued:text
     ["Queued"] = "En attente",
     -- addon:toolbelt.type_quiver:text
@@ -6895,6 +6935,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Scourgelord Tyrannus"] = "Seigneur du Fléau Tyrannus",
     -- addon:data.prestige.scythe_of_the_unmaker:text
     ["Scythe of the Unmaker"] = "Faux du Défaiseur",
+    -- addon:data.prestige.scythe_of_the_unwoven:text
+    ["Scythe of the Unwoven"] = "Faux du Défait",
     -- addon:extBank.search:text
     ["Search"] = "Rechercher",
     -- addon:journal.search_filters:text
@@ -7009,8 +7051,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Shadow"] = "Ombre",
     -- addon:data.affix_text.shadow_dance_leaves_a_shadow_of_veras_be:text
     ["Shadow Dance leaves a Shadow of Veras beside you for its duration. It copies your attacks at @value@60%@value@ @range@[20%-60%]@range@ of their damage (Does not stack)"] = "Shadow Dance leaves a Shadow of Veras beside you for its duration. It copies your attacks at @value@60%@value@ @range@[20%-60%]@range@ of their damage (Does not stack)",
+    -- addon:data.prestige.shadow_elemental:text
+    ["Shadow Elemental"] = "Élémentaire d'ombre",
     -- addon:data.boss.shadow_hunter_vosh_gajin:text
     ["Shadow Hunter Vosh'gajin"] = "Chasseresse des ombres Vosh'gajin",
+    -- addon:data.prestige.shadow_infernal:text
+    ["Shadow Infernal"] = "Infernal des ombres",
     -- addon:data.affix_family.shadow_spike:text
     ["Shadow Spike"] = "Pointe de l'ombre",
     -- addon:data.affix_text.shadow_ward_also_grants_a_fire_shield_ab:text
@@ -7157,6 +7203,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Shoulders"] = "Épaules",
     -- addon:perks.btn_show:text
     ["Show"] = "Afficher",
+    -- addon:core.show_bosses:text
+    ["Show Bosses"] = "Afficher les boss",
     -- addon:core.show_demonic_portals:text
     ["Show Demonic Portals"] = "Afficher les Portails démoniaques",
     -- addon:core.show_dungeon_and_raid_stones:text
@@ -7253,6 +7301,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Sleeping is this cat's second favorite activity. The first is yawning."] = "Dormir est la deuxième activité préférée de ce chat. La première, c'est bâiller.",
     -- addon:playerRun.slime:text
     ["Slime"] = "Vase",
+    -- addon:core.slot:text
+    ["Slot"] = "Emplacement",
     -- addon:playerRun.slot:text
     ["Slot {slot}"] = "Emplacement {slot}",
     -- addon:extraction.tip_slots:text
@@ -7993,6 +8043,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The Horde had dragons, we had the gryphons. We won that war. - Ilsa Blusterbrew"] = "La Horde avait des dragons, nous avions les griffons. Nous avons gagné cette guerre. - Ilsa Fulminebière",
     -- addon:data.prestige.the_horseman_s_burning_greatblade:text
     ["The Horseman's Burning Greatblade"] = "Grande lame ardente du Cavalier",
+    -- addon:data.prestige.the_horseman_s_spectral_greatblade:text
+    ["The Horseman's Spectral Greatblade"] = "Grande lame spectrale du Cavalier",
     -- addon:data.boss.the_illidari_council:text
     ["The Illidari Council"] = "Le conseil illidari",
     -- addon:data.boss.the_iron_council:text
@@ -8061,6 +8113,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The Temple of Atal'Hakkar"] = "Le temple d'Atal'Hakkar",
     -- addon:toolbelt.chat_loading:text
     ["The Toolbelt is still loading. Try again in a moment."] = "La Trousse à outils est encore en cours de chargement. Réessayez dans un instant.",
+    -- addon:data.prestige.the_umbral_hand:text
+    ["The Umbral Hand"] = "La Main ombreuse",
     -- addon:data.boss.the_unforgiven:text
     ["The Unforgiven"] = "Le Condamné",
     -- addon:voidStorage.the_void_storage:text
@@ -8431,6 +8485,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Tier II"] = "Palier II",
     -- addon:core.tier_iii:text
     ["Tier III"] = "Palier III",
+    -- addon:core.tier_set_pieces_cannot_go_above_item_lev:text
+    ["Tier set pieces cannot go above item level {ilvl} until the next release."] = "Les pièces d'ensemble de palier ne peuvent pas dépasser le niveau d'objet {ilvl} avant la prochaine mise à jour de contenu.",
     -- addon:contracts.time:text
     ["Time"] = "Temps",
     -- addon:raidFinder.time_searching_time:text
@@ -8529,12 +8585,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment - unlocked by the achievement {achievement}"] = "Tourment - débloquée par le haut fait {achievement}",
     -- addon:data.other.torment_i:text
     ["Torment I"] = "Tourment I",
+    -- addon:core.torment_i_iii:text
+    ["Torment I-III"] = "Tourment I-III",
     -- addon:data.other.torment_ii:text
     ["Torment II"] = "Tourment II",
     -- addon:data.other.torment_iii:text
     ["Torment III"] = "Tourment III",
     -- addon:data.other.torment_iv:text
     ["Torment IV"] = "Tourment IV",
+    -- addon:core.torment_iv_vii:text
+    ["Torment IV-VII"] = "Tourment IV-VII",
     -- addon:data.other.torment_ix:text
     ["Torment IX"] = "Tourment IX",
     -- addon:core.torment_l:text
@@ -8547,8 +8607,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment VII"] = "Tourment VII",
     -- addon:data.other.torment_viii:text
     ["Torment VIII"] = "Tourment VIII",
+    -- addon:core.torment_viii_ix:text
+    ["Torment VIII-IX"] = "Tourment VIII-IX",
     -- addon:data.other.torment_x:text
     ["Torment X"] = "Tourment X",
+    -- addon:core.torment_x:text
+    ["Torment X+"] = "Tourment X+",
     -- addon:data.other.torment_xi:text
     ["Torment XI"] = "Tourment XI",
     -- addon:core.torment_xi_ccliv_instance_only_up_to_tor:text
@@ -8633,6 +8697,16 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Torment XXXVII"] = "Tourment XXXVII",
     -- addon:core.torment_xxxviii:text
     ["Torment XXXVIII"] = "Tourment XXXVIII",
+    -- addon:core.torment_bonus_an_extra_hand_of_loot_card:text
+    ["Torment bonus: an extra hand of loot cards for each player"] = "Bonus du Tourment : une main supplémentaire de cartes de butin pour chaque joueur",
+    -- addon:core.torment_bonus_an_extra_hand_of_loot_card_2:text
+    ["Torment bonus: an extra hand of loot cards for each player, {pct}% chance of a second"] = "Bonus du Tourment : une main supplémentaire de cartes de butin pour chaque joueur, {pct} % de chance d'une deuxième",
+    -- addon:core.torment_bonus_n_extra_hands_of_loot_card:text
+    ["Torment bonus: {n} extra hands of loot cards for each player"] = "Bonus du Tourment : {n} mains supplémentaires de cartes de butin pour chaque joueur",
+    -- addon:core.torment_bonus_n_extra_hands_of_loot_card_2:text
+    ["Torment bonus: {n} extra hands of loot cards for each player, {pct}% chance of one more"] = "Bonus du Tourment : {n} mains supplémentaires de cartes de butin pour chaque joueur, {pct} % de chance d'une de plus",
+    -- addon:core.torment_bonus_pct_chance_of_an_extra_han:text
+    ["Torment bonus: {pct}% chance of an extra hand of loot cards for each player"] = "Bonus du Tourment : {pct} % de chance d'une main supplémentaire de cartes de butin pour chaque joueur",
     -- addon:playerRun.torment_is_open_to_you:text
     ["Torment is open to you. This is your difficulty: click it to open the Torment panel. A higher Torment makes monsters stronger and rewards better, and the Spirit Healer offers its Death contracts at your Torment."] = "Le Tourment vous est désormais accessible. C'est votre difficulté : cliquez dessus pour ouvrir le panneau du Tourment. Un Tourment plus élevé rend les monstres plus forts et les récompenses meilleures, et le Gardien des âmes propose ses contrats de mort à votre niveau de Tourment.",
     -- addon:core.torment_is_open_click_here_to_choose_you:text
@@ -8753,6 +8827,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Twilight"] = "Crépuscule",
     -- addon:data.affix_family.twilight_chain:text
     ["Twilight Chain"] = "Chaîne du crépuscule",
+    -- addon:data.prestige.twilight_edge_of_the_pantheon:text
+    ["Twilight Edge of the Pantheon"] = "Lame crépusculaire du Panthéon",
     -- addon:data.affix_family.twilight_focus:text
     ["Twilight Focus"] = "Focalisation crépusculaire",
     -- addon:data.boss.twilight_lord_kelris:text
@@ -9081,6 +9157,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["View in Dressing Room"] = "Voir dans la cabine d'essayage",
     -- addon:data.prestige.vigfus_sword:text
     ["Vigfus Sword"] = "Épée de Vigfus",
+    -- addon:data.prestige.violet_arathi_lynx:text
+    ["Violet Arathi Lynx"] = "Lynx d'Arathi violet",
     -- addon:data.instance.violet_hold:text
     ["Violet Hold"] = "Le fort Pourpre",
     -- addon:data.boss.viscidus:text
@@ -9097,6 +9175,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Visit the Heirlooms pane to view your heirloom collection."] = "Consultez le volet des héritages pour voir votre collection d'héritages.",
     -- addon:collections.gs_toybox_micro_button_spec_tutorial:text
     ["Visit the Toy Box to view your toy collection."] = "Consultez le coffre à jouets pour voir votre collection de jouets.",
+    -- addon:data.prestige.void_dragon:text
+    ["Void Dragon"] = "Dragon du Vide",
     -- addon:data.boss.void_reaver:text
     ["Void Reaver"] = "Saccageur du Vide",
     -- addon:data.affix_family.void_reaver_s_orb:text
@@ -9185,6 +9265,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Warrior - Protection"] = "Guerrier - Protection",
     -- addon:data.waystone.warsong_hold_borean_tundra:text
     ["Warsong Hold, Borean Tundra"] = "Bastion Chanteguerre, toundra Boréenne",
+    -- addon:data.prestige.warswords_of_the_violet_vigil:text
+    ["Warswords of the Violet Vigil"] = "Épées de guerre de la Veille violette",
     -- addon:data.mountdesc.36702:text
     ["Was one of the most vicious steeds stabled in Karazhan."] = "Était l'un des destriers les plus vicieux des écuries de Karazhan.",
     -- addon:data.boss.watchkeeper_gargolmar:text
@@ -10201,6 +10283,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your item"] = "Votre objet",
     -- addon:shop.toast_delivered:text
     ["Your item has been delivered."] = "Votre objet a été livré.",
+    -- addon:core.your_item_level_v:text
+    ["Your item level: {v}"] = "Votre niveau d'objet : {v}",
     -- addon:core.your_loot_cards_are_waiting_click_the_ba:text
     ["Your loot cards are waiting: click the bag at the top of your player frame, or type /cache."] = "Vos cartes de butin vous attendent : cliquez sur le sac en haut de votre cadre de joueur, ou tapez /cache.",
     -- addon:core.your_loot_cards_are_waiting_type_cache_t:text
@@ -10547,6 +10631,10 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{artisan} Artisan Soul{s} {CHATARTISAN}"] = "{artisan} unité{s} d'Ame d'artisan {CHATARTISAN}",
     -- addon:callboard.soul_ashes_2:text
     ["{ashes} Soul Ashes {CHATASH}"] = "{ashes} Cendres d'âme {CHATASH}",
+    -- addon:core.boss_instance:text
+    ["{boss} - {instance}"] = "{boss} - {instance}",
+    -- addon:core.bracket_item_level_v:text
+    ["{bracket} (item level {v})"] = "{bracket} (niveau d'objet {v})",
     -- addon:core.cache_ilvl_ilvl:text
     ["{cache} (ilvl {ilvl})"] = "{cache} (niveau d'objet {ilvl})",
     -- addon:skillTree.class_level:text
@@ -10627,6 +10715,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{list} contract{s} posted"] = "{list} contrat{s} au tableau",
     -- addon:core.looted_total_looted:text
     ["{looted} / {total} looted"] = "{looted} / {total} pillés",
+    -- addon:core.looted_total_looted_this_week:text
+    ["{looted} / {total} looted this week"] = "{looted} / {total} pillés cette semaine",
     -- addon:core.maxed_nodes_at_max_rank_ranks_ranks_inf:text
     ["{maxed} nodes at max rank (+{ranks} ranks), {inf} infinite nodes left as applied. Cost shown by the add-on: {cost}."] = "{maxed} nœuds au rang maximal (+{ranks} rangs), {inf} nœuds infinis laissés tels qu'appliqués. Coût affiché par l'add-on : {cost}.",
     -- addon:core.member_suggests_inviting_who:text
@@ -11557,6 +11647,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffFFD700Right-click to unlock|r"] = "|cffFFD700Clic droit pour débloquer|r",
     -- addon:core.cffffd700stays_when_you_prestige_reset:text
     ["|cffFFD700Stays when you Prestige (reset your tree), with all its ranks.|r"] = "|cffFFD700Reste après un Prestige (réinitialisation de l'arbre), avec tous ses rangs.|r",
+    -- addon:core.cffffd700stays_when_you_prestige_r:text
+    ["|cffFFD700Stays when you Prestige|r"] = "|cffFFD700Reste après un Prestige|r",
     -- addon:spec.this_will_refund_all_spent:text
     ["|cffFFD700This will refund all spent talent points, allowing you to redistribute them.|r"] = "|cffFFD700Cela remboursera tous les points de talent dépensés, ce qui vous permettra de les redistribuer.|r",
     -- addon:skillTree.hover_over_this_node_to:text

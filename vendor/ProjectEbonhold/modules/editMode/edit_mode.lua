@@ -1550,47 +1550,39 @@ local function MakeDialog(name, width, height, title)
     return f
 end
 
--- The dropdown list shares FULLSCREEN_DIALOG with the panel and can open under it:
--- lift it while it is ours, hand it back when it closes.
-local function RaiseDropDownList()
-    local list = DropDownList1
-    if not list or list.ebhStrata then return end
-    list.ebhStrata = list:GetFrameStrata()
-    list:SetFrameStrata("TOOLTIP")
-    if not list.ebhHooked then
-        list.ebhHooked = true
-        list:HookScript("OnHide", function(self)
-            if self.ebhStrata then self:SetFrameStrata(self.ebhStrata) self.ebhStrata = nil end
-        end)
-    end
-end
-
-local function LayoutDropDownInit()
-    RaiseDropDownList()
-    local info
+-- The layout drop-down's list (DragonUI.Menu, TOOLTIP strata, so it opens above the panel):
+-- every layout, then "New Layout..." which is an action, not a choice.
+local function LayoutMenuEntries()
+    local entries = {}
     local names = {}
     for n in pairs(DB().layouts) do names[#names + 1] = n end
     table.sort(names)
     table.insert(names, 1, DEFAULT)
     for _, n in ipairs(names) do
-        info = UIDropDownMenu_CreateInfo()
-        info.text = (n == DEFAULT) and L["Default (Blizzard)"] or n
-        info.checked = (n == ActiveName())
-        info.func = function()
-            if n == ActiveName() then return end
-            if dirty then
-                StaticPopup_Show("EBONHOLD_EDITMODE_SWITCH", nil, nil, n)
-            else
-                SwitchLayout(n)
-            end
-        end
-        UIDropDownMenu_AddButton(info)
+        entries[#entries + 1] = {
+            text = (n == DEFAULT) and L["Default (Blizzard)"] or n,
+            checked = (n == ActiveName()),
+            func = function()
+                if n == ActiveName() then return end
+                if dirty then
+                    StaticPopup_Show("EBONHOLD_EDITMODE_SWITCH", nil, nil, n)
+                else
+                    SwitchLayout(n)
+                end
+            end,
+        }
     end
-    info = UIDropDownMenu_CreateInfo()
-    info.text = L["|cff33ff33New Layout...|r"]
-    info.notCheckable = 1
-    info.func = function() StaticPopup_Show("EBONHOLD_EDITMODE_NEWLAYOUT") end
-    UIDropDownMenu_AddButton(info)
+    entries[#entries + 1] = {
+        text = L["|cff33ff33New Layout...|r"],
+        func = function() StaticPopup_Show("EBONHOLD_EDITMODE_NEWLAYOUT") end,
+    }
+    return entries
+end
+
+-- The box shows the active layout, with " *" while it has unsaved changes.
+local function LayoutDropDownText()
+    local n = ActiveName()
+    return ((n == DEFAULT) and L["Default (Blizzard)"] or n) .. (dirty and " *" or "")
 end
 
 -- ------------------------------------------------------ nameplates dialog ----
@@ -1820,14 +1812,16 @@ local function CreatePanel()
     local lbl = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lbl:SetPoint("TOPLEFT", 22, -34)
     lbl:SetText(L["Layout"])
-    local dd = CreateFrame("Frame", "EbonholdEditModeLayoutDropDown", panel, "UIDropDownMenuTemplate")
-    dd:SetPoint("TOPLEFT", 4, -46)
-    UIDropDownMenu_SetWidth(dd, 190)
-    UIDropDownMenu_Initialize(dd, LayoutDropDownInit)
+    local dd = utils.Dropdown(panel, {
+        width = 200,
+        text = LayoutDropDownText,
+        menu = LayoutMenuEntries,
+    })
+    dd:SetPoint("TOPLEFT", 20, -48)
     panel.dropdown = dd
 
     panel.delete = MakeButton(panel, DELETE, 90)
-    panel.delete:SetPoint("LEFT", dd, "RIGHT", -6, 2)
+    panel.delete:SetPoint("LEFT", dd, "RIGHT", 18, 0)
     panel.delete:SetScript("OnClick", function()
         local n = ActiveName()
         if n ~= DEFAULT then StaticPopup_Show("EBONHOLD_EDITMODE_DELETE", n, nil, n) end
@@ -1877,7 +1871,7 @@ end
 UpdatePanel = function()
     if not panel then return end
     local n = ActiveName()
-    UIDropDownMenu_SetText(panel.dropdown, ((n == DEFAULT) and L["Default (Blizzard)"] or n) .. (dirty and " *" or ""))
+    panel.dropdown:Refresh()
     if n == DEFAULT then panel.delete:Disable() else panel.delete:Enable() end
     if dirty then panel.save:Enable() panel.revert:Enable() else panel.save:Disable() panel.revert:Disable() end
     panel.showGrid:SetChecked(DB().grid.show)
@@ -2107,6 +2101,8 @@ function EM.Exit(force)
     UpdateGridShown()
     -- a window dragged when combat closes it would keep the mouse once hidden: end the move first
     CloseDropDownMenus()
+    local menu = _G.DragonUI and _G.DragonUI.Menu
+    if menu and panel and panel.dropdown.dropdown and menu.IsOpenFor(panel.dropdown.dropdown) then menu.Close() end
     if sysDialog then sysDialog:StopMovingOrSizing() sysDialog:Hide() end
     if panel then panel:StopMovingOrSizing() end
     if panel and panel:IsShown() then panel:Hide() end

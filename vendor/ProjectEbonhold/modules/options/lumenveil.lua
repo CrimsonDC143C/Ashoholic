@@ -312,32 +312,31 @@ local function TextBox(parent, list, label, tooltip, get, set, width)
 end
 
 local function DropDown(parent, list, label, tooltip, choices, get, set)
-    local dd = CreateFrame("Frame", NextName("DropDown"), parent, "UIDropDownMenuTemplate")
-    UIDropDownMenu_SetWidth(dd, 140)
+    local dd = utils.Dropdown(parent, {
+        width = 150,
+        items = choices,
+        get = get,
+        set = set,
+        -- A value outside the choices shows as the raw number, as before.
+        text = function()
+            local v = get()
+            for _, c in ipairs(choices) do if c.value == v then return nil end end
+            return tostring(v)
+        end,
+    })
     local caption = dd:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    caption:SetPoint("BOTTOMLEFT", dd, "TOPLEFT", 18, 2)
+    caption:SetPoint("BOTTOMLEFT", dd, "TOPLEFT", 2, 2)
     caption:SetText(label)
-    local function TextOf(v)
-        for _, c in ipairs(choices) do if c.value == v then return c.text end end
-        return tostring(v)
-    end
-    UIDropDownMenu_Initialize(dd, function(self, level)
-        local current = get()
-        for _, c in ipairs(choices) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = c.text
-            info.value = c.value
-            info.checked = (c.value == current)
-            info.func = function()
-                set(c.value)
-                UIDropDownMenu_SetText(dd, c.text)
-            end
-            UIDropDownMenu_AddButton(info, level)
+    -- Called as dd.Refresh() by the page; the real button (built at PLAYER_LOGIN at the latest, so
+    -- before the page can show) gets its tooltip on the first refresh.
+    local holderRefresh = dd.Refresh
+    dd.Refresh = function()
+        if dd.dropdown and not dd.tooltipHooked then
+            dd.tooltipHooked = true
+            Tooltip(dd.dropdown, label, tooltip)
         end
-    end)
-    local button = _G[dd:GetName() .. "Button"]
-    if button then Tooltip(button, label, tooltip) end
-    dd.Refresh = function() UIDropDownMenu_SetText(dd, TextOf(get())) end
+        holderRefresh(dd)
+    end
     list[#list + 1] = dd
     return dd
 end
@@ -356,7 +355,7 @@ end
 
 local function SetEnabled(c, on)
     if c:GetObjectType() == "Frame" then
-        if on then UIDropDownMenu_EnableDropDown(c) else UIDropDownMenu_DisableDropDown(c) end
+        c:SetEnabled(on)
         return
     end
     SetWidgetEnabled(c, on)
@@ -423,7 +422,7 @@ local quality = DropDown(mainChild, mainControls, L["Fog quality"],
     L["Resolution and steps of the fog. Lower it if the frame rate drops."],
     { { value = 1, text = L["Low"] }, { value = 2, text = L["Medium"] }, { value = 3, text = L["High"] } },
     function() return Number("Quality") end, function(v) Write("Quality", v) end)
-quality:SetPoint("TOPLEFT", mainChild, "TOPLEFT", 0, y - 14)
+quality:SetPoint("TOPLEFT", mainChild, "TOPLEFT", 16, y - 16)
 y = y - 50
 
 local mainSliders = {
@@ -459,7 +458,7 @@ y = y - 30
 local lantern = DropDown(mainChild, mainControls, L["Belt lantern"], L["A lantern at your belt that lights your way."],
     { { value = 0, text = L["Off"] }, { value = 1, text = L["In the dark"] }, { value = 2, text = L["Always"] } },
     function() return Number("Lantern") end, function(v) Write("Lantern", v) end)
-lantern:SetPoint("TOPLEFT", mainChild, "TOPLEFT", 0, y - 18)
+lantern:SetPoint("TOPLEFT", mainChild, "TOPLEFT", 16, y - 20)
 y = y - 54
 mainChild:SetHeight(-y + 8)
 

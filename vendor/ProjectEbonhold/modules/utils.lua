@@ -56,12 +56,89 @@ function utils.UseDragonSlider(slider, viewport)
     if not ApplyDragonScrollBar(job) then pendingScrollBars[#pendingScrollBars + 1] = job end
 end
 
+-- DragonUI's drop-down on our own interfaces (owner, 2026-12-09: "le dropdown que tu utilises dans la
+-- frame, utilise-la partout dans toutes les interfaces custom"): ForeverUI.CreateDropdown, whose list
+-- is DragonUI.Menu. DragonUI loads after the modules, so this returns a holder at once (place it like
+-- any frame; height 25, width opts.width) and builds the real drop-down in it as soon as DragonUI is
+-- there (PLAYER_LOGIN at the latest). opts:
+--   width, items, builder, get, set, placeholder, style, steppers, label   as ForeverUI.CreateDropdown
+--   text()   the text shown, read on every refresh, when it is not the chosen item's (nil = the item's)
+--   menu()   DragonUI.Menu entries shown instead of the item list (several choices, titles, sub-menus)
+-- Holder: Refresh(), Enable(), Disable(), SetEnabled(on), IsEnabled(), Choose(v), SetSelection(v),
+-- SetItems(items), GetSelection(); holder.dropdown / holder.label once built.
+local pendingDropdowns = {}
+
+local function BuildDragonDropdown(holder)
+    local FU = DragonUI and DragonUI.ForeverUI
+    if not (FU and FU.CreateDropdown and DragonUI.Menu) then return false end
+    local opts = holder.opts
+    local dd = FU.CreateDropdown(holder, {
+        width = opts.width, items = opts.items, builder = opts.builder, get = opts.get, set = opts.set,
+        placeholder = opts.placeholder, style = opts.style, steppers = opts.steppers, label = opts.label,
+    })
+    dd:ClearAllPoints()
+    dd:SetAllPoints(holder)
+    local baseRefresh = dd.Refresh
+    function dd:Refresh()
+        baseRefresh(self)
+        local text = opts.text and opts.text()
+        if text then self:SetText(text) end
+    end
+    if opts.menu then
+        function dd:OpenMenu()
+            local menu = DragonUI.Menu
+            menu.Open(self, opts.menu(), { large = true, at = "BOTTOMLEFT", x = -4, y = 0, minWidth = self:GetWidth(), style = "forever" })
+            self:SetScript("OnUpdate", function(button)
+                if not menu.IsOpenFor(button) then
+                    button:SetScript("OnUpdate", nil)
+                    button:Refresh()
+                end
+            end)
+            self:Refresh()
+        end
+    end
+    holder.dropdown, holder.label = dd, dd.label
+    if holder.disabled then dd:Disable() else dd:Refresh() end
+    return true
+end
+
+local DropdownHolder = {}
+function DropdownHolder:Refresh() if self.dropdown then self.dropdown:Refresh() end end
+function DropdownHolder:SetEnabled(on)
+    self.disabled = not on
+    if self.dropdown then
+        if on then self.dropdown:Enable() else self.dropdown:Disable() end
+    end
+end
+function DropdownHolder:Enable() self:SetEnabled(true) end
+function DropdownHolder:Disable() self:SetEnabled(false) end
+function DropdownHolder:IsEnabled() return not self.disabled end
+function DropdownHolder:Choose(value) if self.dropdown then self.dropdown:Choose(value) end end
+function DropdownHolder:SetSelection(value) if self.dropdown then self.dropdown:SetSelection(value) end end
+function DropdownHolder:GetSelection() return self.dropdown and self.dropdown:GetSelection() end
+function DropdownHolder:SetItems(items)
+    self.opts.items, self.opts.builder = items, nil
+    if self.dropdown then self.dropdown:SetItems(items) end
+end
+
+function utils.Dropdown(parent, opts)
+    opts = opts or {}
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(opts.width or 150, 25)
+    holder.opts = opts
+    for key, method in pairs(DropdownHolder) do holder[key] = method end
+    if not BuildDragonDropdown(holder) then pendingDropdowns[#pendingDropdowns + 1] = holder end
+    return holder
+end
+
 local scrollBarLogin = CreateFrame("Frame")
 scrollBarLogin:RegisterEvent("PLAYER_LOGIN")
 scrollBarLogin:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents()
     for _, job in ipairs(pendingScrollBars) do ApplyDragonScrollBar(job) end
     pendingScrollBars = {}
+    for _, holder in ipairs(pendingDropdowns) do BuildDragonDropdown(holder) end
+    pendingDropdowns = {}
 end)
 
 local logoutFrame = CreateFrame("Frame")

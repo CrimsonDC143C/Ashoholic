@@ -493,15 +493,27 @@ local LOCK_ICON = "|TInterface\\AddOns\\ProjectEbonhold\\assets\\lock:28:28:0:-8
 -- The tier has to MATCH, not merely be reached: clearing on Torment V credits the rung that
 -- unlocks Torment VI and nothing lower. That is why the chain is walked one rung at a time.
 local ACHIEVEMENT_HINTS = {}
+-- Torment XXX (tier 31): above it every tier opens with Master of Torment XXX
+-- (ProjectEbonhold.TORMENT_XXX_GATE_ACHIEVEMENT, HardmodeMgr::GetAchievementGate), not with a rung.
+local TORMENT_XXX_TIER = 31
 for tier = 2, #TIER_DATA do
-  -- Above the ladder the gate is the last rung's achievement (HardmodeMgr::GetAchievementGate),
-  -- so a cosmetic tier shows what Torment X asked for rather than a feat that does not exist.
-  local rung = math.min(tier, LADDER_TOP_TIER)
-  ACHIEVEMENT_HINTS[tier] = {
-    name       = T("Unlocking {name}", { name = TIER_DATA[rung].name }),
-    task       = L["Defeat any raid boss, or clear 10 Northrend dungeons at level 80."],
-    difficulty = TIER_DATA[rung - 1].name,
-  }
+  if tier > TORMENT_XXX_TIER then
+    -- Same words as achievement 30284 itself, so the store gives the same translations.
+    ACHIEVEMENT_HINTS[tier] = {
+      name       = L["Master of Torment XXX"],
+      task       = L["Complete every dungeon and raid meta-achievement on Torment XXX."],
+      difficulty = TIER_DATA[TORMENT_XXX_TIER].name,
+    }
+  else
+    -- Torment XI-XXX: the gate is the last rung's achievement (HardmodeMgr::GetAchievementGate),
+    -- so a cosmetic tier shows what Torment X asked for rather than a feat that does not exist.
+    local rung = math.min(tier, LADDER_TOP_TIER)
+    ACHIEVEMENT_HINTS[tier] = {
+      name       = T("Unlocking {name}", { name = TIER_DATA[rung].name }),
+      task       = L["Defeat any raid boss, or clear 10 Northrend dungeons at level 80."],
+      difficulty = TIER_DATA[rung - 1].name,
+    }
+  end
 end
 
 -- Unlock checklist (owner, 2026-11-29, mockup A): under the ladder, the two ways to open the first
@@ -1052,7 +1064,7 @@ BuildInfoSections = function(canvas, displayData, startY)
   Row({ icon = "Interface\\Icons\\Inv_enchant_formulasuperior_01", label = L["Item affix chance"], sub = T("ranks I-{topRank}", { topRank = ROMANS[topRank] }),
     value = string.format("%d%%", chance), active = chance > 0,
     tooltipTitle = L["Item Affixes"], tooltipRows = affixRows,
-    tooltipFoot = L["Any rank can drop on any Torment, Normal included: the Torment only changes how often an item carries one.  Below level 80: rank I only.  Two-handed: affix doubled."] })
+    tooltipFoot = L["Any rank can drop on any Torment, Normal included: the Torment only changes how often an item carries one.  Below level 80: rank I only.  Two-handed: affix doubled (not with Titan's Grip on an axe, mace or sword)."] })
   EndSection()
 
   --------------------------------------------------------

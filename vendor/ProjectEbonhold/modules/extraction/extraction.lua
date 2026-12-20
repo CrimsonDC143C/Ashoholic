@@ -493,6 +493,7 @@ local function ClearItem()
     ExtractionUI.pendingBag, ExtractionUI.pendingSlot, ExtractionUI.pendingLink = nil, nil, nil
     ExtractionUI.selectedAffixId = nil
     ExtractionService.upgradeInfo = nil
+    ExtractionService.upgradeCap, ExtractionService.upgradeTop, ExtractionService.upgradeAsked = nil, nil, nil
     ExtractionService.currentCost = nil
 end
 
@@ -533,7 +534,7 @@ local function PlaceFromCursor()
 end
 
 ------------------------------------------------------------
--- Menus (UIDropDownMenu): the items for the slot, the affixes for the dropdown
+-- Menus: the items for the slot (UIDropDownMenu context menu), the book's categories
 ------------------------------------------------------------
 
 local function ItemMenuButton(e)
@@ -592,20 +593,11 @@ local function InitItemMenu(self, level)
     end
 end
 
-local function InitBookCategoryMenu(self, level)
-    local function Add(cat, text)
-        local info = UIDropDownMenu_CreateInfo()
-        info.text = text
-        info.checked = S.bookCategory == cat
-        info.func = function()
-            S.bookCategory = cat
-            CloseDropDownMenus()
-            ExtractionUI.Refresh()
-        end
-        UIDropDownMenu_AddButton(info, level)
-    end
-    Add(0, L["All categories"])
-    for _, cat in ipairs(CATEGORY_ORDER) do Add(cat, CategoryText(cat)) end
+-- The affix book's category filter (utils.Dropdown items): 0 = all
+local function BookCategoryItems()
+    local items = { { value = 0, text = L["All categories"] } }
+    for _, cat in ipairs(CATEGORY_ORDER) do items[#items + 1] = { value = cat, text = CategoryText(cat) } end
+    return items
 end
 
 ------------------------------------------------------------
@@ -893,7 +885,7 @@ local function PickRow(i)
         if not self.affix then return end
         self.hl:Show()
         local e = SelectedEntry()
-        AffixTooltip(self, self.affix, e and e.equipLoc == "INVTYPE_2HWEAPON")
+        AffixTooltip(self, self.affix, e and ExtractionUI.IsTwoHandedForAffix(e.link))
         if self.wornOn then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L["Already on your equipped gear:"], 1, 0.5, 0.25)
@@ -1039,6 +1031,17 @@ local function BuildAffixList(c)
     W.pick, W.pickScroll, W.pickContent, W.pickRows = pick, scroll, content, {}
 end
 
+-- The affix box opens our list, not DragonUI's menu (its click plays the sound, then OpenMenu).
+-- Called at build and on every anvil refresh: the real box exists only once DragonUI is loaded.
+local function HookAffixPicker()
+    local dd = W.affixDD and W.affixDD.dropdown
+    if not dd or dd.ebonholdPicker then return end
+    dd.ebonholdPicker = true
+    function dd:OpenMenu()
+        if W.pick:IsShown() then HideAffixList() else ShowAffixList(true) end
+    end
+end
+
 local function BuildAnvilPage(base)
     local page = Page(base, { { 10, 60, 350, 212 }, { 10, 272, 177, 470 }, { 183, 272, 350, 470 } })
     local c = page.c
@@ -1151,16 +1154,12 @@ local function BuildAnvilPage(base)
 
     local label = Text(c, "GameFontNormalSmall", 20, 220)
     label:SetText(L["ENGRAVE"])
-    -- the dropdown's look, our own list behind its button (BuildAffixList)
-    W.affixDD = CreateFrame("Frame", "EbonholdAnvilAffixDropDown", c, "UIDropDownMenuTemplate")
-    W.affixDD:SetPoint("TOPLEFT", c, "TOPLEFT", -4, -232)
-    UIDropDownMenu_SetWidth(W.affixDD, 318)
-    UIDropDownMenu_JustifyText(W.affixDD, "LEFT")
-    _G["EbonholdAnvilAffixDropDownText"]:SetFontObject("GameFontHighlight")   -- the template's small font reads too tiny
-    _G["EbonholdAnvilAffixDropDownButton"]:SetScript("OnClick", function()
-        PlaySound("igMainMenuOptionCheckBoxOn")
-        if W.pick:IsShown() then HideAffixList() else ShowAffixList(true) end
-    end)
+    -- DragonUI's drop-down box (utils.Dropdown), our own list behind its button (BuildAffixList);
+    -- the box shows W.affixText, set by RefreshAnvil
+    W.affixText = L["|cff808080Choose an affix|r"]
+    W.affixDD = utils.Dropdown(c, { width = PICK_W, text = function() return W.affixText end })
+    W.affixDD:SetPoint("TOPLEFT", c, "TOPLEFT", 15, -236)
+    HookAffixPicker()
 
     W.cur = Column(c, 10, L["CURRENT"])
     W.aft = Column(c, 183, L["AFTER"])
@@ -1237,10 +1236,15 @@ local function BuildBookPage(base)
 
     -- the learned count lives here only (owner, 2026-11-01)
     W.bookCount = Text(c, "GameFontNormal", 20, 70)
-    W.catDD = CreateFrame("Frame", "EbonholdAffixBookCategory", c, "UIDropDownMenuTemplate")
-    W.catDD:SetPoint("TOPLEFT", c, "TOPLEFT", 2, -88)
-    UIDropDownMenu_SetWidth(W.catDD, 130)
-    UIDropDownMenu_Initialize(W.catDD, InitBookCategoryMenu)
+    W.catDD = utils.Dropdown(c, {
+        width = 150, items = BookCategoryItems(),
+        get = function() return S.bookCategory end,
+        set = function(cat)
+            S.bookCategory = cat
+            ExtractionUI.Refresh()
+        end,
+    })
+    W.catDD:SetPoint("TOPLEFT", c, "TOPLEFT", 18, -92)
     W.search = BuildSearchBox(c)
     W.learnedCB = CreateFilterCheck(c, "EbonholdAffixLearnedCheck", L["Learned only"], 20, 122)
     W.classCB = CreateFilterCheck(c, "EbonholdAffixClassCheck", L["My class only"], 160, 122)
@@ -1297,17 +1301,25 @@ local function RefreshUpgrade(entry)
         W.upgrade:Hide()
         W.upgradePrev:Hide()
         W.upgradeNext:Hide()
-        W.upgradeHint:SetText((entry and S.quoted)
-            and L["|cff9d9d9dOnly legendaries and tier set pieces can be upgraded, up to Torment X.|r"] or "")
+        local hint = ""
+        if entry and S.quoted then
+            -- a set piece already at the realm's release item level (server "CAP,<ilvl>", 2026-12-16)
+            local cap = ExtractionService.upgradeCap
+            hint = cap and ("|cff9d9d9d" .. T("Tier set pieces cannot go above item level {ilvl} until the next release.", { ilvl = cap }) .. "|r")
+                or L["|cff9d9d9dOnly legendaries and tier set pieces can be upgraded, up to Torment X.|r"]
+        end
+        W.upgradeHint:SetText(hint)
         return
     end
     local color = (up.held >= up.needed) and "|cff00ff00" or "|cffff4040"
     W.upgradeHint:SetText(T("Needs {color}{held}/{needed}|r {token} or higher", { color = color, held = up.held, needed = up.needed, token = TokenLabel(up.tokenId) }))
     W.upgrade:SetText(T("Upgrade to {label}", { label = up.label }))
     W.upgrade:Show()
-    -- arrows only when there is a choice: one bracket below Torment X has a single target
+    -- arrows only when there is a choice: one bracket below the top has a single target. The top is
+    -- Torment X, or lower for a set piece the realm's release stops (the server answered below the ask).
     local cur = CurrentBracket()
-    if cur + 1 < 4 then
+    local top = ExtractionService.upgradeTop or 4
+    if cur + 1 < top then
         W.upgradePrev:Show()
         W.upgradeNext:Show()
     else
@@ -1315,11 +1327,12 @@ local function RefreshUpgrade(entry)
         W.upgradeNext:Hide()
     end
     if up.bracket > cur + 1 then W.upgradePrev:Enable() else W.upgradePrev:Disable() end
-    if up.bracket < 4 then W.upgradeNext:Enable() else W.upgradeNext:Disable() end
+    if up.bracket < top then W.upgradeNext:Enable() else W.upgradeNext:Disable() end
     if up.held >= up.needed then W.upgrade:Enable() else W.upgrade:Disable() end
 end
 
 local function RefreshAnvil()
+    HookAffixPicker()
     S.entries = ScanItems()
     local e = SelectedEntry()
     if S.key and not e then ClearItem() end
@@ -1338,8 +1351,9 @@ local function RefreshAnvil()
         W.upgrade:Hide()
         W.upgradePrev:Hide()
         W.upgradeNext:Hide()
-        UIDropDownMenu_SetText(W.affixDD, L["|cff808080Choose an affix|r"])
-        UIDropDownMenu_DisableDropDown(W.affixDD)
+        W.affixText = L["|cff808080Choose an affix|r"]
+        W.affixDD:Disable()
+        W.affixDD:Refresh()
         SetColumn(W.cur, nil, false)
         SetColumn(W.aft, nil, false)
         W.extractBtn:SetText(L["Extract"])
@@ -1350,7 +1364,7 @@ local function RefreshAnvil()
         return
     end
 
-    local twoHanded = e.equipLoc == "INVTYPE_2HWEAPON"
+    local twoHanded = ExtractionUI.IsTwoHandedForAffix(e.link)
     W.slot.icon:SetTexture(e.texture)
     W.slot.icon:Show()
     local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality]
@@ -1382,14 +1396,15 @@ local function RefreshAnvil()
     end
     if e.foreign or #EngravableAffixes(e) == 0 then
         HideAffixList()
-        UIDropDownMenu_SetText(W.affixDD, "|cff808080" .. (e.foreign and L["Random enchantment: cannot be engraved"]
-            or (not e.allowedCats and L["This item takes no affix"]) or L["You know no affix for this slot yet"]) .. "|r")
-        UIDropDownMenu_DisableDropDown(W.affixDD)
+        W.affixText = "|cff808080" .. (e.foreign and L["Random enchantment: cannot be engraved"]
+            or (not e.allowedCats and L["This item takes no affix"]) or L["You know no affix for this slot yet"]) .. "|r"
+        W.affixDD:Disable()
     else
-        UIDropDownMenu_EnableDropDown(W.affixDD)
-        UIDropDownMenu_SetText(W.affixDD, selected and (IconText(selected.icon) .. "|cff1eff00" .. ExtractionService.DisplayName(selected) .. "|r")
-            or L["Choose an affix"])
+        W.affixText = selected and (IconText(selected.icon) .. "|cff1eff00" .. ExtractionService.DisplayName(selected) .. "|r")
+            or L["Choose an affix"]
+        W.affixDD:Enable()
     end
+    W.affixDD:Refresh()
 
     SetColumn(W.cur, current, twoHanded, L["No affix"])
     SetColumn(W.aft, selected, twoHanded, "")   -- empty until an affix is chosen
@@ -1435,7 +1450,7 @@ local function RefreshBook()
         end
     end
     W.bookCount:SetText(T("Affixes learned  |cffffffff{learned} / {total}|r", { learned = learnedCount, total = families }))
-    UIDropDownMenu_SetText(W.catDD, S.bookCategory == 0 and L["All categories"] or CategoryText(S.bookCategory))
+    W.catDD:Refresh()
 
     local learnedOnly, classOnly = W.learnedCB:GetChecked(), W.classCB:GetChecked()
     local list = {}
@@ -1789,7 +1804,7 @@ end
 --   legacy  : @affix@ ... @affix@                      -> purple line
 --   affix   : ... @value@3%@value@ @range@[1%-5%]@range@ -> orange line, blue value, grey range
 -- On a two-handed weapon the numbers shown are doubled (x2 compensation), unless the
--- viewer has Titan Grip.
+-- viewer's Titan Grip holds it in one hand (axe / mace / sword).
 ------------------------------------------------------------
 
 local AFFIX_TAG = "@affix@"
@@ -1838,13 +1853,33 @@ local function DoubleNumbers(text)
     end))
 end
 
--- Renders one raw affix line. twoHanded doubles the numbers inside the markers.
+-- Weapon subclasses Titan's Grip holds in one hand: axe, mace, sword 2H (talent 46917 mask)
+local TITAN_GRIP_SUBCLASSES = { [1] = true, [5] = true, [8] = true }
+
+local function WeaponSubclass(subType)
+    if not subType then return nil end
+    for i = 1, select("#", GetAuctionItemSubClasses(1)) do
+        if select(i, GetAuctionItemSubClasses(1)) == subType then return i - 1 end
+    end
+end
+
+-- Mirrors ExtractionMgr::IsTwoHandedForAffix: a 2H weapon gets the x2, unless Titan's Grip
+-- holds it in one hand. Polearms and staves stay two-handed even for a Titan's Grip warrior.
+function ExtractionUI.IsTwoHandedForAffix(link)
+    if not link then return false end
+    local _, _, _, _, _, _, subType, _, equipLoc = GetItemInfo(link)
+    if equipLoc ~= "INVTYPE_2HWEAPON" then return false end
+    return not (TITAN_GRIP_SUBCLASSES[WeaponSubclass(subType)] and ViewerHasTitanGrip())
+end
+
+-- Renders one raw affix line. twoHanded (ExtractionUI.IsTwoHandedForAffix) doubles the
+-- numbers inside the markers.
 function ExtractionUI.RenderAffixText(text, twoHanded)
     if not text or not text:find("@value@", 1, true) then return nil end
     -- Any colour code the client (or another addon) already put in the line would override
     -- ours from that point on: strip them, the whole line is repainted below.
     text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    local doubled = twoHanded and not ViewerHasTitanGrip()
+    local doubled = twoHanded
     text = text:gsub("@value@(.-)@value@", function(v)
         if doubled then v = DoubleNumbers(v) end
         return AFFIX_VALUE .. v .. "|r" .. AFFIX_LINE
@@ -1886,12 +1921,7 @@ end
 
 local function OnItemTooltip(self)
     local _, link = self:GetItem()
-    local twoHanded = false
-    if link then
-        local _, _, _, _, _, _, _, _, equipLoc = GetItemInfo(link)
-        twoHanded = equipLoc == "INVTYPE_2HWEAPON"
-    end
-    ScanAndRecolorAffixLines(self, twoHanded)
+    ScanAndRecolorAffixLines(self, ExtractionUI.IsTwoHandedForAffix(link))
 end
 
 GameTooltip:HookScript("OnTooltipSetItem", OnItemTooltip)

@@ -101,10 +101,8 @@ local affixLabel = PurchasePopup:CreateFontString(nil, "OVERLAY", "GameFontNorma
 affixLabel:SetPoint("TOPLEFT", separator, "BOTTOMLEFT", 0, -15)
 affixLabel:SetText(L["Select Affix:"])
 
--- Dropdown pour les affixes
-local affixDropdown = CreateFrame("Frame", "ItemPurchaseAffixDropdown", PurchasePopup, "UIDropDownMenuTemplate")
-affixDropdown:SetPoint("LEFT", affixLabel, "RIGHT", -15, -3)
-PurchasePopup.affixDropdown = affixDropdown
+-- Dropdown pour les affixes (DragonUI, utils.Dropdown) : créé plus bas, après UpdateAffixDescription
+local affixDropdown
 
 -- Description de l'affixe sélectionné
 local affixDescription = PurchasePopup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -129,29 +127,32 @@ local function UpdateAffixDescription(affixId)
     PurchasePopup.affixDescription:SetText("")
 end
 
--- Fonction pour initialiser le dropdown
-local function InitializeAffixDropdown(self, level)
-    local info = UIDropDownMenu_CreateInfo()
-
-    for _, affix in ipairs(AVAILABLE_AFFIXES) do
-        info.text = affix.color .. affix.name .. "|r"
-        info.value = affix.id
-        info.func = function(button)
-            PurchasePopup.selectedAffix = button.value
-            UIDropDownMenu_SetSelectedValue(affixDropdown, button.value)
-            UIDropDownMenu_SetText(affixDropdown, affix.name)
-            UpdateAffixDescription(button.value)
-        end
-        info.checked = (PurchasePopup.selectedAffix == affix.id)
-        UIDropDownMenu_AddButton(info, level)
-    end
+-- Le dropdown : la liste montre les noms en couleur, la boîte le nom seul (le premier affixe
+-- tant que rien n'est choisi, la valeur restant 0)
+local affixItems = {}
+for _, affix in ipairs(AVAILABLE_AFFIXES) do
+    affixItems[#affixItems + 1] = { value = affix.id, text = affix.color .. affix.name .. "|r" }
 end
 
-UIDropDownMenu_Initialize(affixDropdown, InitializeAffixDropdown)
-UIDropDownMenu_SetWidth(affixDropdown, 200)
-UIDropDownMenu_SetSelectedValue(affixDropdown, 0)
-UIDropDownMenu_SetText(affixDropdown, AVAILABLE_AFFIXES[1].name)
+affixDropdown = utils.Dropdown(PurchasePopup, {
+    width = 200,
+    items = affixItems,
+    get = function() return PurchasePopup.selectedAffix end,
+    set = function(value)
+        PurchasePopup.selectedAffix = value
+        UpdateAffixDescription(value)
+    end,
+    text = function()
+        for _, affix in ipairs(AVAILABLE_AFFIXES) do
+            if affix.id == PurchasePopup.selectedAffix then return affix.name end
+        end
+        return AVAILABLE_AFFIXES[1].name
+    end,
+})
+affixDropdown:SetPoint("LEFT", affixLabel, "RIGHT", 8, 0)
+PurchasePopup.affixDropdown = affixDropdown
 PurchasePopup.selectedAffix = 0 -- S'assurer que la valeur par défaut est bien définie
+affixDropdown:Refresh()
 
 -- Confirm Button
 local confirmBtn = CreateFrame("Button", nil, PurchasePopup, "UIPanelButtonTemplate")
@@ -248,8 +249,7 @@ function PurchasePopup:ShowPurchase(itemButton, quantity)
 
     -- Réinitialiser la sélection d'affixe
     self.selectedAffix = 0
-    UIDropDownMenu_SetSelectedValue(affixDropdown, 0)
-    UIDropDownMenu_SetText(affixDropdown, AVAILABLE_AFFIXES[1].name)
+    affixDropdown:Refresh()
     UpdateAffixDescription(0)
 
     -- Stocker les données pour l'achat
