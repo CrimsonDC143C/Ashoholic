@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 48,             -- which version of this blueprint the data uses
+     schemaVersion = 49,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -777,7 +777,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 48
+Schema.VERSION = 49
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -1205,9 +1205,9 @@ local function MigrateRemovedRequiredLevels(database)
     end
 end
 
--- Version 48 aligns local dungeon selections with Ebonhold's encounter rows.
+-- Reconcile saved dungeon selections with Ebonhold's tracked encounter rows.
 -- Validate and prepare every list before applying, including saved presets.
-local function MigrateDungeonWatchlists(database)
+local function MigrateDungeonWatchlists(database, updateZulFarrak)
     -- Like the older UI migrations, leave malformed parent preferences to the
     -- settings loader; there is no watchlist to transform inside those values.
     if type(database.settings) ~= "table" then return end
@@ -1222,22 +1222,29 @@ local function MigrateDungeonWatchlists(database)
         for _, name in ipairs(newNames) do keys[#keys + 1] = prefix .. name end
         replacements[prefix .. oldName] = keys
     end
-    Remap("Utgarde Keep", "Skarvald & Dalronn", { "Skarvold & Dalronn" })
-    Remap("The Nexus", "Commander Stoutbeard / Commander Kolurg", { "Frozen Commander" })
-    Remap("The Culling of Stratholme", "Salramm the Fleshcrafter", { "Salram the Fleshcrafter" })
-    Remap("The Culling of Stratholme", "Mal'Ganis", { "Mal'ganis" })
-    Remap("The Culling of Stratholme", "Infinite Corruptor", {})
-    Remap("Pit of Saron", "Ick & Krick", { "Krick" })
-    Remap("Pit of Saron", "Scourgelord Tyrannus", { "Overlord Tyrannus" })
-    Remap("Halls of Reflection", "Escape from the Lich King", { "Escaped from Arthas" })
-    Remap("The Mechanar", "Gatewatcher Gyro-Kill", {})
-    Remap("The Mechanar", "Gatewatcher Iron-Hand", {})
-    Remap("Uldaman", "Obsidian Sentinel", {})
-    Remap("Zul'Farrak", "Gahz'rilla", { "Ghaz'rilla" })
-    Remap("Zul'Farrak", "Nekrum & Sezz'ziz", { "Nekrum Gutchewer", "Shadowpriest Sezz'ziz" })
-    Remap("Stratholme", "Ramstein the Gorger", { "Ramnstein the Gorger" })
-    for _, name in ipairs({ "Erekem", "Moragg", "Ichoron", "Xevozz", "Lavanthor", "Zuramat the Obliterator" }) do
-        Remap("The Violet Hold", name, { "First Prisoner", "Second Prisoner" })
+    if updateZulFarrak then
+        Remap("Zul'Farrak", "Ghaz'rilla", { "Gahz'rilla" })
+        Remap("Zul'Farrak", "Antu'sul", {})
+        Remap("Zul'Farrak", "Nekrum Gutchewer", {})
+        Remap("Zul'Farrak", "Nekrum & Sezz'ziz", { "Shadowpriest Sezz'ziz" })
+    else
+        Remap("Utgarde Keep", "Skarvald & Dalronn", { "Skarvold & Dalronn" })
+        Remap("The Nexus", "Commander Stoutbeard / Commander Kolurg", { "Frozen Commander" })
+        Remap("The Culling of Stratholme", "Salramm the Fleshcrafter", { "Salram the Fleshcrafter" })
+        Remap("The Culling of Stratholme", "Mal'Ganis", { "Mal'ganis" })
+        Remap("The Culling of Stratholme", "Infinite Corruptor", {})
+        Remap("Pit of Saron", "Ick & Krick", { "Krick" })
+        Remap("Pit of Saron", "Scourgelord Tyrannus", { "Overlord Tyrannus" })
+        Remap("Halls of Reflection", "Escape from the Lich King", { "Escaped from Arthas" })
+        Remap("The Mechanar", "Gatewatcher Gyro-Kill", {})
+        Remap("The Mechanar", "Gatewatcher Iron-Hand", {})
+        Remap("Uldaman", "Obsidian Sentinel", {})
+        Remap("Zul'Farrak", "Gahz'rilla", { "Ghaz'rilla" })
+        Remap("Zul'Farrak", "Nekrum & Sezz'ziz", { "Nekrum Gutchewer", "Shadowpriest Sezz'ziz" })
+        Remap("Stratholme", "Ramstein the Gorger", { "Ramnstein the Gorger" })
+        for _, name in ipairs({ "Erekem", "Moragg", "Ichoron", "Xevozz", "Lavanthor", "Zuramat the Obliterator" }) do
+            Remap("The Violet Hold", name, { "First Prisoner", "Second Prisoner" })
+        end
     end
     local pending = {}
     local function Prepare(owner, field)
@@ -1446,6 +1453,9 @@ function Schema.Migrate(database)
         elseif version == 47 then
             MigrateDungeonWatchlists(database)
             version = 48
+        elseif version == 48 then
+            MigrateDungeonWatchlists(database, true)
+            version = 49
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

@@ -73,7 +73,7 @@ Encounters.dungeons = {
     { 1, "Scarlet Monastery", "Interrogator Vishas;Bloodmage Thalnos;Houndmaster Loksey;Arcanist Doan;Herod;High Inquisitor Fairbanks;High Inquisitor Whitemane" },
     { 1, "Razorfen Downs", "Tuten'kash;Mordresh Fire Eye;Glutton;Amnennar the Coldbringer" },
     { 1, "Uldaman", "Revelosh;The Lost Dwarves;Ironaya;Ancient Stone Keeper;Galgann Firehammer;Grimlok;Archaedas" },
-    { 1, "Zul'Farrak", "Hydromancer Velratha;Ghaz'rilla;Antu'sul;Theka the Martyr;Witch Doctor Zum'rah;Nekrum Gutchewer;Shadowpriest Sezz'ziz;Chief Ukorz Sandscalp" },
+    { 1, "Zul'Farrak", "Gahz'rilla;Hydromancer Velratha;Shadowpriest Sezz'ziz;Theka the Martyr;Chief Ukorz Sandscalp;Witch Doctor Zum'rah" },
     { 1, "Maraudon", "Noxxion;Razorlash;Lord Vyletongue;Celebras the Cursed;Landslide;Tinkerer Gizlock;Rotgrip;Princess Theradras" },
     { 1, "The Temple of Atal'Hakkar", "Atal'alarion;Dreamscythe;Weaver;Jammal'an the Prophet;Morphaz;Hazzas;Avatar of Hakkar;Shade of Eranikus", "Sunken Temple" },
     { 1, "Blackrock Depths", "High Interrogator Gerstahn;Lord Roccor;Houndmaster Grebmar;Ring of Law;Pyromancer Loregrain;Lord Incendius;Warder Stilgiss;Fineous Darkvire;Bael'Gar;General Angerforge;Golem Lord Argelmach;Hurley Blackbreath;Phalanx;Ribbly Screwspigot;Plugger Spazzring;Ambassador Flamelash;The Seven;Magmus;Emperor Dagran Thaurissan" },
@@ -90,6 +90,7 @@ Encounters.dungeons = {
 -- The companion's encounter rows disagree on these spellings. Accept either
 -- observed spelling, without adding a second boss to the catalogue.
 Encounters.dungeonBossAliases = {
+    ["Gahz'rilla"] = { "Ghaz'rilla" },
     ["Ormorok the Tree-Shaper"] = { "Ormrok the Tree-Shaper" },
     ["Overlord Tyrannus"] = { "Overlrod Tyrannus" },
 }

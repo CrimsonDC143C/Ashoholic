@@ -198,6 +198,20 @@ for _, category in ipairs(encounterCatalog) do
                     assert(instance.bosses[index].name == name, "Unexpected Upper Blackrock Spire boss.")
                 end
             end
+            if instance.name == "Zul'Farrak" then
+                local bosses = {
+                    "Gahz'rilla",
+                    "Hydromancer Velratha",
+                    "Shadowpriest Sezz'ziz",
+                    "Theka the Martyr",
+                    "Chief Ukorz Sandscalp",
+                    "Witch Doctor Zum'rah",
+                }
+                assert(#instance.bosses == #bosses, "Zul'Farrak must list only Ebonhold-tracked bosses.")
+                for index, name in ipairs(bosses) do
+                    assert(instance.bosses[index].name == name, "Unexpected Zul'Farrak boss.")
+                end
+            end
             local expected = dungeonNames[instance.key]
             if expected then
                 assert(instance.name == expected[1])
@@ -217,29 +231,33 @@ do
         return "dungeon:" .. #dungeon .. ":" .. dungeon .. ":" .. boss
     end
     local oldPair = Key("Zul'Farrak", "Nekrum & Sezz'ziz")
+    local oldGhaz = Key("Zul'Farrak", "Ghaz'rilla")
+    local untrackedZulBoss = Key("Zul'Farrak", "Antu'sul")
     local oldPrisoner = Key("The Violet Hold", "Erekem")
     local oldCommander = Key("The Nexus", "Commander Stoutbeard / Commander Kolurg")
     local removed = Key("The Culling of Stratholme", "Infinite Corruptor")
     local old = {
         schemaVersion = 47,
         settings = { ui = { raids = {
-            watched = { [oldPair] = true, [oldPrisoner] = true, [oldCommander] = true, [removed] = true,
-                ["raid:673"] = true },
+            watched = { [oldPair] = true, [oldGhaz] = true, [untrackedZulBoss] = true,
+                [oldPrisoner] = true, [oldCommander] = true, [removed] = true, ["raid:673"] = true },
             presets = { Weekly = { [oldPair] = true, [oldPrisoner] = true } },
         } } },
     }
     environment.Ashoholic.Schema.Migrate(old)
     local raids = old.settings.ui.raids
     for _, watched in ipairs({ raids.watched, raids.presets.Weekly }) do
-        assert(watched[Key("Zul'Farrak", "Nekrum Gutchewer")]
+        assert(not watched[oldPair] and not watched[Key("Zul'Farrak", "Nekrum Gutchewer")]
             and watched[Key("Zul'Farrak", "Shadowpriest Sezz'ziz")],
-            "The old paired encounter must preserve both Ebonhold selections.")
+            "The old paired encounter must retain only the boss Ebonhold tracks.")
         assert(watched[Key("The Violet Hold", "First Prisoner")]
             and watched[Key("The Violet Hold", "Second Prisoner")],
             "An old random prisoner selection must preserve both possible slots.")
         assert(not watched[oldPair] and not watched[oldPrisoner])
     end
-    assert(raids.watched[Key("The Nexus", "Frozen Commander")] and raids.watched["raid:673"]
+    assert(raids.watched[Key("Zul'Farrak", "Gahz'rilla")]
+        and not raids.watched[oldGhaz] and not raids.watched[untrackedZulBoss]
+        and raids.watched[Key("The Nexus", "Frozen Commander")] and raids.watched["raid:673"]
         and not raids.watched[oldCommander] and not raids.watched[removed],
         "Migration must rename encounters, preserve raid choices and remove untracked bosses.")
     local supported = {}
@@ -259,6 +277,7 @@ do
 
     -- Both spellings occur in the companion's normal/heroic encounter rows.
     for canonical, alternate in pairs({
+        ["Gahz'rilla"] = "Ghaz'rilla",
         ["Ormorok the Tree-Shaper"] = "Ormrok the Tree-Shaper",
         ["Overlord Tyrannus"] = "Overlrod Tyrannus",
     }) do
