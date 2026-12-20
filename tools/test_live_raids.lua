@@ -147,6 +147,74 @@ Load("AddOns/Ashoholic/Data/StoreRoster.lua")
 Load("AddOns/Ashoholic/Integrations/ProjectEbonhold.lua")
 Load("AddOns/Ashoholic/Collectors/Raids.lua")
 
+do
+    local integration = environment.Ashoholic.Integrations.ProjectEbonhold
+    local raidBoss = { enc = 673, name = "Anub'Rekhan" }
+    local dungeonBoss = { enc = 594, name = "Ghaz'rilla" }
+    local pitBoss = { enc = 613, name = "Scourgelord Tyrannus" }
+    local raid = { isRaid = true, map = 533, bosses = { raidBoss } }
+    local dungeon = { name = "Zul'Farrak", bosses = { dungeonBoss } }
+    local pit = { name = "Pit of Saron", bosses = { pitBoss } }
+    local opened
+    local journalWindow = { strata = "HIGH", raises = 0 }
+    function journalWindow:GetFrameStrata() return self.strata end
+    function journalWindow:SetFrameStrata(strata) self.strata = strata end
+    function journalWindow:Raise() self.raises = self.raises + 1 end
+    function journalWindow:HookScript(event, callback)
+        assert(event == "OnHide" and not self.onHide, "The restore hook must be installed only once.")
+        self.onHide = callback
+    end
+    local journalFrame = { strata = "HIGH" }
+    function journalFrame:GetParent() return journalWindow end
+    function journalFrame:GetFrameStrata() return self.strata end
+    function journalFrame:SetFrameStrata(strata) self.strata = strata end
+    function journalFrame:HookScript(event, callback)
+        assert(event == "OnHide" and not self.onHide, "The restore hook must be installed only once.")
+        self.onHide = callback
+    end
+    environment.ProjectEbonhold.Journal = {
+        INSTANCES = { raid, dungeon, pit },
+        frame = journalFrame,
+        OpenBoss = function(boss) opened = boss end,
+    }
+    assert(integration.OpenEncounterJournal({ kind = "Raids", key = "Raids:map:533" },
+        { id = 673, name = "Anub'Rekhan" }) and opened == raidBoss)
+    assert(journalWindow.strata == "DIALOG" and journalFrame.strata == "DIALOG"
+        and journalWindow.raises == 1, "Opening a boss must raise the entire journal above Ashoholic.")
+    assert(not integration.OpenEncounterJournal({ kind = "Raids", key = "Raids:map:999" },
+        { id = 673, name = "Anub'Rekhan" }), "Raid IDs must be scoped to the correct instance.")
+    assert(integration.OpenEncounterJournal({ kind = "Dungeons", name = "Zul'Farrak" },
+        { name = "Gahz'rilla" }) and opened == dungeonBoss)
+    assert(integration.OpenEncounterJournal({ kind = "Dungeons", name = "Alternate dungeon" },
+        { name = "GAHZ'RILLA" }, "Zul'Farrak") == false,
+        "Unknown spellings must not be guessed.")
+    assert(integration.OpenEncounterJournal({ kind = "Dungeons", name = "Alternate dungeon" },
+        { name = "Ghaz'rilla" }, "Zul'Farrak") and opened == dungeonBoss)
+    assert(integration.OpenEncounterJournal({ kind = "Dungeons", name = "Pit of Saron" },
+        { name = "Overlord Tyrannus" }) and opened == pitBoss)
+    dungeon.bosses[2] = { enc = 595, name = "Gahz'rilla" }
+    assert(not integration.OpenEncounterJournal({ kind = "Dungeons", name = "Zul'Farrak" },
+        { name = "Gahz'rilla" }), "Conflicting spelling variants must not open the wrong boss.")
+    journalFrame.onHide()
+    assert(journalWindow.strata == "HIGH" and journalFrame.strata == "HIGH",
+        "Closing or leaving the journal must restore the original strata.")
+    dungeon.bosses[2] = nil
+    assert(integration.OpenEncounterJournal({ kind = "Dungeons", name = "Zul'Farrak" },
+        { name = "Gahz'rilla" }))
+    journalWindow.onHide()
+    assert(journalWindow.strata == "HIGH" and journalFrame.strata == "HIGH",
+        "Closing the whole Collections window must restore the original strata.")
+    assert(integration.OpenEncounterJournal({ kind = "Dungeons", name = "Zul'Farrak" },
+        { name = "Gahz'rilla" }))
+    journalWindow.strata = "FULLSCREEN"
+    journalFrame.onHide()
+    assert(journalWindow.strata == "FULLSCREEN" and journalFrame.strata == "HIGH",
+        "Restoring the journal must not overwrite another addon's later layer change.")
+    environment.ProjectEbonhold.Journal = nil
+    assert(not integration.OpenEncounterJournal({ kind = "Dungeons", name = "Zul'Farrak" },
+        { name = "Gahz'rilla" }), "A missing journal must be reported to the caller.")
+end
+
 -- A complete reply can arrive in pieces, out of order, before login and before
 -- the character identity is ready. No partial observation should be saved.
 Send("@CAFE\t002/002\t674:20")

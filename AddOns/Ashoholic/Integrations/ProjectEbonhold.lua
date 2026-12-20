@@ -904,6 +904,85 @@ function Integration.GetRaidCatalog()
     return catalog
 end
 
+-- Journal entries use raid encounter IDs but dungeon names. Never open an
+-- arbitrary result if an instance or boss name matches more than once.
+local journalBossNames = {
+    ["The Nexus"] = { ["Frozen Commander"] = "Commander Stoutbeard" },
+    ["Pit of Saron"] = { ["Overlord Tyrannus"] = "Scourgelord Tyrannus" },
+}
+
+-- Collections normally sits below Ashoholic's DIALOG windows. Promote both
+-- its shell and the journal's explicitly layered content while the journal is
+-- shown, so either top-level window can be raised without permanently changing
+-- the companion's other tabs.
+local journalLayers = {}
+local function RaiseEncounterJournal(journal)
+    local frame = journal.frame
+    local window = frame and frame:GetParent()
+    if not frame or not window then
+        error("Ashoholic cannot raise the Adventure Journal: its window is unavailable.")
+    end
+    local layer = journalLayers[frame]
+    if not layer then
+        layer = { window = window }
+        journalLayers[frame] = layer
+        local function RestoreLayers()
+            if not layer.active then return end
+            -- Do not overwrite another addon's later change to either layer.
+            if frame:GetFrameStrata() == "DIALOG" then frame:SetFrameStrata(layer.frameStrata) end
+            if window:GetFrameStrata() == "DIALOG" then window:SetFrameStrata(layer.windowStrata) end
+            layer.active = false
+        end
+        frame:HookScript("OnHide", RestoreLayers)
+        window:HookScript("OnHide", RestoreLayers)
+    end
+    if not layer.active then
+        layer.frameStrata, layer.windowStrata = frame:GetFrameStrata(), window:GetFrameStrata()
+        layer.active = true
+    end
+    window:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("DIALOG")
+    window:Raise()
+end
+
+function Integration.OpenEncounterJournal(instance, boss, alternateInstanceName)
+    local journal = ProjectEbonhold and ProjectEbonhold.Journal
+    if not journal or type(journal.INSTANCES) ~= "table" or type(journal.OpenBoss) ~= "function" then
+        return false
+    end
+    local aliases = addon.Data.EncounterCatalog and addon.Data.EncounterCatalog.dungeonBossAliases
+    aliases = aliases and aliases[boss.name]
+    local journalName = journalBossNames[instance.name] and journalBossNames[instance.name][boss.name]
+    local match
+    for _, entry in ipairs(journal.INSTANCES) do
+        local sameInstance = instance.kind == "Raids" and entry.isRaid
+            and instance.key == "Raids:map:" .. tostring(entry.map)
+            or instance.kind == "Dungeons" and not entry.isRaid
+                and (entry.name == instance.name or entry.name == alternateInstanceName)
+        if sameInstance and type(entry.bosses) == "table" then
+            for _, candidate in ipairs(entry.bosses) do
+                local sameBoss = instance.kind == "Raids" and candidate.enc == boss.id
+                if instance.kind == "Dungeons" and type(candidate.name) == "string" then
+                    local name = string.lower(candidate.name)
+                    sameBoss = name == string.lower(boss.name)
+                        or (journalName and name == string.lower(journalName))
+                    for _, alias in ipairs(aliases or {}) do
+                        if name == string.lower(alias) then sameBoss = true end
+                    end
+                end
+                if sameBoss then
+                    if match then return false end
+                    match = candidate
+                end
+            end
+        end
+    end
+    if not match then return false end
+    journal.OpenBoss(match)
+    RaiseEncounterJournal(journal)
+    return true
+end
+
 -- True for whole numbers 1, 2, 3, ... (never 0, negative, fractional or
 -- infinite). Server counts and IDs must pass this before they are saved.
 local function IsPositiveInteger(value)

@@ -548,6 +548,8 @@ _G[...].Locale.Register("ruRU", {
     raidTipRaidInfoUpdate = "Открытие окна информации о рейдах также запрашивает обновление.",
     raidTipCurrentCharacterUnavailable = "Данные текущего персонажа пока недоступны.",
     raidTipClickExpandCollapse = "Нажмите, чтобы развернуть или свернуть.",
+    raidTipOpenJournal = "Нажмите, чтобы открыть журнал приключений.",
+    raidJournalUnavailable = "Для {boss} нет однозначной записи в журнале приключений.",
     raidEncounterHeading = "Сражения", raidEncounterFilter = "Фильтр сражений",
     raidEncounterFilterTip = "Нажмите, чтобы переключаться между рейдами, подземельями и обоими вариантами.",
     raidFocusCurrentInstance = "Текущая инстанция", raidFocusEnabled = "Вкл.", raidFocusDisabled = "Выкл.",

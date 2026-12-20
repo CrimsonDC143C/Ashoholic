@@ -53,6 +53,10 @@ function UI.RequestTrialBoard(trial, classId)
     return addon.Integrations.ProjectEbonhold.RequestTrialBoard(trial, classId)
 end
 
+function UI.OpenEncounterJournal(instance, boss, alternateInstanceName)
+    return addon.Integrations.ProjectEbonhold.OpenEncounterJournal(instance, boss, alternateInstanceName)
+end
+
 -- True when saved data changed since the last read. It starts true, so the
 -- first page that needs the model reads it.
 local dirty = true

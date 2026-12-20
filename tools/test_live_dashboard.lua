@@ -687,6 +687,67 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--encounter-journal" then
+    local opened, available, warning = {}, true
+    addon.Integrations.ProjectEbonhold = {
+        OpenEncounterJournal = function(instance, boss, alias)
+            opened[#opened + 1] = { instance, boss, alias }
+            return available
+        end,
+    }
+    env.print = function(message) warning = message end
+    roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
+    UI.ReadModel(true)
+    UI.state.tab = "Raids"
+    UI.raidView.encounterTracker.shown = true
+    UI.raidView.encounterTracker.expanded[dungeonInstance.key] = true
+    UI.Refresh()
+    UI.StartEncounterTracker()
+    local tracker = assert(env.AshoholicEncounterTracker)
+    local header, widgetBoss, matrixBoss
+    for _, row in ipairs(tracker.rows) do
+        if row.instance == dungeonInstance and not row.boss then header = row end
+        if row.boss == dungeonBoss then widgetBoss = row end
+    end
+    assert(header and widgetBoss, "The dungeon header and boss must be visible.")
+    header.scripts.OnEnter(header)
+    assert(env.GameTooltip.lines[1] == dungeonInstance.name,
+        "Widget instance tooltips must not prepend the character name.")
+    widgetBoss.scripts.OnEnter(widgetBoss)
+    local tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(env.GameTooltip.lines[1] == dungeonBoss.name
+        and tooltip:find("Status: Tracked", 1, true)
+        and tooltip:find("Click to open Adventure Journal.", 1, true)
+        and not tooltip:find("No live death observation", 1, true),
+        "The widget boss tooltip must show the name, status and journal action.")
+    widgetBoss.scripts.OnClick(widgetBoss, "LeftButton")
+    assert(#opened == 1 and opened[1][1] == dungeonInstance and opened[1][2] == dungeonBoss)
+    available = false
+    widgetBoss.scripts.OnClick(widgetBoss, "LeftButton")
+    assert(warning and warning:find("No unambiguous Adventure Journal entry", 1, true),
+        "An unavailable journal entry must be reported.")
+    available = true
+    for _, object in ipairs(objects) do
+        if object.instance == dungeonInstance and object.boss == dungeonBoss
+            and object.cells and object:IsVisible() then matrixBoss = object end
+    end
+    assert(matrixBoss, "The watched boss must be visible in the matrix.")
+    cursorX = 0
+    matrixBoss.scripts.OnEnter(matrixBoss)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Click to open Adventure Journal.", 1, true))
+    matrixBoss.scripts.OnClick(matrixBoss, "LeftButton")
+    assert(#opened == 3 and opened[3][2] == dungeonBoss)
+    cursorX = 211
+    matrixBoss.scripts.OnEnter(matrixBoss)
+    tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(env.GameTooltip.lines[1] == "Hero - " .. dungeonBoss.name
+        and tooltip:find("No live death observation", 1, true),
+        "Character-specific matrix tooltips must retain their context.")
+    matrixBoss.scripts.OnClick(matrixBoss, "LeftButton")
+    assert(#opened == 3, "Clicking a character status must not open the journal.")
+    print("Encounter journal and tooltip checks passed.")
+    return
+end
 if arg[1] == "--card-tooltips" then
     local shifted = false
     env.IsShiftKeyDown = function() return shifted end

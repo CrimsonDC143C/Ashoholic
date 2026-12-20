@@ -40,7 +40,8 @@ Use the sidebar to switch pages. Some useful places to start:
 - **Trials:** see observed records and use the leaderboard's **Refresh** button
   for a newer leaderboard snapshot.
 - **Raids & Dungeons:** select encounters in the watchlist to compare
-  characters and open the floating widgets.
+  characters and open the floating widgets. Click a boss name in the watchlist
+  or Encounter widget to open its Adventure Journal entry, when available.
 
 ### Raid and dungeon statuses
 

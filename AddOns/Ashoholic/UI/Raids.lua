@@ -125,12 +125,12 @@ end
 
 -- Tooltip for one matrix cell: one character and one boss.
 local EncounterStatus
-local function CellTip(character, boss, instance)
+local function CellTip(character, boss, instance, widget)
     local source, now = character.source, time()
     local status, endsAt = EncounterStatus(character, instance, boss, now)
-    UI.TipTitle(character.name .. " - " .. boss.name)
+    UI.TipTitle(widget and boss.name or character.name .. " - " .. boss.name)
     if status == "Tracked" then
-        UI.TipLine(Text("raidTipNoLiveDeath"))
+        if not widget then UI.TipLine(Text("raidTipNoLiveDeath")) end
     elseif status == "Slayed" then
         UI.TipLine(Text("raidTipLiveDeath"))
         UI.TipLine(Text("raidTipTemporary"))
@@ -149,6 +149,7 @@ local function CellTip(character, boss, instance)
     end
     UI.TipLine(Text((status == "Slayed" or status == "Tracked")
         and "raidTooltipStatus" or "raidTooltipSavedStatus"), StatusLabel(status))
+    if widget then UI.TipLine(Text("raidTipOpenJournal")) end
 end
 
 -- Map.dbc names can differ from the catalogue's familiar display names.
@@ -231,8 +232,8 @@ local function DungeonSummary(character, instance)
     return DungeonEntrySummary(DungeonObservation(character, instance))
 end
 
-local function DungeonSummaryTip(character, instance)
-    UI.TipTitle(character.name .. " - " .. instance.name)
+local function DungeonSummaryTip(character, instance, widget)
+    UI.TipTitle(widget and instance.name or character.name .. " - " .. instance.name)
     local status = DungeonSummary(character, instance)
     UI.TipLine(Text("raidTipNormalDungeon"), StatusLabel(status))
     UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(character.source.dungeons
@@ -423,9 +424,9 @@ local function RaidSummary(character, instance, now)
     return looted .. "/" .. #instance.bosses
 end
 
-local function RaidSummaryTip(character, instance)
+local function RaidSummaryTip(character, instance, widget)
     local now = time()
-    UI.TipTitle(character.name .. " - " .. instance.name)
+    UI.TipTitle(widget and instance.name or character.name .. " - " .. instance.name)
     UI.TipLine(Text("raidTipLootedSummary"), StatusLabel(RaidSummary(character, instance, now)))
     for _, boss in ipairs(instance.bosses) do
         local status = UI.RaidStatus(character.source, boss.id, now)
@@ -455,6 +456,12 @@ end
 -------------------------------------------------------------------------------
 
 local trackerFrame
+
+local function OpenEncounterJournal(instance, boss)
+    if not UI.OpenEncounterJournal(instance, boss, DUNGEON_SERVER_NAMES[instance.name]) then
+        print("|cffffca63Ashoholic:|r " .. Text("raidJournalUnavailable", { boss = boss.name }))
+    end
+end
 
 local function TrackerClipRows()
     if not trackerFrame then return end
@@ -516,6 +523,10 @@ function UI.RefreshEncounterTracker()
         local row = trackerFrame.rows[count]
         if not row then
             row = UI.Button(trackerFrame.body, "", 0, 0, 248, 24, function(self)
+                if self.boss then
+                    OpenEncounterJournal(self.instance, self.boss)
+                    return
+                end
                 local settings = view.encounterTracker
                 local node = self.category or self.group
                 if trackerFrame.focusActive and (node or (self.instance and not self.boss)) then
@@ -542,11 +553,12 @@ function UI.RefreshEncounterTracker()
                 if not player then
                     UI.TipTitle(self.title)
                     UI.TipLine(Text("raidTipCurrentCharacterUnavailable"))
+                    if self.boss then UI.TipLine(Text("raidTipOpenJournal")) end
                 elseif self.boss then
-                    CellTip(player, self.boss, self.instance)
+                    CellTip(player, self.boss, self.instance, true)
                 elseif self.instance then
-                    if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance)
-                    else DungeonSummaryTip(player, self.instance) end
+                    if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance, true)
+                    else DungeonSummaryTip(player, self.instance, true) end
                     UI.TipLine(Text("raidTipClickExpandCollapse"))
                 else
                     UI.TipTitle(self.title)
@@ -1132,8 +1144,10 @@ local function BuildRaids(parent)
             end
         elseif row.instance and row.instance.kind == "Dungeons" then
             UI.TipLine(Text("raidTipDungeonWatchlist"))
+            UI.TipLine(Text("raidTipOpenJournal"))
         else
             UI.TipLine(Text("raidTipRaidStatusPerCharacter"))
+            if row.boss then UI.TipLine(Text("raidTipOpenJournal")) end
         end
     end
 
@@ -1169,6 +1183,10 @@ local function BuildRaids(parent)
         if node then
             view.collapsed[node.key] = not view.collapsed[node.key] or nil
             page.Refresh()
+        elseif row.boss then
+            local left = row:GetLeft()
+            local x = left and GetCursorPosition() / row:GetEffectiveScale() - left
+            if x and x >= 0 and x < MATRIX_FIRST then OpenEncounterJournal(row.instance, row.boss) end
         end
     end
 

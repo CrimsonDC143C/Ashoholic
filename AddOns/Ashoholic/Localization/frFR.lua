@@ -534,6 +534,8 @@ _G[...].Locale.Register("frFR", {
     raidTipRaidInfoUpdate = "Ouvrir les infos de raid demande aussi une mise à jour.",
     raidTipCurrentCharacterUnavailable = "Les données du personnage actuel ne sont pas encore disponibles.",
     raidTipClickExpandCollapse = "Cliquer pour développer ou réduire.",
+    raidTipOpenJournal = "Cliquer pour ouvrir le guide des aventures.",
+    raidJournalUnavailable = "Aucune entrée non ambiguë du guide des aventures n'est disponible pour {boss}.",
     raidEncounterHeading = "Rencontres", raidEncounterFilter = "Filtre de rencontre",
     raidEncounterFilterTip = "Cliquer pour alterner entre raids, donjons ou les deux.",
     raidFocusCurrentInstance = "Cibler l'instance actuelle", raidFocusEnabled = "Activé", raidFocusDisabled = "Désactivé",
