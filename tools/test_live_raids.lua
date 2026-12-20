@@ -227,9 +227,97 @@ assert(not next(dungeonNames), "Both renamed dungeons must remain in the catalog
 assert(upperBlackrockFound, "Upper Blackrock Spire must remain selectable.")
 
 do
+    -- Names are from the player's Normal Adventure Journal screenshots.
+    local journal = {
+        ["Ahn'kahet: The Old Kingdom"] = "Elder Nadox;Prince Taldaram;Jedoga Shadowseeker;Herald Volazj",
+        ["Gundrak"] = "Slad'ran;Drakkari Colossus;Moorabi;Gal'darah",
+        ["Mana-Tombs"] = "Pandemonius;Tavarok;Nexus-Prince Shaffar",
+        ["Ragefire Chasm"] = "Taragaman the Hungerer;Jergosh the Invoker;Bazzalan",
+        ["Uldaman"] = "Revelosh;Ironaya;Ancient Stone Keeper;Archaedas",
+        ["Maraudon"] = "Lord Vyletongue;Celebras the Cursed;Princess Theradras",
+        ["Sunken Temple"] = "Atal'alarion;Jammal'an the Prophet;Morphaz;Avatar of Hakkar;Shade of Eranikus",
+        ["Blackrock Depths"] = "Phalanx;Ambassador Flamelash;The Seven;Magmus;Emperor Dagran Thaurissan",
+        ["Dire Maul"] = "Illyanna Ravenoak;Immol'thar;Tendris Warpwood",
+        ["Scholomance"] = "Kirtonos the Herald;Marduk Blackpool;Vectus;Ras Frostwhisper;Darkmaster Gandling",
+        ["Stratholme"] = "Hearthsinger Forresten;Timmy the Cruel;Malor the Zealous;Archivist Galford;"
+            .. "Balnazzar;Baroness Anastari;Maleki the Pallid;Magistrate Barthilas;Ramnstein the Gorger;Baron Rivendare",
+    }
+    for _, category in ipairs(encounterCatalog) do
+        for _, group in ipairs(category.children) do
+            for _, instance in ipairs(group.children) do
+                local names = journal[instance.name]
+                if category.key == "Dungeons" and names then
+                    local expected, count = {}, 0
+                    for name in string.gmatch(names, "[^;]+") do
+                        expected[name] = true
+                        count = count + 1
+                    end
+                    assert(#instance.bosses == count, "Unexpected boss count for " .. instance.name)
+                    for _, boss in ipairs(instance.bosses) do
+                        assert(expected[boss.name], "Unexpected boss in " .. instance.name .. ": " .. boss.name)
+                        expected[boss.name] = nil
+                    end
+                    assert(not next(expected), "Missing journal boss in " .. instance.name)
+                    journal[instance.name] = nil
+                end
+            end
+        end
+    end
+    assert(not next(journal), "Every pictured dungeon must remain in the catalogue.")
+end
+
+do
     local function Key(dungeon, boss)
         return "dungeon:" .. #dungeon .. ":" .. dungeon .. ":" .. boss
     end
+    local removedByJournal = {
+        ["Ahn'kahet: The Old Kingdom"] = "Amanitar",
+        ["Gundrak"] = "Eck the Ferocious",
+        ["Mana-Tombs"] = "Yor",
+        ["Ragefire Chasm"] = "Oggleflint",
+        ["Uldaman"] = "The Lost Dwarves;Galgann Firehammer;Grimlok",
+        ["Maraudon"] = "Noxxion;Razorlash;Landslide;Tinkerer Gizlock;Rotgrip",
+        ["The Temple of Atal'Hakkar"] = "Dreamscythe;Weaver;Hazzas",
+        ["Blackrock Depths"] = "High Interrogator Gerstahn;Lord Roccor;Houndmaster Grebmar;Ring of Law;"
+            .. "Pyromancer Loregrain;Lord Incendius;Warder Stilgiss;Fineous Darkvire;"
+            .. "Bael'Gar;General Angerforge;Golem Lord Argelmach;Hurley Blackbreath;"
+            .. "Ribbly Screwspigot;Plugger Spazzring",
+        ["Dire Maul"] = "Zevrim Thornhoof;Hydrospawn;Lethtendris;Alzzin the Wildshaper;Magister Kalendris;"
+            .. "Prince Tortheldrin;Guard Mol'dar;Stomper Kreeg;Guard Fengus;Guard Slip'kik;"
+            .. "Captain Kromcrush;Cho'Rush the Observer;King Gordok",
+        ["Scholomance"] = "Jandice Barov;Rattlegore;Instructor Malicia;Doctor Theolen Krastinov;"
+            .. "Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov",
+        ["Stratholme"] = "The Unforgiven;Cannon Master Willey;Nerub'enkan",
+    }
+    local removedKeys, selections, preset = {}, {}, {}
+    for dungeon, names in pairs(removedByJournal) do
+        for name in string.gmatch(names, "[^;]+") do
+            local key = Key(dungeon, name)
+            removedKeys[#removedKeys + 1] = key
+            selections[key], preset[key] = true, true
+        end
+    end
+    local retained = Key("Stratholme", "Baron Rivendare")
+    selections[retained], preset[retained], selections["raid:673"] = true, true, true
+    local journalOld = { schemaVersion = 49, settings = { ui = { raids = {
+        watched = selections, presets = { Weekly = preset },
+    } } } }
+    environment.Ashoholic.Schema.Migrate(journalOld)
+    for _, watched in ipairs({ journalOld.settings.ui.raids.watched, journalOld.settings.ui.raids.presets.Weekly }) do
+        for _, key in ipairs(removedKeys) do
+            assert(not watched[key], "An omitted journal boss must leave the saved selection: " .. key)
+        end
+        assert(watched[retained], "Remaining boss selections must be preserved.")
+    end
+    assert(journalOld.settings.ui.raids.watched["raid:673"], "Raid selections must be preserved.")
+    local brokenJournalWatchlist = { [removedKeys[1]] = true }
+    local brokenJournal = { schemaVersion = 49, settings = { ui = { raids = {
+        watched = brokenJournalWatchlist, presets = { Broken = { [retained] = false } },
+    } } } }
+    assert(not pcall(environment.Ashoholic.Schema.Migrate, brokenJournal))
+    assert(brokenJournal.schemaVersion == 49 and brokenJournal.settings.ui.raids.watched == brokenJournalWatchlist
+        and brokenJournalWatchlist[removedKeys[1]], "Invalid presets must not partially migrate the watchlist.")
+
     local oldPair = Key("Zul'Farrak", "Nekrum & Sezz'ziz")
     local oldGhaz = Key("Zul'Farrak", "Ghaz'rilla")
     local untrackedZulBoss = Key("Zul'Farrak", "Antu'sul")

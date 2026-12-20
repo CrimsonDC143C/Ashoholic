@@ -31,10 +31,12 @@ Encounters.dungeons = {
     { 3, "Utgarde Keep", "Prince Keleseth;Skarvold & Dalronn;Ingvar the Plunderer" },
     { 3, "The Nexus", "Frozen Commander;Grand Magus Telestra;Anomalus;Ormorok the Tree-Shaper;Keristrasza" },
     { 3, "Azjol-Nerub", "Krik'thir the Gatewatcher;Hadronox;Anub'arak" },
-    { 3, "Ahn'kahet: The Old Kingdom", "Elder Nadox;Prince Taldaram;Jedoga Shadowseeker;Amanitar;Herald Volazj" },
+    -- Not in the Normal Adventure Journal: Amanitar.
+    { 3, "Ahn'kahet: The Old Kingdom", "Elder Nadox;Prince Taldaram;Jedoga Shadowseeker;Herald Volazj" },
     { 3, "Drak'Tharon Keep", "Trollgore;Novos the Summoner;King Dred;The Prophet Tharon'ja" },
     { 3, "The Violet Hold", "First Prisoner;Second Prisoner;Cyanigosa" },
-    { 3, "Gundrak", "Slad'ran;Drakkari Colossus;Moorabi;Eck the Ferocious;Gal'darah" },
+    -- Not in the Normal Adventure Journal: Eck the Ferocious.
+    { 3, "Gundrak", "Slad'ran;Drakkari Colossus;Moorabi;Gal'darah" },
     { 3, "Halls of Stone", "Krystallus;Maiden of Grief;Tribunal of Ages;Sjonnir the Ironshaper" },
     { 3, "Halls of Lightning", "General Bjarngrim;Volkhan;Ionar;Loken" },
     { 3, "The Oculus", "Drakos the Interrogator;Varos Cloudstrider;Mage-Lord Urom;Ley-Guardian Eregos" },
@@ -52,7 +54,8 @@ Encounters.dungeons = {
     { 2, "The Slave Pens", "Mennu the Betrayer;Rokmar the Crackler;Quagmirran" },
     { 2, "The Underbog", "Hungarfen;Ghaz'an;Swamplord Musel'ek;The Black Stalker" },
     { 2, "The Steamvault", "Hydromancer Thespia;Mekgineer Steamrigger;Warlord Kalithresh" },
-    { 2, "Mana-Tombs", "Pandemonius;Tavarok;Yor;Nexus-Prince Shaffar" },
+    -- Not in the Normal Adventure Journal: Yor.
+    { 2, "Mana-Tombs", "Pandemonius;Tavarok;Nexus-Prince Shaffar" },
     { 2, "Auchenai Crypts", "Shirrak the Dead Watcher;Exarch Maladaar" },
     { 2, "Sethekk Halls", "Darkweaver Syth;Anzu;Talon King Ikiss" },
     { 2, "Shadow Labyrinth", "Ambassador Hellmaw;Blackheart the Inciter;Grandmaster Vorpil;Murmur" },
@@ -62,7 +65,8 @@ Encounters.dungeons = {
     { 2, "The Botanica", "Commander Sarannis;High Botanist Freywinn;Thorngrin the Tender;Laj;Warp Splinter" },
     { 2, "The Arcatraz", "Zereketh the Unbound;Dalliah the Doomsayer;Wrath-Scryer Soccothrates;Harbinger Skyriss" },
     { 2, "Magisters' Terrace", "Selin Fireheart;Vexallus;Priestess Delrissa;Kael'thas Sunstrider" },
-    { 1, "Ragefire Chasm", "Oggleflint;Taragaman the Hungerer;Jergosh the Invoker;Bazzalan" },
+    -- Not in the Normal Adventure Journal: Oggleflint.
+    { 1, "Ragefire Chasm", "Taragaman the Hungerer;Jergosh the Invoker;Bazzalan" },
     { 1, "The Deadmines", "Rhahk'zor;Sneed;Gilnid;Mr. Smite;Cookie;Captain Greenskin;Edwin VanCleef" },
     { 1, "Wailing Caverns", "Lady Anacondra;Lord Cobrahn;Kresh;Lord Pythas;Skum;Lord Serpentis;Verdan the Everliving;Mutanus the Devourer" },
     { 1, "Shadowfang Keep", "Rethilgore;Razorclaw the Butcher;Baron Silverlaine;Commander Springvale;Odo the Blindwatcher;Fenrus the Devourer;Wolf Master Nandos;Archmage Arugal" },
@@ -72,19 +76,36 @@ Encounters.dungeons = {
     { 1, "Razorfen Kraul", "Roogug;Aggem Thorncurse;Death Speaker Jargba;Overlord Ramtusk;Agathelos the Raging;Charlga Razorflank" },
     { 1, "Scarlet Monastery", "Interrogator Vishas;Bloodmage Thalnos;Houndmaster Loksey;Arcanist Doan;Herod;High Inquisitor Fairbanks;High Inquisitor Whitemane" },
     { 1, "Razorfen Downs", "Tuten'kash;Mordresh Fire Eye;Glutton;Amnennar the Coldbringer" },
-    { 1, "Uldaman", "Revelosh;The Lost Dwarves;Ironaya;Ancient Stone Keeper;Galgann Firehammer;Grimlok;Archaedas" },
+    -- Not in the Normal Adventure Journal: The Lost Dwarves;Galgann Firehammer;Grimlok.
+    { 1, "Uldaman", "Revelosh;Ironaya;Ancient Stone Keeper;Archaedas" },
+    -- Not in the Ebonhold instance tracker: Antu'sul;Nekrum Gutchewer.
     { 1, "Zul'Farrak", "Gahz'rilla;Hydromancer Velratha;Shadowpriest Sezz'ziz;Theka the Martyr;Chief Ukorz Sandscalp;Witch Doctor Zum'rah" },
-    { 1, "Maraudon", "Noxxion;Razorlash;Lord Vyletongue;Celebras the Cursed;Landslide;Tinkerer Gizlock;Rotgrip;Princess Theradras" },
-    { 1, "The Temple of Atal'Hakkar", "Atal'alarion;Dreamscythe;Weaver;Jammal'an the Prophet;Morphaz;Hazzas;Avatar of Hakkar;Shade of Eranikus", "Sunken Temple" },
-    { 1, "Blackrock Depths", "High Interrogator Gerstahn;Lord Roccor;Houndmaster Grebmar;Ring of Law;Pyromancer Loregrain;Lord Incendius;Warder Stilgiss;Fineous Darkvire;Bael'Gar;General Angerforge;Golem Lord Argelmach;Hurley Blackbreath;Phalanx;Ribbly Screwspigot;Plugger Spazzring;Ambassador Flamelash;The Seven;Magmus;Emperor Dagran Thaurissan" },
+    -- Not in the Normal Adventure Journal: Noxxion;Razorlash;Landslide;Tinkerer Gizlock;Rotgrip.
+    { 1, "Maraudon", "Lord Vyletongue;Celebras the Cursed;Princess Theradras" },
+    -- Not in the Normal Adventure Journal: Dreamscythe;Weaver;Hazzas.
+    { 1, "The Temple of Atal'Hakkar", "Atal'alarion;Jammal'an the Prophet;Morphaz;Avatar of Hakkar;Shade of Eranikus", "Sunken Temple" },
+    -- Not in the Normal Adventure Journal:
+    -- High Interrogator Gerstahn;Lord Roccor;Houndmaster Grebmar;Ring of Law;
+    -- Pyromancer Loregrain;Lord Incendius;Warder Stilgiss;Fineous Darkvire;
+    -- Bael'Gar;General Angerforge;Golem Lord Argelmach;Hurley Blackbreath;
+    -- Ribbly Screwspigot;Plugger Spazzring.
+    { 1, "Blackrock Depths", "Phalanx;Ambassador Flamelash;The Seven;Magmus;Emperor Dagran Thaurissan" },
     -- Hidden because Lower Blackrock Spire appears inaccessible on Ebonhold.
     -- { 1, "Lower Blackrock Spire", "Highlord Omokk;Shadow Hunter Vosh'gajin;War Master Voone;Mother Smolderweb;Urok Doomhowl;Quartermaster Zigris;Gizrul the Slavener;Halycon;Overlord Wyrmthalak" },
     { 1, "Upper Blackrock Spire", "Pyroguard Emberseer;" ..
         -- "Solakar Flamewreath;" .. -- Not tracked by Ebonhold.
         "Warchief Rend Blackhand;The Beast;General Drakkisath" },
-    { 1, "Dire Maul", "Zevrim Thornhoof;Hydrospawn;Lethtendris;Alzzin the Wildshaper;Illyanna Ravenoak;Magister Kalendris;Immol'thar;Tendris Warpwood;Prince Tortheldrin;Guard Mol'dar;Stomper Kreeg;Guard Fengus;Guard Slip'kik;Captain Kromcrush;Cho'Rush the Observer;King Gordok" },
-    { 1, "Scholomance", "Kirtonos the Herald;Jandice Barov;Rattlegore;Marduk Blackpool;Vectus;Ras Frostwhisper;Instructor Malicia;Doctor Theolen Krastinov;Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov;Darkmaster Gandling" },
-    { 1, "Stratholme", "The Unforgiven;Hearthsinger Forresten;Timmy the Cruel;Cannon Master Willey;Malor the Zealous;Archivist Galford;Balnazzar;Baroness Anastari;Nerub'enkan;Maleki the Pallid;Magistrate Barthilas;Ramnstein the Gorger;Baron Rivendare" },
+    -- Not in the Normal Adventure Journal:
+    -- Zevrim Thornhoof;Hydrospawn;Lethtendris;Alzzin the Wildshaper;Magister Kalendris;
+    -- Prince Tortheldrin;Guard Mol'dar;Stomper Kreeg;Guard Fengus;Guard Slip'kik;
+    -- Captain Kromcrush;Cho'Rush the Observer;King Gordok.
+    { 1, "Dire Maul", "Illyanna Ravenoak;Immol'thar;Tendris Warpwood" },
+    -- Not in the Normal Adventure Journal:
+    -- Jandice Barov;Rattlegore;Instructor Malicia;Doctor Theolen Krastinov;
+    -- Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov.
+    { 1, "Scholomance", "Kirtonos the Herald;Marduk Blackpool;Vectus;Ras Frostwhisper;Darkmaster Gandling" },
+    -- Not in the Normal Adventure Journal: The Unforgiven;Cannon Master Willey;Nerub'enkan.
+    { 1, "Stratholme", "Hearthsinger Forresten;Timmy the Cruel;Malor the Zealous;Archivist Galford;Balnazzar;Baroness Anastari;Maleki the Pallid;Magistrate Barthilas;Ramnstein the Gorger;Baron Rivendare" },
 }
 
 -- The companion's encounter rows disagree on these spellings. Accept either

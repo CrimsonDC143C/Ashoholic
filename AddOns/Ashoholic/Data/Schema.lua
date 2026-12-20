@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 49,             -- which version of this blueprint the data uses
+     schemaVersion = 50,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -777,7 +777,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 49
+Schema.VERSION = 50
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -1207,7 +1207,7 @@ end
 
 -- Reconcile saved dungeon selections with Ebonhold's tracked encounter rows.
 -- Validate and prepare every list before applying, including saved presets.
-local function MigrateDungeonWatchlists(database, updateZulFarrak)
+local function MigrateDungeonWatchlists(database, migration)
     -- Like the older UI migrations, leave malformed parent preferences to the
     -- settings loader; there is no watchlist to transform inside those values.
     if type(database.settings) ~= "table" then return end
@@ -1222,7 +1222,30 @@ local function MigrateDungeonWatchlists(database, updateZulFarrak)
         for _, name in ipairs(newNames) do keys[#keys + 1] = prefix .. name end
         replacements[prefix .. oldName] = keys
     end
-    if updateZulFarrak then
+    if migration == "normalJournal" then
+        local removed = {
+            ["Ahn'kahet: The Old Kingdom"] = "Amanitar",
+            ["Gundrak"] = "Eck the Ferocious",
+            ["Mana-Tombs"] = "Yor",
+            ["Ragefire Chasm"] = "Oggleflint",
+            ["Uldaman"] = "The Lost Dwarves;Galgann Firehammer;Grimlok",
+            ["Maraudon"] = "Noxxion;Razorlash;Landslide;Tinkerer Gizlock;Rotgrip",
+            ["The Temple of Atal'Hakkar"] = "Dreamscythe;Weaver;Hazzas",
+            ["Blackrock Depths"] = "High Interrogator Gerstahn;Lord Roccor;Houndmaster Grebmar;Ring of Law;"
+                .. "Pyromancer Loregrain;Lord Incendius;Warder Stilgiss;Fineous Darkvire;"
+                .. "Bael'Gar;General Angerforge;Golem Lord Argelmach;Hurley Blackbreath;"
+                .. "Ribbly Screwspigot;Plugger Spazzring",
+            ["Dire Maul"] = "Zevrim Thornhoof;Hydrospawn;Lethtendris;Alzzin the Wildshaper;Magister Kalendris;"
+                .. "Prince Tortheldrin;Guard Mol'dar;Stomper Kreeg;Guard Fengus;Guard Slip'kik;"
+                .. "Captain Kromcrush;Cho'Rush the Observer;King Gordok",
+            ["Scholomance"] = "Jandice Barov;Rattlegore;Instructor Malicia;Doctor Theolen Krastinov;"
+                .. "Lorekeeper Polkelt;The Ravenian;Lord Alexei Barov;Lady Illucia Barov",
+            ["Stratholme"] = "The Unforgiven;Cannon Master Willey;Nerub'enkan",
+        }
+        for dungeon, names in pairs(removed) do
+            for name in string.gmatch(names, "[^;]+") do Remap(dungeon, name, {}) end
+        end
+    elseif migration then
         Remap("Zul'Farrak", "Ghaz'rilla", { "Gahz'rilla" })
         Remap("Zul'Farrak", "Antu'sul", {})
         Remap("Zul'Farrak", "Nekrum Gutchewer", {})
@@ -1456,6 +1479,9 @@ function Schema.Migrate(database)
         elseif version == 48 then
             MigrateDungeonWatchlists(database, true)
             version = 49
+        elseif version == 49 then
+            MigrateDungeonWatchlists(database, "normalJournal")
+            version = 50
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end
