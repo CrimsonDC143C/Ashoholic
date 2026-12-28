@@ -990,6 +990,106 @@ local function IsPositiveInteger(value)
         and value == math.floor(value)
 end
 
+-- Destination names come from the companion's checkpoint catalogue. Dungeons
+-- with a dedicated, same-name stone need no override. Use map IDs for raids
+-- so changes to the companion's raid display names don't break the match.
+local dungeonWaystones = {
+    ["Ahn'kahet: The Old Kingdom"] = "Azjol-Nerub",
+    ["The Violet Hold"] = "Dalaran",
+    ["Halls of Stone"] = "Ulduar",
+    ["Halls of Lightning"] = "Ulduar",
+    ["The Oculus"] = "The Nexus",
+    ["The Culling of Stratholme"] = "Caverns of Time",
+    ["The Forge of Souls"] = "Icecrown Citadel",
+    ["Pit of Saron"] = "Icecrown Citadel",
+    ["Halls of Reflection"] = "Icecrown Citadel",
+    ["Hellfire Ramparts"] = "Hellfire Citadel",
+    ["The Blood Furnace"] = "Hellfire Citadel",
+    ["The Shattered Halls"] = "Hellfire Citadel",
+    ["The Slave Pens"] = "Serpentshrine Cavern",
+    ["The Underbog"] = "Serpentshrine Cavern",
+    ["The Steamvault"] = "Serpentshrine Cavern",
+    ["Mana-Tombs"] = "Auchindoun",
+    ["Auchenai Crypts"] = "Auchindoun",
+    ["Sethekk Halls"] = "Auchindoun",
+    ["Shadow Labyrinth"] = "Auchindoun",
+    ["The Escape From Durnholde"] = "Caverns of Time",
+    ["The Black Morass"] = "Caverns of Time",
+    ["The Mechanar"] = "Tempest Keep (Netherstorm)",
+    ["The Botanica"] = "Tempest Keep (Netherstorm)",
+    ["The Arcatraz"] = "Tempest Keep (Netherstorm)",
+    ["Sunken Temple"] = "The Temple of Atal'Hakkar",
+    ["Blackrock Depths"] = "Blackrock Spire",
+    ["Upper Blackrock Spire"] = "Blackrock Spire",
+}
+
+local raidWaystones = {
+    [309] = "Zul'Gurub",
+    [409] = "Blackrock Spire", -- Molten Core
+    [469] = "Blackrock Spire", -- Blackwing Lair
+    [509] = "Ahn'Qiraj", -- Ruins
+    [531] = "Ahn'Qiraj", -- Temple
+    [532] = "Karazhan",
+    [534] = "Caverns of Time", -- The Battle for Mount Hyjal
+    [544] = "Hellfire Citadel", -- Magtheridon's Lair
+    [548] = "Serpentshrine Cavern",
+    [550] = "Tempest Keep (Netherstorm)",
+    [564] = "Black Temple",
+    [565] = "Blade's Edge Mountains", -- Gruul's Lair
+    [568] = "Zul'Aman",
+    [580] = "Sunwell Plateau",
+    [249] = "Onyxia's Lair",
+    [533] = "Naxxramas",
+    [603] = "Ulduar",
+    [615] = "The Obsidian Sanctum",
+    [616] = "The Nexus", -- The Eye of Eternity
+    [631] = "Icecrown Citadel",
+    [724] = "The Obsidian Sanctum", -- The Ruby Sanctum
+}
+
+local function FindEncounterWaystone(instance)
+    local name
+    if instance.kind == "Raids" then
+        name = raidWaystones[tonumber(instance.key:match("^Raids:map:(%d+)$"))]
+    elseif instance.kind == "Dungeons" then
+        name = dungeonWaystones[instance.name] or instance.name
+    end
+    if not name then return end
+
+    local service = ProjectEbonhold and ProjectEbonhold.CheckpointService
+    if not service or type(service.GetCheckpoints) ~= "function"
+        or type(service.UseCheckpoint) ~= "function" then return end
+    local checkpoints = service.GetCheckpoints()
+    if type(checkpoints) ~= "table" then return end
+
+    local match
+    for _, checkpoint in ipairs(checkpoints) do
+        if checkpoint.name == name and (checkpoint.kind == "MEETINGSTONE"
+            or checkpoint.kind == "MEETINGSTONE_RAID" or name == "Dalaran") then
+            if not IsPositiveInteger(checkpoint.id) then return end
+            -- The world map can draw the same stone on several maps. These
+            -- pins share an ID; conflicting IDs or states are not a match.
+            if match and (match.id ~= checkpoint.id or match.unlocked ~= checkpoint.unlocked) then return end
+            match = checkpoint
+        end
+    end
+    return match, service
+end
+
+function Integration.GetEncounterWaystone(instance)
+    local checkpoint = FindEncounterWaystone(instance)
+    if checkpoint then return checkpoint.name, checkpoint.unlocked == true end
+end
+
+function Integration.TravelToEncounterWaystone(instance)
+    -- Re-read the companion's current unlock state on click, especially when
+    -- a group member's waystone was available at the previous widget refresh.
+    local checkpoint, service = FindEncounterWaystone(instance)
+    if not checkpoint or checkpoint.unlocked ~= true then return false end
+    service.UseCheckpoint(checkpoint.id)
+    return true
+end
+
 -- True for whole numbers 0, 1, 2, ... A count of zero is a real value here.
 local function IsNonNegativeInteger(value)
     return value == 0 or IsPositiveInteger(value)

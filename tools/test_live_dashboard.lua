@@ -110,6 +110,7 @@ function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) 
 function methods:GetThumbTexture() return self.thumb end
 function methods:SetFont(path, size) self.font = { path, size }; return true end
 function methods:SetTexture(value) self.texture = value end
+function methods:SetDesaturated(value) self.desaturated = value end
 function methods:SetBackdrop(value) self.backdrop = value end
 function methods:SetTexCoord(...) self.texCoord = { ... } end
 function methods:SetBackdropColor(...) self.backdropColor = { ... } end
@@ -345,9 +346,12 @@ local addon = {
             IsBankDetailSessionEnabled = function() return env.bankSessionEnabled == true end,
         },
     },
-    Integrations = { FastSwap = { Swap = Noop, GetStatus = function()
-        return "Loaded.", "Marker not detected; the hook may still work."
-    end } },
+    Integrations = {
+        FastSwap = { Swap = Noop, GetStatus = function()
+            return "Loaded.", "Marker not detected; the hook may still work."
+        end },
+        ProjectEbonhold = { GetEncounterWaystone = Noop },
+    },
     Sync = { PeerKey = PeerKey, DisplayPeer = function(name) return name:match("^[^%-]+") or name end,
         CheckPresence = function() presenceChecks = presenceChecks + 1; return true end,
         CancelPresenceChecks = function() presenceCancels = presenceCancels + 1 end,
@@ -696,12 +700,10 @@ assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
 if arg[1] == "--encounter-journal" then
     local opened, available, warning = {}, true
-    addon.Integrations.ProjectEbonhold = {
-        OpenEncounterJournal = function(instance, boss, alias)
-            opened[#opened + 1] = { instance, boss, alias }
-            return available
-        end,
-    }
+    addon.Integrations.ProjectEbonhold.OpenEncounterJournal = function(instance, boss, alias)
+        opened[#opened + 1] = { instance, boss, alias }
+        return available
+    end
     env.print = function(message) warning = message end
     roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
     UI.ReadModel(true)
@@ -3528,6 +3530,15 @@ if arg[1] == "--encounter-focus" then
     return
 end
 if arg[1] == "--encounter-tracker" then
+    local unlocked, travels = false, 0
+    addon.Integrations.ProjectEbonhold.GetEncounterWaystone = function(instance)
+        if instance == dungeonInstance then return "The Deadmines", unlocked end
+    end
+    addon.Integrations.ProjectEbonhold.TravelToEncounterWaystone = function(instance)
+        assert(instance == dungeonInstance and unlocked)
+        travels = travels + 1
+        return true
+    end
     roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
     UI.ReadModel(true)
     UI.state.tab = "Raids"
@@ -3546,6 +3557,21 @@ if arg[1] == "--encounter-tracker" then
     assert(tracker.rows[2].instance == raidInstance and tracker.rows[2].status:GetText() == "1/2")
     assert(tracker.rows[3].category.key == "Dungeons")
     assert(tracker.rows[4].status:GetText():find("Not saved", 1, true))
+    local waystone = tracker.rows[4].waystone
+    assert(waystone:IsVisible() and not tracker.rows[2].waystone)
+    waystone.scripts.OnEnter(waystone)
+    assert(env.GameTooltip.lines[1] == "The Deadmines"
+        and env.GameTooltip.lines[2]:find("Not discovered yet", 1, true))
+    waystone.scripts.OnLeave(waystone)
+    waystone.scripts.OnClick(waystone)
+    assert(travels == 0)
+    unlocked = true
+    UI.RefreshEncounterTracker()
+    waystone.scripts.OnClick(waystone)
+    assert(travels == 1 and not UI.raidView.encounterTracker.expanded[dungeonInstance.key])
+    tracker.rows[4].scripts.OnClick(tracker.rows[4])
+    assert(tracker.rows[5].boss == dungeonBoss and not tracker.rows[5].waystone)
+    tracker.rows[4].scripts.OnClick(tracker.rows[4])
     dungeonInstance.name = "The Deadmines"
     roster[1].characters[1].dungeons.entries = {
         { name = "Deadmines", dead = 1, total = 7, cleared = false },

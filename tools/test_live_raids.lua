@@ -215,6 +215,56 @@ do
         { name = "Gahz'rilla" }), "A missing journal must be reported to the caller.")
 end
 
+do
+    local integration = environment.Ashoholic.Integrations.ProjectEbonhold
+    local companion = environment.ProjectEbonhold
+    local checkpointEnv = setmetatable({}, { __index = environment })
+    checkpointEnv.ProjectEbonhold = {
+        SS = { SEND_CHECKPOINTS_DATA = 1 },
+        CS = { REQUEST_USE_CHECKPOINT = 2 },
+    }
+    checkpointEnv.hooksecurefunc = Noop
+    checkpointEnv.CreateFrame = function() return { RegisterEvent = Noop, SetScript = Noop } end
+    local update, requests = nil, {}
+    function checkpointEnv.ProjectEbonhold.onEventReceived(_, handler) update = handler end
+    function checkpointEnv.ProjectEbonhold.sendToServer(message, body)
+        assert(message == 2)
+        requests[#requests + 1] = body
+    end
+    setfenv(assert(loadfile("vendor/ProjectEbonhold/modules/checkpoint/checkpoint_service.lua")), checkpointEnv)()
+    companion.CheckpointService = checkpointEnv.ProjectEbonhold.CheckpointService
+
+    local catalog = environment.Ashoholic.Data.EncounterCatalog.Build(companion.RaidLockoutData)
+    local instances = {}
+    for _, category in ipairs(catalog) do
+        for _, expansion in ipairs(category.children) do
+            for _, instance in ipairs(expansion.children) do
+                instances[instance.name] = instance
+                local name, unlocked = integration.GetEncounterWaystone(instance)
+                if instance.name == "Vault of Archavon" then
+                    assert(name == nil)
+                else
+                    assert(name and unlocked == false, instance.name)
+                end
+            end
+        end
+    end
+    assert(#requests == 0)
+    assert(not integration.TravelToEncounterWaystone(instances["The Deadmines"]))
+    update("10007;g10011;10035;310;10025")
+    assert(integration.GetEncounterWaystone(instances["The Stockade"]) == "The Stockade")
+    assert(integration.GetEncounterWaystone(instances["Mana-Tombs"]) == "Auchindoun")
+    assert(integration.GetEncounterWaystone(instances["The Violet Hold"]) == "Dalaran")
+    assert(integration.GetEncounterWaystone(instances["Ahn'Qiraj Temple"]) == "Ahn'Qiraj")
+    assert(integration.TravelToEncounterWaystone(instances["The Stockade"]))
+    assert(integration.TravelToEncounterWaystone(instances["The Violet Hold"]))
+    update("10007;10035;310;10025")
+    assert(not integration.TravelToEncounterWaystone(instances["The Stockade"]))
+    assert(not integration.TravelToEncounterWaystone(instances["Vault of Archavon"]))
+    assert(#requests == 2 and requests[1] == "10011" and requests[2] == "310")
+    companion.CheckpointService = nil
+end
+
 -- A complete reply can arrive in pieces, out of order, before login and before
 -- the character identity is ready. No partial observation should be saved.
 Send("@CAFE\t002/002\t674:20")

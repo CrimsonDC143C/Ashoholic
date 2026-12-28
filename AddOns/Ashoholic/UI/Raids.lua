@@ -472,6 +472,7 @@ end
 -------------------------------------------------------------------------------
 
 local trackerFrame
+local WAYSTONE_BUTTON_WIDTH = 18
 
 local function OpenEncounterJournal(instance, boss)
     if not UI.OpenEncounterJournal(instance, boss, DUNGEON_SERVER_NAMES[instance.name]) then
@@ -484,8 +485,41 @@ local function TrackerClipRows()
     local top = trackerFrame.scroll:GetVerticalScroll()
     local bottom = top + trackerFrame.scroll:GetHeight()
     for _, row in ipairs(trackerFrame.rows) do
-        if row:IsShown() then UI.ClipScrollMouse(row, row.offset, row:GetHeight(), top, bottom) end
+        if row:IsShown() then
+            UI.ClipScrollMouse(row, row.offset, row:GetHeight(), top, bottom)
+            if row.waystone and row.waystone:IsShown() then
+                UI.ClipScrollMouse(row.waystone, row.offset, row:GetHeight(), top, bottom)
+            end
+        end
     end
+end
+
+local function CreateWaystoneButton(row)
+    local button = CreateFrame("Button", nil, row)
+    button:SetPoint("RIGHT", row, "RIGHT", -3, 0)
+    button:SetWidth(WAYSTONE_BUTTON_WIDTH)
+    button:RegisterForClicks("LeftButtonUp")
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetPoint("CENTER")
+    button.icon:SetSize(16, 16)
+    button.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster")
+    button:EnableMouseWheel(true)
+    button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(trackerFrame.scroll, delta) end)
+    button:SetScript("OnClick", function(self)
+        if not self.unlocked then return end
+        if not UI.TravelToEncounterWaystone(row.instance) then
+            print("|cffffca63Ashoholic:|r " .. self.destination .. ": " .. Text("loadoutUnavailable"))
+            UI.RefreshEncounterTracker()
+        end
+    end)
+    UI.TipProvider(button, function(self)
+        UI.TipTitle(self.destination)
+        UI.TipLine(Text(self.unlocked and "raidTipTravelWaystone" or "raidTipWaystoneUndiscovered"))
+    end, "ANCHOR_CURSOR")
+    button:SetScript("OnHide", function(self)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    return button
 end
 
 function UI.RefreshEncounterTracker()
@@ -587,11 +621,28 @@ function UI.RefreshEncounterTracker()
         row.category, row.instance, row.boss, row.group = category, instance, boss, group
         row.title = boss and boss.name or instance and instance.name
             or group and CatalogLabel(group.name) or CatalogLabel(category.name)
+        local destination, unlocked
+        if instance and not boss then
+            destination, unlocked = UI.GetEncounterWaystone(instance)
+        end
+        if destination then
+            row.waystone = row.waystone or CreateWaystoneButton(row)
+            local button = row.waystone
+            button.destination, button.unlocked = destination, unlocked
+            button:SetHeight(rowHeight)
+            button.icon:SetDesaturated(not unlocked)
+            button.icon:SetAlpha(unlocked and 1 or 0.45)
+            button:Show()
+        elseif row.waystone then
+            row.waystone.destination, row.waystone.unlocked = nil, nil
+            row.waystone:Hide()
+        end
         local rowWidth = trackerFrame.scroll:GetWidth() - 8
         local statusX = rowWidth - 91
         row:SetSize(rowWidth, rowHeight)
         row.status:ClearAllPoints()
         row.status:SetPoint("TOPLEFT", statusX, -textTop)
+        row.status:SetWidth(destination and 86 - WAYSTONE_BUTTON_WIDTH or 86)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -row.offset)
         row.text:ClearAllPoints()
@@ -603,6 +654,7 @@ function UI.RefreshEncounterTracker()
         UI.FitFooter(row.status, 14)
         row:Show()
         UI.RefreshTip(row)
+        if destination then UI.RefreshTip(row.waystone) end
     end
 
     if catalog and character then

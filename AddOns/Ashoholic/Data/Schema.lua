@@ -161,6 +161,8 @@
    confirmed instance reset. Requests are coalesced and at least five seconds
    apart. Leaderboard rows are temporary display data,
    not saved or synced character records.
+   The Encounter widget may ask ProjectEbonhold to travel to a discovered
+   waystone, only when the user clicks its waystone button.
    The item windows may also initiate ordinary client item-cache lookups when
    the user explicitly requests one item or starts a controlled batch. A batch
    may retry a limited number of times, but opening or hovering in the item

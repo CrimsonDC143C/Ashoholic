@@ -42,6 +42,8 @@ Use the sidebar to switch pages. Some useful places to start:
 - **Raids & Dungeons:** select encounters in the watchlist to compare
   characters and open the floating widgets. Click a boss name in the watchlist
   or Encounter widget to open its Adventure Journal entry, when available.
+  In the Encounter widget, click the waystone icon on a dungeon or raid row
+  to travel to the destination shown on hover.
 
 ### Raid and dungeon statuses
 

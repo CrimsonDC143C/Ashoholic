@@ -554,6 +554,8 @@ _G[...].Locale.Register("ruRU", {
     raidTipClickExpandCollapse = "Нажмите, чтобы развернуть или свернуть.",
     raidTipOpenJournal = "Нажмите, чтобы открыть журнал приключений.",
     raidJournalUnavailable = "Для {boss} нет однозначной записи в журнале приключений.",
+    raidTipTravelWaystone = "Нажмите, чтобы отправиться к этому путевому камню.",
+    raidTipWaystoneUndiscovered = "Ещё не открыт. Наступите на путевой камень, чтобы открыть его.",
     raidEncounterHeading = "Сражения", raidEncounterFilter = "Фильтр сражений",
     raidEncounterFilterTip = "Нажмите, чтобы переключаться между рейдами, подземельями и обоими вариантами.",
     raidFocusCurrentInstance = "Текущая инстанция", raidFocusEnabled = "Вкл.", raidFocusDisabled = "Выкл.",

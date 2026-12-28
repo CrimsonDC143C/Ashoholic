@@ -541,6 +541,8 @@ _G[...].Locale.Register("deDE", {
     raidTipClickExpandCollapse = "Zum Auf- oder Zuklappen klicken.",
     raidTipOpenJournal = "Klicken, um das Abenteuerjournal zu öffnen.",
     raidJournalUnavailable = "Für {boss} ist kein eindeutiger Abenteuerjournal-Eintrag verfügbar.",
+    raidTipTravelWaystone = "Klicken, um zu diesem Wegstein zu reisen.",
+    raidTipWaystoneUndiscovered = "Noch nicht entdeckt. Tritt auf den Wegstein, um ihn zu entdecken.",
     raidEncounterHeading = "Begegnungen", raidEncounterFilter = "Begegnungsfilter",
     raidEncounterFilterTip = "Klicken, um zwischen Schlachtzügen, Dungeons und beidem zu wechseln.",
     raidFocusCurrentInstance = "Aktuelle Instanz fokussieren", raidFocusEnabled = "An", raidFocusDisabled = "Aus",

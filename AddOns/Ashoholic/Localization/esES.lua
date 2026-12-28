@@ -540,6 +540,8 @@ _G[...].Locale.Register("esES", {
     raidTipClickExpandCollapse = "Haz clic para expandir o contraer.",
     raidTipOpenJournal = "Haz clic para abrir la guía de aventuras.",
     raidJournalUnavailable = "No hay una entrada inequívoca en la guía de aventuras para {boss}.",
+    raidTipTravelWaystone = "Haz clic para viajar a esta piedra de viaje.",
+    raidTipWaystoneUndiscovered = "Aún no descubierta. Pisa esta piedra de viaje para descubrirla.",
     raidEncounterHeading = "Encuentros", raidEncounterFilter = "Filtro de encuentros",
     raidEncounterFilterTip = "Haz clic para alternar entre bandas, mazmorras o ambas.",
     raidFocusCurrentInstance = "Priorizar instancia actual", raidFocusEnabled = "Activado", raidFocusDisabled = "Desactivado",
