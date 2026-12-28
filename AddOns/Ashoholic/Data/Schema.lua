@@ -161,6 +161,8 @@
    confirmed instance reset. Requests are coalesced and at least five seconds
    apart. Leaderboard rows are temporary display data,
    not saved or synced character records.
+   The Encounter widget may ask ProjectEbonhold to travel to a discovered
+   waystone, only when the user clicks its waystone button.
    The item windows may also initiate ordinary client item-cache lookups when
    the user explicitly requests one item or starts a controlled batch. A batch
    may retry a limited number of times, but opening or hovering in the item
@@ -415,7 +417,10 @@
    Dungeon boss names are a watchlist; raid loot replies do not report
    individual dungeon kills. The live instance tracker can provide temporary
    boss death observations for the current character and dungeon only; these
-   are not saved or synced.
+   are not saved or synced. During this UI session, prior sightings can be
+   shown separately as "Last seen dead" after leaving. Fresh alive observations
+   replace remembered kills; a confirmed reset clears that dungeon's history.
+   Other wings' sightings remain historical, never proof about a new run.
 
  dungeonHour and dungeons
    Source: a complete SEND_DUNGEON_INFO reply, passively observed when

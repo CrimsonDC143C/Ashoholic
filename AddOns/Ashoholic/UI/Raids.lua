@@ -50,10 +50,12 @@ local function StatusTexts()
         statusTextLocale = locale
         local tracked = "|cff6edbc7" .. Text("raidStatusTracked") .. "|r"
         local slayed = "|cffff6060" .. Text("raidStatusSlayed") .. "|r"
+        local lastSeenDead = UI.DIM .. Text("raidStatusLastSeenDead") .. "|r"
         STATUS_TEXT = {
             words = {
                 Tracked = tracked,
                 Slayed = slayed,
+                LastSeenDead = lastSeenDead,
                 Unknown = UI.DIM .. Text("raidStatusUnknown") .. "|r",
                 Looted = UI.DIM .. Text("raidStatusLooted") .. "|r",
                 Available = UI.GREEN .. Text("raidStatusAvailable") .. "|r",
@@ -61,6 +63,7 @@ local function StatusTexts()
             icons = {
                 Tracked = tracked,
                 Slayed = slayed,
+                LastSeenDead = lastSeenDead,
                 Unknown = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t",
                 Looted = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t",
                 Available = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t",
@@ -69,6 +72,7 @@ local function StatusTexts()
         COMPACT_STATUS_TEXT = {
             Tracked = tracked,
             Slayed = slayed,
+            LastSeenDead = lastSeenDead,
             Unknown = UI.DIM .. "?|r",
             Looted = UI.DIM .. Text("raidStatusLooted") .. "|r",
             Available = UI.GREEN .. Text("raidStatusAvailable") .. "|r",
@@ -78,6 +82,7 @@ local function StatusTexts()
 end
 local STATUS_LABELS = {
     Tracked = "raidStatusTracked", Slayed = "raidStatusSlayed",
+    LastSeenDead = "raidStatusLastSeenDead",
     Unknown = "raidStatusUnknown", Looted = "raidStatusLooted",
     Available = "raidStatusAvailable", Cleared = "raidStatusCleared",
     Saved = "raidStatusSaved", ["Not saved"] = "raidStatusNotSaved",
@@ -125,15 +130,19 @@ end
 
 -- Tooltip for one matrix cell: one character and one boss.
 local EncounterStatus
-local function CellTip(character, boss, instance)
+local function CellTip(character, boss, instance, widget)
     local source, now = character.source, time()
     local status, endsAt = EncounterStatus(character, instance, boss, now)
-    UI.TipTitle(character.name .. " - " .. boss.name)
+    UI.TipTitle(widget and boss.name or character.name .. " - " .. boss.name)
     if status == "Tracked" then
-        UI.TipLine(Text("raidTipNoLiveDeath"))
+        if not widget then UI.TipLine(Text("raidTipNoLiveDeath")) end
     elseif status == "Slayed" then
         UI.TipLine(Text("raidTipLiveDeath"))
         UI.TipLine(Text("raidTipTemporary"))
+    elseif status == "LastSeenDead" then
+        UI.TipLine(Text("raidTipLastSeenDead", { time = date("%H:%M:%S", endsAt) }))
+        UI.TipLine(Text("raidTipHistoricalDeath"))
+        UI.TipLine(Text("raidTipSessionHistory"))
     elseif status == "Unknown" then
         UI.TipLine(Text("raidTipNoRaidUpdate"))
         UI.TipLine(Text("raidTipLoginRaidInfo"))
@@ -147,8 +156,9 @@ local function CellTip(character, boss, instance)
         end
         UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(source.raids.updatedAt), MUTED)
     end
-    UI.TipLine(Text((status == "Slayed" or status == "Tracked")
+    UI.TipLine(Text((status == "Slayed" or status == "Tracked" or status == "LastSeenDead")
         and "raidTooltipStatus" or "raidTooltipSavedStatus"), StatusLabel(status))
+    if widget then UI.TipLine(Text("raidTipOpenJournal")) end
 end
 
 -- Map.dbc names can differ from the catalogue's familiar display names.
@@ -183,21 +193,28 @@ local RAID_SERVER_NAMES = {
     ["Serpentshrine Cavern"] = "Coilfang: Serpentshrine Cavern",
 }
 
+local function HasLiveDungeonRoster(instance)
+    if instance.kind ~= "Dungeons" then return false end
+    local name, zone = Data.GetLiveDungeonName()
+    local alias = DUNGEON_SERVER_NAMES[instance.name]
+    return name ~= nil and zone ~= nil and (name == instance.name or name == alias)
+        and (zone == instance.name or zone == alias)
+end
+
 EncounterStatus = function(character, instance, boss, now)
     if boss.id then return UI.RaidStatus(character.source, boss.id, now) end
     if character.isPlayer and instance and instance.kind == "Dungeons" then
-        local name, zone = Data.GetLiveDungeonName()
-        local alias = DUNGEON_SERVER_NAMES[instance.name]
-        if name and zone and (name == instance.name or name == alias)
-            and (zone == instance.name or zone == alias)
-            and Data.IsLiveDungeonBossSlayed(boss.name) then
-            local matches = 0
-            for _, candidate in ipairs(instance.bosses) do
-                if candidate.name == boss.name then matches = matches + 1 end
-            end
-            if matches ~= 1 then return "Tracked" end
-            return "Slayed"
+        local matches = 0
+        for _, candidate in ipairs(instance.bosses) do
+            if candidate.name == boss.name then matches = matches + 1 end
         end
+        if matches ~= 1 then return "Tracked" end
+        -- A fresh live roster always wins, including alive or absent bosses.
+        if HasLiveDungeonRoster(instance) then
+            return Data.IsLiveDungeonBossSlayed(boss.name) and "Slayed" or "Tracked"
+        end
+        local lastSeen = Data.GetDungeonBossLastSeen(instance.name, boss.name, DUNGEON_SERVER_NAMES[instance.name])
+        if lastSeen then return "LastSeenDead", lastSeen end
     end
     return "Tracked"
 end
@@ -231,8 +248,8 @@ local function DungeonSummary(character, instance)
     return DungeonEntrySummary(DungeonObservation(character, instance))
 end
 
-local function DungeonSummaryTip(character, instance)
-    UI.TipTitle(character.name .. " - " .. instance.name)
+local function DungeonSummaryTip(character, instance, widget)
+    UI.TipTitle(widget and instance.name or character.name .. " - " .. instance.name)
     local status = DungeonSummary(character, instance)
     UI.TipLine(Text("raidTipNormalDungeon"), StatusLabel(status))
     UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(character.source.dungeons
@@ -423,9 +440,9 @@ local function RaidSummary(character, instance, now)
     return looted .. "/" .. #instance.bosses
 end
 
-local function RaidSummaryTip(character, instance)
+local function RaidSummaryTip(character, instance, widget)
     local now = time()
-    UI.TipTitle(character.name .. " - " .. instance.name)
+    UI.TipTitle(widget and instance.name or character.name .. " - " .. instance.name)
     UI.TipLine(Text("raidTipLootedSummary"), StatusLabel(RaidSummary(character, instance, now)))
     for _, boss in ipairs(instance.bosses) do
         local status = UI.RaidStatus(character.source, boss.id, now)
@@ -455,14 +472,54 @@ end
 -------------------------------------------------------------------------------
 
 local trackerFrame
+local WAYSTONE_BUTTON_WIDTH = 18
+
+local function OpenEncounterJournal(instance, boss)
+    if not UI.OpenEncounterJournal(instance, boss, DUNGEON_SERVER_NAMES[instance.name]) then
+        print("|cffffca63Ashoholic:|r " .. Text("raidJournalUnavailable", { boss = boss.name }))
+    end
+end
 
 local function TrackerClipRows()
     if not trackerFrame then return end
     local top = trackerFrame.scroll:GetVerticalScroll()
     local bottom = top + trackerFrame.scroll:GetHeight()
     for _, row in ipairs(trackerFrame.rows) do
-        if row:IsShown() then UI.ClipScrollMouse(row, row.offset, row:GetHeight(), top, bottom) end
+        if row:IsShown() then
+            UI.ClipScrollMouse(row, row.offset, row:GetHeight(), top, bottom)
+            if row.waystone and row.waystone:IsShown() then
+                UI.ClipScrollMouse(row.waystone, row.offset, row:GetHeight(), top, bottom)
+            end
+        end
     end
+end
+
+local function CreateWaystoneButton(row)
+    local button = CreateFrame("Button", nil, row)
+    button:SetPoint("RIGHT", row, "RIGHT", -3, 0)
+    button:SetWidth(WAYSTONE_BUTTON_WIDTH)
+    button:RegisterForClicks("LeftButtonUp")
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetPoint("CENTER")
+    button.icon:SetSize(16, 16)
+    button.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster")
+    button:EnableMouseWheel(true)
+    button:SetScript("OnMouseWheel", function(_, delta) UI.ScrollBy(trackerFrame.scroll, delta) end)
+    button:SetScript("OnClick", function(self)
+        if not self.unlocked then return end
+        if not UI.TravelToEncounterWaystone(row.instance) then
+            print("|cffffca63Ashoholic:|r " .. self.destination .. ": " .. Text("loadoutUnavailable"))
+            UI.RefreshEncounterTracker()
+        end
+    end)
+    UI.TipProvider(button, function(self)
+        UI.TipTitle(self.destination)
+        UI.TipLine(Text(self.unlocked and "raidTipTravelWaystone" or "raidTipWaystoneUndiscovered"))
+    end, "ANCHOR_CURSOR")
+    button:SetScript("OnHide", function(self)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    return button
 end
 
 function UI.RefreshEncounterTracker()
@@ -516,6 +573,10 @@ function UI.RefreshEncounterTracker()
         local row = trackerFrame.rows[count]
         if not row then
             row = UI.Button(trackerFrame.body, "", 0, 0, 248, 24, function(self)
+                if self.boss then
+                    OpenEncounterJournal(self.instance, self.boss)
+                    return
+                end
                 local settings = view.encounterTracker
                 local node = self.category or self.group
                 if trackerFrame.focusActive and (node or (self.instance and not self.boss)) then
@@ -542,11 +603,12 @@ function UI.RefreshEncounterTracker()
                 if not player then
                     UI.TipTitle(self.title)
                     UI.TipLine(Text("raidTipCurrentCharacterUnavailable"))
+                    if self.boss then UI.TipLine(Text("raidTipOpenJournal")) end
                 elseif self.boss then
-                    CellTip(player, self.boss, self.instance)
+                    CellTip(player, self.boss, self.instance, true)
                 elseif self.instance then
-                    if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance)
-                    else DungeonSummaryTip(player, self.instance) end
+                    if self.instance.kind == "Raids" then RaidSummaryTip(player, self.instance, true)
+                    else DungeonSummaryTip(player, self.instance, true) end
                     UI.TipLine(Text("raidTipClickExpandCollapse"))
                 else
                     UI.TipTitle(self.title)
@@ -559,11 +621,28 @@ function UI.RefreshEncounterTracker()
         row.category, row.instance, row.boss, row.group = category, instance, boss, group
         row.title = boss and boss.name or instance and instance.name
             or group and CatalogLabel(group.name) or CatalogLabel(category.name)
+        local destination, unlocked
+        if instance and not boss then
+            destination, unlocked = UI.GetEncounterWaystone(instance)
+        end
+        if destination then
+            row.waystone = row.waystone or CreateWaystoneButton(row)
+            local button = row.waystone
+            button.destination, button.unlocked = destination, unlocked
+            button:SetHeight(rowHeight)
+            button.icon:SetDesaturated(not unlocked)
+            button.icon:SetAlpha(unlocked and 1 or 0.45)
+            button:Show()
+        elseif row.waystone then
+            row.waystone.destination, row.waystone.unlocked = nil, nil
+            row.waystone:Hide()
+        end
         local rowWidth = trackerFrame.scroll:GetWidth() - 8
         local statusX = rowWidth - 91
         row:SetSize(rowWidth, rowHeight)
         row.status:ClearAllPoints()
         row.status:SetPoint("TOPLEFT", statusX, -textTop)
+        row.status:SetWidth(destination and 86 - WAYSTONE_BUTTON_WIDTH or 86)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -row.offset)
         row.text:ClearAllPoints()
@@ -575,6 +654,7 @@ function UI.RefreshEncounterTracker()
         UI.FitFooter(row.status, 14)
         row:Show()
         UI.RefreshTip(row)
+        if destination then UI.RefreshTip(row.waystone) end
     end
 
     if catalog and character then
@@ -587,6 +667,8 @@ function UI.RefreshEncounterTracker()
                 return a.key < b.key
             end)
             for _, instance in ipairs(instances) do
+                -- A complete live roster limits focus to this wing, without editing the watchlist.
+                local liveFocus = focusing and HasLiveDungeonRoster(instance)
                 local expanded = focusing and not trackerFrame.focusCollapsed[instance.key]
                     or not focusing and tracker.expanded[instance.key]
                 local summary = instance.kind == "Raids" and RaidSummary(character, instance, now)
@@ -601,7 +683,8 @@ function UI.RefreshEncounterTracker()
                 AddRow((expanded and "- " or "+ ") .. instance.name, depth, summary, nil, instance)
                 if expanded then
                     for _, boss in ipairs(instance.bosses) do
-                        if focusing or watched[boss.key] then
+                        if (focusing and (not liveFocus or Data.IsLiveDungeonBossObserved(boss.name)))
+                            or (not focusing and watched[boss.key]) then
                             local status = EncounterStatus(character, instance, boss, now)
                             local texts = tracker.compact and state.statusStyle ~= "icons"
                                 and select(2, StatusTexts()) or (StatusTexts()[state.statusStyle] or StatusTexts().words)
@@ -1132,8 +1215,10 @@ local function BuildRaids(parent)
             end
         elseif row.instance and row.instance.kind == "Dungeons" then
             UI.TipLine(Text("raidTipDungeonWatchlist"))
+            UI.TipLine(Text("raidTipOpenJournal"))
         else
             UI.TipLine(Text("raidTipRaidStatusPerCharacter"))
+            if row.boss then UI.TipLine(Text("raidTipOpenJournal")) end
         end
     end
 
@@ -1169,6 +1254,10 @@ local function BuildRaids(parent)
         if node then
             view.collapsed[node.key] = not view.collapsed[node.key] or nil
             page.Refresh()
+        elseif row.boss then
+            local left = row:GetLeft()
+            local x = left and GetCursorPosition() / row:GetEffectiveScale() - left
+            if x and x >= 0 and x < MATRIX_FIRST then OpenEncounterJournal(row.instance, row.boss) end
         end
     end
 

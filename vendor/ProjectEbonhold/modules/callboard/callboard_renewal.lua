@@ -5,7 +5,9 @@ local L, T = ProjectEbonhold.L, ProjectEbonhold.T
 -- server sends the raids the character looted this week (SEND_RAID_RENEWAL "LIST|..."); this
 -- window lists them, the player picks one and presses Renew (REQUEST_RAID_RENEWAL "<mapId>").
 -- The server spends the elixir only when the raid is renewed and answers "OK|<mapId>|<name>",
--- or "FAIL|<reason>" and the elixir is kept. Raid names come from the server, in the client's
+-- or "FAIL|<reason>" and the elixir is kept. The same drink resets the account's hourly dungeon
+-- limit (owner, 2026-12-21): the list ends with "|<dungeons this hour>~<cap>"; with no raid to
+-- renew, the window offers the dungeons alone (map id 0). Raid names come from the server, in the client's
 -- language when its Map.dbc has it.
 
 local FRAME_NAME = "EbonholdRaidRenewalFrame"
@@ -27,11 +29,13 @@ local RAID_RELEASE = {
 }
 
 local frame, selected
+local dungeons, dungeonCap   -- dungeons counted this hour and the limit, nil when the server does not send them
 
 local FAIL_TEXT = {
     combat  = L["You cannot drink the Elixir of Renewal in combat."],
+    dungeon = L["Leave the dungeon before drinking the Elixir of Renewal."],
     inside  = L["Leave that raid before renewing it."],
-    nothing = L["You have no raid boss looted this week: there is nothing to renew."],
+    nothing = L["No raid boss looted this week and no dungeon counted this hour: there is nothing to renew."],
     noitem  = L["You need an Elixir of Renewal."],
 }
 
@@ -40,7 +44,7 @@ local function RefreshHighlight()
     for _, r in ipairs(frame.rows) do
         if r.mapId and r.mapId == selected then r:LockHighlight() else r:UnlockHighlight() end
     end
-    if selected then frame.renew:Enable() else frame.renew:Disable() end
+    if selected or (dungeons or 0) > 0 then frame.renew:Enable() else frame.renew:Disable() end
 end
 
 local function SelectRow(row)
@@ -139,8 +143,14 @@ local function CreateFrameOnce()
     text:SetWidth(FRAME_W - 18 - 36 - 10 - 18)
     text:SetJustifyH("LEFT")
     text:SetJustifyV("TOP")
-    text:SetText(L["Choose the raid to renew. Its bosses can be looted again this week."])
     frame.text = text
+
+    -- the hourly dungeon limit the same drink resets, under the list
+    local count = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    count:SetPoint("BOTTOM", frame, "BOTTOM", 0, 48)
+    count:SetWidth(FRAME_W - 2 * ROW_X)
+    count:SetJustifyH("CENTER")
+    frame.dungeons = count
 
     -- the scroll frame lies under the rows (wheel and bar only), the rows are drawn above it
     local scroll = CreateFrame("ScrollFrame", FRAME_NAME .. "Scroll", frame, "FauxScrollFrameTemplate")
@@ -160,8 +170,8 @@ local function CreateFrameOnce()
     renew:SetHeight(22)
     renew:SetText(L["Renew"])
     renew:SetScript("OnClick", function()
-        if not selected then return end
-        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_RAID_RENEWAL, tostring(selected))
+        if not selected and (dungeons or 0) == 0 then return end
+        ProjectEbonhold.sendToServer(ProjectEbonhold.CS.REQUEST_RAID_RENEWAL, tostring(selected or 0))
         frame:Hide()
     end)
     frame.renew = renew
@@ -192,6 +202,20 @@ local function ShowList(raids)
     end)
     frame.raids = raids
     local n = math.min(#raids, MAX_ROWS)
+    if n == 0 then
+        frame.text:SetText(L["You have no raid to renew. The elixir resets your hourly dungeon limit."])
+    elseif dungeons then
+        frame.text:SetText(L["Choose the raid to renew. Its bosses can be looted again this week."]
+            .. "\n" .. L["The elixir also resets your hourly dungeon limit."])
+    else
+        frame.text:SetText(L["Choose the raid to renew. Its bosses can be looted again this week."])
+    end
+    if dungeons then
+        frame.dungeons:SetText(T("Dungeons this hour (account): {count}/{cap}", { count = dungeons, cap = dungeonCap }))
+        frame.dungeons:Show()
+    else
+        frame.dungeons:Hide()
+    end
     -- the list starts under the text's last line (title 18 px + gap above it, 10 px under it), never above 68
     local top = math.max(68, math.ceil(39 + frame.text:GetStringHeight() + 10))
     for i, row in ipairs(frame.rows) do
@@ -202,7 +226,7 @@ local function ShowList(raids)
     frame.scroll:ClearAllPoints()
     frame.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", ROW_X, -top)
     frame.scroll:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -ROW_X - BAR_W, -top - n * ROW_H)
-    frame:SetHeight(top + n * ROW_H + 52)
+    frame:SetHeight(top + n * ROW_H + (dungeons and 72 or 52))
     FauxScrollFrame_SetOffset(frame.scroll, 0)
     frame.scroll:SetVerticalScroll(0)
     -- the first raid is picked already: one click on Renew does the common case
@@ -222,13 +246,20 @@ ProjectEbonhold.onEventReceived(ProjectEbonhold.SS.SEND_RAID_RENEWAL, function(b
                 table.insert(raids, { mapId = tonumber(mapId), name = name, looted = tonumber(looted), total = tonumber(total) })
             end
         end
-        if #raids > 0 then ShowList(raids) end
+        local count, cap = string.match(rest, "|(%d+)~(%d+)$")
+        dungeons, dungeonCap = tonumber(count), tonumber(cap)
+        if #raids > 0 or (dungeons or 0) > 0 then ShowList(raids) end
     elseif kind == "OK" then
-        local _, name = string.match(rest, "^(%d+)|(.*)$")
+        local mapId, name = string.match(rest, "^(%d+)|(.*)$")
         PlaySound("igQuestListComplete")
-        local msg = T("{raid} is renewed: its bosses can be looted again this week.", { raid = name or "" })
-        UIErrorsFrame:AddMessage(msg, 0.25, 0.85, 0.76, 1.0)
-        DEFAULT_CHAT_FRAME:AddMessage("|cFF66CCFF[Call Board]|r " .. msg)
+        local function Announce(msg)
+            UIErrorsFrame:AddMessage(msg, 0.25, 0.85, 0.76, 1.0)
+            DEFAULT_CHAT_FRAME:AddMessage("|cFF66CCFF[Call Board]|r " .. msg)
+        end
+        if mapId ~= "0" then
+            Announce(T("{raid} is renewed: its bosses can be looted again this week.", { raid = name or "" }))
+        end
+        if (dungeons or 0) > 0 then Announce(L["Your hourly dungeon limit is reset."]) end
     elseif kind == "FAIL" then
         local text = FAIL_TEXT[rest]
         if text then UIErrorsFrame:AddMessage(text, 1.0, 0.3, 0.3, 1.0) end

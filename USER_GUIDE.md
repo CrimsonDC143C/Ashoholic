@@ -40,7 +40,10 @@ Use the sidebar to switch pages. Some useful places to start:
 - **Trials:** see observed records and use the leaderboard's **Refresh** button
   for a newer leaderboard snapshot.
 - **Raids & Dungeons:** select encounters in the watchlist to compare
-  characters and open the floating widgets.
+  characters and open the floating widgets. Click a boss name in the watchlist
+  or Encounter widget to open its Adventure Journal entry, when available.
+  In the Encounter widget, click the waystone icon on a dungeon or raid row
+  to travel to the destination shown on hover.
 
 ### Raid and dungeon statuses
 
@@ -49,6 +52,9 @@ Use the sidebar to switch pages. Some useful places to start:
 - **Tracked** is a dungeon watchlist entry, not proof of a kill.
   **Slayed** means the live tracker reported that boss dead in the current
   character's dungeon. This observation is temporary and is not synced.
+- **Last seen dead** is a prior sighting from this login session, not a current
+  kill claim. Hover for its time. Fresh alive reports and confirmed resets clear
+  remembered kills; `/reload` or logout clears all such history.
 - Dungeon counts and cleared status come from the last observed server reply
   and may be outdated after more activity or a reset.
   Boss rows follow Ebonhold's encounters rather than every possible WoW boss.

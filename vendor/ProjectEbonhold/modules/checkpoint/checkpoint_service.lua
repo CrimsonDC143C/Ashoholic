@@ -217,6 +217,7 @@ local checkpointDefinitions = {
     { id = 10046, name = "Onyxia's Lair", mapId = 12, serverMapId = 1, x = 0.6189, y = 0.9417, kind = "MEETINGSTONE_RAID" },
     { id = 10046, name = "Onyxia's Lair", mapId = 62, serverMapId = 1, x = 0.7308, y = 0.2670, kind = "MEETINGSTONE_RAID" },
     { id = 10047, name = "Icecrown Citadel", mapId = 493, serverMapId = 571, x = 0.5153603553772, y = 0.85606348514557, kind = "MEETINGSTONE_RAID" },
+    { id = 10048, name = "Hellfire Citadel", mapId = 466, serverMapId = 530, x = 0.4773, y = 0.5339, kind = "MEETINGSTONE" },
     -- Villages after the starting areas (no flight master, so custom ids like the dungeons).
     { id = 10100, name = "Goldshire, Elwynn", mapId = 31, serverMapId = 0, x = 0.4246, y = 0.6564 },
     { id = 10101, name = "Kharanos, Dun Morogh", mapId = 28, serverMapId = 0, x = 0.4633, y = 0.5258 },

@@ -127,8 +127,12 @@ if dungeonSupported then
         if inDungeon or wasInDungeon then ScheduleRefresh() end
         wasInDungeon = inDungeon
     end)
-    Integration.WatchDungeonResets(ScheduleRefresh)
 end
+
+Integration.WatchDungeonResets(function(name)
+    Data.ClearDungeonBossHistory(name)
+    if ScheduleRefresh then ScheduleRefresh() end
+end)
 
 -- Only a complete live reply in the current dungeon may show boss deaths.
 local liveFrame = CreateFrame("Frame")

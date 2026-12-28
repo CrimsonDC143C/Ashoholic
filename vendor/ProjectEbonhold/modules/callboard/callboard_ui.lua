@@ -177,6 +177,7 @@ local CATEGORY_ART = {
     [6] = { "LoadScreenNorthrendWide", WIDE, ICON_BOARD },
     [7] = { "LoadScreenRaid", BANDED, "Interface\\Icons\\Spell_Shadow_SoulLeech_3" },
     [8] = { "LoadScreenNorthrendWide", WIDE, "Interface\\Icons\\INV_Holiday_Christmas_Present_01" },
+    [9] = { "LoadScreenRaid", BANDED, "Interface\\Icons\\Spell_Frost_FrostShock" },
 }
 
 -- Profession contracts name their guild ("The tailoring guild of the capital...").

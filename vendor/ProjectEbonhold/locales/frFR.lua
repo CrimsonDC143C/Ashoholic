@@ -5,6 +5,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["\n\nCost: {cost}"] = "\n\nCoût : {cost}",
     -- addon:journal.it_is_owed_d_echo:text
     ["\n\nIt is owed |cffffd700%d echo draw%s|r, granted on arrival."] = "\n\nÀ son arrivée, elle reçoit son dû : |cffffd700%d tirage%s d'Echo|r.",
+    -- addon:perks.it_is_owed_cffffd700_n_echo_draw_s_r_gr:text
+    ["\n\nIt is owed |cffffd700{n} echo draw{s}|r, granted on arrival."] = "\n\nÀ son arrivée, elle reçoit son dû : |cffffd700{n} tirage{s} d'Echo|r.",
     -- addon:extraction.popup_engrave_replaces:text
     ["\n\nIt replaces {name}."] = "\n\nIl remplace {name}.",
     -- addon:skillTree.rank_1_1:text
@@ -121,6 +123,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["(new)"] = "(nouveau)",
     -- addon:core.emblems_of_valor:text
     ["+ {emblems} of Valor"] = "+ {emblems} de vaillance",
+    -- addon:dungeonFinder.n_emblem_s_of_valor:text
+    ["+ {n} Emblem{s} of Valor"] = "+ {n} Emblème{s} de vaillance",
     -- addon:questTracker.more_objectives:text
     ["+ {overflow} more objectives"] = "+ {overflow} objectifs de plus",
     -- addon:perks.plus_defense:text
@@ -779,6 +783,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Automatic sale"] = "Vente automatique",
     -- addon:core.automatic_and_disenchant_what_is_no_upgr:text
     ["Automatic, and disenchant what is no upgrade (boss loot only, needs Enchanting)"] = "Automatique, et désenchanter ce qui n'est pas une amélioration (butin des boss uniquement, Enchantement requis)",
+    -- addon:callboard.automatic_and_disenchant_what_is_no_upgr:text
+    ["Automatic, and disenchant what is no upgrade (needs Enchanting)"] = "Automatique, avec désenchantement de ce qui n'est pas une amélioration (nécessite Enchantement)",
     -- addon:core.automatic_the_best_piece_goes_to_my_bags:text
     ["Automatic: the best piece goes to my bags"] = "Automatique : la meilleure pièce va dans mes sacs",
     -- addon:scrap.automatically_sells_everything_matching_your:text
@@ -2751,6 +2757,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Empty loadout.\nA fresh, independent echo build: its own echoes, locks, banishes, rerolls and freezes."] = "Configuration vide.\nUn build d'Echos neuf et indépendant : ses propres Echos, verrous, bannissements, relances et gels.",
     -- addon:toolbelt.empty_slot:text
     ["Empty slot"] = "Emplacement vide",
+    -- addon:options.enable:text
+    ["Enable"] = "Activer",
     -- addon:core.enable_lumenveil:text
     ["Enable Lumenveil"] = "Activer Lumenveil",
     -- addon:options.enable_advanced_font_rendering:text
@@ -3617,6 +3625,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Gelihast"] = "Gelihast",
     -- addon:toolbelt.type_gem:text
     ["Gem"] = "Gemme",
+    -- addon:options.general:text
+    ["General"] = "Général",
     -- addon:data.boss.general_angerforge:text
     ["General Angerforge"] = "Général Forgehargne",
     -- addon:data.boss.general_bjarngrim:text
@@ -3905,6 +3915,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Held In Off-hand"] = "Tenu(e) en main gauche",
     -- addon:torment.held_to_the_end_a_cache_appears_every_me:text
     ["Held to the end, a cache appears. Every member of your group who stood in the circle opens it once, for himself: 1 reward, sometimes 3 or 5. In Torment a reward can be an Orb of Lost Memories charge, otherwise it is Soul Ashes."] = "Tenu jusqu'au bout, l'étendard fait apparaître une cache. Chaque membre de votre groupe qui s'est tenu dans le cercle l'ouvre une fois, pour lui-même : 1 récompense, parfois 3 ou 5. En Tourment, une récompense peut être une charge d'Orbe des souvenirs perdus ; sinon, ce sont des Cendres d'âme.",
+    -- addon:data.waystone.hellfire_citadel:text
+    ["Hellfire Citadel"] = "Citadelle des Flammes infernales",
     -- addon:data.instance.hellfire_citadel_ramparts:text
     ["Hellfire Citadel: Ramparts"] = "Citadelle des Flammes infernales : les Remparts",
     -- addon:data.instance.hellfire_citadel_the_blood_furnace:text
@@ -4863,6 +4875,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Leave that raid before renewing it."] = "Quittez ce raid avant de le renouveler.",
     -- addon:trials.leave_the_arena:text
     ["Leave the arena"] = "Quitter l'arène",
+    -- addon:core.leave_the_dungeon_before_drinking_the_el:text
+    ["Leave the dungeon before drinking the Elixir of Renewal."] = "Quittez le donjon avant de boire l'Élixir de renouveau.",
     -- addon:dungeonFinder.leave_the_queue_before_changing_2:text
     ["Leave the queue before changing Fill empty spots."] = "Quittez la file avant de modifier l'option Remplir les places vides.",
     -- addon:dungeonFinder.leave_the_queue_before_changing:text
@@ -5641,6 +5655,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["No preview available for this item."] = "Aucun aperçu disponible pour cet objet.",
     -- addon:core.no_quality_bonus:text
     ["No quality bonus"] = "Aucun bonus de qualité",
+    -- addon:core.no_raid_boss_looted_this_week_and_no_dun:text
+    ["No raid boss looted this week and no dungeon counted this hour: there is nothing to renew."] = "Aucun boss de raid pillé cette semaine et aucun donjon compté cette heure-ci : il n'y a rien à renouveler.",
     -- addon:perks.tip_no_rerolls:text
     ["No rerolls remaining"] = "Aucune relance restante",
     -- addon:core.no_rush_shards_keep_piling_up_and_what_o:text
@@ -5835,6 +5851,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["One-Handed Maces"] = "Masses à une main",
     -- addon:collections.cat_one_handed_swords:text
     ["One-Handed Swords"] = "Epées à une main",
+    -- addon:customTicket.only_english_is_supported_for_help_reque:text
+    ["Only English is supported for help requests."] = "Seul l'anglais est pris en charge pour les demandes d'aide.",
     -- addon:collections.gs_favorites_filter:text
     ["Only Favorites"] = "Favoris uniquement",
     -- addon:data.petdesc.48408:text
@@ -7459,6 +7477,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Sparkling path of the sun, and of the moon at night, on the waves (less under clouds), and the glints of lamps and lit windows on the water; none in the ghost world. 0-4, 0 = off"] = "Traînée scintillante du soleil, et de la lune la nuit, sur les vagues (moins sous les nuages), et reflets des lampes et des fenêtres éclairées sur l'eau ; aucun dans le monde des esprits. 0-4, 0 = désactivé",
     -- addon:data.petdesc.69002:text
     ["Spawn of Onyxia, this young dragon has decided that it doesn't want to follow in its grandfathers' cataclysmic footsteps."] = "Rejeton d'Onyxia, ce jeune dragon a décidé de ne pas suivre les traces cataclysmiques de ses aïeux.",
+    -- addon:core.special_event:text
+    ["Special Event"] = "Événement spécial",
     -- addon:perks.spec_echoes:text
     ["Specialization Echoes"] = "Echos de spécialisation",
     -- addon:core.spectator_mode:text
@@ -7769,6 +7789,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Switches the whole mod off and on while you play, to compare with the plain game: no fog, lights, water, relief or lifted view distance. The mod is on at every start; the key is never saved. Works while the game window was hooked at start-up (Overlay=1), whether or not the settings window is open"] = "Désactive et réactive tout le mod en cours de jeu, pour comparer avec le jeu de base : ni brouillard, ni lumières, ni eau, ni relief, ni distance de vue étendue. Le mod est activé à chaque démarrage ; la touche n'est jamais enregistrée. Fonctionne si la fenêtre du jeu a été interceptée au démarrage (Overlay=1), que la fenêtre des réglages soit ouverte ou non",
     -- addon:journal.switching_to_it_grants_d:text
     ["Switching to it grants |cffffd700%d echo draw%s|r it is still owed."] = "Y passer vous accorde |cffffd700%d tirage%s d'Echo|r encore en attente.",
+    -- addon:perks.switching_to_it_grants_cffffd700_n_echo:text
+    ["Switching to it grants |cffffd700{n} echo draw{s}|r it is still owed."] = "Y passer vous accorde |cffffd700{n} tirage{s} d'Echo|r encore en attente.",
     -- addon:data.waystone.sylvanaar_blade_s_edge_mountains:text
     ["Sylvanaar, Blade's Edge Mountains"] = "Sylvanaar, les Tranchantes",
     -- addon:trials.teams:text
@@ -8161,6 +8183,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["The dwarves value their ram companions for their fearlessness charging into battle."] = "Les nains apprécient leurs béliers pour l'intrépidité avec laquelle ils chargent au combat.",
     -- addon:core.the_echoes_of_your_current_run_they_fade:text
     ["The echoes of your |cffffd700current run|r. They fade when the run ends. Right-click a locked echo to free its slot."] = "Les Echos de votre |cffffd700expédition en cours|r. Ils disparaissent à la fin de l'expédition. Faites un clic droit sur un Echo verrouillé pour libérer son emplacement.",
+    -- addon:core.the_elixir_also_resets_your_hourly_dunge:text
+    ["The elixir also resets your hourly dungeon limit."] = "L'élixir réinitialise aussi votre limite horaire de donjons.",
     -- addon:collections.gs_transmogrify_illusion_invalid_item:text
     ["The equipped item cannot be transmogrified with enchants."] = "L'objet équipé ne peut pas être transmogrifié avec des enchantements.",
     -- addon:data.petdesc.35156:text
@@ -9879,6 +9903,12 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["World - Español   "] = "Monde - Español   ",
     -- addon:worldChannel.world_fran_ais:text
     ["World - Français"] = "Monde - Français",
+    -- addon:worldChannel.world_russian:text
+    ["World - Русский (Russian)"] = "Monde - Русский (russe)",
+    -- addon:worldChannel.world_chinese:text
+    ["World - 中文 (Chinese)"] = "Monde - 中文 (chinois)",
+    -- addon:worldChannel.world_korean:text
+    ["World - 한국어 (Korean)"] = "Monde - 한국어 (coréen)",
     -- addon:collections.gs_transmog_source_4:text
     ["World Drop"] = "Butin du monde",
     -- addon:collections.gs_battle_pet_source_7:text
@@ -10083,6 +10113,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["You have no echoes yet.\n\nLevel up during a run to earn new echoes."] = "Vous n'avez encore aucun Echo.\n\nGagnez des niveaux pendant une expédition pour obtenir de nouveaux Echos.",
     -- addon:core.you_have_no_raid_boss_looted_this_week_t:text
     ["You have no raid boss looted this week: there is nothing to renew."] = "Vous n'avez pillé aucun boss de raid cette semaine : il n'y a rien à renouveler.",
+    -- addon:core.you_have_no_raid_to_renew_the_elixir_res:text
+    ["You have no raid to renew. The elixir resets your hourly dungeon limit."] = "Vous n'avez aucun raid à renouveler. L'élixir réinitialise votre limite horaire de donjons.",
     -- addon:collections.gs_err_mount_no_favorites:text
     ["You have no valid favorite mounts."] = "Vous n'avez aucune monture favorite valide.",
     -- addon:collections.gs_mount_journal_not_collected:text
@@ -10279,6 +10311,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your game client is out of date: restart the launcher to update it."] = "Votre client de jeu n'est pas à jour : redémarrez le lanceur pour le mettre à jour.",
     -- addon:data.affix_text.your_heals_may_grant_you_sanctified_ward:text
     ["Your heals may grant you Sanctified Ward for 15 sec, during which your heals also shield the target for @value@25%@value@ @range@[5%-25%]@range@ of the amount healed (Does not stack)"] = "Your heals may grant you Sanctified Ward for 15 sec, during which your heals also shield the target for @value@25%@value@ @range@[5%-25%]@range@ of the amount healed (Does not stack)",
+    -- addon:core.your_hourly_dungeon_limit_is_reset:text
+    ["Your hourly dungeon limit is reset."] = "Votre limite horaire de donjons est réinitialisée.",
     -- addon:extraction.your_item:text
     ["Your item"] = "Votre objet",
     -- addon:shop.toast_delivered:text
@@ -10291,6 +10325,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["Your loot cards are waiting: type /cache to see them again."] = "Vos cartes de butin vous attendent : tapez /cache pour les revoir.",
     -- addon:toolbelt.chat_macro_full:text
     ["Your macro list is full. Delete a macro to place this waystone on an action bar."] = "Votre liste de macros est pleine. Supprimez une macro pour placer cette pierre de passage sur une barre d'action.",
+    -- addon:customTicket.your_message_contains_russian_chinese_ko:text
+    ["Your message contains Russian, Chinese, Korean or Japanese characters. Please write your help request in English."] = "Votre message contient des caractères russes, chinois, coréens ou japonais. Veuillez rédiger votre demande d'aide en anglais.",
     -- addon:prestige.your_next_milestone_reward_is:text
     ["Your next milestone reward is previewed here. Hover any milestone to preview its mount or transmog set."] = "La récompense de votre prochain jalon est présentée ici. Survolez un jalon pour voir un aperçu de sa monture ou de son ensemble de transmogrification.",
     -- addon:core.your_next_milestone_reward_hover_a_miles:text
@@ -10749,12 +10785,18 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["{name} plays at another Torment level."] = "{name} joue à un autre niveau de Tourment.",
     -- addon:affixToast.you_know_rank:text
     ["{name} |cff9d9d9d(you know rank {rank})|r"] = "{name} |cff9d9d9d(vous connaissez le rang {rank})|r",
+    -- addon:perks.name_cffffd700_n_draw_s_r:text
+    ["{name} |cffffd700({n} draw{s})|r"] = "{name} |cffffd700({n} tirage{s})|r",
     -- addon:torment.normal_to:text
     ["{normal} (Normal) to {top} ("] = "{normal} (Normal) à {top} (",
     -- addon:core.n_total_players:text
     ["{n} / {total} players"] = "{n} / {total} joueurs",
     -- addon:raidFinder.n_dps:text
     ["{n} DPS"] = "{n} DPS",
+    -- addon:dungeonFinder.n_orb_s:text
+    ["{n} Orb{s}"] = "{n} Orbe{s}",
+    -- addon:dungeonFinder.n_orb_s_of_lost_memories:text
+    ["{n} Orb{s} of Lost Memories"] = "{n} Orbe{s} des souvenirs perdus",
     -- addon:core.n_contracts:text
     ["{n} contracts"] = "{n} contrats",
     -- addon:raidFinder.n_players_found_invitations_in_time:text
@@ -11787,6 +11829,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffffd100Warband gold:|r {warbandMoney}"] = "|cffffd100Or du bataillon :|r {warbandMoney}",
     -- addon:raidLockout.cffffd100ilvl_ilvl_r_count:text
     ["|cffffd100ilvl {ilvl}|r   {count}"] = "|cffffd100niv. obj. {ilvl}|r   {count}",
+    -- addon:skillTree.cffffd100_name_class_level_n_r_you_can:text
+    ["|cffffd100{name} - class level {n}!|r\n\nYou can now own {n} node{s} in the {name} constellation. Open Character Progression to choose one."] = "|cffffd100{name} - niveau de classe {n} !|r\n\nVous pouvez désormais posséder {n} nœud{s} dans la constellation {name}. Ouvrez la Progression du personnage pour en choisir un.",
     -- addon:customTicket.gm_ticket:text
     ["|cffffd200[GM Ticket]|r {msg}"] = "|cffffd200[Ticket MJ]|r {msg}",
     -- addon:journal.d_draw_s_waiting:text
@@ -11809,6 +11853,8 @@ ProjectEbonhold.RegisterLocale("frFR", {
     ["|cffffd700The Cull|r: kill 50 creatures in a zone. |cffffd700The Execution|r: kill every boss of a dungeon or a raid. The longer the hourglass, the bigger the bonus. At level 80, a contract counts only at its Torment or higher."] = "|cffffd700La Purge|r : tuer 50 créatures dans une zone. |cffffd700L'Exécution|r : tuer tous les boss d'un donjon ou d'un raid. Plus le sablier est long, plus le bonus est grand. Au niveau 80, un contrat ne compte qu'à son niveau de Tourment ou plus haut.",
     -- addon:core.cffffd700your_first_prestige_r_your_ski:text
     ["|cffffd700Your first Prestige.|r Your Skill Tree starts over: only the nodes that stay are kept. You buy the rest again with new Soul Ashes."] = "|cffffd700Votre premier Prestige.|r Votre Arbre des Cendres repart de zéro : seuls les nœuds qui restent sont conservés. Vous rachetez le reste avec de nouvelles Cendres d'âme.",
+    -- addon:perks.cffffd700_n_draw_s_waiting_r:text
+    ["|cffffd700{n} draw{s} waiting|r"] = "|cffffd700{n} tirage{s} en attente|r",
     -- addon:journal.d_echo_es_d_d:text
     ["|cffffffff%d|r echo(es), |cffffffff%d/%d|r stacks"] = "|cffffffff%d|r Echo(s), |cffffffff%d/%d|r cumuls",
     -- addon:scrap.common:text
