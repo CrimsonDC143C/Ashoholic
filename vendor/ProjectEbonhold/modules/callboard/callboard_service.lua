@@ -52,6 +52,9 @@ Callboard.CATEGORIES = {
     -- Frostveil (8, 2026-11-24): the Christmas event's dailies. The server posts them only while
     -- the event runs; outside it the category is empty and its tab is hidden (hideEmpty).
     { id = 8, name = ProjectEbonhold.L["Frostveil"],  icon = "Interface\\Icons\\INV_Holiday_Christmas_Present_01", hideEmpty = true },
+    -- Special Event (9, 2026-12-23): slay the event's world bosses (40 players), one daily per boss. Posted only
+    -- while such an event runs (Frostveil today); hidden the rest of the year (hideEmpty).
+    { id = 9, name = ProjectEbonhold.L["Special Event"], icon = "Interface\\Icons\\Spell_Frost_FrostShock", hideEmpty = true },
 }
 
 Callboard.STATE = {

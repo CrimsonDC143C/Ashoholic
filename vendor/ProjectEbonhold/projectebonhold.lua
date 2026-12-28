@@ -162,7 +162,7 @@ local CS = {
     REQUEST_CALLBOARD_ACCEPT                  = 1241, -- body: questId
     REQUEST_CALLBOARD_CLAIM                   = 1242, -- body: questId, "0" = every completed board quest
     REQUEST_CALLBOARD_START_ZONE              = 1243, -- body: StartZone id 1-8, only inside a start valley
-    REQUEST_RAID_RENEWAL                      = 1244, -- body: map id - drink one Elixir of Renewal on that raid (answered by SEND_RAID_RENEWAL)
+    REQUEST_RAID_RENEWAL                      = 1244, -- body: map id - drink one Elixir of Renewal on that raid, 0 = for the hourly dungeon limit alone (answered by SEND_RAID_RENEWAL)
     REQUEST_LOOT_CARDS_PICK                   = 1246, -- body: card index, 0-based - keep that card of the first loot card choice
     REQUEST_LOOT_CARDS_OFFER                  = 1247, -- body: empty - the first waiting loot card choice again (login, /reload, /cache, after a pick)
     REQUEST_LOOT_CARDS_MODE                   = 1249, -- body: loot mode 0 always choose / 1 choose in raids, auto in dungeons / 2 auto / 3 auto disenchant (answered "MODE|<n>"), or "S0".."S3" loot specialization 0 automatic / 1-3 a talent tree (answered "SPEC|<n>"), empty = ask both
@@ -330,8 +330,9 @@ local SS = {
     -- RESULT: "OK~accept~id" / "FAIL~accept~reason~id" / "OK~claim~n~ashes~xp~copper~artisan~cacheItems" / "FAIL~claim~reason~id".
     SEND_CALLBOARD_DATA                       = 1240,
     SEND_CALLBOARD_RESULT                     = 1241,
-    -- Elixir of Renewal: "LIST|<mapId>~<name>~<looted>~<total>;..." (right-click on the elixir: open the raid picker),
-    -- "OK|<mapId>|<name>" (renewed, the elixir is spent), "FAIL|<reason>" (combat|inside|nothing|noitem).
+    -- Elixir of Renewal: "LIST|<mapId>~<name>~<looted>~<total>;...|<dungeons this hour>~<cap>" (right-click on the elixir: open the
+    -- raid picker), "OK|<mapId>|<name>" (renewed, the elixir is spent; map id 0 = the hourly dungeon limit alone),
+    -- "FAIL|<reason>" (combat|dungeon|inside|nothing|noitem).
     SEND_RAID_RENEWAL                         = 1245,
     SEND_LOOT_CARDS_OFFER                     = 1248, -- "OFFER|<entry>~<map>~<map name>~<count>~<affix>;...|<bonus>|<waiting>" / "OK|<entry>|<bonus>" / "FAIL|<reason>"
 
