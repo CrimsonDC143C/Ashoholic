@@ -241,7 +241,7 @@ if arg[1] == "--settings-resize" then
     settingsGeometry = { width = 1040, height = 720, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 48, y = -40 }
 end
 local Data = {}
-local liveDungeon
+local liveDungeon, dungeonHistory
 local currentInstanceName, currentInstanceType
 function Data.GetCurrentInstance() return currentInstanceName, currentInstanceType end
 function Data.GetLiveDungeonName()
@@ -249,6 +249,13 @@ function Data.GetLiveDungeonName()
 end
 function Data.IsLiveDungeonBossSlayed(name)
     return liveDungeon ~= nil and liveDungeon.bosses[name] == true
+end
+function Data.IsLiveDungeonBossObserved(name)
+    return liveDungeon ~= nil and liveDungeon.bosses[name] ~= nil
+end
+function Data.GetDungeonBossLastSeen(instanceName, name, alias)
+    local history = dungeonHistory and (dungeonHistory[instanceName] or dungeonHistory[alias])
+    return history and history[name]
 end
 function Data.GetRoster() return roster end
 function Data.GetCachedItemDetails() return nil end
@@ -3471,6 +3478,42 @@ if arg[1] == "--encounter-focus" then
     assert(tracker.rows[1].category.key == "Dungeons" and tracker.rows[3].instance == dungeonInstance
         and tracker.rows[3].status:GetText() == "1/4"
         and tracker.rows[4].status:GetText() == "|cffff6060Slayed|r")
+    local otherWingBoss = { key = "dungeon:other-wing", name = "Other wing boss" }
+    dungeonInstance.bosses[2] = otherWingBoss
+    watchlist[otherWingBoss.key] = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and not tracker.rows[5]:IsShown(),
+        "Current-instance focus must hide bosses absent from the live wing roster.")
+    liveDungeon.bosses[dungeonBoss.name] = false
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss
+        and tracker.rows[4].status:GetText() == "|cff6edbc7Tracked|r",
+        "Alive bosses must remain visible in the focused wing.")
+    liveDungeon.bosses = { [otherWingBoss.name] = true }
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == otherWingBoss and not tracker.rows[5]:IsShown(),
+        "A new wing roster must replace the previous wing's visible bosses.")
+    liveDungeon.zone = "Different dungeon"
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and tracker.rows[5].boss == otherWingBoss,
+        "A mismatched live roster must not filter the current instance.")
+    liveDungeon = nil
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and tracker.rows[5].boss == otherWingBoss,
+        "Until a live reply arrives, focus must retain the catalogue.")
+    liveDungeon = { name = "Blackrock Spire", zone = "Blackrock Spire",
+        bosses = { [dungeonBoss.name] = true } }
+    tracker.focus.scripts.OnClick(tracker.focus)
+    UI.raidView.encounterTracker.collapsed.Dungeons = nil
+    UI.raidView.encounterTracker.expanded[dungeonInstance.key] = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and tracker.rows[5].boss == otherWingBoss,
+        "Turning focus off must restore the full watched list, including other wings.")
+    assert(watchlist[dungeonBoss.key] and watchlist[otherWingBoss.key],
+        "Live wing filtering must not change watchlist selections.")
+    tracker.focus.scripts.OnClick(tracker.focus)
+    dungeonInstance.bosses[2], watchlist[otherWingBoss.key] = nil, nil
+    UI.raidView.encounterTracker.collapsed.Dungeons = true
     currentInstanceName = "Unrecognized dungeon"
     UI.RefreshEncounterTracker()
     assert(tracker.empty:IsShown() and tracker.empty:GetText():find("Unrecognized dungeon", 1, true))
@@ -3630,6 +3673,43 @@ if arg[1] == "--encounter-tracker" then
     UI.RefreshEncounterTracker()
     assert(tracker.rows[6].status:GetText():find("Tracked", 1, true))
     dungeonInstance.name, liveDungeon = "Test dungeon", nil
+    dungeonHistory = { ["Test dungeon"] = { [dungeonBoss.name] = 99990 } }
+    env.date = os.date
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    local historicalText = UI.DIM .. "Last seen dead|r"
+    assert(tracker.rows[6].status:GetText() == historicalText
+        and dungeonBossRow.cells[1]:GetText() == historicalText
+        and dungeonBossRow.cells[2]:GetText():find("Tracked", 1, true),
+        "Only the current character may show session history, in both widget and matrix.")
+    tracker.rows[6].scripts.OnEnter(tracker.rows[6])
+    local historyTip = table.concat(env.GameTooltip.lines, "\n")
+    assert(historyTip:find(os.date("%H:%M:%S", 99990), 1, true)
+        and historyTip:find("may not reflect the current instance", 1, true)
+        and historyTip:find("until reload or logout", 1, true),
+        "Historical tooltips must include the observation time, uncertainty and session lifetime.")
+    for _, style in ipairs({ "words", "icons" }) do
+        UI.state.statusStyle = style
+        tracker.compact.scripts.OnClick(tracker.compact)
+        assert(tracker.rows[6].status:GetText() == historicalText,
+            "Historical deaths must remain distinct in compact and icon styles.")
+        tracker.compact.scripts.OnClick(tracker.compact)
+    end
+    UI.state.statusStyle = "words"
+    liveDungeon = { name = "Test dungeon", zone = "Test dungeon", bosses = { [dungeonBoss.name] = false } }
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true),
+        "Fresh alive observations must override historical kills.")
+    liveDungeon.bosses = {}
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true),
+        "Historical kills from another wing must not leak into a fresh live roster.")
+    liveDungeon.bosses[dungeonBoss.name] = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText() == "|cffff6060Slayed|r",
+        "A live kill must use Slayed, not the historical label.")
+    liveDungeon, dungeonHistory = nil, nil
     UI.Refresh()
     UI.RefreshEncounterTracker()
     tracker.filter.scripts.OnClick(tracker.filter)

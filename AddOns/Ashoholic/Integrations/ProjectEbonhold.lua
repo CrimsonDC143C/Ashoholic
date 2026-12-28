@@ -1564,7 +1564,7 @@ function Integration.WatchDungeonResets(onReset)
         if type(message) ~= "string" or #message <= #prefix + #suffix then return end
         if message:sub(1, #prefix) == prefix
             and (#suffix == 0 or message:sub(-#suffix) == suffix) then
-            onReset()
+            onReset(message:sub(#prefix + 1, #message - #suffix))
         end
     end))
 end

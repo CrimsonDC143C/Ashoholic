@@ -440,10 +440,34 @@ do
         Data.SetLiveDungeonTracker({ name = "Test", zone = "Test", bosses = { [alternate] = true } })
         assert(Data.IsLiveDungeonBossSlayed(canonical), "An Ebonhold spelling variant must match its boss.")
         Data.SetLiveDungeonTracker({ name = "Test", zone = "Test",
-            bosses = { [canonical] = false, [alternate] = true } })
+            bosses = { [alternate:upper()] = true } })
+        assert(Data.IsLiveDungeonBossSlayed(canonical), "Spelling aliases must also ignore capitalization.")
+        assert(Data.IsLiveDungeonBossObserved(canonical), "Live roster membership must use the same aliases.")
+        Data.SetLiveDungeonTracker({ name = "Test", zone = "Test",
+            bosses = { [canonical] = false, [alternate:upper()] = true } })
         assert(not Data.IsLiveDungeonBossSlayed(canonical), "Conflicting variants must not claim a kill.")
     end
+    Data.SetLiveDungeonTracker({ name = "The Deadmines", zone = "The Deadmines", bosses = {
+        ["Rhahk'Zor"] = true, ["  MR.   SMITE  "] = true, ["Sneed"] = false,
+    } })
+    assert(Data.IsLiveDungeonBossSlayed("Rhahk'zor"), "Boss matching must ignore capitalization.")
+    assert(Data.IsLiveDungeonBossSlayed("Mr. Smite"), "Boss matching must normalize whitespace.")
+    assert(not Data.IsLiveDungeonBossSlayed("Sneed"), "An alive boss must remain tracked.")
+    assert(Data.IsLiveDungeonBossObserved("Sneed"), "Alive bosses must remain in the live roster.")
+    assert(Data.IsLiveDungeonBossObserved("Rhahk'zor"), "Roster membership must ignore capitalization.")
+    assert(not Data.IsLiveDungeonBossObserved("Gilnid"), "Absent bosses must not enter the live roster.")
+    assert(not Data.IsLiveDungeonBossSlayed("Rhahkzor"), "Punctuation must remain significant.")
+    assert(not Data.IsLiveDungeonBossSlayed("Smite"), "Partial names must not match.")
+    for _, duplicateDead in ipairs({ true, false }) do
+        Data.SetLiveDungeonTracker({ name = "The Deadmines", zone = "The Deadmines", bosses = {
+            ["Rhahk'Zor"] = true, [" RHAHK'ZOR "] = duplicateDead,
+        } })
+        assert(not Data.IsLiveDungeonBossSlayed("Rhahk'zor"),
+            "Duplicate normalized names must not claim a kill, even when their states agree.")
+        assert(not Data.IsLiveDungeonBossObserved("Rhahk'zor"), "Ambiguous roster matches must remain unknown.")
+    end
     Data.SetLiveDungeonTracker(nil)
+    assert(not Data.IsLiveDungeonBossObserved("Sneed"), "Clearing the tracker must clear live roster membership.")
 end
 assert(environment.AshoholicDB.schemaVersion == environment.Ashoholic.Schema.VERSION)
 assert(Character("Legacy").raids.lockedUntil[673] == 1050)
@@ -709,4 +733,71 @@ assert(currentName == "Test Raid" and currentKind == "raid")
 instanceType = "none"
 Fire("ZONE_CHANGED_NEW_AREA")
 assert(not Data.GetCurrentInstance(), "Zone changes must clear the focused raid.")
+
+-- Historical kills survive zoning, but never override fresh alive sightings or resets.
+do
+    local monastery, deadmines = "Scarlet Monastery", "Deadmines"
+    local seenAt = clock
+    Data.SetLiveDungeonTracker({ name = monastery, zone = monastery, bosses = {
+        ["Interrogator Vishas"] = true, ["Bloodmage Thalnos"] = true,
+    } })
+    Data.SetLiveDungeonTracker(nil)
+    assert(not Data.IsLiveDungeonBossSlayed("Interrogator Vishas"))
+    assert(Data.GetDungeonBossLastSeen(monastery, "Interrogator Vishas") == seenAt,
+        "Leaving must retain the original observation time, separate from live status.")
+
+    clock = clock + 1
+    Data.SetLiveDungeonTracker({ name = deadmines, zone = deadmines, bosses = { ["Rhahk'Zor"] = true } })
+    assert(Data.GetDungeonBossLastSeen("The Deadmines", "Rhahk'zor", deadmines) == clock,
+        "Historical sightings must support instance aliases and normalized boss names.")
+    assert(Data.GetDungeonBossLastSeen(monastery, "Bloodmage Thalnos") == seenAt,
+        "Visiting another dungeon must not erase prior sightings.")
+
+    Data.SetLiveDungeonTracker({ name = monastery, zone = monastery, bosses = { ["Herod"] = true } })
+    Data.SetLiveDungeonTracker(nil)
+    assert(Data.GetDungeonBossLastSeen(monastery, "Interrogator Vishas") == seenAt
+        and Data.GetDungeonBossLastSeen(monastery, "Herod") == clock,
+        "Different wings must retain separate historical sightings.")
+    Data.SetLiveDungeonTracker({ name = monastery, zone = monastery, bosses = {
+        ["INTERROGATOR VISHAS"] = false, ["Bloodmage Thalnos"] = true,
+    } })
+    Data.SetLiveDungeonTracker(nil)
+    assert(not Data.GetDungeonBossLastSeen(monastery, "Interrogator Vishas")
+        and Data.GetDungeonBossLastSeen(monastery, "Bloodmage Thalnos") == clock,
+        "A fresh alive report must remove a remembered kill without erasing other bosses.")
+
+    local zul = "Zul'Farrak"
+    Data.SetLiveDungeonTracker({ name = zul, zone = zul, bosses = { ["Ghaz'rilla"] = true } })
+    assert(Data.GetDungeonBossLastSeen(zul, "Gahz'rilla") == clock)
+    Data.SetLiveDungeonTracker({ name = zul, zone = zul, bosses = { ["Gahz'rilla"] = false } })
+    assert(not Data.GetDungeonBossLastSeen(zul, "Gahz'rilla"),
+        "An alive report using another spelling must clear the old kill.")
+    Data.SetLiveDungeonTracker({ name = zul, zone = zul, bosses = {
+        ["Gahz'rilla"] = true, ["Ghaz'rilla"] = false,
+    } })
+    assert(not Data.GetDungeonBossLastSeen(zul, "Gahz'rilla"),
+        "Conflicting spelling aliases must not create historical kills.")
+
+    Data.SetLiveDungeonTracker({ name = deadmines, zone = deadmines, bosses = {
+        ["Rhahk'Zor"] = true, [" RHAHK'ZOR "] = true,
+    } })
+    assert(not Data.GetDungeonBossLastSeen("The Deadmines", "Rhahk'zor", deadmines),
+        "Ambiguous normalized names must clear, not preserve, an older historical kill.")
+    Data.SetLiveDungeonTracker({ name = deadmines, zone = deadmines, bosses = { ["Rhahk'Zor"] = true } })
+    Fire("CHAT_MSG_SYSTEM", monastery .. " cannot be reset.")
+    Fire("CHAT_MSG_SYSTEM", monastery .. " has been reset!")
+    Fire("CHAT_MSG_SAY", monastery .. " has been reset.")
+    assert(Data.GetDungeonBossLastSeen(monastery, "Bloodmage Thalnos") == clock,
+        "Failed resets, malformed notices and other channels must not clear history.")
+    Fire("CHAT_MSG_SYSTEM", monastery .. " has been reset.")
+    assert(not Data.GetDungeonBossLastSeen(monastery, "Bloodmage Thalnos")
+        and not Data.GetDungeonBossLastSeen(monastery, "Herod"),
+        "A confirmed reset must clear every wing of that dungeon.")
+    assert(Data.GetDungeonBossLastSeen("The Deadmines", "Rhahk'zor", deadmines) == clock,
+        "Resetting one dungeon must not erase another dungeon's history.")
+    Fire("CHAT_MSG_SYSTEM", deadmines .. " has been reset.")
+    assert(not Data.GetLiveDungeonName()
+        and not Data.GetDungeonBossLastSeen("The Deadmines", "Rhahk'zor", deadmines),
+        "A reset must invalidate both live and historical observations of that dungeon.")
+end
 print("Live raid collector and watchlist checks passed.")

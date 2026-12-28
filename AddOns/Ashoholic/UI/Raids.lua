@@ -50,10 +50,12 @@ local function StatusTexts()
         statusTextLocale = locale
         local tracked = "|cff6edbc7" .. Text("raidStatusTracked") .. "|r"
         local slayed = "|cffff6060" .. Text("raidStatusSlayed") .. "|r"
+        local lastSeenDead = UI.DIM .. Text("raidStatusLastSeenDead") .. "|r"
         STATUS_TEXT = {
             words = {
                 Tracked = tracked,
                 Slayed = slayed,
+                LastSeenDead = lastSeenDead,
                 Unknown = UI.DIM .. Text("raidStatusUnknown") .. "|r",
                 Looted = UI.DIM .. Text("raidStatusLooted") .. "|r",
                 Available = UI.GREEN .. Text("raidStatusAvailable") .. "|r",
@@ -61,6 +63,7 @@ local function StatusTexts()
             icons = {
                 Tracked = tracked,
                 Slayed = slayed,
+                LastSeenDead = lastSeenDead,
                 Unknown = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t",
                 Looted = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t",
                 Available = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t",
@@ -69,6 +72,7 @@ local function StatusTexts()
         COMPACT_STATUS_TEXT = {
             Tracked = tracked,
             Slayed = slayed,
+            LastSeenDead = lastSeenDead,
             Unknown = UI.DIM .. "?|r",
             Looted = UI.DIM .. Text("raidStatusLooted") .. "|r",
             Available = UI.GREEN .. Text("raidStatusAvailable") .. "|r",
@@ -78,6 +82,7 @@ local function StatusTexts()
 end
 local STATUS_LABELS = {
     Tracked = "raidStatusTracked", Slayed = "raidStatusSlayed",
+    LastSeenDead = "raidStatusLastSeenDead",
     Unknown = "raidStatusUnknown", Looted = "raidStatusLooted",
     Available = "raidStatusAvailable", Cleared = "raidStatusCleared",
     Saved = "raidStatusSaved", ["Not saved"] = "raidStatusNotSaved",
@@ -134,6 +139,10 @@ local function CellTip(character, boss, instance, widget)
     elseif status == "Slayed" then
         UI.TipLine(Text("raidTipLiveDeath"))
         UI.TipLine(Text("raidTipTemporary"))
+    elseif status == "LastSeenDead" then
+        UI.TipLine(Text("raidTipLastSeenDead", { time = date("%H:%M:%S", endsAt) }))
+        UI.TipLine(Text("raidTipHistoricalDeath"))
+        UI.TipLine(Text("raidTipSessionHistory"))
     elseif status == "Unknown" then
         UI.TipLine(Text("raidTipNoRaidUpdate"))
         UI.TipLine(Text("raidTipLoginRaidInfo"))
@@ -147,7 +156,7 @@ local function CellTip(character, boss, instance, widget)
         end
         UI.TipLine(Text("raidTipLastReceived"), UI.FormatLastSeen(source.raids.updatedAt), MUTED)
     end
-    UI.TipLine(Text((status == "Slayed" or status == "Tracked")
+    UI.TipLine(Text((status == "Slayed" or status == "Tracked" or status == "LastSeenDead")
         and "raidTooltipStatus" or "raidTooltipSavedStatus"), StatusLabel(status))
     if widget then UI.TipLine(Text("raidTipOpenJournal")) end
 end
@@ -184,21 +193,28 @@ local RAID_SERVER_NAMES = {
     ["Serpentshrine Cavern"] = "Coilfang: Serpentshrine Cavern",
 }
 
+local function HasLiveDungeonRoster(instance)
+    if instance.kind ~= "Dungeons" then return false end
+    local name, zone = Data.GetLiveDungeonName()
+    local alias = DUNGEON_SERVER_NAMES[instance.name]
+    return name ~= nil and zone ~= nil and (name == instance.name or name == alias)
+        and (zone == instance.name or zone == alias)
+end
+
 EncounterStatus = function(character, instance, boss, now)
     if boss.id then return UI.RaidStatus(character.source, boss.id, now) end
     if character.isPlayer and instance and instance.kind == "Dungeons" then
-        local name, zone = Data.GetLiveDungeonName()
-        local alias = DUNGEON_SERVER_NAMES[instance.name]
-        if name and zone and (name == instance.name or name == alias)
-            and (zone == instance.name or zone == alias)
-            and Data.IsLiveDungeonBossSlayed(boss.name) then
-            local matches = 0
-            for _, candidate in ipairs(instance.bosses) do
-                if candidate.name == boss.name then matches = matches + 1 end
-            end
-            if matches ~= 1 then return "Tracked" end
-            return "Slayed"
+        local matches = 0
+        for _, candidate in ipairs(instance.bosses) do
+            if candidate.name == boss.name then matches = matches + 1 end
         end
+        if matches ~= 1 then return "Tracked" end
+        -- A fresh live roster always wins, including alive or absent bosses.
+        if HasLiveDungeonRoster(instance) then
+            return Data.IsLiveDungeonBossSlayed(boss.name) and "Slayed" or "Tracked"
+        end
+        local lastSeen = Data.GetDungeonBossLastSeen(instance.name, boss.name, DUNGEON_SERVER_NAMES[instance.name])
+        if lastSeen then return "LastSeenDead", lastSeen end
     end
     return "Tracked"
 end
@@ -599,6 +615,8 @@ function UI.RefreshEncounterTracker()
                 return a.key < b.key
             end)
             for _, instance in ipairs(instances) do
+                -- A complete live roster limits focus to this wing, without editing the watchlist.
+                local liveFocus = focusing and HasLiveDungeonRoster(instance)
                 local expanded = focusing and not trackerFrame.focusCollapsed[instance.key]
                     or not focusing and tracker.expanded[instance.key]
                 local summary = instance.kind == "Raids" and RaidSummary(character, instance, now)
@@ -613,7 +631,8 @@ function UI.RefreshEncounterTracker()
                 AddRow((expanded and "- " or "+ ") .. instance.name, depth, summary, nil, instance)
                 if expanded then
                     for _, boss in ipairs(instance.bosses) do
-                        if focusing or watched[boss.key] then
+                        if (focusing and (not liveFocus or Data.IsLiveDungeonBossObserved(boss.name)))
+                            or (not focusing and watched[boss.key]) then
                             local status = EncounterStatus(character, instance, boss, now)
                             local texts = tracker.compact and state.statusStyle ~= "icons"
                                 and select(2, StatusTexts()) or (StatusTexts()[state.statusStyle] or StatusTexts().words)
