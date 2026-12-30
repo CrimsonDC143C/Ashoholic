@@ -904,11 +904,190 @@ function Integration.GetRaidCatalog()
     return catalog
 end
 
+-- Journal entries use raid encounter IDs but dungeon names. Never open an
+-- arbitrary result if an instance or boss name matches more than once.
+local journalBossNames = {
+    ["The Nexus"] = { ["Frozen Commander"] = "Commander Stoutbeard" },
+    ["Pit of Saron"] = { ["Overlord Tyrannus"] = "Scourgelord Tyrannus" },
+}
+
+-- Collections normally sits below Ashoholic's DIALOG windows. Promote both
+-- its shell and the journal's explicitly layered content while the journal is
+-- shown, so either top-level window can be raised without permanently changing
+-- the companion's other tabs.
+local journalLayers = {}
+local function RaiseEncounterJournal(journal)
+    local frame = journal.frame
+    local window = frame and frame:GetParent()
+    if not frame or not window then
+        error("Ashoholic cannot raise the Adventure Journal: its window is unavailable.")
+    end
+    local layer = journalLayers[frame]
+    if not layer then
+        layer = { window = window }
+        journalLayers[frame] = layer
+        local function RestoreLayers()
+            if not layer.active then return end
+            -- Do not overwrite another addon's later change to either layer.
+            if frame:GetFrameStrata() == "DIALOG" then frame:SetFrameStrata(layer.frameStrata) end
+            if window:GetFrameStrata() == "DIALOG" then window:SetFrameStrata(layer.windowStrata) end
+            layer.active = false
+        end
+        frame:HookScript("OnHide", RestoreLayers)
+        window:HookScript("OnHide", RestoreLayers)
+    end
+    if not layer.active then
+        layer.frameStrata, layer.windowStrata = frame:GetFrameStrata(), window:GetFrameStrata()
+        layer.active = true
+    end
+    window:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("DIALOG")
+    window:Raise()
+end
+
+function Integration.OpenEncounterJournal(instance, boss, alternateInstanceName)
+    local journal = ProjectEbonhold and ProjectEbonhold.Journal
+    if not journal or type(journal.INSTANCES) ~= "table" or type(journal.OpenBoss) ~= "function" then
+        return false
+    end
+    local aliases = addon.Data.EncounterCatalog and addon.Data.EncounterCatalog.dungeonBossAliases
+    aliases = aliases and aliases[boss.name]
+    local journalName = journalBossNames[instance.name] and journalBossNames[instance.name][boss.name]
+    local match
+    for _, entry in ipairs(journal.INSTANCES) do
+        local sameInstance = instance.kind == "Raids" and entry.isRaid
+            and instance.key == "Raids:map:" .. tostring(entry.map)
+            or instance.kind == "Dungeons" and not entry.isRaid
+                and (entry.name == instance.name or entry.name == alternateInstanceName)
+        if sameInstance and type(entry.bosses) == "table" then
+            for _, candidate in ipairs(entry.bosses) do
+                local sameBoss = instance.kind == "Raids" and candidate.enc == boss.id
+                if instance.kind == "Dungeons" and type(candidate.name) == "string" then
+                    local name = string.lower(candidate.name)
+                    sameBoss = name == string.lower(boss.name)
+                        or (journalName and name == string.lower(journalName))
+                    for _, alias in ipairs(aliases or {}) do
+                        if name == string.lower(alias) then sameBoss = true end
+                    end
+                end
+                if sameBoss then
+                    if match then return false end
+                    match = candidate
+                end
+            end
+        end
+    end
+    if not match then return false end
+    journal.OpenBoss(match)
+    RaiseEncounterJournal(journal)
+    return true
+end
+
 -- True for whole numbers 1, 2, 3, ... (never 0, negative, fractional or
 -- infinite). Server counts and IDs must pass this before they are saved.
 local function IsPositiveInteger(value)
     return type(value) == "number" and value > 0 and value < math.huge
         and value == math.floor(value)
+end
+
+-- Destination names come from the companion's checkpoint catalogue. Dungeons
+-- with a dedicated, same-name stone need no override. Use map IDs for raids
+-- so changes to the companion's raid display names don't break the match.
+local dungeonWaystones = {
+    ["Ahn'kahet: The Old Kingdom"] = "Azjol-Nerub",
+    ["The Violet Hold"] = "Dalaran",
+    ["Halls of Stone"] = "Ulduar",
+    ["Halls of Lightning"] = "Ulduar",
+    ["The Oculus"] = "The Nexus",
+    ["The Culling of Stratholme"] = "Caverns of Time",
+    ["The Forge of Souls"] = "Icecrown Citadel",
+    ["Pit of Saron"] = "Icecrown Citadel",
+    ["Halls of Reflection"] = "Icecrown Citadel",
+    ["Hellfire Ramparts"] = "Hellfire Citadel",
+    ["The Blood Furnace"] = "Hellfire Citadel",
+    ["The Shattered Halls"] = "Hellfire Citadel",
+    ["The Slave Pens"] = "Serpentshrine Cavern",
+    ["The Underbog"] = "Serpentshrine Cavern",
+    ["The Steamvault"] = "Serpentshrine Cavern",
+    ["Mana-Tombs"] = "Auchindoun",
+    ["Auchenai Crypts"] = "Auchindoun",
+    ["Sethekk Halls"] = "Auchindoun",
+    ["Shadow Labyrinth"] = "Auchindoun",
+    ["The Escape From Durnholde"] = "Caverns of Time",
+    ["The Black Morass"] = "Caverns of Time",
+    ["The Mechanar"] = "Tempest Keep (Netherstorm)",
+    ["The Botanica"] = "Tempest Keep (Netherstorm)",
+    ["The Arcatraz"] = "Tempest Keep (Netherstorm)",
+    ["Sunken Temple"] = "The Temple of Atal'Hakkar",
+    ["Blackrock Depths"] = "Blackrock Spire",
+    ["Upper Blackrock Spire"] = "Blackrock Spire",
+}
+
+local raidWaystones = {
+    [309] = "Zul'Gurub",
+    [409] = "Blackrock Spire", -- Molten Core
+    [469] = "Blackrock Spire", -- Blackwing Lair
+    [509] = "Ahn'Qiraj", -- Ruins
+    [531] = "Ahn'Qiraj", -- Temple
+    [532] = "Karazhan",
+    [534] = "Caverns of Time", -- The Battle for Mount Hyjal
+    [544] = "Hellfire Citadel", -- Magtheridon's Lair
+    [548] = "Serpentshrine Cavern",
+    [550] = "Tempest Keep (Netherstorm)",
+    [564] = "Black Temple",
+    [565] = "Blade's Edge Mountains", -- Gruul's Lair
+    [568] = "Zul'Aman",
+    [580] = "Sunwell Plateau",
+    [249] = "Onyxia's Lair",
+    [533] = "Naxxramas",
+    [603] = "Ulduar",
+    [615] = "The Obsidian Sanctum",
+    [616] = "The Nexus", -- The Eye of Eternity
+    [631] = "Icecrown Citadel",
+    [724] = "The Obsidian Sanctum", -- The Ruby Sanctum
+}
+
+local function FindEncounterWaystone(instance)
+    local name
+    if instance.kind == "Raids" then
+        name = raidWaystones[tonumber(instance.key:match("^Raids:map:(%d+)$"))]
+    elseif instance.kind == "Dungeons" then
+        name = dungeonWaystones[instance.name] or instance.name
+    end
+    if not name then return end
+
+    local service = ProjectEbonhold and ProjectEbonhold.CheckpointService
+    if not service or type(service.GetCheckpoints) ~= "function"
+        or type(service.UseCheckpoint) ~= "function" then return end
+    local checkpoints = service.GetCheckpoints()
+    if type(checkpoints) ~= "table" then return end
+
+    local match
+    for _, checkpoint in ipairs(checkpoints) do
+        if checkpoint.name == name and (checkpoint.kind == "MEETINGSTONE"
+            or checkpoint.kind == "MEETINGSTONE_RAID" or name == "Dalaran") then
+            if not IsPositiveInteger(checkpoint.id) then return end
+            -- The world map can draw the same stone on several maps. These
+            -- pins share an ID; conflicting IDs or states are not a match.
+            if match and (match.id ~= checkpoint.id or match.unlocked ~= checkpoint.unlocked) then return end
+            match = checkpoint
+        end
+    end
+    return match, service
+end
+
+function Integration.GetEncounterWaystone(instance)
+    local checkpoint = FindEncounterWaystone(instance)
+    if checkpoint then return checkpoint.name, checkpoint.unlocked == true end
+end
+
+function Integration.TravelToEncounterWaystone(instance)
+    -- Re-read the companion's current unlock state on click, especially when
+    -- a group member's waystone was available at the previous widget refresh.
+    local checkpoint, service = FindEncounterWaystone(instance)
+    if not checkpoint or checkpoint.unlocked ~= true then return false end
+    service.UseCheckpoint(checkpoint.id)
+    return true
 end
 
 -- True for whole numbers 0, 1, 2, ... A count of zero is a real value here.
@@ -1485,7 +1664,7 @@ function Integration.WatchDungeonResets(onReset)
         if type(message) ~= "string" or #message <= #prefix + #suffix then return end
         if message:sub(1, #prefix) == prefix
             and (#suffix == 0 or message:sub(-#suffix) == suffix) then
-            onReset()
+            onReset(message:sub(#prefix + 1, #message - #suffix))
         end
     end))
 end

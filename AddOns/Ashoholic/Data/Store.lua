@@ -548,6 +548,66 @@ function Data.GetCurrentInstance()
 end
 
 local liveDungeonTracker
+local dungeonBossHistory = {}
+
+local function NormalizeDungeonBossName(name)
+    return name:match("^%s*(.-)%s*$"):gsub("%s+", " "):lower()
+end
+
+local function DungeonBossNames(name)
+    local normalized = NormalizeDungeonBossName(name)
+    local names = { [normalized] = true }
+    local aliases = Data.EncounterCatalog and Data.EncounterCatalog.dungeonBossAliases or {}
+    for canonical, alternatives in pairs(aliases) do
+        local matches = NormalizeDungeonBossName(canonical) == normalized
+        for _, alternative in ipairs(alternatives) do
+            if NormalizeDungeonBossName(alternative) == normalized then matches = true end
+        end
+        if matches then
+            names[NormalizeDungeonBossName(canonical)] = true
+            for _, alternative in ipairs(alternatives) do
+                names[NormalizeDungeonBossName(alternative)] = true
+            end
+            break
+        end
+    end
+    return names
+end
+
+local function DungeonBossState(bosses, name)
+    -- Normalize comparisons only; catalogue labels and saved watchlist keys stay intact.
+    local names = DungeonBossNames(name)
+    local dead, observed = nil, {}
+    for bossName, bossDead in pairs(bosses) do
+        local normalized = NormalizeDungeonBossName(bossName)
+        if names[normalized] then
+            -- Duplicate normalized names are ambiguous; spelling aliases must agree.
+            if observed[normalized] or (dead ~= nil and dead ~= bossDead) then return nil end
+            observed[normalized] = true
+            dead = bossDead
+        end
+    end
+    return dead
+end
+
+local function RememberDungeonBosses(snapshot, bosses)
+    local history = dungeonBossHistory[snapshot.zone]
+    if not history or history.name ~= snapshot.name then
+        history = { name = snapshot.name, bosses = {} }
+        dungeonBossHistory[snapshot.zone] = history
+    end
+    local observedAt, killed = time(), {}
+    for name in pairs(bosses) do
+        local names = DungeonBossNames(name)
+        -- Replace sightings of this boss, including aliases. Keep other wings' history.
+        for remembered in pairs(history.bosses) do
+            if names[NormalizeDungeonBossName(remembered)] then history.bosses[remembered] = nil end
+        end
+        if DungeonBossState(bosses, name) == true then killed[name] = observedAt end
+    end
+    for name, timestamp in pairs(killed) do history.bosses[name] = timestamp end
+end
+
 function Data.SetLiveDungeonTracker(snapshot)
     if snapshot == nil then
         if liveDungeonTracker then
@@ -573,6 +633,7 @@ function Data.SetLiveDungeonTracker(snapshot)
             if bosses[name] == nil then changed = true end
         end
     end
+    RememberDungeonBosses(snapshot, bosses)
     liveDungeonTracker = { name = snapshot.name, zone = snapshot.zone, bosses = bosses }
     if changed then NotifyRosterChanged() end
 end
@@ -581,18 +642,43 @@ function Data.GetLiveDungeonName()
     if liveDungeonTracker then return liveDungeonTracker.name, liveDungeonTracker.zone end
 end
 
+function Data.IsLiveDungeonBossObserved(name)
+    return liveDungeonTracker ~= nil and DungeonBossState(liveDungeonTracker.bosses, name) ~= nil
+end
+
 function Data.IsLiveDungeonBossSlayed(name)
-    if not liveDungeonTracker then return false end
-    local bosses = liveDungeonTracker.bosses
-    local dead = bosses[name]
-    local aliases = Data.EncounterCatalog and Data.EncounterCatalog.dungeonBossAliases[name]
-    for _, alias in ipairs(aliases or {}) do
-        if bosses[alias] ~= nil then
-            if dead ~= nil and dead ~= bosses[alias] then return false end
-            dead = bosses[alias]
+    return liveDungeonTracker ~= nil and DungeonBossState(liveDungeonTracker.bosses, name) == true
+end
+
+-- Historical sightings are facts about this session, not claims about the next run.
+function Data.GetDungeonBossLastSeen(instanceName, bossName, alias)
+    local names, lastSeen = DungeonBossNames(bossName), nil
+    for zone, history in pairs(dungeonBossHistory) do
+        if (zone == instanceName or zone == alias)
+            and (history.name == instanceName or history.name == alias) then
+            for name, timestamp in pairs(history.bosses) do
+                if names[NormalizeDungeonBossName(name)] then
+                    lastSeen = math.max(lastSeen or timestamp, timestamp)
+                end
+            end
         end
     end
-    return dead == true
+    return lastSeen
+end
+
+function Data.ClearDungeonBossHistory(instanceName)
+    RequireName(instanceName, "reset instance name")
+    local changed = false
+    for zone, history in pairs(dungeonBossHistory) do
+        if zone == instanceName or history.name == instanceName then
+            dungeonBossHistory[zone], changed = nil, true
+        end
+    end
+    if liveDungeonTracker
+        and (liveDungeonTracker.zone == instanceName or liveDungeonTracker.name == instanceName) then
+        liveDungeonTracker, changed = nil, true
+    end
+    if changed then NotifyRosterChanged() end
 end
 
 -- WoW has no account-ID API. Keep a generated ID in SavedVariables so it stays

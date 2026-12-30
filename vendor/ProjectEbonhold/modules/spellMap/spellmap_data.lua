@@ -21,7 +21,6 @@ ProjectEbonhold.SpellMapRules = {
     { 22812, 1096054, 1096055 }, -- Barkskin -> Barkskin cast on an ally (Lend Bark, druid resto 2)
     { 48579, 1093061, 1093062 }, -- Ravage r7 -> usable while not prowling (Fresh Kill, druid feral cat 2)
     { 48707, 1050026, 1050037 }, -- Anti-Magic Shell -> red shell look, same mechanics (Grave Bargain, dk blood 2)
-    { 1719, 1003082, 1003083 }, -- Recklessness -> Recklessness without the damage taken penalty (Heedless, warrior fury 3)
     { 12292, 1003082, 1003084 }, -- Death Wish -> Death Wish without the damage taken penalty (Heedless, warrior fury 3)
     { 20252, 1003078, 1003079 }, -- Intercept -> Intercept with no minimum range, 0-25 yd (Point Blank, warrior fury 3)
     { 48806, 1010076, 1010077 }, -- Hammer of Wrath -> also castable on allies below 35% health, heals them (Merciful Hammer, paladin holy 3)

@@ -38,6 +38,10 @@ Item Group import codes can include pasted spaces or line breaks.
 Raid statuses describe the last received loot information, not whether a
 character can enter a raid. Dungeon **Tracked** is a watchlist entry;
 **Slayed** is a temporary observation from the current dungeon's live tracker.
+**Last seen dead** is session-only history for the current character, with an
+observation time; it does not identify a run. Fresh alive reports replace prior
+sightings, and a confirmed reset clears that dungeon's history. Nothing is saved
+or synced, and matching live rosters take precedence over history.
 Dungeon counts are last-observed server information and can become outdated.
 Violet Hold uses First and Second Prisoner; Zul'Farrak lists Nekrum and
 Sezz'ziz separately. Existing watchlists and presets upgrade automatically:

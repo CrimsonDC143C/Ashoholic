@@ -110,6 +110,7 @@ function methods:SetThumbTexture() self.thumb = NewObject("Texture", nil, self) 
 function methods:GetThumbTexture() return self.thumb end
 function methods:SetFont(path, size) self.font = { path, size }; return true end
 function methods:SetTexture(value) self.texture = value end
+function methods:SetDesaturated(value) self.desaturated = value end
 function methods:SetBackdrop(value) self.backdrop = value end
 function methods:SetTexCoord(...) self.texCoord = { ... } end
 function methods:SetBackdropColor(...) self.backdropColor = { ... } end
@@ -241,7 +242,7 @@ if arg[1] == "--settings-resize" then
     settingsGeometry = { width = 1040, height = 720, point = "TOPLEFT", relativePoint = "TOPLEFT", x = 48, y = -40 }
 end
 local Data = {}
-local liveDungeon
+local liveDungeon, dungeonHistory
 local currentInstanceName, currentInstanceType
 function Data.GetCurrentInstance() return currentInstanceName, currentInstanceType end
 function Data.GetLiveDungeonName()
@@ -249,6 +250,13 @@ function Data.GetLiveDungeonName()
 end
 function Data.IsLiveDungeonBossSlayed(name)
     return liveDungeon ~= nil and liveDungeon.bosses[name] == true
+end
+function Data.IsLiveDungeonBossObserved(name)
+    return liveDungeon ~= nil and liveDungeon.bosses[name] ~= nil
+end
+function Data.GetDungeonBossLastSeen(instanceName, name, alias)
+    local history = dungeonHistory and (dungeonHistory[instanceName] or dungeonHistory[alias])
+    return history and history[name]
 end
 function Data.GetRoster() return roster end
 function Data.GetCachedItemDetails() return nil end
@@ -338,9 +346,12 @@ local addon = {
             IsBankDetailSessionEnabled = function() return env.bankSessionEnabled == true end,
         },
     },
-    Integrations = { FastSwap = { Swap = Noop, GetStatus = function()
-        return "Loaded.", "Marker not detected; the hook may still work."
-    end } },
+    Integrations = {
+        FastSwap = { Swap = Noop, GetStatus = function()
+            return "Loaded.", "Marker not detected; the hook may still work."
+        end },
+        ProjectEbonhold = { GetEncounterWaystone = Noop },
+    },
     Sync = { PeerKey = PeerKey, DisplayPeer = function(name) return name:match("^[^%-]+") or name end,
         CheckPresence = function() presenceChecks = presenceChecks + 1; return true end,
         CancelPresenceChecks = function() presenceCancels = presenceCancels + 1 end,
@@ -687,6 +698,65 @@ assert(UI.frame:IsShown())
 assert(UI.model.accounts[1].characters[1].values.location == "Stormwind City")
 assert(UI.model.accounts[1].characters[1].location == "Stormwind City")
 assert(UI.model.accounts[2].characters[1].values.location == "Unknown")
+if arg[1] == "--encounter-journal" then
+    local opened, available, warning = {}, true
+    addon.Integrations.ProjectEbonhold.OpenEncounterJournal = function(instance, boss, alias)
+        opened[#opened + 1] = { instance, boss, alias }
+        return available
+    end
+    env.print = function(message) warning = message end
+    roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
+    UI.ReadModel(true)
+    UI.state.tab = "Raids"
+    UI.raidView.encounterTracker.shown = true
+    UI.raidView.encounterTracker.expanded[dungeonInstance.key] = true
+    UI.Refresh()
+    UI.StartEncounterTracker()
+    local tracker = assert(env.AshoholicEncounterTracker)
+    local header, widgetBoss, matrixBoss
+    for _, row in ipairs(tracker.rows) do
+        if row.instance == dungeonInstance and not row.boss then header = row end
+        if row.boss == dungeonBoss then widgetBoss = row end
+    end
+    assert(header and widgetBoss, "The dungeon header and boss must be visible.")
+    header.scripts.OnEnter(header)
+    assert(env.GameTooltip.lines[1] == dungeonInstance.name,
+        "Widget instance tooltips must not prepend the character name.")
+    widgetBoss.scripts.OnEnter(widgetBoss)
+    local tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(env.GameTooltip.lines[1] == dungeonBoss.name
+        and tooltip:find("Status: Tracked", 1, true)
+        and tooltip:find("Click to open Adventure Journal.", 1, true)
+        and not tooltip:find("No live death observation", 1, true),
+        "The widget boss tooltip must show the name, status and journal action.")
+    widgetBoss.scripts.OnClick(widgetBoss, "LeftButton")
+    assert(#opened == 1 and opened[1][1] == dungeonInstance and opened[1][2] == dungeonBoss)
+    available = false
+    widgetBoss.scripts.OnClick(widgetBoss, "LeftButton")
+    assert(warning and warning:find("No unambiguous Adventure Journal entry", 1, true),
+        "An unavailable journal entry must be reported.")
+    available = true
+    for _, object in ipairs(objects) do
+        if object.instance == dungeonInstance and object.boss == dungeonBoss
+            and object.cells and object:IsVisible() then matrixBoss = object end
+    end
+    assert(matrixBoss, "The watched boss must be visible in the matrix.")
+    cursorX = 0
+    matrixBoss.scripts.OnEnter(matrixBoss)
+    assert(table.concat(env.GameTooltip.lines, "\n"):find("Click to open Adventure Journal.", 1, true))
+    matrixBoss.scripts.OnClick(matrixBoss, "LeftButton")
+    assert(#opened == 3 and opened[3][2] == dungeonBoss)
+    cursorX = 211
+    matrixBoss.scripts.OnEnter(matrixBoss)
+    tooltip = table.concat(env.GameTooltip.lines, "\n")
+    assert(env.GameTooltip.lines[1] == "Hero - " .. dungeonBoss.name
+        and tooltip:find("No live death observation", 1, true),
+        "Character-specific matrix tooltips must retain their context.")
+    matrixBoss.scripts.OnClick(matrixBoss, "LeftButton")
+    assert(#opened == 3, "Clicking a character status must not open the journal.")
+    print("Encounter journal and tooltip checks passed.")
+    return
+end
 if arg[1] == "--card-tooltips" then
     local shifted = false
     env.IsShiftKeyDown = function() return shifted end
@@ -3410,6 +3480,42 @@ if arg[1] == "--encounter-focus" then
     assert(tracker.rows[1].category.key == "Dungeons" and tracker.rows[3].instance == dungeonInstance
         and tracker.rows[3].status:GetText() == "1/4"
         and tracker.rows[4].status:GetText() == "|cffff6060Slayed|r")
+    local otherWingBoss = { key = "dungeon:other-wing", name = "Other wing boss" }
+    dungeonInstance.bosses[2] = otherWingBoss
+    watchlist[otherWingBoss.key] = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and not tracker.rows[5]:IsShown(),
+        "Current-instance focus must hide bosses absent from the live wing roster.")
+    liveDungeon.bosses[dungeonBoss.name] = false
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss
+        and tracker.rows[4].status:GetText() == "|cff6edbc7Tracked|r",
+        "Alive bosses must remain visible in the focused wing.")
+    liveDungeon.bosses = { [otherWingBoss.name] = true }
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == otherWingBoss and not tracker.rows[5]:IsShown(),
+        "A new wing roster must replace the previous wing's visible bosses.")
+    liveDungeon.zone = "Different dungeon"
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and tracker.rows[5].boss == otherWingBoss,
+        "A mismatched live roster must not filter the current instance.")
+    liveDungeon = nil
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and tracker.rows[5].boss == otherWingBoss,
+        "Until a live reply arrives, focus must retain the catalogue.")
+    liveDungeon = { name = "Blackrock Spire", zone = "Blackrock Spire",
+        bosses = { [dungeonBoss.name] = true } }
+    tracker.focus.scripts.OnClick(tracker.focus)
+    UI.raidView.encounterTracker.collapsed.Dungeons = nil
+    UI.raidView.encounterTracker.expanded[dungeonInstance.key] = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[4].boss == dungeonBoss and tracker.rows[5].boss == otherWingBoss,
+        "Turning focus off must restore the full watched list, including other wings.")
+    assert(watchlist[dungeonBoss.key] and watchlist[otherWingBoss.key],
+        "Live wing filtering must not change watchlist selections.")
+    tracker.focus.scripts.OnClick(tracker.focus)
+    dungeonInstance.bosses[2], watchlist[otherWingBoss.key] = nil, nil
+    UI.raidView.encounterTracker.collapsed.Dungeons = true
     currentInstanceName = "Unrecognized dungeon"
     UI.RefreshEncounterTracker()
     assert(tracker.empty:IsShown() and tracker.empty:GetText():find("Unrecognized dungeon", 1, true))
@@ -3424,6 +3530,15 @@ if arg[1] == "--encounter-focus" then
     return
 end
 if arg[1] == "--encounter-tracker" then
+    local unlocked, travels = false, 0
+    addon.Integrations.ProjectEbonhold.GetEncounterWaystone = function(instance)
+        if instance == dungeonInstance then return "The Deadmines", unlocked end
+    end
+    addon.Integrations.ProjectEbonhold.TravelToEncounterWaystone = function(instance)
+        assert(instance == dungeonInstance and unlocked)
+        travels = travels + 1
+        return true
+    end
     roster[1].characters[1].dungeons = { updatedAt = 99990, entries = {} }
     UI.ReadModel(true)
     UI.state.tab = "Raids"
@@ -3442,6 +3557,21 @@ if arg[1] == "--encounter-tracker" then
     assert(tracker.rows[2].instance == raidInstance and tracker.rows[2].status:GetText() == "1/2")
     assert(tracker.rows[3].category.key == "Dungeons")
     assert(tracker.rows[4].status:GetText():find("Not saved", 1, true))
+    local waystone = tracker.rows[4].waystone
+    assert(waystone:IsVisible() and not tracker.rows[2].waystone)
+    waystone.scripts.OnEnter(waystone)
+    assert(env.GameTooltip.lines[1] == "The Deadmines"
+        and env.GameTooltip.lines[2]:find("Not discovered yet", 1, true))
+    waystone.scripts.OnLeave(waystone)
+    waystone.scripts.OnClick(waystone)
+    assert(travels == 0)
+    unlocked = true
+    UI.RefreshEncounterTracker()
+    waystone.scripts.OnClick(waystone)
+    assert(travels == 1 and not UI.raidView.encounterTracker.expanded[dungeonInstance.key])
+    tracker.rows[4].scripts.OnClick(tracker.rows[4])
+    assert(tracker.rows[5].boss == dungeonBoss and not tracker.rows[5].waystone)
+    tracker.rows[4].scripts.OnClick(tracker.rows[4])
     dungeonInstance.name = "The Deadmines"
     roster[1].characters[1].dungeons.entries = {
         { name = "Deadmines", dead = 1, total = 7, cleared = false },
@@ -3569,6 +3699,43 @@ if arg[1] == "--encounter-tracker" then
     UI.RefreshEncounterTracker()
     assert(tracker.rows[6].status:GetText():find("Tracked", 1, true))
     dungeonInstance.name, liveDungeon = "Test dungeon", nil
+    dungeonHistory = { ["Test dungeon"] = { [dungeonBoss.name] = 99990 } }
+    env.date = os.date
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    local historicalText = UI.DIM .. "Last seen dead|r"
+    assert(tracker.rows[6].status:GetText() == historicalText
+        and dungeonBossRow.cells[1]:GetText() == historicalText
+        and dungeonBossRow.cells[2]:GetText():find("Tracked", 1, true),
+        "Only the current character may show session history, in both widget and matrix.")
+    tracker.rows[6].scripts.OnEnter(tracker.rows[6])
+    local historyTip = table.concat(env.GameTooltip.lines, "\n")
+    assert(historyTip:find(os.date("%H:%M:%S", 99990), 1, true)
+        and historyTip:find("may not reflect the current instance", 1, true)
+        and historyTip:find("until reload or logout", 1, true),
+        "Historical tooltips must include the observation time, uncertainty and session lifetime.")
+    for _, style in ipairs({ "words", "icons" }) do
+        UI.state.statusStyle = style
+        tracker.compact.scripts.OnClick(tracker.compact)
+        assert(tracker.rows[6].status:GetText() == historicalText,
+            "Historical deaths must remain distinct in compact and icon styles.")
+        tracker.compact.scripts.OnClick(tracker.compact)
+    end
+    UI.state.statusStyle = "words"
+    liveDungeon = { name = "Test dungeon", zone = "Test dungeon", bosses = { [dungeonBoss.name] = false } }
+    UI.Refresh()
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true),
+        "Fresh alive observations must override historical kills.")
+    liveDungeon.bosses = {}
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText():find("Tracked", 1, true),
+        "Historical kills from another wing must not leak into a fresh live roster.")
+    liveDungeon.bosses[dungeonBoss.name] = true
+    UI.RefreshEncounterTracker()
+    assert(tracker.rows[6].status:GetText() == "|cffff6060Slayed|r",
+        "A live kill must use Slayed, not the historical label.")
+    liveDungeon, dungeonHistory = nil, nil
     UI.Refresh()
     UI.RefreshEncounterTracker()
     tracker.filter.scripts.OnClick(tracker.filter)
