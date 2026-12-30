@@ -1662,6 +1662,25 @@ end
 SaveActivities(Activities()) -- snapshots without the new fields stay valid
 SaveActivities(WithQuest("category", 8))
 SaveActivities(WithQuest("cost", 1))
+local detailed = Activities()
+detailed.quests[21].objectives = "Defeat 3 beasts"
+detailed.quests[21].description = "Travel to the camp"
+detailed.quests[21].featured = true
+detailed.quests[21].minLevel = 70
+detailed.quests[21].maxLevel = 80
+detailed.quests[21].payPct = 64
+detailed.quests[21].waystoneId = 42
+detailed.quests[21].waystoneName = "A Test Waystone"
+detailed.quests[21].waystoneKnown = true
+SaveActivities(detailed)
+local detailedQuest = MainCharacter().activities.quests[21]
+assert(detailedQuest.objectives == "Defeat 3 beasts"
+    and detailedQuest.featured == true
+    and detailedQuest.minLevel == 70
+    and detailedQuest.payPct == 64
+    and detailedQuest.waystoneName == "A Test Waystone"
+    and detailedQuest.waystoneKnown == true,
+    "Call Board contract details must round-trip through the saved-data layer")
 SaveActivities(Activities({ weeklyClaims = 0 }))
 for _, bad in ipairs({ 0, -1, 1.5, "8", math.huge }) do
     ExpectError("invalid Call Board activity", function() SaveActivities(WithQuest("category", bad)) end)
@@ -1673,7 +1692,11 @@ end
 SaveActivities(Activities({ rail = { Step(1, 600940), Step(1, 600941, 600944, 600945, 600940) } }))
 local named = Step(2, 600940)
 named.items[1].name = string.rep("n", 64)
+named.items[1].icon = "Interface\\Icons\\INV_Misc_Something"
 SaveActivities(Activities({ rail = { named } }))
+assert(MainCharacter().activities.rail[1].items[1].icon
+    == "Interface\\Icons\\INV_Misc_Something",
+    "Rail item icons must round-trip through the saved-data layer")
 local tooManySteps = {}
 for count = 1, 11 do tooManySteps[count] = Step(count, 600940) end
 local holes = { Step(1, 600940) }

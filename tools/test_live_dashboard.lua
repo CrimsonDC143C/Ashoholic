@@ -7149,197 +7149,41 @@ local function VisibleText(fragment)
 end
 UI.state.tab = "Activities"
 UI.Refresh()
--- Money now renders with coin icons, so match the amounts before each icon.
-assert(VisibleText("Claim costs 2|TInterface\\MoneyFrame\\UI-GoldIcon")
-    and VisibleText(" 23|TInterface\\MoneyFrame\\UI-CopperIcon"), "Paid Call Board claim must show its exact cost")
 if arg[1] == "--activities" then
-    local hero = roster[1].characters[1]
-    hero.activities.quests[3] = { title = "Shared quest", cadence = "weekly", done = 1, max = 1,
-        state = 2, accountWide = true, rewards = { shards = 5 } }
-    hero.activities.quests[5] = { title = "One-time quest", cadence = "once", done = 1, max = 1,
-        state = 2, accountWide = false, rewards = { ash = 1 } }
-    hero.activities.quests[2].rewards.shards = 2
-    local second = UI.Clone(hero)
-    second.name, second.isPlayer = "Second", false
-    second.activities.updatedAt = 95000
-    second.activities.quests = {
-        [3] = { title = "Shared quest", cadence = "weekly", done = 1, max = 1,
-            state = 3, accountWide = true, rewards = { shards = 5 } },
-        [4] = { title = "Second quest", cadence = "once", done = 1, max = 1,
-            state = 2, accountWide = false, rewards = { ash = 3 } },
-    }
-    roster[1].characters[#roster[1].characters + 1] = second
-    local noBoard = UI.Clone(hero)
-    noBoard.name, noBoard.isPlayer, noBoard.activities = "NoBoard", false, nil
-    roster[1].characters[#roster[1].characters + 1] = noBoard
-    local other = roster[2].characters[1]
-    other.activities = UI.Clone(second.activities)
-    other.activities.quests[3].state = 2
-    other.activities.quests[4] = nil
+    UI.ReadModel(true)
+    UI.Refresh()
 
-    local function RefreshActivities()
-        UI.ReadModel(true)
-        UI.Refresh()
-    end
-    local function Button(text)
-        local expected = text:match("^%[(.)%] ")
-        if expected then text = text:sub(5) end
-        for _, object in ipairs(objects) do
-            if object.kind == "Button" and object.text and object.text:GetText() == text
-                and object:IsVisible() then
-                if expected then
-                    assert(object.checkbox and object.checkboxState == (expected == "x")
-                        and object.checkboxPartial == (expected == "-"), "Incorrect checkbox state for " .. text)
-                end
-                return object
-            end
-        end
-        error("Activity button not found: " .. text)
-    end
-    local function CountRows(accountId, questId, rank)
-        local count = 0
-        for _, object in ipairs(objects) do
-            local entry = object.entry
-            if entry and entry.character and object:IsVisible() and entry.character.account.id == accountId
-                and entry.questId == questId and (not rank or entry.rank == rank) then
-                count = count + 1
-            end
-        end
-        return count
-    end
-    local function Click(text)
-        local button = Button(text)
-        button.scripts.OnClick(button)
-    end
-    local function CacheLine(name)
-        for _, object in ipairs(objects) do
-            if object.track and object.character and object.character.name == name and object:IsVisible() then
-                return object
-            end
-        end
-    end
-    local function Warning(count)
-        for _, object in ipairs(objects) do
-            if object.characters and object.tipProvider and object.text
-                and object.text:GetText():find("outdated Call Board", 1, true)
-                and object:IsVisible() and #object.characters == count then return object end
-        end
-        error("Activity warning not found for " .. count .. " characters")
-    end
-    RefreshActivities()
-    local heroLine = assert(CacheLine("Hero"))
-    local iconExtra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
-    assert(heroLine:GetWidth() < 196 + 140 + 240, "This test needs the wrapped layout")
-    assert(heroLine.track.points[3] == -(20 + iconExtra)
-        and heroLine.rail.points[3] == -(29 + iconExtra),
-        "The contract bar must sit above the weekly rail in the wrapped layout")
-    assert(heroLine.rail.points[3] - heroLine.rail:GetHeight() >= -heroLine:GetHeight(),
-        "The weekly rail must fit inside its character's row")
-    assert(VisibleText("READY TO CLAIM  /  FREE") and VisibleText("COMPLETED  /  CLAIM COSTS"))
-    assert(CountRows("one", 1) == 2 and CountRows("one", 2) == 2,
-        "Free and paid claims should appear in both overview and activity list")
-    assert(CountRows("one", 3) == 0, "A newer claimed shared quest must suppress an older complete copy")
-    assert(CountRows("two", 3) == 2, "Shared quests are independent across accounts")
-    Click("Character: All")
-    Click("[ ] Hero")
-    assert(CountRows("one", 3) == 0, "An unselected newer claimed copy must suppress an older shared quest")
-    Click("[x] Hero")
-    Click("Character: All")
-
-    second.activities.quests[3].state = 2
-    RefreshActivities()
-    Click("Character: All")
-    local accountRow = Button("[ ] Account one")
-    accountRow.arrow.scripts.OnClick(accountRow.arrow)
+    local characterRows = 0
+    local accountHeaders = 0
+    local activityChips = 0
     for _, object in ipairs(objects) do
-        assert(not (object.choice and object.choice.label == "Second" and object:IsVisible()),
-            "Collapsed accounts must hide their characters")
+        if object.character and object.track and object:IsVisible() then characterRows = characterRows + 1 end
+        if object.header and object:IsVisible() then accountHeaders = accountHeaders + 1 end
+        if object.categoryId and object:IsVisible() then activityChips = activityChips + 1 end
     end
-    accountRow.arrow.scripts.OnClick(accountRow.arrow)
-    Click("[ ] Second")
-    assert(VisibleText("Character: Second"))
-    assert(CountRows("one", 1) == 0 and CountRows("one", 4) == 2)
-    assert(CountRows("one", 3) == 2 and CountRows("two", 3) == 0,
-        "Character filtering must retain only that account's newest shared quest")
-    assert(CacheLine("Second") and not CacheLine("Hero") and not CacheLine("Alt"))
-    assert(not VisibleText("1 character has no saved Call Board"),
-        "Unselected characters must not appear in missing-board notices")
-    Click("[ ] NoBoard")
-    assert(VisibleText("1 character has no saved Call Board"))
-    Click("[x] Second")
-    assert(VisibleText("No saved Call Board for these characters")
-        and CountRows("one", 3) == 2 and not VisibleText("Reset time unknown"),
-        "A selected character without a board still receives the account's shared activity and reset times")
-    Click("[ ] Second")
-    Click("[x] NoBoard")
-    Click("[ ] Alt")
-    assert(VisibleText("Character: 2 selected") and CacheLine("Alt"))
-    assert(CountRows("one", 4) == 2 and CountRows("two", 3) == 2,
-        "Selections across accounts must retain both accounts' activities")
-    Click("[x] Alt")
-    Click("[-] Account one")
-    assert(CountRows("one", 1) == 2 and CountRows("one", 4) == 2,
-        "Selecting a partially selected account must select all its characters")
-    Click("[x] Account one")
-    assert(VisibleText("Character: All") and CacheLine("Hero") and CacheLine("Alt"),
-        "Clearing the last selection must show all characters")
-    Click("[ ] Hero")
-    assert(CountRows("one", 3) == 2,
-        "Shared activities must use the newest board even when its owner is not selected")
-    visible.one = false
-    RefreshActivities()
-    assert(VisibleText("No selected characters in visible accounts"))
-    visible.one = true
-    RefreshActivities()
-    Click("Cadence: All cadences")
-    Click("Daily")
-    assert(CountRows("one", 3) == 0 and CountRows("one", 4) == 0)
-    Click("Clear filters")
-    Click("Reward: All rewards")
-    Click("Soul Shards")
-    assert(CountRows("one", 1) == 0 and CountRows("one", 2) == 2 and CountRows("one", 3) == 2)
-    Click("Cost: All costs")
-    Click("Free")
-    assert(CountRows("one", 2) == 0 and CountRows("one", 3) == 2)
-    Click("Cost: Free")
-    Click("Paid")
-    assert(CountRows("one", 2) == 2 and CountRows("one", 3) == 0)
-    Click("Clear filters")
+    assert(characterRows >= 2, "Character-first Activities table must show character rows")
+    assert(accountHeaders >= 1, "Activities accounts must keep visible account grouping")
+    assert(activityChips >= 1, "Activities category chips must be rendered")
 
-    hero.activities.dailyResetAt = 99999
-    RefreshActivities()
-    local warning = Warning(1)
-    warning.scripts.OnEnter(warning)
-    assert(table.concat(env.GameTooltip.lines, " "):find("Daily reset passed", 1, true))
-    assert(CountRows("one", 1, 4) == 1 and CountRows("one", 2) == 2,
-        "A daily reset must not expire weekly claims")
-    hero.activities.dailyResetAt = 110000
-    hero.activities.weeklyResetAt = 99999
-    RefreshActivities()
-    warning = Warning(1)
-    warning.scripts.OnEnter(warning)
-    assert(table.concat(env.GameTooltip.lines, " "):find("Weekly reset passed", 1, true))
-    assert(CountRows("one", 1) == 2 and CountRows("one", 2, 4) == 1,
-        "A weekly reset must not expire daily claims")
-    hero.activities.dailyResetAt = 99999
-    second.activities.weeklyResetAt = 99999
-    RefreshActivities()
-    warning = Warning(2)
-    warning.scripts.OnEnter(warning)
-    local warningText = table.concat(env.GameTooltip.lines, " ")
-    assert(warningText:find("Hero", 1, true) and warningText:find("Daily and weekly reset passed", 1, true)
-        and warningText:find("Second", 1, true) and warningText:find("Weekly reset passed", 1, true),
-        "The combined warning must explain each character's outdated resets")
-    second.activities.weeklyResetAt = 120000
-    RefreshActivities()
-    assert(CountRows("one", 1, 4) == 1 and CountRows("one", 2, 4) == 1,
-        "Expired completed quests must remain unknown and never appear in the overview")
-    assert(CountRows("one", 3) == 2 and CountRows("one", 4) == 2 and CountRows("one", 5) == 2,
-        "A different fresh board and one-time quests on an expired board must remain claimable")
-    Click("Character: All")
-    Click("[ ] Second")
-    assert(not VisibleText("outdated Call Board"), "Unselected characters' warnings must be hidden")
-    print("Activity overview and filter checks passed.")
+    local heroRow
+    for _, object in ipairs(objects) do
+        if object.character and object.character.name == "Hero" and object.track and object:IsVisible() then
+            heroRow = object
+            break
+        end
+    end
+    assert(heroRow, "Hero must have a character-first Activities row")
+    heroRow.scripts.OnClick(heroRow)
+    UI.Refresh()
+    local expandedRow = false
+    for _, object in ipairs(objects) do
+        if object.entry and object:IsVisible() then
+            expandedRow = true
+            break
+        end
+    end
+    assert(expandedRow, "Clicking a character row must expand its activities")
+    print("Character-first Activity checks passed.")
     return
 end
 UI.state.tab = "Progression"

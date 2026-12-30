@@ -42,6 +42,7 @@ Keep live tab data adapters separate from the dashboard widgets. Update the `.to
 ## Working Style
 
 - Ask the user before implementing new ideas, features, or design changes that have not already been approved.
+- Prioritize user-friendliness and a working, polished product over implementation convenience. Before changing code, consider usability, clarity, empty states, existing behavior, and the likely in-game result.
 - Write beginner-friendly Lua with clear names and many explanatory comments, including file purpose, data flow, WoW event timing, and non-obvious logic. Prioritize correct, working code when readability and correctness conflict.
 - Keep `USER_GUIDE.md` lightweight, short, and beginner-friendly. Put implementation, automation, and release-process details in `DEVELOPMENT.md` or `TECHNICAL_REFERENCE.md`, not the user guide.
 

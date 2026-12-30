@@ -1389,10 +1389,11 @@ local function CopyRail(rail)
             local item = step.items[itemIndex]
             if type(item) ~= "table" or not IsPositiveInteger(item.id)
                 or (item.name ~= nil and (type(item.name) ~= "string"
-                    or item.name == "" or #item.name > RAIL_NAME_BYTES)) then
+                    or item.name == "" or #item.name > RAIL_NAME_BYTES))
+                or (item.icon ~= nil and (type(item.icon) ~= "string" or item.icon == "")) then
                 error("Ashoholic received an invalid Call Board reward item.")
             end
-            items[itemIndex] = { id = item.id, name = item.name }
+            items[itemIndex] = { id = item.id, name = item.name, icon = item.icon }
         end
         copy[stepIndex] = { count = step.count, items = items }
         previousCount = step.count
@@ -1438,6 +1439,21 @@ local function CopyActivities(snapshot)
             or not IsNonNegativeInteger(quest.done) or not IsNonNegativeInteger(quest.max)
             or not IsNonNegativeInteger(quest.state) or quest.state > 3
             or type(quest.accountWide) ~= "boolean"
+            or (quest.objectives ~= nil and (type(quest.objectives) ~= "string" or #quest.objectives > 4096))
+            or (quest.description ~= nil and (type(quest.description) ~= "string" or #quest.description > 4096))
+            or (quest.featured ~= nil and type(quest.featured) ~= "boolean")
+            or (quest.level ~= nil and (not IsNonNegativeInteger(quest.level) or quest.level > 80))
+            or (quest.minLevel ~= nil and (not IsNonNegativeInteger(quest.minLevel) or quest.minLevel > 80))
+            or (quest.maxLevel ~= nil and (not IsNonNegativeInteger(quest.maxLevel) or quest.maxLevel > 80))
+            or (quest.outleveledAbove ~= nil and (not IsNonNegativeInteger(quest.outleveledAbove) or quest.outleveledAbove > 80))
+            or (quest.payPct ~= nil and (not IsNonNegativeInteger(quest.payPct) or quest.payPct > 100))
+            or (quest.poiArea ~= nil and not IsNonNegativeInteger(quest.poiArea))
+            or (quest.poiX ~= nil and not IsNonNegativeInteger(quest.poiX))
+            or (quest.poiY ~= nil and not IsNonNegativeInteger(quest.poiY))
+            or (quest.waystoneId ~= nil and not IsPositiveInteger(quest.waystoneId))
+            or (quest.waystoneName ~= nil and (type(quest.waystoneName) ~= "string"
+                or quest.waystoneName == "" or #quest.waystoneName > RAIL_NAME_BYTES))
+            or (quest.waystoneKnown ~= nil and type(quest.waystoneKnown) ~= "boolean")
             -- Optional: the Call Board category ID and the claim price in
             -- copper. Both are absent (nil) rather than 0 when not reported.
             or (quest.category ~= nil and not IsPositiveInteger(quest.category))
@@ -1461,6 +1477,13 @@ local function CopyActivities(snapshot)
             max = quest.max, state = quest.state, accountWide = quest.accountWide,
             category = quest.category, cost = quest.cost,
             rewards = rewards,
+            objectives = quest.objectives, description = quest.description,
+            featured = quest.featured, level = quest.level,
+            minLevel = quest.minLevel, maxLevel = quest.maxLevel,
+            outleveledAbove = quest.outleveledAbove, payPct = quest.payPct,
+            poiArea = quest.poiArea, poiX = quest.poiX, poiY = quest.poiY,
+            waystoneId = quest.waystoneId, waystoneName = quest.waystoneName,
+            waystoneKnown = quest.waystoneKnown,
         }
     end
     return copy

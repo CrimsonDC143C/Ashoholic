@@ -515,6 +515,20 @@
                                    state       = number (ProjectEbonhold's
                                                  Callboard.STATE value),
                                    accountWide = true or false,
+                                   objectives  = string or nil,
+                                   description = string or nil,
+                                   featured    = boolean or nil,
+                                   level       = number or nil,
+                                   minLevel    = number or nil,
+                                   maxLevel    = number or nil,
+                                   outleveledAbove = number or nil,
+                                   payPct      = number or nil,
+                                   poiArea     = number or nil,
+                                   poiX        = number or nil,
+                                   poiY        = number or nil,
+                                   waystoneId  = number or nil,
+                                   waystoneName = string or nil,
+                                   waystoneKnown = boolean or nil,
                                    category    = number or nil: the Call Board
                                                  category ID (1 Dungeons,
                                                  2 Raids, 3 Open World,
@@ -522,7 +536,8 @@
                                                  7 Torment, 8 Frostveil =
                                                  seasonal winter-event dailies,
                                                  posted only while the event
-                                                 runs); nil when not reported,
+                                                 runs, 9 Special Event);
+                                                 nil when not reported,
                                    cost        = copper or nil: what claiming
                                                  the reward TAKES; nil means
                                                  the board reported no cost
@@ -539,11 +554,14 @@
                                1 to 10 steps in climbing order,
                                { { count = claims needed,
                                    items = { { id = itemId,
-                                               name = string or nil }, ...
+                                               name = string or nil,
+                                               icon = texture path or nil }, ...
                                              up to 4 } }, ... }
                                Names are resolved when the board is observed
                                (the UI may not call game APIs), at most
                                64 bytes; nil when the game did not know it.
+                               Icons are resolved in the integration and saved
+                               as texture paths for read-only UI display.
      updatedAt         time
    Each character keeps its own board. The cache bar (cacheProgress,
    cacheRequired, cachesOpened), weeklyClaims and rail are PER CHARACTER: the
@@ -782,7 +800,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 50
+Schema.VERSION = 51
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -1487,6 +1505,10 @@ function Schema.Migrate(database)
         elseif version == 49 then
             MigrateDungeonWatchlists(database, "normalJournal")
             version = 50
+        elseif version == 50 then
+            -- Call Board quests gain optional detail fields and rail item icons.
+            -- Existing observations remain valid; absent fields mean unknown.
+            version = 51
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

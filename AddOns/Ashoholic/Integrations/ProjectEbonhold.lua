@@ -1196,7 +1196,9 @@ local function CopyRail(rail)
             if not IsPositiveInteger(itemId) then
                 return nil, true
             end
-            items[#items + 1] = { id = itemId, name = RailItemName(itemId) }
+            local icon = GetItemIcon and GetItemIcon(itemId)
+            if type(icon) ~= "string" or icon == "" then icon = nil end
+            items[#items + 1] = { id = itemId, name = RailItemName(itemId), icon = icon }
         end
         steps[#steps + 1] = { count = step.count, items = items, position = position }
     end
@@ -1286,6 +1288,36 @@ function Integration.WatchActivities(onSnapshot)
                         orbs = quest.orbs,
                     },
                 }
+                -- Optional contract details sent by newer companion/server
+                -- replies. Missing values stay unknown and never become 0.
+                if type(quest.objectives) == "string" and quest.objectives ~= "" then
+                    saved.objectives = quest.objectives
+                end
+                if type(quest.description) == "string" and quest.description ~= "" then
+                    saved.description = quest.description
+                end
+                if type(quest.featured) == "boolean" then
+                    saved.featured = quest.featured
+                end
+                for _, field in ipairs({ "level", "minLevel", "maxLevel", "outleveledAbove",
+                    "payPct", "poiArea", "poiX", "poiY" }) do
+                    local value = quest[field]
+                    if type(value) == "number" and value >= 0 then
+                        saved[field] = value
+                    end
+                end
+                if type(boardService.GetWaystone) == "function" then
+                    local ok, waystone = pcall(boardService.GetWaystone, quest.questId)
+                    if ok and type(waystone) == "table" and IsPositiveInteger(waystone.id) then
+                        saved.waystoneId = waystone.id
+                        if type(waystone.name) == "string" and waystone.name ~= "" then
+                            saved.waystoneName = ShortenText(waystone.name, RAIL_NAME_BYTES)
+                        end
+                        if type(waystone.known) == "boolean" then
+                            saved.waystoneKnown = waystone.known
+                        end
+                    end
+                end
                 -- The category ID (for example 8 = Frostveil, the seasonal
                 -- winter-event dailies). 0 means the server sent none.
                 if IsPositiveInteger(quest.category) then
