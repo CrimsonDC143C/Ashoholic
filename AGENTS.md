@@ -43,6 +43,17 @@ Keep live tab data adapters separate from the dashboard widgets. Update the `.to
 
 - Ask the user before implementing new ideas, features, or design changes that have not already been approved.
 - Write beginner-friendly Lua with clear names and many explanatory comments, including file purpose, data flow, WoW event timing, and non-obvious logic. Prioritize correct, working code when readability and correctness conflict.
+- Keep `USER_GUIDE.md` lightweight, short, and beginner-friendly. Put implementation, automation, and release-process details in `DEVELOPMENT.md` or `TECHNICAL_REFERENCE.md`, not the user guide.
+
+## Branches and Pull Requests
+
+- For each new, independent implementation task, automatically create a local task branch before editing; the user does not need to request or name it. Use one branch per coherent task, not per message or file. Continue related follow-ups on the existing unmerged task branch; after it is merged, use a new branch for further changes.
+- Before creating or switching branches, inspect the current branch and working tree. If unrelated uncommitted changes exist, stop and ask how to proceed. Never silently stash, discard, move, or commit them.
+- Default to `main` as the base and PR target. Use `PTR-main` only when the task explicitly targets PTR. Fetch the chosen base from `origin` and create the task branch from its up-to-date remote-tracking ref, without tracking the base as the task branch's upstream. If the base cannot be fetched, stop and report the problem rather than silently using a stale ref.
+- Name branches `<type>/<short-description>` using lowercase, hyphen-separated words. Use `feature/`, `fix/`, `docs/`, or `chore/`; for example, `feature/inventory-search` or `fix/raid-lockout-expiry`. Include an existing issue number when applicable, such as `fix/123-raid-lockout-expiry`; do not create an issue just to name a branch. Never reset or overwrite an existing branch to reuse its name.
+- Automatic local branch creation does not authorize commits, pushes, or opening PRs. Obtain authorization for those actions; a request such as "implement this and open a PR" covers the necessary commits, branch push, and PR creation without separate prompts for each step. It does not authorize merging or publication.
+- When work is ready, summarize the changes and testing status and prepare a focused PR description. Existing local-check permission and in-game testing rules still apply. CI runs automatically on PRs targeting `main` or `PTR-main`.
+- Use squash merge by default for short-lived task PRs, but merge only with explicit user approval. Follow the stable release approval procedure separately. Do not automatically delete branches or change the local checkout after merging or publishing.
 
 ## ProjectEbonhold Dependency
 
@@ -55,6 +66,11 @@ Never call `ProjectEbonhold.onEventReceived` from Ashoholic: it stores one handl
 - Ask the user whether to bump the addon version and which exact version to use; suggest a branch-appropriate next version. Wait for their answer before proceeding unless they already explicitly chose a version or confirmed no bump for this publication. Do not bump automatically or ask again for an already confirmed publication.
 - The manifest version is manual and is not changed automatically by package builds. When handing off a push for the user to perform, include the version reminder if it has not been resolved.
 - Before merging development work into `main` for a stable release, confirm the final version and review manifests and package entries for files that are not intended for the release.
+- Confirm the user's in-game testing before a stable release. After a merge to `main`, follow the draft-first procedure in `DEVELOPMENT.md`: inspect CI and the prepared draft for the exact merged commit, review its ZIP and release notes, and prepare a short Discord announcement. Do not treat merge approval or version approval as publication approval.
+- Show the user the version, commit, check results, release notes, and exact Discord announcement; explicitly ask whether to publish. Never publish or dispatch `publish.yml` without approval for that release and commit. If the commit or release content changes, ask again. Do not ask again for an unchanged release that already has explicit publication approval.
+- After approval, run `Publish stable release` on `main` with the approved version and full commit SHA. Wait for its result and verify the published tag, release, and public ZIP before reporting success. On failure, inspect what succeeded before retrying; never overwrite a published version or assume a failed run means nothing was published.
+- After successful publication, give the user the release link and approved Discord text to copy/paste. Do not send it to Discord automatically. Leave branches and the user's local checkout alone: no post-release switching, pulling, branch deletion, or PTR synchronization unless separately requested.
+- Discord release posts should follow the user's examples: a short heading such as "**Ashoholic 3.1 is out!**", a few concrete player-facing change bullets, a version-specific download link, and a simple closing such as "Let me know if you stumble upon any bugs." Keep the tone casual and direct, without marketing language, generic AI-style introductions, exaggerated claims, or invented changes. Do not copy the longer introductory addon overview into every release post; use only the changes actually included in that release.
 
 ## Validation
 

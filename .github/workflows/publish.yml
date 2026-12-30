@@ -1,0 +1,126 @@
+name: Publish stable release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Approved addon version, without v (must match the prepared draft)"
+        required: true
+        type: string
+      commit:
+        description: "Full 40-character commit SHA approved for publication"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: ashoholic-stable-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_SHA: ${{ inputs.commit }}
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check approved revision
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Provide the full approved commit SHA."
+            exit 1
+          fi
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$RELEASE_SHA" ]; then
+            echo "::error::Main has changed. Prepare and review its draft before approving publication again."
+            exit 1
+          fi
+          tested_sha="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f status=success -f head_sha="$RELEASE_SHA" \
+            -F per_page=1 --jq '.workflow_runs[].head_sha')"
+          if [ "$tested_sha" != "$RELEASE_SHA" ]; then
+            echo "::error::No successful CI run from a push to main for $RELEASE_SHA."
+            exit 1
+          fi
+
+      - name: Checkout approved revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Check prepared release
+        run: |
+          set -euo pipefail
+          manifest_version="$(sed -n 's/^## Version:[[:space:]]*//p' AddOns/Ashoholic/Ashoholic.toc | tr -d '\r')"
+          if [ -z "$VERSION" ] || [ "$VERSION" != "$manifest_version" ]; then
+            echo "::error::The approved version does not match Ashoholic.toc."
+            exit 1
+          fi
+          release="$(gh release view "v$VERSION" --json isDraft,isPrerelease,targetCommitish,assets)"
+          if [ "$(jq -r .isDraft <<< "$release")" != "true" ] ||
+             [ "$(jq -r .isPrerelease <<< "$release")" != "false" ] ||
+             [ "$(jq -r .targetCommitish <<< "$release")" != "$RELEASE_SHA" ]; then
+            echo "::error::Expected a stable draft prepared for the approved commit."
+            exit 1
+          fi
+          asset_count="$(jq '[.assets[] | select(.name == "Ashoholic.zip" and .size > 0)] | length' <<< "$release")"
+          if [ "$asset_count" != "1" ]; then
+            echo "::error::The draft must contain one nonempty Ashoholic.zip."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::The version tag already exists; inspect it before attempting recovery."
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "::error::Could not check the existing release tag."
+              exit "$status"
+            fi
+          fi
+          gh release download "v$VERSION" --pattern Ashoholic.zip --dir prepared
+
+      - name: Publish approved draft
+        run: |
+          set -euo pipefail
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$RELEASE_SHA" ]; then
+            echo "::error::Main changed before publication. Review and approve its draft again."
+            exit 1
+          fi
+          gh release edit "v$VERSION" --draft=false --latest
+
+      - name: Verify published release and download
+        run: |
+          set -euo pipefail
+          release="$(gh release view "v$VERSION" --json isDraft,isPrerelease,url)"
+          tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)"
+          if [ "$(jq -r .isDraft <<< "$release")" != "false" ] ||
+             [ "$(jq -r .isPrerelease <<< "$release")" != "false" ] ||
+             [ "$tag_sha" != "$RELEASE_SHA" ]; then
+            echo "::error::Publication verification failed. Inspect the release before taking further action."
+            exit 1
+          fi
+          curl --fail --location --retry 3 --retry-all-errors \
+            --output Ashoholic.zip \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/Ashoholic.zip"
+          cmp prepared/Ashoholic.zip Ashoholic.zip
+          url="$(jq -r .url <<< "$release")"
+          {
+            echo "### Published and verified: v$VERSION"
+            echo "- [Release]($url)"
+            echo "- Commit: \`$RELEASE_SHA\`"
+            echo "- The public download matches the prepared ZIP."
+            echo "- Provide the approved Discord announcement for the user to copy/paste. Do not post it automatically."
+          } >> "$GITHUB_STEP_SUMMARY"
