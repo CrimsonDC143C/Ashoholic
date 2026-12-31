@@ -240,11 +240,39 @@ local function DungeonEntrySummary(entry)
     return "Saved"
 end
 
+-- Every dungeon name a save can be recognised by: catalogue and server names.
+local knownDungeonNames
+local function KnownDungeonNames()
+    if knownDungeonNames then return knownDungeonNames end
+    knownDungeonNames = {}
+    for _, category in ipairs(UI.EncounterCatalog()) do
+        if category.key == "Dungeons" then
+            for _, group in ipairs(category.children) do
+                for _, instance in ipairs(group.children) do
+                    knownDungeonNames[instance.name] = true
+                    local alias = DUNGEON_SERVER_NAMES[instance.name]
+                    if alias then knownDungeonNames[alias] = true end
+                end
+            end
+        end
+    end
+    return knownDungeonNames
+end
+
 local function DungeonSummary(character, instance)
     local snapshot = character.source.dungeons
-    -- An empty complete reply means every Normal dungeon starts fresh.
-    -- A nonempty list may contain unrecognized map names, so do not guess.
-    if snapshot and #snapshot.entries == 0 then return "Not saved" end
+    if not snapshot then return "Unknown" end
+    -- The reply lists only saved dungeons. One that is missing is not saved,
+    -- unless an unrecognised name in the list could be this very dungeon.
+    local alias, listed, unrecognised = DUNGEON_SERVER_NAMES[instance.name], false, false
+    for _, entry in ipairs(snapshot.entries) do
+        if entry.name == instance.name or (alias and entry.name == alias) then
+            listed = true
+        elseif not entry.name or not KnownDungeonNames()[entry.name] then
+            unrecognised = true
+        end
+    end
+    if not listed and not unrecognised then return "Not saved" end
     return DungeonEntrySummary(DungeonObservation(character, instance))
 end
 

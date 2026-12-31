@@ -559,7 +559,7 @@ _G[...].Locale.Register("enUS", {
     raidTipAvailableNoGuarantee = "Available does not guarantee access to this raid.",
     raidTipLastReceived = "Last received", raidTooltipStatus = "Status",
     raidTooltipSavedStatus = "Saved status", raidTipNormalDungeon = "Normal dungeon",
-    raidTipNoSavedDungeon = "No saved Normal dungeons were reported in this snapshot.",
+    raidTipNoSavedDungeon = "No save for this dungeon was reported in this snapshot.",
     raidTipDungeonReset = "A dungeon reset or new activity may have changed this since the observation.",
     raidTipLiveDungeonKills = "Individual kills come from the live tracker; prior sightings are session-only history.",
     raidCompactDungeonWidget = "Compact dungeon widget",

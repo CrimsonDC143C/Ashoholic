@@ -432,6 +432,8 @@
    to the hourly limit. Both groups retain their own observation timestamp.
    Names that cannot be matched exactly or by a known explicit catalogue
    alias remain unknown. Conflicting matches remain unknown.
+   A dungeon missing from the saves list reads as not saved only when every
+   listed name is recognised; otherwise it remains unknown.
    Neither an expired hourly entry nor an old dungeon save proves the current
    state: new activity or a reset may have happened since the observation.
 

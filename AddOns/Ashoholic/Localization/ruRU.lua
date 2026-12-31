@@ -540,7 +540,7 @@ _G[...].Locale.Register("ruRU", {
     raidTipAvailableNoGuarantee = "Статус «Доступно» не гарантирует доступ к рейду.",
     raidTipLastReceived = "Последнее получение", raidTooltipStatus = "Статус",
     raidTooltipSavedStatus = "Сохранённый статус", raidTipNormalDungeon = "Обычное подземелье",
-    raidTipNoSavedDungeon = "В этом снимке не обнаружено сохранённых обычных подземелий.",
+    raidTipNoSavedDungeon = "В этом снимке нет сохранения для этого подземелья.",
     raidTipDungeonReset = "После наблюдения могло произойти обновление подземелья или новая активность.",
     raidTipLiveDungeonKills = "Отдельные убийства поступают из трекера; прошлые наблюдения хранятся только в этом сеансе.",
     raidCompactDungeonWidget = "Компактный виджет подземелий",

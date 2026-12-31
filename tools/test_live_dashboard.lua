@@ -4077,6 +4077,16 @@ if arg[1] == "--dungeon-info" then
     UI.Refresh()
     assert(header.cells[1]:GetText() == UI.GREEN .. "Not saved|r",
         "A complete empty list must show Not saved in green")
+    local group = UI.EncounterCatalog()[2].children[1]
+    group.children[2] = { key = "Dungeons:stockade", name = "The Stockade", kind = "Dungeons", bosses = {} }
+    roster[1].characters[1].dungeons.entries = {
+        { name = "Stormwind Stockade", dead = 1, total = 5, cleared = false },
+    }
+    UI.ReadModel(true)
+    UI.Refresh()
+    assert(header.cells[1]:GetText() == UI.GREEN .. "Not saved|r",
+        "A dungeon missing from a fully recognised list is not saved")
+    group.children[2] = nil
     roster[1].characters[1].dungeons.entries = {
         { name = "Another dungeon", dead = 1, total = 3, cleared = false },
         { dead = 0, total = 3, cleared = false },

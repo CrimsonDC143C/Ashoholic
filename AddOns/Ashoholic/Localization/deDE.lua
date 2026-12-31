@@ -527,7 +527,7 @@ _G[...].Locale.Register("deDE", {
     raidTipAvailableNoGuarantee = "„Verfügbar“ garantiert keinen Zugang zu diesem Schlachtzug.",
     raidTipLastReceived = "Zuletzt empfangen", raidTooltipStatus = "Status",
     raidTooltipSavedStatus = "Gespeicherter Status", raidTipNormalDungeon = "Normaler Dungeon",
-    raidTipNoSavedDungeon = "In diesem Snapshot wurden keine gespeicherten normalen Dungeons gemeldet.",
+    raidTipNoSavedDungeon = "In diesem Snapshot wurde keine Speicherung für diesen Dungeon gemeldet.",
     raidTipDungeonReset = "Ein Dungeon-Reset oder eine neue Aktivität kann den Stand seit der Beobachtung geändert haben.",
     raidTipLiveDungeonKills = "Einzelne Kills stammen vom Live-Tracker; frühere Sichtungen gelten nur für diese Sitzung.",
     raidCompactDungeonWidget = "Kompaktes Dungeon-Widget",

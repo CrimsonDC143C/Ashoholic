@@ -527,7 +527,7 @@ _G[...].Locale.Register("frFR", {
     raidTipAvailableNoGuarantee = "« Disponible » ne garantit pas l'accès à ce raid.",
     raidTipLastReceived = "Dernière réception", raidTooltipStatus = "Statut",
     raidTooltipSavedStatus = "Statut enregistré", raidTipNormalDungeon = "Donjon normal",
-    raidTipNoSavedDungeon = "Aucun donjon normal enregistré n'apparaît dans cet instantané.",
+    raidTipNoSavedDungeon = "Aucune sauvegarde pour ce donjon n'apparaît dans cet instantané.",
     raidTipDungeonReset = "Une réinitialisation ou une nouvelle activité a pu modifier la situation depuis l'observation.",
     raidTipLiveDungeonKills = "Les morts individuelles proviennent du suivi en direct ; les observations passées ne durent que cette session.",
     raidCompactDungeonWidget = "Widget compact des donjons", raidCompactDungeonWidgetTip = "Afficher ou masquer la liste observée.",

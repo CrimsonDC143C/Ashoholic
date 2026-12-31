@@ -527,7 +527,7 @@ _G[...].Locale.Register("esES", {
     raidTipAvailableNoGuarantee = "«Disponible» no garantiza el acceso a esta banda.",
     raidTipLastReceived = "Última recepción", raidTooltipStatus = "Estado",
     raidTooltipSavedStatus = "Estado guardado", raidTipNormalDungeon = "Mazmorra normal",
-    raidTipNoSavedDungeon = "Esta instantánea no informó de mazmorras normales guardadas.",
+    raidTipNoSavedDungeon = "Esta instantánea no informó de ningún guardado para esta mazmorra.",
     raidTipDungeonReset = "Un reinicio o una nueva actividad puede haber cambiado esto desde la observación.",
     raidTipLiveDungeonKills = "Las muertes individuales proceden del rastreador en directo; las observaciones anteriores solo duran esta sesión.",
     raidCompactDungeonWidget = "Widget compacto de mazmorras", raidCompactDungeonWidgetTip = "Mostrar u ocultar la lista observada.",
