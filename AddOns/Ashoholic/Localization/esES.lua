@@ -1,6 +1,8 @@
 _G[...].Locale.Register("esES", {
     setup = "Configuración inicial", welcome = "Te damos la bienvenida a Ashoholic",
     language = "Idioma", theme = "Tema",
+    globalSearchHint = "Buscar en Ashoholic...",
+    globalSearchNoResults = "No hay resultados.",
     chooseLanguage = "Elige tu idioma", languageIntro = "Elige el idioma que quieres usar en Ashoholic.",
     chooseTheme = "Elige tu tema", themeIntro = "Selecciona un tema para ver una vista previa.",
     changeLater = "Podrás cambiar estas opciones más tarde en Ajustes.",

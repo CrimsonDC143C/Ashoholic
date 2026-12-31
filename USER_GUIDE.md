@@ -32,6 +32,9 @@ observation times, including **Balance updated** and **Updated**.
 
 Use the sidebar to switch pages. Some useful places to start:
 
+- Use the dashboard's search box to find saved characters, items, encounters,
+  contracts, or settings across saved accounts; select a result to open it.
+  Selecting a result from a hidden account or tab makes it visible.
 - **Roster:** compare characters and click one for more details.
 - **Items:** open Inventory, Equipment, or Search All to find saved items.
   Visit a bank on the relevant character to update its observed contents.

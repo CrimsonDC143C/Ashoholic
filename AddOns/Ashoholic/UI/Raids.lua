@@ -37,6 +37,17 @@ local PICKER_X = CONTENT_WIDTH - PICKER_WIDTH
 local PICKER_HEIGHT = PAGE_HEIGHT + UI.PAGE_CONTENT_BOTTOM - 190
 local PICKER_ROW_WIDTH = PICKER_WIDTH - UI.SCROLLBAR_WIDTH
 local MATRIX_WITH_PICKER = PICKER_X - 24 - UI.SCROLLBAR_WIDTH
+local raidSearchBox, raidPage
+
+function UI.OpenEncounterSearch(query)
+    UI.ShowTab("Raids")
+    view.showPicker = true
+    if raidSearchBox then
+        raidSearchBox:SetText(query or "")
+        if raidPage and raidPage.Refresh then raidPage.Refresh() end
+        raidSearchBox:SetFocus()
+    end
+end
 
 -- Cell text for every status (see UI.RaidStatus), in the two styles that
 -- Settings > Icons offers. Dungeon cells use text in both styles.
@@ -1384,6 +1395,7 @@ local function BuildRaids(parent)
     local pickerHint = UI.Label(page, Text("expandHint"), PICKER_X + 247, 92, 85, 10, MUTED)
     local searchBg = UI.Surface(page, PICKER_X, 120, PICKER_WIDTH, 26)
     local search = CreateFrame("EditBox", nil, searchBg)
+    raidSearchBox, raidPage = search, page
     search:SetPoint("TOPLEFT", 8, -5)
     search:SetSize(PICKER_WIDTH - 16, 16)
     search:SetAutoFocus(false)

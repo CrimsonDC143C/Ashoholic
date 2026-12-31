@@ -215,6 +215,17 @@ end
 
 local entryPool, entriesUsed = {}, 0
 local query = "" -- lower-case search text; "" shows everything
+local activitySearchBox, activityPage
+
+function UI.OpenActivitySearch(value, account)
+    if account and not account.visible then UI.SetAccountVisible(account, true) end
+    UI.ShowTab("Activities")
+    query = addon.Locale.Lower((value or ""):match("^%s*(.-)%s*$"))
+    if activitySearchBox then
+        activitySearchBox:SetText(value or "")
+        if activityPage and activityPage.Refresh then activityPage.Refresh() end
+    end
+end
 
 -- Short progress from the live quest log lines, when there are any.
 local function ProgressText(objectives)
@@ -1699,6 +1710,7 @@ local function BuildActivities(parent)
     UI.AddCheckbox(toggle)
 
     local search = UI.EditBox(page, nil, 0, 0, SEARCH_WIDTH, 24)
+    activitySearchBox, activityPage = search, page
     search:SetText("")
     local searchHint = UI.Label(search, Text("searchContractsHint"), 8, 7, SEARCH_WIDTH - 16, 10, MUTED)
 
@@ -2386,6 +2398,7 @@ local function BuildActivities(parent)
     page:HookScript("OnHide", function() Lists.CloseMenu() end)
     UI.RefreshCallBoard()
 
+    if query ~= "" then search:SetText(query) end
     return page
 end
 

@@ -609,16 +609,11 @@ end
 
 -- Search metadata is available before a section is built. Searching must
 -- not construct every hidden page or run its refresh/save side effects.
-local function SearchSettings(query)
+function Settings.SearchMatches(query)
     query = addon.Locale.Lower(Settings.Trim(query))
-    UI.SetVisible(frame.searchHint, query == "")
-    UI.SetVisible(frame.searchClear, frame.search:GetText() ~= "")
-    if query == "" then
-        Settings.ShowSection(Settings.current or "Themes")
-        return
-    end
     local words, matches = {}, {}
     for word in query:gmatch("%S+") do words[#words + 1] = word end
+    if #words == 0 then return matches end
     Settings.RefreshSearchOptions()
     for _, entry in ipairs(UI.SECTIONS) do
         local section = Settings.sections[entry.name]
@@ -632,9 +627,23 @@ local function SearchSettings(query)
             for _, word in ipairs(words) do
                 if not text:find(word, 1, true) then match = false; break end
             end
-            if match then matches[#matches + 1] = { label = label, section = entry.name } end
+            if match then
+                matches[#matches + 1] = { label = label, section = entry.name, searchText = text }
+            end
         end
     end
+    return matches
+end
+
+local function SearchSettings(query)
+    query = addon.Locale.Lower(Settings.Trim(query))
+    UI.SetVisible(frame.searchHint, query == "")
+    UI.SetVisible(frame.searchClear, frame.search:GetText() ~= "")
+    if query == "" then
+        Settings.ShowSection(Settings.current or "Themes")
+        return
+    end
+    local matches = Settings.SearchMatches(query)
     if not frame.searchResults then
         local scroll, list = UI.Scroll(frame, "AshoholicSettingsSearch", 222, 126, 664, 420)
         scroll:EnableMouseWheel(true)
@@ -702,6 +711,12 @@ local function SearchSettings(query)
     frame.sectionText:SetText(Text("matchingSettingsCount", { count = #matches }))
     results:Show()
     PaintNav()
+end
+
+function Settings.OpenSearchResult(section, label)
+    UI.ShowSettings(section)
+    Settings.Say("")
+    RevealSearchResult(section, label)
 end
 
 -- "Reset section": ask first, then restore the section's defaults.

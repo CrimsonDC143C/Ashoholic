@@ -487,8 +487,6 @@ end
 
 LayoutWindow = function()
     if not windowBuilt then return end
-    local width = frame:GetWidth()
-    title:SetWidth(width - 460)
     for _, handle in ipairs(frame.resizeHandles) do
         handle:EnableMouse(not maximizeButton.IsMaximized())
         handle:SetAlpha(maximizeButton.IsMaximized() and 0.3 or 1)
@@ -516,7 +514,7 @@ local function BuildWindow()
     frame:SetBackdrop(UI.Backdrop(1))
     title = CreateFrame("Frame", nil, frame)
     title:SetPoint("TOPLEFT")
-    title:SetSize(WIDTH - 460, 58)
+    title:SetHeight(58)
     title:EnableMouse(true)
     title:RegisterForDrag("LeftButton")
     title:SetScript("OnMouseDown", function() frame:Raise() end)
@@ -566,6 +564,9 @@ local function BuildWindow()
     accountButton:ClearAllPoints()
     accountButton:SetPoint("TOPRIGHT", -218, -14)
     UI.Tip(accountButton, Text("accountsToDisplay"), Text("accountsToDisplayHint"))
+    local quickSearch = UI.GlobalSearch.Create(frame, accountButton)
+    -- Keep the mouse-enabled drag area clear of the search field on resize.
+    title:SetPoint("RIGHT", quickSearch, "LEFT", -8, 0)
     accountMenu = UI.Surface(frame, WIDTH - 514, 46, 296, 98)
     accountMenu:ClearAllPoints()
     accountMenu:SetPoint("TOPRIGHT", accountButton, "BOTTOMRIGHT", 0, -4)
@@ -736,6 +737,17 @@ function UI.ShowWindow()
     UI.UpdateAlerts()
     UI.Refresh()
     return frame
+end
+
+function UI.ShowTab(name)
+    UI.ShowWindow()
+    -- A search result is an explicit request to reach a page the user hid.
+    if state.hiddenTabs[name] then
+        state.hiddenTabs[name] = nil
+        UI.SaveSettings()
+    end
+    state.tab = name
+    UI.Refresh()
 end
 
 function UI.ToggleWindow()

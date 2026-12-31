@@ -2478,7 +2478,7 @@ function UI.RefreshItems()
     if equipmentFrame and equipmentFrame:IsShown() then equipmentFrame:Refresh() end
 end
 
-function UI.ToggleItemsWindow(kind, character, accountId)
+function UI.ToggleItemsWindow(kind, character, accountId, initialQuery)
     if kind == "equipment" then
         equipmentFrame = equipmentFrame or BuildEquipmentWindow()
         if character and character.guid then
@@ -2493,8 +2493,9 @@ function UI.ToggleItemsWindow(kind, character, accountId)
         end
         if kind == "search" then
             inventoryFrame.searchMode = true
-            searchText = ""
-            inventoryFrame.query:SetText("")
+            searchText = initialQuery or ""
+            pendingSearch, pendingSearchElapsed = searchText, 0
+            inventoryFrame.query:SetText(searchText)
             if inventoryFrame:IsShown() then inventoryFrame:Refresh(); inventoryFrame:Raise(); return end
         elseif kind == "inventory" and inventoryFrame:IsShown() and inventoryFrame.searchMode then
             inventoryFrame.searchMode = false
@@ -2506,6 +2507,13 @@ function UI.ToggleItemsWindow(kind, character, accountId)
         if inventoryFrame:IsShown() then inventoryFrame:Hide()
         else inventoryFrame:Show(); inventoryFrame:Raise() end
     end
+end
+
+function UI.OpenItemSearch(query)
+    searchCharacters, selectedLocations, selectedClasses = nil, nil, nil
+    for key in pairs(searchFilters) do searchFilters[key] = nil end
+    searchResultMode = "items"
+    UI.ToggleItemsWindow("search", nil, nil, query)
 end
 
 -- Search All shares its frame with Inventory, so only close it when Search

@@ -54,6 +54,7 @@ UI\SettingsAppearance.lua
 UI\SettingsGeneral.lua
 UI\SettingsItemGroups.lua
 UI\Setup.lua
+UI\GlobalSearch.lua
 UI\Window.lua
 Integrations\Nexus.lua
 UI\Minimap.lua
