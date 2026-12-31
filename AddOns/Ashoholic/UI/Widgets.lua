@@ -231,7 +231,7 @@ UI.COLUMNS = {
     { key = "runAsh", title = "Run Ash", localeKey = "columnRunAsh" },
     { key = "runShards", title = "Run Shards", localeKey = "columnRunShards" },
     { key = "gold", title = "Gold", localeKey = "columnGold" },
-    { key = "seen", title = "Last seen", localeKey = "columnSeen" },
+    { key = "seen", title = "Last played", localeKey = "columnSeen" },
     { key = "bonus", title = "Offering bonus", localeKey = "columnBonus" },
     { key = "offerings", title = "Offerings left", localeKey = "columnOfferings" },
     { key = "build", title = "Echo build", localeKey = "columnBuild" },

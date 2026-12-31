@@ -333,11 +333,11 @@
      level             number  UnitLevel("player")
      gold              copper  GetMoney()
      location          string  GetRealZoneText()
-     updatedAt         time    also the roster's "Last seen", because basics
+     updatedAt         time    also the roster's "Last played", because basics
                                are only collected while the character is online
    A Custom exchange without Character details may introduce identity-only
    basics: { guid, updatedAt, identityOnly = true }. Its timestamp establishes
-   identity, not last seen. Class, level, gold and location remain unknown.
+   identity, not last played. Class, level, gold and location remain unknown.
    Identity-only basics never replace full basics for the same GUID. A later
    full observation fills these unknown details, even if its time is older.
    Identity changes and removal/restore revisions still discard obsolete
@@ -899,7 +899,7 @@ Schema.TRIAL_GROUPS = { "champion", "crusader" }
 -- This order is also the bounded Custom request mask on the wire. Append
 -- categories only with a new selective-sync protocol; never reorder them.
 Schema.SYNC_CATEGORIES = {
-    { key = "basics", title = "Character details", description = "Level, equipped item level, gold, location and last seen",
+    { key = "basics", title = "Character details", description = "Level, equipped item level, gold, location and last played",
       characterGroups = { "basics", "equipment" } },
     { key = "currencies", title = "Account currencies", description = "Balances and Warband bank gold",
       accountGroups = { "currencies", "warband" } },

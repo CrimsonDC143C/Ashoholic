@@ -955,6 +955,12 @@ if arg[1] == "--model-time-refresh" then
     other.name, other.isPlayer, other.lastSeen = "Other", false, now - 120
     other.raids, other.activities = nil, nil
     roster[1].characters[#roster[1].characters + 1] = other
+    local recent = UI.Clone(other)
+    recent.name, recent.lastSeen = "Recent", now - 30
+    roster[1].characters[#roster[1].characters + 1] = recent
+    local unknown = UI.Clone(other)
+    unknown.name, unknown.lastSeen = "Unknown age", nil
+    roster[1].characters[#roster[1].characters + 1] = unknown
     function Data.GetRoster()
         reads = reads + 1
         return UI.Clone(roster)
@@ -990,6 +996,11 @@ if arg[1] == "--model-time-refresh" then
     assert(UI.badges.Activities == 1, "The free activity must count before its daily reset.")
     local modelHero = UI.model.accounts[1].characters[1]
     local modelAlt = UI.model.accounts[2].characters[1]
+    local modelRecent = UI.model.accounts[1].characters[3]
+    local modelUnknown = UI.model.accounts[1].characters[4]
+    assert(modelHero.values.seen == "Playing now" and modelRecent.values.seen == "Just now"
+        and modelUnknown.values.seen == "Unknown",
+        "Only the current character must show Playing now; other characters retain their recorded age.")
     local bags, beforeReads = modelHero.source.bags, reads
 
     now = now + 29
@@ -1000,7 +1011,8 @@ if arg[1] == "--model-time-refresh" then
     timer.scripts.OnUpdate(timer, 1)
     assert(reads == beforeReads and modelHero.source.bags == bags,
         "An unchanged timer tick must reuse the inventory snapshot.")
-    assert(modelHero.values.seen == "1 min ago" and modelHero.seen == modelHero.values.seen
+    assert(modelHero.values.seen == "Playing now" and modelHero.seen == modelHero.values.seen
+        and modelRecent.values.seen == "1 min ago" and modelUnknown.values.seen == "Unknown"
         and modelHero.sortValues.seen == 60 and modelAlt.stale
         and modelAlt.action == "Snapshot over 7 days old; log in to refresh.",
         "The timer must update age text, sorting, stale status and action.")
@@ -1047,7 +1059,9 @@ if arg[1] == "--model-time-refresh" then
 
     -- Cross a label-width boundary to exercise the roster's measurement cache.
     now = 200000000
+    hero.isPlayer = false
     hero.lastSeen, other.lastSeen, alt.lastSeen = now - 999 * 86400, now - 999 * 86400, nil
+    recent.lastSeen = nil
     listener()
     RunQueuedWork()
     local grip = page.grips[2]
@@ -1058,6 +1072,12 @@ if arg[1] == "--model-time-refresh" then
     timer.scripts.OnUpdate(timer, 30)
     assert(reads == beforeReads and UI.model.accounts[1].characters[1].values.seen == "1000 days ago"
         and grip.minimum > oldMinimum, "Longer age labels must invalidate cached column measurements.")
+    hero.isPlayer, hero.lastSeen = true, nil
+    listener()
+    RunQueuedWork()
+    assert(UI.model.accounts[1].characters[1].values.seen == "Playing now"
+        and UI.model.accounts[1].characters[1].sortValues.seen == nil,
+        "The current character remains playing without inventing a missing timestamp.")
     print("Lightweight model timer, alerts, data updates, sorting and roster width checks passed.")
     return
 end

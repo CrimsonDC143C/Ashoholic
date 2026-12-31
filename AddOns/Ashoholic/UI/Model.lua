@@ -156,7 +156,9 @@ end
 -- These values change with the clock even when no new snapshot was saved.
 local function UpdateCharacterTime(view, now)
     local lastSeen = view.source.lastSeen
-    local seen = UI.FormatLastSeen(lastSeen)
+    -- The current character is playing even when its last basics snapshot
+    -- has not changed recently. Other characters keep their recorded age.
+    local seen = view.isPlayer and Text("rosterPlayingNow") or UI.FormatLastSeen(lastSeen)
     local textChanged = view.values.seen ~= seen
     view.values.seen, view.seen = seen, seen
     view.sortValues.seen = lastSeen and now - lastSeen
