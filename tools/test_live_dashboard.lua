@@ -350,7 +350,8 @@ local addon = {
         FastSwap = { Swap = Noop, GetStatus = function()
             return "Loaded.", "Marker not detected; the hook may still work."
         end },
-        ProjectEbonhold = { GetEncounterWaystone = Noop },
+        ProjectEbonhold = { GetEncounterWaystone = Noop, GetCurrentZone = Noop, GetContractWaystone = Noop,
+            RefreshCallBoard = Noop },
     },
     Sync = { PeerKey = PeerKey, DisplayPeer = function(name) return name:match("^[^%-]+") or name end,
         CheckPresence = function() presenceChecks = presenceChecks + 1; return true end,
@@ -395,7 +396,7 @@ local function Load(name)
     setfenv(assert(loadfile("AddOns/Ashoholic/UI/" .. name .. ".lua")), env)("Ashoholic")
 end
 for _, name in ipairs({ "Widgets", "ItemGroups", "ItemGroupSharing", "Theme", "Model", "Alerts", "Roster", "Progression", "Raids",
-    "Activities", "Trials", "Items", "Settings", "SettingsAppearance", "SettingsGeneral", "SettingsItemGroups",
+    "ContractLists", "Activities", "Trials", "Items", "Settings", "SettingsAppearance", "SettingsGeneral", "SettingsItemGroups",
     "Setup", "Window", "Dashboard" }) do
     Load(name)
 end
@@ -3106,13 +3107,9 @@ if arg[1] == "--sidebar" then
     for _, object in ipairs(objects) do
         if object.rail and object.track and object.character then cacheLine = object; break end
     end
-    local iconExtra = UI.state.classIcons and math.max(0, UI.state.classIconSize - 14) or 0
     assert(cacheLine and -cacheLine.rail.points[3] >= -cacheLine.track.points[3] + cacheLine.track:GetHeight()
         and -cacheLine.rail.points[3] + cacheLine.rail:GetHeight() <= cacheLine:GetHeight(),
-        "In narrow panels the rail must fit below the progress bar.")
-    frame:SetSize(1520, 720)
-    assert(cacheLine.rail.points[3] == -1 and cacheLine.track.points[3] == -(20 + iconExtra),
-        "Wider panels must restore the single-line cache layout")
+        "The rail text must fit below the progress bar.")
     frame:SetSize(originalWidth, originalHeight)
 
     UI.state.hiddenTabs.Activities = true
@@ -4222,7 +4219,7 @@ if arg[1] == "--dashboard-resize" then
     assert(env.AshoholicLiveRosterScroll:GetHeight() == 684)
     assert(env.AshoholicLiveRosterScroll:GetWidth() == 924)
     local viewports = {
-        { "Activities", "AshoholicActivityScroll", 677, 1258 },
+        { "Activities", "AshoholicActivityScroll", 711, 986 },
         { "Progression", "AshoholicProgressionScroll", 711, 619 },
         { "Raids", "AshoholicLiveRaidMatrix", 609, 902 },
         { "Trials", "AshoholicTrialScroll", 670, 1258 },
@@ -5747,6 +5744,19 @@ if arg[1] == "--roster-column-drag" then
     UI.ShowSettings("Roster Columns")
     local page = env.AshoholicLiveRosterScroll.parent
     local scroll, watch, marker = page.headerScroll, page.dragWatch, page.dragMarker
+    local hoverGrip = page.grips[2]
+    hoverGrip.scripts.OnEnter(hoverGrip)
+    assert(hoverGrip.line:GetWidth() == 2 and hoverGrip.line.vertexColor[1] == UI.GOLD[1],
+        "Hovering a column divider must highlight it")
+    assert(env.GameTooltip:IsOwned(hoverGrip) and env.GameTooltip:NumLines() > 0,
+        "The resize tooltip must still appear")
+    UI.Refresh()
+    assert(hoverGrip.line:GetWidth() == 2 and hoverGrip.line.vertexColor[1] == UI.GOLD[1],
+        "Refreshing while hovering must preserve the highlight")
+    hoverGrip.scripts.OnLeave(hoverGrip)
+    assert(hoverGrip.line:GetWidth() == 1 and hoverGrip.line.vertexColor[1] == UI.MUTED[1]
+        and not env.GameTooltip:IsShown(), "Leaving must restore the divider and hide its tooltip")
+    env.GameTooltip:SetOwner(nil)
     local function Y() return scroll:GetTop() - 10 end
     local function Press(index)
         local header = page.headerButtons[index]
@@ -6429,9 +6439,8 @@ if arg[1] == "--class-icons" then
                 assert(object:GetHeight() >= 24, tab .. " class icon must fit its label")
                 if tab == "Roster" and object.parent.swap and object.parent.cells then
                     assert(-object.points[3] + object:GetHeight() <= object.parent:GetHeight())
-                elseif tab == "Activities" and object.parent.track then
-                    assert(-object.parent.track.points[3] >= object:GetHeight())
-                    assert(object.parent:GetHeight() >= -object.parent.track.points[3] + 5)
+                elseif tab == "Activities" and object.parent.status then
+                    assert(object:GetHeight() <= object.parent:GetHeight())
                 elseif tab == "Trials" and object.parent.cells then
                     assert(-object.points[3] + object:GetHeight() <= object.parent:GetHeight())
                 end
@@ -7163,37 +7172,512 @@ if arg[1] == "--activities" then
     UI.ReadModel(true)
     UI.Refresh()
 
-    local characterRows = 0
-    local accountHeaders = 0
-    local activityChips = 0
-    for _, object in ipairs(objects) do
-        if object.character and object.track and object:IsVisible() then characterRows = characterRows + 1 end
-        if object.header and object:IsVisible() then accountHeaders = accountHeaders + 1 end
-        if object.categoryId and object:IsVisible() then activityChips = activityChips + 1 end
+    local function ListRow(name)
+        for _, object in ipairs(objects) do
+            if object.status and object.key and object:IsVisible()
+                and object.text:GetText():find(name, 1, true) then return object end
+        end
     end
-    assert(characterRows >= 2, "Character-first Activities table must show character rows")
-    assert(accountHeaders >= 1, "Activities accounts must keep visible account grouping")
-    assert(activityChips >= 1, "Activities category chips must be rendered")
+    local function ActivityRows()
+        local rows = {}
+        for _, object in ipairs(objects) do
+            if object.entry and object:IsVisible() then rows[object.entry.quest.title] = object end
+        end
+        return rows
+    end
+    local function Hover(widget)
+        env.GameTooltip:SetOwner(widget)
+        widget.tipProvider(widget)
+        return table.concat(env.GameTooltip.lines, "\n")
+    end
+    local function Reload()
+        UI.ReadModel(true)
+        UI.Refresh()
+    end
+    local function Button(prefix)
+        for _, object in ipairs(objects) do
+            if object.text and object.text.GetText and object.scripts.OnClick and object:IsVisible()
+                and (object.text:GetText() or ""):find(prefix, 1, true) == 1 then return object end
+        end
+    end
+    local function OverviewRow(name)
+        for _, object in ipairs(objects) do
+            if object.columns and object.character and object.character.name == name and object:IsVisible() then
+                return object
+            end
+        end
+    end
+    local function Click(button) button.scripts.OnClick(button) end
 
-    local heroRow
-    for _, object in ipairs(objects) do
-        if object.character and object.character.name == "Hero" and object.track and object:IsVisible() then
-            heroRow = object
-            break
-        end
-    end
-    assert(heroRow, "Hero must have a character-first Activities row")
-    heroRow.scripts.OnClick(heroRow)
+    -- The logged-in character is selected without a click.
+    assert(ListRow("Hero").status:GetText():find("1 ready", 1, true))
+    assert(ListRow("Alt").status:GetText():find("no board", 1, true))
+    local heroBoard = roster[1].characters[1].activities
+    local firstReward = heroBoard.rail[1].items[1]
+    firstReward.icon = "Interface\\Icons\\INV_Potion_1"
+    heroBoard.rail[1].items[2] = { id = 600941, name = "Elixir of Shards", icon = "Interface\\Icons\\INV_Potion_2" }
+    roster[1].characters[2] = { name = "Friend", realm = "Realm", class = "MAGE", level = 80, lastSeen = 90000 }
+    roster[1].characters[3] = { name = "Runner", realm = "Realm", class = "MAGE", level = 80, lastSeen = 90000,
+        activities = UI.Clone(heroBoard) }
+    roster[1].characters[3].activities.weeklyClaims = 0
+    Reload()
+    Click(ListRow("Overview"))
+    local heroOverview, altOverview = OverviewRow("Hero"), OverviewRow("Alt")
+    local friendOverview = OverviewRow("Friend")
+    assert(heroOverview and altOverview, "Overview shows characters from visible accounts")
+    assert(friendOverview and heroOverview.background.allPoints == heroOverview
+        and -friendOverview.points[3] >= -heroOverview.points[3] + heroOverview:GetHeight() + 6,
+        "Each character and its rewards must be grouped with space before the next character")
+    assert(heroOverview.items[1].offset + heroOverview.items[1]:GetHeight() <= heroOverview:GetHeight())
+    local originalRowColor = UI.STYLE.rowOdd[1]
+    UI.STYLE.rowOdd[1] = 0.123
+    UI.ApplyAppearance()
+    assert(heroOverview.background.vertexColor[1] == 0.123,
+        "Overview backgrounds must follow theme changes")
+    UI.STYLE.rowOdd[1] = originalRowColor
+    UI.ApplyAppearance()
+    assert(heroOverview.columns[2]:GetText() == "1 / 2" and heroOverview.columns[3]:GetText() == "1 / 2")
+    assert(altOverview.columns[2]:GetText() == "Unknown" and altOverview.columns[3]:GetText() == "Unknown")
+    assert(heroOverview.columns[5]:GetText() == UI.FormatLastSeen(roster[1].characters[1].activities.updatedAt))
+    assert(heroOverview.columns[4]:GetText():find("ready", 1, true)
+        and altOverview.columns[4]:GetText() == "Unknown", "Ready counts finished quests; no board is unknown")
+    assert(Hover(heroOverview):find("Free quest", 1, true), "Overview tooltip names the finished quests")
+    env.GameTooltip:SetOwner(nil)
+    local readyHeader = assert(Button("Ready"))
+    Click(readyHeader)
+    assert(OverviewRow("Hero").scrollTop < OverviewRow("Friend").scrollTop, "Unknown quest counts sort last")
+    Click(readyHeader)
+    Click(readyHeader)
+    assert(heroOverview.nextLabel:GetText() == "Next at 2 claims:" and heroOverview.nextLabel:IsShown())
+    assert(heroOverview.items[1].name:GetText() == "Elixir of Ashes"
+        and heroOverview.items[1].icon.texture == firstReward.icon
+        and heroOverview.items[2].name:GetText() == "Elixir of Shards"
+        and heroOverview.items[2].icon.texture == "Interface\\Icons\\INV_Potion_2")
+    assert(not altOverview.nextLabel:IsShown(), "A character with no board has no invented rewards")
+    env.GameTooltip:SetOwner(heroOverview.items[1])
+    heroOverview.items[1].tipProvider(heroOverview.items[1])
+    assert(env.GameTooltip.itemLink == "item:600940", "Overview reward icons show the item tooltip")
+    local overviewScroll = env.AshoholicActivitiesOverviewScroll
+    overviewScroll:SetVerticalScroll(heroOverview.scrollTop + heroOverview.items[1].offset + 26)
+    overviewScroll.scripts.OnVerticalScroll(overviewScroll)
+    assert(not heroOverview.items[1].mouseEnabled, "Scrolled-out rewards must not capture the mouse")
+    overviewScroll:SetVerticalScroll(0)
+    overviewScroll.scripts.OnVerticalScroll(overviewScroll)
+    assert(heroOverview.items[1].mouseEnabled, "Visible rewards must accept mouse input")
+    assert(Hover(heroOverview):find("Elixir of Ashes", 1, true), "Overview tooltip shows rail rewards")
+    env.GameTooltip:SetOwner(nil)
+    local sortHeader = assert(Button("Weekly rail"))
+    sortHeader.scripts.OnEnter(sortHeader)
+    assert(env.GameTooltip:IsOwned(sortHeader) and env.GameTooltip:NumLines() > 0,
+        "The weekly heading must explain its sorting")
+    sortHeader.scripts.OnLeave(sortHeader)
+    env.GameTooltip:SetOwner(nil)
+    Click(sortHeader)
+    assert(sortHeader.text:GetText():find(" v", 1, true)
+        and OverviewRow("Hero").scrollTop < OverviewRow("Runner").scrollTop
+        and OverviewRow("Runner").scrollTop < OverviewRow("Friend").scrollTop,
+        "Descending sorting must place the highest claims first and unknown last")
+    assert(UI.model.accounts[1].characters[1].name == "Hero"
+        and UI.model.accounts[1].characters[2].name == "Friend",
+        "Overview sorting must not reorder the underlying roster")
+    Click(sortHeader)
+    assert(sortHeader.text:GetText():find(" ^", 1, true)
+        and OverviewRow("Runner").scrollTop < OverviewRow("Hero").scrollTop
+        and OverviewRow("Hero").scrollTop < OverviewRow("Friend").scrollTop,
+        "Ascending sorting must place zero before higher claims and unknown last")
+    local currentReset = heroBoard.weeklyResetAt
+    heroBoard.weeklyResetAt = env.time() - 1
+    Reload()
+    assert(OverviewRow("Runner").scrollTop < OverviewRow("Hero").scrollTop
+        and OverviewRow("Hero").columns[3]:GetText() == "Unknown",
+        "After reset an old weekly value must sort as unknown")
+    heroBoard.weeklyResetAt = currentReset
+    Reload()
+    Click(sortHeader)
+    assert(OverviewRow("Hero").scrollTop < OverviewRow("Friend").scrollTop
+        and OverviewRow("Friend").scrollTop < OverviewRow("Runner").scrollTop,
+        "The third click must restore the original character order")
+    heroOverview = OverviewRow("Hero")
+    local weeklyReset = heroBoard.weeklyResetAt
+    heroBoard.weeklyResetAt = env.time() - 1
+    Reload()
+    heroOverview = OverviewRow("Hero")
+    assert(heroOverview.columns[3]:GetText() == "Unknown"
+        and heroOverview.columns[5]:GetText():find("Before weekly reset", 1, true),
+        "A weekly reset must not show stale progress as current")
+    assert(not heroOverview.nextLabel:IsShown() and not heroOverview.items[1]:IsShown(),
+        "After a weekly reset the old next reward must be hidden")
+    heroBoard.weeklyResetAt = weeklyReset
+    local originalClaims = heroBoard.weeklyClaims
+    heroBoard.weeklyClaims = 2
+    Reload()
+    assert(not OverviewRow("Hero").nextLabel:IsShown() and not OverviewRow("Hero").items[1]:IsShown(),
+        "A completed rail has no next reward")
+    heroBoard.weeklyClaims = 0
+    Reload()
+    assert(OverviewRow("Hero").columns[3]:GetText() == "0 / 2", "A reported zero is not unknown")
+    heroBoard.weeklyClaims = originalClaims
+    firstReward.icon = nil
+    heroBoard.rail[1].items[2] = nil
+    Reload()
+    local secondAccount = UI.model.accounts[2]
+    secondAccount.visible = false
     UI.Refresh()
-    local expandedRow = false
+    assert(OverviewRow("Hero") and not OverviewRow("Alt"), "Overview respects the account filter")
+    secondAccount.visible = true
+    UI.Refresh()
+    assert(OverviewRow("Alt"), "Restoring the account filter restores its characters")
+    roster[1].characters[2] = nil
+    roster[1].characters[3] = nil
+    Reload()
+    -- A quest in the log is only a reminder inside its reset window.
+    local dailyReset = heroBoard.dailyResetAt
+    local function Expiring()
+        UI.state.alerts.expiring = true
+        UI.UpdateAlerts()
+        env.GameTooltip:SetOwner(env.UIParent)
+        UI.AlertTip("Activities")
+        local text = table.concat(env.GameTooltip.lines, "\n")
+        env.GameTooltip:SetOwner(nil)
+        return text:find("close to", 1, true) ~= nil
+    end
+    heroBoard.dailyResetAt, heroBoard.weeklyResetAt = env.time() + 90000, env.time() + 200000
+    Reload()
+    assert(not Expiring(), "A distant reset needs no reminder")
+    heroBoard.dailyResetAt, heroBoard.weeklyResetAt = env.time() + 600, env.time() + 600
+    Reload()
+    assert(Expiring(), "A finished quest close to its reset must be reminded")
+    heroBoard.dailyResetAt, heroBoard.weeklyResetAt = dailyReset, weeklyReset
+    Reload()
+    Click(ListRow("Hero"))
+    assert(not OverviewRow("Hero"), "Overview hides when a character is selected")
+    local allTab, favoritesTab = Button("All ("), Button("Favorites (")
+    assert(allTab.selectionLine:IsShown() and not favoritesTab.selectionLine:IsShown())
+    assert(favoritesTab.backdropBorderColor[4] < allTab.backdropBorderColor[4],
+        "Inactive tabs should have quieter borders")
+    local originalAccent = UI.STYLE.selectedBorder[1]
+    UI.STYLE.selectedBorder[1] = 0.123
+    UI.ApplyAppearance()
+    assert(allTab.backdropBorderColor[1] == 0.123 and allTab.selectionLine.vertexColor[1] == 0.123,
+        "Activity tabs must repaint with the selected theme")
+    UI.STYLE.selectedBorder[1] = originalAccent
+    UI.ApplyAppearance()
+    local rows = ActivityRows()
+    assert(rows["Free quest"] and rows["Paid quest"], "Hero's activities must show on open")
+    assert(-rows["Free quest"].points[3] < -rows["Paid quest"].points[3], "Free claims come first")
+    assert(VisibleText("READY TO CLAIM") and not VisibleText("IN PROGRESS"))
+    assert(Hover(rows["Paid quest"]):find(UI.FormatCopper(20123, true), 1, true), "Paid claim exact cost")
+
+    local itemRow
     for _, object in ipairs(objects) do
-        if object.entry and object:IsVisible() then
-            expandedRow = true
-            break
+        if object.item and object:IsVisible() then itemRow = object end
+    end
+    assert(itemRow, "The next weekly reward must be listed")
+    assert(Hover(itemRow):find("Elixir of Ashes", 1, true))
+    assert(env.GameTooltip.itemLink == "item:600940", "Hovering a reward must ask for the item tooltip")
+    env.GameTooltip:SetOwner(nil)
+
+    -- Clicking a row opens its details; one at a time, clicking again closes.
+    heroBoard.quests[1].description = "Sweep the camp."
+    heroBoard.quests[1].minLevel, heroBoard.quests[1].maxLevel = 19, 28
+    Reload()
+    local free = ActivityRows()["Free quest"]
+    assert(free.title:GetText():find("[19-28]", 1, true), "Rows show the level range")
+    assert(Hover(free):find("Click to show or hide details.", 1, true))
+    env.GameTooltip:SetOwner(nil)
+    Click(free)
+    assert(free.expanded and VisibleText("Sweep the camp."))
+    assert(not VisibleText("Claimed today: ") and not VisibleText("Board saved: "))
+    local function RewardSlots()
+        local shown = {}
+        for _, object in ipairs(objects) do
+            if object.count and (object.reward or object.item) and object:IsVisible() then
+                shown[object.item and "item" or object.reward.field] = object
+            end
+        end
+        return shown
+    end
+    heroBoard.quests[1].rewards = { ash = 11700, orbs = 1, xp = 950, copper = 50000,
+        item = { id = 600940, name = "Elixir of Ashes", count = 2 } }
+    Reload()
+    local slots = RewardSlots()
+    assert(slots.ash.count:GetText() == "11.7k" and slots.orbs.count:GetText() == "1"
+        and slots.xp.count:GetText() == "950" and slots.item.count:GetText() == "2")
+    assert(slots.xp.icon.texture == "Interface\\Icons\\XP_Icon"
+        and slots.orbs.icon.texture == "Interface\\Icons\\inv_112_arcane_orb")
+    assert(Hover(slots.ash):find("11" .. ",700 Soul Ash", 1, true), "Reward icons give the exact amount")
+    env.GameTooltip:SetOwner(nil)
+    assert(Hover(slots.item):find("Elixir of Ashes", 1, true))
+    assert(env.GameTooltip.itemLink == "item:600940")
+    env.GameTooltip:SetOwner(nil)
+    free = ActivityRows()["Free quest"]
+    assert(Hover(free) == "", "An open row needs no tooltip")
+    env.GameTooltip:SetOwner(nil)
+    Click(ActivityRows()["Paid quest"])
+    assert(not free.expanded and not VisibleText("Sweep the camp."))
+    Click(ActivityRows()["Free quest"])
+    Click(ActivityRows()["Free quest"])
+    assert(not VisibleText("Sweep the camp.") and not next(RewardSlots()))
+    heroBoard.quests[1].description = nil
+    heroBoard.quests[1].minLevel, heroBoard.quests[1].maxLevel = nil, nil
+    Reload()
+
+    local alt = ListRow("Alt")
+    alt.scripts.OnClick(alt)
+    assert(not next(ActivityRows()) and VisibleText("A board is saved when the Call Board is opened"))
+    local hero = ListRow("Hero")
+    hero.scripts.OnClick(hero)
+
+    local board = roster[1].characters[1].activities
+    board.quests[1].state = 1
+    board.dailyResetAt = env.time() + 3600
+    Reload()
+    assert(ListRow("Hero").status:GetText():find("expires", 1, true))
+    assert(VisibleText("IN PROGRESS") and VisibleText("left"))
+
+    -- Keep the weekly far away so only the passed daily reset decides the status.
+    board.dailyResetAt, board.weeklyResetAt = env.time() - 1, env.time() + 3 * 86400
+    Reload()
+    assert(ListRow("Hero").status:GetText():find("board old", 1, true))
+    assert(VisibleText("SAVED BEFORE THE RESET") and VisibleText("Before daily reset"))
+
+    board.quests[3] = { title = "Shared quest", cadence = "weekly", done = 1, max = 1,
+        state = 2, accountWide = true }
+    Reload()
+    assert(not ListRow("Shared"), "Account contracts have no row of their own")
+    assert(ActivityRows()["Shared quest"], "Account contracts are character rows")
+
+    -- One claim or quest log entry counts for the whole account.
+    local twin = { name = "Twin", realm = "Realm", class = "PRIEST", level = 80, gold = 0,
+        lastSeen = 90000 }
+    twin.activities = { updatedAt = env.time(), dailyResetAt = env.time() + 86400,
+        weeklyResetAt = env.time() + 86400, cacheProgress = 0, cacheRequired = 2,
+        quests = { [3] = { title = "Shared quest", cadence = "weekly", done = 0, max = 1,
+            state = 1, accountWide = true } } }
+    table.insert(roster[1].characters, twin)
+    local own = board.quests[3]
+    own.state, own.done = 0, 0
+    board.weeklyResetAt = env.time() + 86400
+    Reload()
+    local heldRow = ActivityRows()["Shared quest"]
+    assert(heldRow.status:GetText():find("On Twin", 1, true))
+    assert(not heldRow.action:IsShown(), "A contract held by another character has no Accept")
+    twin.activities.quests[3].state, twin.activities.quests[3].done = 3, 1
+    Reload()
+    assert(not ActivityRows()["Shared quest"], "Claimed on another character is done here")
+    table.remove(roster[1].characters)
+
+    -- The live quest log makes an accepted contract Ready without the board.
+    board.dailyResetAt = env.time() + 86400
+    board.quests[1].state, board.quests[3] = 1, nil
+    local logged = roster[1].characters[1]
+    logged.questLog = { updatedAt = board.updatedAt, quests = {
+        [1] = { complete = false, objectives = { { text = "Laborer slain: 4/6" } } },
+    } }
+    Reload()
+    hero = ListRow("Hero")
+    hero.scripts.OnClick(hero)
+    assert(ActivityRows()["Free quest"].status:GetText():find("4/6", 1, true))
+    assert(ActivityRows()["Free quest"].objectives:GetText():find("Laborer slain: 4/6", 1, true),
+        "Accepted rows show their objectives")
+    logged.questLog.quests[1].complete = true
+    Reload()
+    assert(hero.status:GetText():find("1 ready", 1, true) and VisibleText("READY TO CLAIM"))
+
+    -- Contracts not accepted yet are listed by default and can be hidden.
+    board.quests[4] = { title = "Offered quest", cadence = "daily", done = 0, max = 1,
+        state = 0, accountWide = false }
+    Reload()
+    assert(ActivityRows()["Offered quest"] and VisibleText("Other (1)"))
+    local toggle
+    for _, object in ipairs(objects) do
+        if object.checkbox and object:IsVisible()
+            and object.text:GetText() == "Show contracts not accepted yet" then toggle = object end
+    end
+    toggle.scripts.OnClick(toggle)
+    assert(not ActivityRows()["Offered quest"])
+    toggle.scripts.OnClick(toggle)
+    assert(ActivityRows()["Offered quest"])
+
+    -- Accept, Claim and Claim all act for the logged-in character only.
+    local requests = {}
+    addon.Integrations.ProjectEbonhold.RequestCallBoard = function(action, questId)
+        requests[#requests + 1] = action .. " " .. questId
+        return true
+    end
+    local offered = ActivityRows()["Offered quest"].action
+    assert(offered:IsShown() and offered.text:GetText() == "Accept")
+    Click(offered)
+    Click(ActivityRows()["Free quest"].action)
+    local claimAll
+    for _, object in ipairs(objects) do
+        if object.text and object.text.GetText and object:IsVisible()
+            and object.text:GetText() == "Claim all (1)" then claimAll = object end
+    end
+    Click(claimAll)
+    assert(table.concat(requests, ",") == "accept 4,claim 1,claim 0", table.concat(requests, ","))
+    board.quests[5] = { title = "Costly quest", cadence = "daily", done = 0, max = 1,
+        state = 2, accountWide = false, cost = 5000 }
+    Reload()
+    Click(ActivityRows()["Costly quest"].action)
+    assert(#requests == 3, "Paying must be confirmed first")
+    local confirm
+    for _, object in ipairs(objects) do
+        if object.primary and object:IsVisible() then confirm = object end
+    end
+    Click(confirm.primary)
+    assert(requests[4] == "claim 5")
+    board.quests[5] = nil
+    Click(ListRow("Alt"))
+    for _, row in pairs(ActivityRows()) do assert(not row.action:IsShown(), "Alts have no buttons") end
+    Click(ListRow("Hero"))
+
+    -- Searching filters the rows and also finds contracts not accepted yet.
+    toggle.scripts.OnClick(toggle)
+    local search
+    for _, object in ipairs(objects) do
+        if object.textValue == "Search contracts..." and object.frameParent then search = object.frameParent end
+    end
+    local function Search(text)
+        search:SetText(text)
+        search.scripts.OnTextChanged(search)
+    end
+    Search("offered")
+    assert(ActivityRows()["Offered quest"] and not ActivityRows()["Free quest"])
+    Search("zzz")
+    assert(not next(ActivityRows()) and VisibleText("No contracts match your search."))
+    Search("")
+    assert(ActivityRows()["Free quest"] and not ActivityRows()["Offered quest"])
+    toggle.scripts.OnClick(toggle)
+    assert(ActivityRows()["Offered quest"])
+    logged.questLog = nil
+
+    -- Open World is grouped by zone; only the zone you stand in starts open.
+    addon.Integrations.ProjectEbonhold.GetCurrentZone = function() return "Westfall" end
+    board.quests[1].state, board.quests[2] = 1, nil
+    board.quests[4] = { title = "Far quest", cadence = "daily", done = 0, max = 1,
+        state = 0, accountWide = false, category = 3, zone = "Westfall", level = 15 }
+    board.quests[6] = { title = "Lake quest", cadence = "daily", done = 0, max = 1,
+        state = 0, accountWide = false, category = 3, zone = "Loch Modan", level = 19,
+        waystoneId = 7, waystoneName = "Thelsamar" }
+    UI.state.contractSections = {}
+    Reload()
+    assert(ActivityRows()["Far quest"] and not ActivityRows()["Lake quest"])
+    assert(Button("- Westfall (15) (1)"))
+    -- The zones are indented under one Open World heading that hides them.
+    assert(Button("- Westfall (15) (1)").points[2] > Button("- Open World (2)").points[2])
+    Click(Button("- Open World (2)"))
+    assert(not ActivityRows()["Far quest"] and not Button("- Westfall"))
+    Click(Button("+ Open World (2)"))
+    Click(Button("+ Loch Modan (19) (1)"))
+    assert(ActivityRows()["Lake quest"] and UI.state.contractSections["zone:Loch Modan"] == true)
+    Click(Button("Collapse all"))
+    assert(not next(ActivityRows()))
+    Click(Button("Expand all"))
+
+    -- Waystone icon as on the Encounter widget; Abandon asks first.
+    assert(not ActivityRows()["Lake quest"].travel:IsShown())
+    local travelled
+    addon.Integrations.ProjectEbonhold.TravelToContractWaystone = function(id) travelled = id end
+    addon.Integrations.ProjectEbonhold.GetContractWaystone = function() return "Thelsamar", false end
+    Reload()
+    Click(ActivityRows()["Lake quest"].travel)
+    assert(ActivityRows()["Lake quest"].travel:IsShown() and not travelled,
+        "An undiscovered waystone is shown but cannot be used")
+    addon.Integrations.ProjectEbonhold.GetContractWaystone = function() return "Thelsamar", true end
+    Reload()
+    Click(ActivityRows()["Lake quest"].travel)
+    assert(travelled == 6)
+    local abandon = ActivityRows()["Free quest"].action
+    assert(abandon.text:GetText() == "Abandon")
+    assert(Hover(abandon):find("Shift-click to abandon without confirmation.", 1, true))
+    env.GameTooltip:SetOwner(nil)
+    requests = {}
+    Click(abandon)
+    assert(#requests == 0, "Abandoning must be confirmed first")
+    for _, object in ipairs(objects) do
+        if object.primary and object:IsVisible() then confirm = object end
+    end
+    Click(confirm.primary)
+    assert(requests[1] == "abandon 1")
+    requests = {}
+    env.IsShiftKeyDown = function() return true end
+    Click(abandon)
+    env.IsShiftKeyDown = function() return false end
+    assert(requests[1] == "abandon 1" and #requests == 1, "Shift-click must abandon immediately")
+    assert(not confirm:IsShown(), "Shift-click must not open the confirmation")
+
+    -- Favorites are starred, listed on their own tab and can be removed.
+    Click(ActivityRows()["Lake quest"].star)
+    assert(UI.state.favoriteContracts[6])
+    Click(Button("Favorites (1)"))
+    assert(Button("Favorites (1)").selectionLine:IsShown() and not Button("All (").selectionLine:IsShown())
+    assert(ActivityRows()["Lake quest"] and not ActivityRows()["Far quest"])
+    Click(ActivityRows()["Lake quest"].star)
+    assert(not UI.state.favoriteContracts[6] and VisibleText("No favorites yet."))
+    Click(Button("Open World (2)"))
+    assert(UI.state.contractTab == "3" and ActivityRows()["Far quest"]
+        and not ActivityRows()["Free quest"])
+    -- Empty categories keep their tab; empty event categories do not.
+    assert(not Button("Frostveil ("))
+    Click(Button("Raid (0)"))
+    assert(not next(ActivityRows()) and VisibleText("No contracts here right now."))
+    Click(Button("All ("))
+
+    -- Contracts are saved to named lists with the + on their row.
+    local function Dialog()
+        for _, object in ipairs(objects) do
+            if object.primary and object:IsVisible() then return object end
         end
     end
-    assert(expandedRow, "Clicking a character row must expand its activities")
-    print("Character-first Activity checks passed.")
+    Click(Button("Lists (0)"))
+    assert(VisibleText("No lists yet."))
+    Click(Button("+ New list"))
+    local dialog = Dialog()
+    dialog.box:SetText("Route")
+    Click(dialog.primary)
+    assert(Button("Route (0)") and VisibleText("This list is empty."))
+    assert(Button("Route (0)").selectionLine:IsShown(), "The selected list should be marked")
+    Click(Button("All ("))
+    local add = ActivityRows()["Lake quest"].list
+    assert(add.text:GetText() == "+")
+    Click(add)
+    local menu = env.AshoholicContractListMenu
+    assert(menu:IsShown())
+    Click(menu.rows[1])
+    Click(ActivityRows()["Lake quest"].list)
+    assert(not menu:IsShown(), "The + button closes its menu")
+    Click(ActivityRows()["Free quest"].list)
+    Click(menu.rows[1])
+    local saved = UI.state.contractLists[1]
+    assert(saved.quests[1].id == 6 and saved.quests[2].id == 1)
+    saved.quests[3] = { id = 99, title = "Gone quest" }
+
+    -- The list says what can be done and accepts only what it can.
+    local asked
+    addon.Integrations.ProjectEbonhold.AcceptContracts = function(ids, onUpdate)
+        asked = table.concat(ids, ",")
+        onUpdate({ total = #ids, accepted = #ids, skipped = 0, done = true })
+        return true
+    end
+    Click(Button("Lists (1)"))
+    assert(VisibleText("1 can be accepted") and VisibleText("1 already accepted")
+        and VisibleText("1 not offered"))
+    assert(ActivityRows()["Lake quest"].title:GetText():find(UI.GREEN, 1, true))
+    assert(ActivityRows()["Gone quest"].title:GetText():find(UI.RED, 1, true))
+    assert(Hover(ActivityRows()["Gone quest"]):find("does not offer", 1, true))
+    Click(Button("Accept list (1)"))
+    assert(asked == "6" and VisibleText("Accepted 1 of 1."))
+    Click(ActivityRows()["Gone quest"].list)
+    assert(#saved.quests == 2 and not ActivityRows()["Gone quest"])
+    Click(ListRow("Alt"))
+    assert(not Button("Accept list") and ActivityRows()["Lake quest"], "Alts can view lists only")
+    Click(ListRow("Hero"))
+    Click(Button("Delete"))
+    Click(Dialog().primary)
+    assert(Button("Lists (0)") and VisibleText("No lists yet."))
+    Click(Button("All ("))
+    print("Activity page checks passed.")
     return
 end
 UI.state.tab = "Progression"

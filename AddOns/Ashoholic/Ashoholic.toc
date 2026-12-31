@@ -46,6 +46,7 @@ UI\Roster.lua
 UI\Items.lua
 UI\Progression.lua
 UI\Raids.lua
+UI\ContractLists.lua
 UI\Activities.lua
 UI\Trials.lua
 UI\Settings.lua

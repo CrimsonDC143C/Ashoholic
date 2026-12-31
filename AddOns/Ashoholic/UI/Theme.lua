@@ -579,6 +579,9 @@ local CHOICES = {
     tab = KNOWN_TABS,
     profileScope = { character = true, account = true },
     goldDenominations = { letters = true, icons = true },
+    contractSort = { recommended = true, level = true, reward = true },
+    contractTab = { all = true, favorites = true, lists = true, ["1"] = true, ["2"] = true, ["3"] = true,
+        ["4"] = true, ["6"] = true, ["7"] = true, ["8"] = true, ["9"] = true },
 }
 local NUMBER_RANGES = {
     fontDelta = { -10, 20 }, scale = { 0.1, 3 }, opacity = { 0, 1 }, rowGap = { 0, 30 },
@@ -589,6 +592,7 @@ local NUMBER_RANGES = {
     borderSize = { 0, 10 }, rowHeight = { 20, 120 }, rosterOffset = { 0, 100000 },
     windowBorderSize = { 0, 10 }, buttonBorderSize = { 0, 10 }, mainWindowBorderOpacity = { 0, 1 },
     classIconSize = { 10, 24 }, currencyIconSize = { 10, 24 },
+    selectedContractList = { 1, 12 },
 }
 local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true }
 
@@ -654,6 +658,51 @@ local function CleanStateValue(key, value)
             if type(category) == "string" and category ~= "" and #category <= 64
                 and collapsed == true then
                 result[category] = true
+            end
+        end
+        return result
+    elseif key == "favoriteContracts" then
+        if type(value) ~= "table" then return nil end
+        local result, count = {}, 0
+        for questId, favorite in pairs(value) do
+            if type(questId) == "number" and questId > 0 and questId == math.floor(questId)
+                and favorite == true and count < 1000 then
+                count = count + 1
+                result[questId] = true
+            end
+        end
+        return result
+    elseif key == "contractLists" then
+        -- Saved quest lists (see ContractLists.lua): at most 12 named lists of
+        -- 100 contracts. Broken entries are dropped.
+        if type(value) ~= "table" then return nil end
+        local result = {}
+        for _, list in ipairs(value) do
+            if #result < 12 and type(list) == "table" and type(list.name) == "string"
+                and list.name ~= "" and #list.name <= 32 and not string.find(list.name, "[%c|]")
+                and type(list.quests) == "table" then
+                local quests, seen = {}, {}
+                for _, quest in ipairs(list.quests) do
+                    local questId = type(quest) == "table" and quest.id
+                    if #quests < 100 and type(questId) == "number" and questId > 0
+                        and questId == math.floor(questId) and not seen[questId]
+                        and type(quest.title) == "string" and #quest.title <= 256 then
+                        seen[questId] = true
+                        quests[#quests + 1] = { id = questId, title = quest.title }
+                    end
+                end
+                result[#result + 1] = { name = list.name, quests = quests }
+            end
+        end
+        return result
+    elseif key == "contractSections" then
+        if type(value) ~= "table" then return nil end
+        local result, count = {}, 0
+        for section, expanded in pairs(value) do
+            if type(section) == "string" and #section <= 80 and type(expanded) == "boolean"
+                and count < 500 then
+                count = count + 1
+                result[section] = expanded
             end
         end
         return result

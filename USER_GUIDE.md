@@ -36,7 +36,26 @@ Use the sidebar to switch pages. Some useful places to start:
 - **Items:** open Inventory, Equipment, or Search All to find saved items.
   Visit a bank on the relevant character to update its observed contents.
 - **Progression:** see account-wide Torment access and Prestige information.
-- **Activities:** open the Call Board on each character to update its snapshot.
+- **Activities:** select **Overview** to compare saved cache and weekly
+  progress and see each character's next rewards, or pick a character and a
+  category tab. Click **Weekly rail** or **Ready** in Overview to sort within
+  each account, and hover a character to see its quests by name.
+  Ashoholic reminds you when an accepted quest is close to its reset
+  (turn this off in Settings > Alerts).
+  Click a heading to open or close it; your current zone opens
+  by itself. Click a contract to see its description, objectives and rewards
+  (hover a reward icon to see what it is).
+  Click the star to mark a favorite. Open the Call Board on each character to fetch its
+  contracts. Opening Activities refreshes your logged-in character, and
+  progress updates from your quest log as you play. On your
+  logged-in character you can **Accept**, **Claim** and **Claim all** near a
+  Call Board (or anywhere with the Toolbelt Call Board), **Abandon** a
+  contract (Shift-click to skip confirmation), and click the flight-master icon to travel to its discovered
+  waystone. Click **+** on a
+  contract to save it to a list; on the **Lists** tab, colors show what you can
+  take, and **Accept list** takes them all. Account contracts (marked
+  "account") can be claimed once per account; if one of your characters has it,
+  the others say "On <name>".
 - **Trials:** see observed records and use the leaderboard's **Refresh** button
   for a newer leaderboard snapshot.
 - **Raids & Dungeons:** select encounters in the watchlist to compare

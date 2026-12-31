@@ -204,6 +204,8 @@ local function CopySyncCharacterGroup(group, snapshot)
         return Store.CopyDungeons(snapshot)
     elseif group == "activities" then
         return CopyActivities(snapshot)
+    elseif group == "questLog" then
+        return Store.CopyQuestLog(snapshot)
     end
     error("Ashoholic cannot share unknown character group " .. tostring(group) .. ".")
 end

@@ -149,6 +149,37 @@ if arg[1] == "--setup" then
     return
 end
 
+if arg[1] == "--accept-list" then
+    local sent, report = {}, nil
+    local board = environment.ProjectEbonhold.Callboard
+    board.Accept = function(questId) sent[#sent + 1] = questId end
+    local function Answer(ok, questId, reason)
+        callboardListener("result", { op = "accept", ok = ok, questId = questId, reason = reason })
+    end
+    local function OnUpdate(value) report = value end
+
+    assert(Integration.AcceptContracts({ 1, 2, 3, 4 }, OnUpdate))
+    assert(not Integration.AcceptContracts({ 5 }, OnUpdate), "Only one run at a time")
+    Tick(1)
+    assert(#sent == 1, "The next request waits for the answer")
+    Answer(true, 99)
+    assert(report == nil, "Another contract's answer is ignored")
+    Answer(true, 1)
+    Tick(0.6)
+    Answer(false, 2, "inlog")
+    Tick(0.6)
+    assert(table.concat(sent, ",") == "1,2,3" and report.accepted == 1 and report.skipped == 1)
+    Answer(false, 3, "far")
+    Tick(1)
+    assert(report.done and report.stopped == "far" and #sent == 3)
+
+    assert(Integration.AcceptContracts({ 6 }, OnUpdate))
+    Tick(6)
+    assert(report.done and report.stopped == "noreply")
+    print("Accept list checks passed.")
+    return
+end
+
 if arg[1] == "--account-currency-replies" then
     local snapshots = {}
     Integration.WatchAccountCurrencies(function(snapshot)
@@ -1576,7 +1607,7 @@ local board = {
         Quest(11, 0, "Frostveil daily", { category = 8 }),
         Quest(11, 1, "Duplicate of 11"),
         Quest(12, 7, "Unknown cadence"),
-        Quest(13, 1, "Paid contract", { cost = 5000 }),
+        Quest(13, 1, "Paid contract", { cost = 5000, xp = 950, item = 600940, itemCount = 2 }),
         "not a quest",
         Quest(0, 0, "No ID"),
     },
@@ -1606,6 +1637,9 @@ Data.SaveCharacterActivities("Realm", "Main", "main-guid", snapshot)
 local activities = MainCharacter().activities
 assert(activities.weeklyClaims == 4 and #activities.rail == 3 and activities.rail[1].items[4].name == "Translated Shards")
 assert(activities.quests[11].category == 8 and activities.quests[13].cost == 5000 and MainCharacter().itemLevel == 245)
+local paid = activities.quests[13].rewards
+assert(paid.xp == 950 and paid.item.id == 600940 and paid.item.count == 2 and paid.item.name == "Elixir of Ashes")
+assert(activities.quests[11].rewards.xp == nil and activities.quests[11].rewards.item == nil)
 
 -- An oversized or malformed rail must never appear to be complete early.
 -- The rest of the board is still saved and the omission is reported.
@@ -1720,6 +1754,67 @@ for index, badRail in ipairs(badRails) do
     assert(not pcall(SaveActivities, Activities({ rail = badRail })), "Invalid rail " .. index .. " was accepted")
 end
 assert(MainCharacter().activities.rail[1].items[1].name == string.rep("n", 64))
+
+-- Live quest log progress of board contracts, saved apart from the board.
+local logBoard = Activities({ updatedAt = 3000, rail = { named } })
+logBoard.quests[22] = { title = "Other", cadence = "daily", done = 0, max = 1, state = 0, accountWide = false }
+SaveActivities(logBoard)
+local function SaveLog(updatedAt, quests, partial)
+    Data.SaveCharacterQuestLog("Realm", "Main", "main-guid",
+        { updatedAt = updatedAt, quests = quests, partial = partial })
+    return MainCharacter().questLog
+end
+local questLog = SaveLog(3001, {
+    [21] = { complete = false, objectives = { { text = "Beast slain: 2/3", done = false } } },
+    [999] = { complete = true },
+})
+assert(questLog.quests[21].objectives[1].text == "Beast slain: 2/3")
+assert(questLog.quests[999] == nil and questLog.quests[22] == nil, "Only board contracts are kept")
+assert(MainCharacter().activities.updatedAt == 3000, "The quest log must not freshen the board")
+assert(SaveLog(3002, { [21] = { complete = false,
+    objectives = { { text = "Beast slain: 2/3", done = false } } } }).updatedAt == 3001,
+    "Unchanged progress is not saved again")
+assert(SaveLog(3003, { [21] = { complete = true } }).quests[21].complete == true)
+assert(SaveLog(3004, {}, true).quests[21].complete == true, "A collapsed header hides, not removes")
+assert(SaveLog(3005, {}).quests[21].gone == true, "A quest that left the log is marked gone")
+assert(SaveLog(2000, { [21] = { complete = true } }).quests[21].gone == true, "Older observations are ignored")
+
+-- The collector reads the game's quest log for the logged-in character.
+do
+    local savedCreateFrame, savedCollectors = environment.CreateFrame, environment.Ashoholic.Collectors
+    local savedWatchActivities, savedWatchTrials = Integration.WatchActivities, Integration.WatchTrials
+    local collectorFrame = NewFrame()
+    environment.CreateFrame = function() return collectorFrame end
+    environment.Ashoholic.Collectors = {
+        Character = { Collect = function() return "Realm", "Main", "main-guid" end },
+    }
+    Integration.WatchActivities, Integration.WatchTrials = function() end, function() end
+    local finished, savedClock = false, clock
+    function environment.GetNumQuestLogEntries() return 2 end
+    function environment.GetQuestLogTitle(index)
+        if index == 1 then return "Zone", 0, nil, 0, 1, nil end
+        return "Daily", 80, nil, 0, nil, nil, finished and 1 or nil, 1, 21
+    end
+    function environment.GetNumQuestLeaderBoards() return 1 end
+    function environment.GetQuestLogLeaderBoard()
+        return finished and "Beast slain: 3/3" or "Beast slain: 1/3", "monster", finished and 1 or nil
+    end
+    Load("AddOns/Ashoholic/Collectors/Activities.lua")
+    local onEvent = collectorFrame.scripts.OnEvent
+    clock = 3010
+    onEvent(collectorFrame, "PLAYER_LOGIN")
+    onEvent(collectorFrame, "QUEST_LOG_UPDATE")
+    local entry = MainCharacter().questLog.quests[21]
+    assert(entry.complete == false and entry.objectives[1].text == "Beast slain: 1/3")
+    finished, clock = true, 3011
+    onEvent(collectorFrame, "QUEST_LOG_UPDATE")
+    entry = MainCharacter().questLog.quests[21]
+    assert(entry.complete == true and entry.objectives[1].done == true)
+    collectorFrame.events = {}
+    clock = savedClock
+    environment.CreateFrame, environment.Ashoholic.Collectors = savedCreateFrame, savedCollectors
+    Integration.WatchActivities, Integration.WatchTrials = savedWatchActivities, savedWatchTrials
+end
 
 -- 4. Warband bank gold from the companion's bank packets.
 local function Bytes(...)

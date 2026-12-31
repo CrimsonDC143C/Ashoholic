@@ -63,6 +63,12 @@ local function IsNonNegativeInteger(value)
     return IsNonNegativeNumber(value) and value == math.floor(value)
 end
 
+local function IsFiniteNumber(value)
+    -- NaN is the only value that does not equal itself.
+    return type(value) == "number" and value == value
+        and value > -math.huge and value < math.huge
+end
+
 local function RequireObservation(snapshot, description)
     RequireTable(snapshot, description .. " snapshot")
     if not IsNonNegativeInteger(snapshot.updatedAt) or snapshot.updatedAt == 0 then
@@ -1343,7 +1349,7 @@ function Data.SaveDungeonInfo(realmName, characterName, guid, hour, dungeons)
     if replaceHour or replaceDungeons then NotifyRosterChanged() end
 end
 
-local REWARD_FIELDS = { "ash", "shards", "copper", "artisan", "orbs" }
+local REWARD_FIELDS = { "ash", "shards", "copper", "artisan", "orbs", "xp" }
 local TRIAL_FIELDS = { "best", "rank", "total", "season", "seasonName", "teamSize", "updatedAt" }
 -- Limits of the Call Board's weekly reward rail (see Data/Schema.lua).
 local RAIL_MAX_STEPS = 10
@@ -1448,8 +1454,11 @@ local function CopyActivities(snapshot)
             or (quest.outleveledAbove ~= nil and (not IsNonNegativeInteger(quest.outleveledAbove) or quest.outleveledAbove > 80))
             or (quest.payPct ~= nil and (not IsNonNegativeInteger(quest.payPct) or quest.payPct > 100))
             or (quest.poiArea ~= nil and not IsNonNegativeInteger(quest.poiArea))
-            or (quest.poiX ~= nil and not IsNonNegativeInteger(quest.poiX))
-            or (quest.poiY ~= nil and not IsNonNegativeInteger(quest.poiY))
+            or (quest.zone ~= nil and (type(quest.zone) ~= "string"
+                or quest.zone == "" or #quest.zone > RAIL_NAME_BYTES))
+            -- Camp positions are world coordinates: they may be negative or fractional.
+            or (quest.poiX ~= nil and not IsFiniteNumber(quest.poiX))
+            or (quest.poiY ~= nil and not IsFiniteNumber(quest.poiY))
             or (quest.waystoneId ~= nil and not IsPositiveInteger(quest.waystoneId))
             or (quest.waystoneName ~= nil and (type(quest.waystoneName) ~= "string"
                 or quest.waystoneName == "" or #quest.waystoneName > RAIL_NAME_BYTES))
@@ -1471,6 +1480,17 @@ local function CopyActivities(snapshot)
                 end
                 rewards[field] = value
             end
+            local item = quest.rewards.item
+            if item ~= nil then
+                if type(item) ~= "table" or not IsPositiveInteger(item.id)
+                    or (item.name ~= nil and (type(item.name) ~= "string"
+                        or item.name == "" or #item.name > RAIL_NAME_BYTES))
+                    or (item.icon ~= nil and (type(item.icon) ~= "string" or item.icon == ""))
+                    or (item.count ~= nil and not IsPositiveInteger(item.count)) then
+                    error("Ashoholic received an invalid Call Board reward item.")
+                end
+                rewards.item = { id = item.id, name = item.name, icon = item.icon, count = item.count }
+            end
         end
         copy.quests[questId] = {
             title = quest.title, cadence = quest.cadence, done = quest.done,
@@ -1482,11 +1502,57 @@ local function CopyActivities(snapshot)
             minLevel = quest.minLevel, maxLevel = quest.maxLevel,
             outleveledAbove = quest.outleveledAbove, payPct = quest.payPct,
             poiArea = quest.poiArea, poiX = quest.poiX, poiY = quest.poiY,
+            zone = quest.zone,
             waystoneId = quest.waystoneId, waystoneName = quest.waystoneName,
             waystoneKnown = quest.waystoneKnown,
         }
     end
     return copy
+end
+
+-- Live quest log progress of one character's Call Board contracts.
+local function CopyQuestLog(snapshot)
+    RequireObservation(snapshot, "quest log")
+    local copy = { updatedAt = snapshot.updatedAt, quests = {} }
+    for questId, entry in pairs(RequireTable(snapshot.quests, "quest log quests")) do
+        if not IsPositiveInteger(questId) or type(entry) ~= "table"
+            or (entry.gone ~= nil and entry.gone ~= true)
+            or (entry.complete ~= nil and type(entry.complete) ~= "boolean")
+            or (entry.objectives ~= nil and (type(entry.objectives) ~= "table" or #entry.objectives > 10)) then
+            error("Ashoholic received an invalid quest log entry.")
+        end
+        local objectives
+        if entry.objectives then
+            objectives = {}
+            for index, line in ipairs(entry.objectives) do
+                if type(line) ~= "table" or type(line.text) ~= "string" or #line.text > 256
+                    or (line.done ~= nil and type(line.done) ~= "boolean") then
+                    error("Ashoholic received an invalid quest objective.")
+                end
+                objectives[index] = { text = line.text, done = line.done }
+            end
+        end
+        copy.quests[questId] = { complete = entry.complete, gone = entry.gone, objectives = objectives }
+    end
+    return copy
+end
+
+local function SameQuestLog(left, right)
+    for questId, entry in pairs(left) do
+        local other = right[questId]
+        if not other or entry.complete ~= other.complete or entry.gone ~= other.gone
+            or #(entry.objectives or {}) ~= #(other.objectives or {}) then
+            return false
+        end
+        for index, line in ipairs(entry.objectives or {}) do
+            local otherLine = other.objectives[index]
+            if line.text ~= otherLine.text or line.done ~= otherLine.done then return false end
+        end
+    end
+    for questId in pairs(right) do
+        if not left[questId] then return false end
+    end
+    return true
 end
 
 local function CopyTrial(snapshot, group)
@@ -1509,6 +1575,38 @@ function Data.SaveCharacterActivities(realmName, characterName, guid, snapshot)
     local copy = CopyActivities(snapshot)
     if HasNewerObservation(character.activities, copy, "activities") then return end
     character.activities = copy
+    NotifyRosterChanged()
+end
+
+-- observed = { updatedAt, partial, quests = { [questId] = { complete, objectives } } }
+-- is the character's whole visible quest log. Only quests on the saved Call
+-- Board are kept. A saved quest that has left the log is marked gone, unless
+-- the log was partial (a collapsed header hides its quests).
+function Data.SaveCharacterQuestLog(realmName, characterName, guid, observed)
+    local character = RequireCharacter(realmName, characterName, guid, "quest log")
+    RequireObservation(observed, "quest log")
+    local board = character.activities
+    local previous = character.questLog
+    if not board or HasNewerObservation(previous, observed, "quest log") then return end
+    local quests = {}
+    for questId in pairs(board.quests) do
+        local seen = observed.quests[questId]
+        local old = previous and previous.quests[questId]
+        if seen then
+            quests[questId] = seen
+        elseif old then
+            quests[questId] = observed.partial and old or { gone = true }
+        end
+    end
+    local copy = CopyQuestLog({ updatedAt = observed.updatedAt, quests = quests })
+    if previous then
+        -- Unchanged progress only needs saving again when a newer board would
+        -- otherwise override it.
+        if previous.updatedAt >= board.updatedAt and SameQuestLog(previous.quests, copy.quests) then return end
+    elseif not next(copy.quests) then
+        return
+    end
+    character.questLog = copy
     NotifyRosterChanged()
 end
 
@@ -1733,6 +1831,7 @@ StoreInternal.CopyRaidLocks = CopyRaidLocks
 StoreInternal.CopyDungeonHour = CopyDungeonHour
 StoreInternal.CopyDungeons = CopyDungeons
 StoreInternal.CopyActivities = CopyActivities
+StoreInternal.CopyQuestLog = CopyQuestLog
 StoreInternal.CopyTrial = CopyTrial
 StoreInternal.CopyAccountCurrencies = CopyAccountCurrencies
 StoreInternal.CopyWarband = CopyWarband
