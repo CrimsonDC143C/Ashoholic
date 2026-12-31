@@ -84,11 +84,15 @@ the user next engages the AI.
 ### Discord announcement style
 
 Use a short version heading, a few concrete player-facing change bullets, a
-version-specific release link, and a brief invitation to report bugs. Follow
+version-specific download link, and a brief invitation to report bugs. Follow
 the user's casual, direct wording rather than marketing copy or a commit log.
 Do not invent features, testing results, or promises. Show the exact text for
 approval alongside the release notes; deliver the final copy/paste text only
 after publication has been verified.
+
+Always give the text in a fenced code block so it can be copied as written.
+Put links inside named text, with `< >` around the URL so Discord shows no
+preview.
 
 ```text
 **Ashoholic <version> is out!**
@@ -96,7 +100,7 @@ after publication has been verified.
 - <Player-facing change included in this release.>
 - <Another relevant change, if any.>
 
-[Download v<version>](https://github.com/CrimsonDC143C/Ashoholic/releases/tag/v<version>)
+Direct download: [Ashoholic v<version>](<https://github.com/CrimsonDC143C/Ashoholic/releases/download/v<version>/Ashoholic.zip>)
 
 Let me know if you stumble upon any bugs.
 ```
