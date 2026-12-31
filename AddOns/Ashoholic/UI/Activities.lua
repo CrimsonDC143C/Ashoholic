@@ -62,7 +62,8 @@ local TOGGLE_WIDTH = 290
 local SEARCH_WIDTH = 200
 local ACTION_WIDTH = 80   -- Accept / Claim / Abandon button on a row
 local TRAVEL_WIDTH = 22   -- waystone icon on a row
-local CLAIM_ALL_WIDTH = 130
+local BULK_WIDTH = 116    -- "Accept all" / "Claim all" on a section heading
+local BULK_CONFIRM_ABOVE = 5 -- "Accept all" asks first above this many
 local TAB_HEIGHT, HEADER_HEIGHT = 24, 22
 local ZONE_INDENT = 18
 local DAILY_WARNING, WEEKLY_WARNING = 2 * 3600, 24 * 3600
@@ -1422,6 +1423,114 @@ local function NewOverview(page, x)
     return scroll, Render
 end
 
+-- The text describing how an "Accept all" or "Accept list" run is going.
+local function AcceptRunText(report)
+    if not report.done then
+        return Text("listAccepting", { done = report.accepted + report.skipped, total = report.total })
+    end
+    local text = Text("listAccepted", { accepted = report.accepted, total = report.total })
+    if report.skipped > 0 then text = text .. " " .. Text("listSkipped", { count = report.skipped }) end
+    if report.stopped then
+        text = text .. " " .. UI.AMBER
+            .. Text(STOP_TEXTS[report.stopped] or "listStoppedNoReply") .. "|r"
+    end
+    return text
+end
+
+-- The "Accept all" / "Claim all" button at the right end of a section heading.
+local function NewSectionActions(page)
+    local actions = {}
+    local run -- the latest "Accept all": who started it, where, and how it went
+
+    local function Start(ids, owner, tab)
+        local previous = run
+        local current = { owner = owner, tab = tab, report = { total = #ids, accepted = 0, skipped = 0 } }
+        run = current
+        if UI.AcceptContracts(ids, function(report)
+            current.report = report
+            if page:IsShown() then page.Refresh() end
+        end) then
+            page.Refresh()
+        else
+            run = previous
+        end
+    end
+
+    local function Click(button)
+        if button.claimCount then
+            UI.ClaimContract(0)
+            return
+        end
+        -- Copy now: the page reuses the button's list on its next redraw.
+        local ids, owner, tab = {}, button.owner, button.tab
+        for index, questId in ipairs(button.ids) do ids[index] = questId end
+        if #ids <= BULK_CONFIRM_ABOVE then
+            Start(ids, owner, tab)
+        else
+            UI.Dialog(Text("acceptAllTitle"), Text("acceptAllPrompt", { count = #ids }), {
+                primary = Text("acceptContract"),
+                onAccept = function() Start(ids, owner, tab) end,
+            })
+        end
+    end
+
+    local function Tip(button)
+        if button.claimCount then
+            UI.TipTitle(Text("claimAllContracts", { count = button.claimCount }))
+            UI.TipLine(Text("claimAllHelp"), nil, MUTED)
+        else
+            UI.TipTitle(Text("acceptAllContracts", { count = #button.ids }))
+            UI.TipLine(Text("acceptAllHelp"), nil, MUTED)
+        end
+    end
+
+    -- Shows or hides the heading's button. `player` is nil unless the
+    -- logged-in character is the one on screen; `claimable` counts all its
+    -- free finished quests. Returns whether a button is shown.
+    function actions.Update(header, section, player, claimable, owner, tab, now)
+        local button = header.action
+        local claimCount = section.key == "ready" and claimable > 0 and claimable or nil
+        local ids = button and button.ids or {}
+        wipe(ids)
+        -- Every heading of offered quests, except Open World, which only
+        -- holds the zones (each zone has its own button).
+        local group = not section.isGroup and (string.match(section.key, "^category:")
+            or string.match(section.key, "^cadence:") or string.match(section.key, "^zone:"))
+        -- Only one run at a time, so the buttons wait for it to finish.
+        if group and player and not (run and not run.report.done) then
+            for _, entry in ipairs(section.entries) do
+                if ActionFor(player, entry.questId, now) == "accept" then ids[#ids + 1] = entry.questId end
+            end
+        end
+        -- One quest already has its own Accept button on the row.
+        if not claimCount and #ids < 2 then
+            if button then button:Hide() end
+            return false
+        end
+        if not button then
+            button = UI.Button(header, "", 0, 0, BULK_WIDTH, HEADER_HEIGHT - 4, Click)
+            button:ClearAllPoints()
+            button:SetPoint("TOPRIGHT", header, "TOPRIGHT", -2, -2)
+            UI.TipProvider(button, Tip)
+            header.action = button
+        end
+        button.ids, button.claimCount, button.owner, button.tab = ids, claimCount, owner, tab
+        button.text:SetText(claimCount and Text("claimAllContracts", { count = claimCount })
+            or Text("acceptAllContracts", { count = #ids }))
+        PaintSecondary(button)
+        button:Show()
+        UI.RefreshTip(button)
+        return true
+    end
+
+    -- The latest run's progress or result, while its page is still on screen.
+    function actions.Status(owner, tab)
+        if run and run.owner == owner and run.tab == tab then return AcceptRunText(run.report) end
+    end
+
+    return actions
+end
+
 -- The Lists tab's controls above its rows: list picker, actions for the chosen
 -- list, the latest "Accept list" result and an availability summary.
 local function NewListPanel(page, body)
@@ -1458,19 +1567,6 @@ local function NewListPanel(page, body)
     end)
     local runLabel = UI.Label(body, "", 0, 0, 400, 11, TEXT)
     local summaryLabel = UI.Label(body, "", 0, 0, 400, 11, MUTED)
-
-    local function RunText(report)
-        if not report.done then
-            return Text("listAccepting", { done = report.accepted + report.skipped, total = report.total })
-        end
-        local text = Text("listAccepted", { accepted = report.accepted, total = report.total })
-        if report.skipped > 0 then text = text .. " " .. Text("listSkipped", { count = report.skipped }) end
-        if report.stopped then
-            text = text .. " " .. UI.AMBER
-                .. Text(STOP_TEXTS[report.stopped] or "listStoppedNoReply") .. "|r"
-        end
-        return text
-    end
 
     local function SummaryText(entries, subject)
         if #entries == 0 then return "" end
@@ -1579,7 +1675,7 @@ local function NewListPanel(page, body)
             label:Show()
             y = y + math.max(14, label:GetStringHeight()) + 6
         end
-        Line(runLabel, saved and listRun and listRun.list == saved and RunText(listRun.report) or "")
+        Line(runLabel, saved and listRun and listRun.list == saved and AcceptRunText(listRun.report) or "")
         Line(summaryLabel, SummaryText(entries, subject))
         return y, saved, sections
     end
@@ -1627,9 +1723,7 @@ local function BuildActivities(parent)
     age:SetJustifyH("RIGHT")
     local note = UI.Label(body, "", 0, 30, 400, 11, MUTED)
     local empty = UI.Label(body, "", 0, 0, 400, 12, MUTED)
-    local claimAll = UI.Button(body, "", 0, 0, CLAIM_ALL_WIDTH, 22, function()
-        UI.ClaimContract(0)
-    end)
+    local sectionActions = NewSectionActions(page)
 
     search:SetScript("OnTextChanged", function(self)
         query = addon.Locale.Lower(self:GetText():match("^%s*(.-)%s*$"))
@@ -1691,11 +1785,17 @@ local function BuildActivities(parent)
                 end
             end
         end
-        for _, widget in ipairs({ claimAll, expandAll, collapseAll, sortButton }) do Clip(scroll, widget) end
+        for _, widget in ipairs({ expandAll, collapseAll, sortButton }) do Clip(scroll, widget) end
         for _, widget in ipairs(listPanel.actions) do Clip(scroll, widget) end
         for _, button in ipairs(listPanel.buttons) do Clip(scroll, button) end
         for _, button in ipairs(tabButtons) do Clip(scroll, button) end
-        for _, header in ipairs(headers) do Clip(scroll, header) end
+        for _, header in ipairs(headers) do
+            Clip(scroll, header)
+            if header.action and header.action:IsShown() then
+                header.action.scrollTop = header.scrollTop + 2
+                Clip(scroll, header.action)
+            end
+        end
         for _, slot in ipairs(detailPanel.slots) do
             slot.scrollTop = (detailPanel.frame.scrollTop or 0) + slot.offset
             Clip(scroll, slot)
@@ -1939,18 +2039,6 @@ local function BuildActivities(parent)
             if outdated then noteText = outdated .. ". " .. Text("openBoardEachCharacter") end
             y = 34
         end
-        if claimable > 0 then
-            title:SetWidth(math.max(1, width - 210 - CLAIM_ALL_WIDTH - 8))
-            age:ClearAllPoints()
-            age:SetPoint("TOPLEFT", width - 200 - CLAIM_ALL_WIDTH - 8, -4)
-            claimAll:ClearAllPoints()
-            claimAll:SetPoint("TOPLEFT", width - CLAIM_ALL_WIDTH, 0)
-            claimAll.scrollTop = 0
-            claimAll.text:SetText(Text("claimAllContracts", { count = claimable }))
-            claimAll:Show()
-        else
-            claimAll:Hide()
-        end
         if noteText then
             note:ClearAllPoints()
             note:SetPoint("TOPLEFT", 0, -y)
@@ -2077,11 +2165,13 @@ local function BuildActivities(parent)
                 header:ClearAllPoints()
                 header:SetPoint("TOPLEFT", indent, -y)
                 header:SetWidth(sectionWidth)
-                header.text:SetWidth(sectionWidth - 18)
                 header.text:SetText((expanded and "- " or "+ ") .. section.label
                     .. " (" .. #section.entries .. ")")
                 header.scrollTop = y
                 UI.SetVisible(header, not hidden)
+                local bulk = sectionActions.Update(header, section, canAct and player, claimable,
+                    character and character.key, tab, now)
+                header.text:SetWidth(sectionWidth - 18 - (bulk and BULK_WIDTH + 8 or 0))
                 if not hidden then y = y + HEADER_HEIGHT + 4 end
                 listed = expanded and not hidden and not section.isGroup
             end
@@ -2274,7 +2364,13 @@ local function BuildActivities(parent)
         footer:ClearAllPoints()
         footer:SetPoint("TOPLEFT", 0, -(page:GetHeight() + UI.PAGE_CONTENT_BOTTOM + 6))
         footer:SetWidth(contentWidth)
-        if newest then
+        -- An "Accept all" report takes the reset times' place on its own tab.
+        local runText = chosen and not showingOverview and chosen.character
+            and chosen.character.isPlayer
+            and sectionActions.Status(chosen.character.key, UI.state.contractTab)
+        if runText then
+            footer:SetText(runText)
+        elseif newest then
             footer:SetText(Text("activityResetFooter", {
                 daily = ResetText(newest.dailyResetAt), weekly = ResetText(newest.weeklyResetAt),
             }))

@@ -158,7 +158,9 @@
    Activities page, Integrations/ProjectEbonhold.lua may call the Call
    Board's own Accept or Claim function for the logged-in character; never
    automatically. A claim that costs gold is confirmed by the user first.
-   One click on Accept list may accept a saved list's contracts: one request
+   One click on Accept list may accept a saved list's contracts, and one
+   click on Accept all the contracts under one heading (asking first when
+   there are more than five): one request
    at a time, each after the previous answer, stopping when the server says
    the character is too far, dead or the quest log is full.
    The same page may, only on a click, abandon a contract (the quest log's

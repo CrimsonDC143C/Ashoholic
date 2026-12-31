@@ -7516,6 +7516,44 @@ if arg[1] == "--activities" then
     end
     Click(claimAll)
     assert(table.concat(requests, ",") == "accept 4,claim 1,claim 0", table.concat(requests, ","))
+
+    -- A heading with several offered quests can accept them all, and asks
+    -- first when there are more than five.
+    local function AddOffered(id)
+        board.quests[id] = { title = "Bulk " .. id, cadence = "daily", done = 0, max = 1,
+            state = 0, accountWide = false }
+    end
+    local bulkIds
+    addon.Integrations.ProjectEbonhold.AcceptContracts = function(ids, onUpdate)
+        bulkIds = #ids
+        onUpdate({ total = #ids, accepted = #ids, skipped = 0, done = true })
+        return true
+    end
+    local function AcceptAll(count)
+        for _, object in ipairs(objects) do
+            if object.text and object.text.GetText and object:IsVisible()
+                and object.text:GetText() == "Accept all (" .. count .. ")" then return object end
+        end
+    end
+    AddOffered(20)
+    Reload()
+    assert(AcceptAll(2), "Category headings on All have Accept all too")
+    Click(Button("Other ("))
+    Click(AcceptAll(2))
+    assert(bulkIds == 2 and VisibleText("Accepted 2 of 2."))
+    for id = 21, 24 do AddOffered(id) end
+    Reload()
+    bulkIds = nil
+    Click(AcceptAll(6))
+    assert(not bulkIds, "More than five must be confirmed first")
+    for _, object in ipairs(objects) do
+        if object.primary and object:IsVisible() then Click(object.primary) break end
+    end
+    assert(bulkIds == 6)
+    for id = 20, 24 do board.quests[id] = nil end
+    Reload()
+    assert(not AcceptAll(2), "A single quest keeps only its own Accept button")
+    Click(Button("All ("))
     board.quests[5] = { title = "Costly quest", cadence = "daily", done = 0, max = 1,
         state = 2, accountWide = false, cost = 5000 }
     Reload()
