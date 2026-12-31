@@ -75,6 +75,7 @@ Never call `ProjectEbonhold.onEventReceived` from Ashoholic: it stores one handl
 - After approval, run `Publish stable release` on `main` with the approved version and full commit SHA. Wait for its result and verify the published tag, release, and public ZIP before reporting success. On failure, inspect what succeeded before retrying; never overwrite a published version or assume a failed run means nothing was published.
 - After successful publication, give the user the release link and approved Discord text to copy/paste. Do not send it to Discord automatically. Leave branches and the user's local checkout alone: no post-release switching, pulling, branch deletion, or PTR synchronization unless separately requested.
 - Discord release posts should follow the user's examples: a short heading such as "**Ashoholic 3.1 is out!**", a few concrete player-facing change bullets, a version-specific download link, and a simple closing such as "Let me know if you stumble upon any bugs." Keep the tone casual and direct, without marketing language, generic AI-style introductions, exaggerated claims, or invented changes. Do not copy the longer introductory addon overview into every release post; use only the changes actually included in that release.
+- Always give Discord text in a fenced code block, with links embedded in text and `< >` around the URL so no preview shows: `Direct download: [Ashoholic v3.2](<https://github.com/CrimsonDC143C/Ashoholic/releases/download/v3.2/Ashoholic.zip>)`.
 
 ## Validation
 
