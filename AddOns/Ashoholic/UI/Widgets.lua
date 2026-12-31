@@ -207,6 +207,8 @@ UI.STATE_DEFAULTS = {
     buttonBorderSize = 1,
     mainWindowBorderOpacity = 1,
     rosterSort = {},
+    rosterView = "Overview",
+    rosterViews = {},
     openTab = "last",
     window = { openLogin = false, combatHide = false, lockWindow = false, escClose = true },
     alerts = { reset = true, cache = true, expiring = true, boss = true, prestige = false, stale = true },
@@ -248,6 +250,64 @@ function UI.ColumnLabel(key)
     return localeKey and addon.Locale.Text(localeKey) or UI.COLUMN_TITLES[key]
 end
 UI.DEFAULT_COLUMN_ORDER = { "level", "ilvl", "runAsh", "runShards", "gold", "note", "location", "seen" }
+
+-- Named Roster layouts are local display preferences. They are never exported
+-- in character sync. Built-in views provide useful starting layouts and do
+-- not need to be copied into the saved view table.
+UI.BUILTIN_ROSTER_VIEWS = {
+    { name = "Overview", columns = { "level", "ilvl", "runAsh", "runShards", "gold", "note", "location", "seen" } },
+    { name = "Gold", columns = { "gold", "level", "location", "seen" } },
+    { name = "Progression", columns = { "level", "runAsh", "runShards", "bonus", "offerings", "anchor" } },
+    { name = "Gear", columns = { "ilvl", "level", "build" } },
+}
+
+function UI.FindBuiltinRosterView(name)
+    for _, view in ipairs(UI.BUILTIN_ROSTER_VIEWS) do
+        if view.name == name then return view end
+    end
+end
+
+function UI.CaptureRosterView()
+    local widths = {}
+    for key, width in pairs(UI.state.columnWidths) do
+        widths[key] = width
+    end
+    local sorts = {}
+    for index, sort in ipairs(UI.state.rosterSort) do
+        sorts[index] = { key = sort.key, ascending = sort.ascending }
+    end
+    return {
+        columnOrder = UI.Clone(UI.columnOrder),
+        columnWidths = widths,
+        rosterSort = sorts,
+    }
+end
+
+function UI.ApplyRosterView(view)
+    if type(view) ~= "table" or type(view.columnOrder) ~= "table" then return false end
+    UI.SetColumnOrder(view.columnOrder)
+    wipe(UI.state.columnWidths)
+    if type(view.columnWidths) == "table" then
+        for key, width in pairs(view.columnWidths) do
+            if (key == "character" or UI.COLUMN_TITLES[key])
+                and type(width) == "number" and width >= 20 and width <= 2000 then
+                UI.state.columnWidths[key] = width
+            end
+        end
+    end
+    wipe(UI.state.rosterSort)
+    if type(view.rosterSort) == "table" then
+        for _, sort in ipairs(view.rosterSort) do
+            if #UI.state.rosterSort < 2 and type(sort) == "table" and type(sort.ascending) == "boolean"
+                and (sort.key == "character" or UI.COLUMN_TITLES[sort.key]) then
+                UI.state.rosterSort[#UI.state.rosterSort + 1] =
+                    { key = sort.key, ascending = sort.ascending }
+            end
+        end
+    end
+    UI.state.rosterOffset = 0
+    return true
+end
 
 -- Like UI.state, this array is changed in place (wipe + refill), never replaced.
 UI.columnOrder = {}

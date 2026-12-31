@@ -5673,6 +5673,30 @@ if arg[1] == "--builtin-themes" then
     print("Built-in theme reset checks passed.")
     return
 end
+if arg[1] == "--roster-views" then
+    UI.SetColumnOrder({ "gold", "level", "location" })
+    UI.state.columnWidths = { gold = 140, level = 90, location = 180 }
+    UI.state.rosterSort = { { key = "gold", ascending = false } }
+    local captured = UI.CaptureRosterView()
+    assert(captured.columnOrder[1] == "gold" and captured.columnWidths.location == 180
+        and captured.rosterSort[1].key == "gold",
+        "Roster view capture must retain columns, widths and sort")
+    UI.state.rosterViews = {
+        [ "Custom Gold"] = captured,
+    }
+    assert(UI.ApplyRosterView(UI.state.rosterViews["Custom Gold"]),
+        "A saved Roster view must apply")
+    assert(UI.columnOrder[1] == "gold" and UI.state.columnWidths.location == 180
+        and UI.state.rosterSort[1].ascending == false,
+        "Applying a Roster view must restore every layout setting")
+    local gear = UI.FindBuiltinRosterView("Gear")
+    assert(gear and gear.columns[1] == "ilvl", "The Gear built-in Roster view must exist")
+    UI.SetColumnOrder(gear.columns)
+    assert(UI.columnOrder[1] == "ilvl" and UI.columnOrder[2] == "level",
+        "Built-in Roster views must expose their intended column order")
+    print("Roster saved-view checks passed.")
+    return
+end
 if arg[1] == "--roster-column-menu" then
     UI.SetColumnOrder({ "gold", "level", "ilvl" })
     UI.state.rosterSort = { { key = "gold", ascending = true }, { key = "level", ascending = false } }

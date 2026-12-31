@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 52,             -- which version of this blueprint the data uses
+     schemaVersion = 53,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -759,6 +759,12 @@
                                   focusInstance defaults to false. Missing
                                   compact means normal-height rows. Saved
                                   height ranges from 71 to 900 UI units.
+      ui.dashboard.state.rosterViews
+                           table   local named Roster layouts. Each view stores
+                                  columnOrder, columnWidths and rosterSort.
+                                  Built-in views need no saved copy.
+      ui.dashboard.state.rosterView
+                           string  selected local Roster view name
      ui.dashboard.state.window
                          table   window options, all booleans:
                                { openLogin  = open the window at login,
@@ -870,7 +876,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 52
+Schema.VERSION = 53
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -1583,6 +1589,10 @@ function Schema.Migrate(database)
             -- The questLog group, the Activities toggle and the Call Board's
             -- XP and item rewards are optional.
             version = 52
+        elseif version == 52 then
+            -- Roster layouts gain optional named local views. Existing
+            -- dashboards keep their current column setup as the active view.
+            version = 53
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

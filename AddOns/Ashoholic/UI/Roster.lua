@@ -148,6 +148,15 @@ end
 local function BuildRoster(parent)
     local page = UI.Page(parent, addon.Locale.Text("rosterPageTitle"), "")
 
+    -- The page-top View control selects a saved Roster layout. A layout stores
+    -- columns, widths and sort priorities, but not character or account data.
+    UI.Label(page, Text("rosterView"), 530, 18, 48, 11, GOLD)
+    local viewButton = UI.Button(page, state.rosterView or "Overview", 578, 10, 138, 28, function()
+        if page.ShowViewMenu then page.ShowViewMenu() end
+    end)
+    UI.AddDropdownArrow(viewButton)
+    page.viewButton = viewButton
+
     -- The header row scrolls sideways together with the rows below it.
     local headerScroll = CreateFrame("ScrollFrame", nil, page)
     headerScroll:SetPoint("TOPLEFT", 0, -57)
@@ -365,6 +374,7 @@ local function BuildRoster(parent)
     end
     local function ShowColumnMenu()
         StopDrag(false)
+        if page.viewMenu then page.viewMenu:Hide() end
         local viewport = math.max(menuRowSize, math.min(300, UIParent:GetHeight() - 48))
         local contentHeight = (1 + #UI.COLUMNS) * menuRowHeight - (menuRowHeight - menuRowSize)
         menu:SetHeight(viewport + 38)
@@ -386,6 +396,208 @@ local function BuildRoster(parent)
     end
     page.columnMenu, page.columnMenuDismiss = menu, dismiss
     page.columnMenuScroll, page.columnMenuButtons = menuScroll, menuButtons
+
+    -- Saved Roster views. Views are local layouts: they store columns, widths
+    -- and sorting, not character or account data. Switching a view only
+    -- changes the Roster's display setup.
+    local viewMenu = UI.Surface(dismiss, 0, 0, 220, 340)
+    viewMenu:EnableMouse(true)
+    viewMenu:SetFrameLevel(dismiss:GetFrameLevel() + 1)
+    local viewScroll, viewList = UI.Scroll(viewMenu, "AshoholicRosterViewMenuScroll", 8, 8, 204, 324)
+    viewScroll:EnableMouseWheel(true)
+    viewScroll:SetScript("OnMouseWheel", UI.ScrollBy)
+    local viewButtons, viewPositions = {}, {}
+    local viewRowHeight = 30
+    local function RefreshViewHitRects()
+        local top = viewScroll:GetVerticalScroll()
+        for key, button in pairs(viewButtons) do
+            UI.ClipScrollMouse(button, viewPositions[key] or 0, 26, top, top + viewScroll:GetHeight())
+        end
+    end
+    viewScroll:HookScript("OnVerticalScroll", RefreshViewHitRects)
+    for index = 1, 58 do
+        local button = UI.Button(viewList, "", 0, 0, viewScroll:GetWidth(), 26, nil)
+        viewButtons[index] = button
+        viewButtons[index]:EnableMouseWheel(true)
+        viewButtons[index]:SetScript("OnMouseWheel", function(_, delta)
+            UI.ScrollBy(viewScroll, delta)
+        end)
+    end
+
+    local function TrimViewName(name)
+        if type(name) ~= "string" then return nil end
+        name = name:gsub("^%s+", ""):gsub("%s+$", "")
+        if name == "" or #name > 32 or string.find(name, "[%c|]") then return nil end
+        return name
+    end
+
+    local function ApplyViewName(name)
+        state.rosterView = name
+        viewButton.text:SetText(name)
+        UI.SaveSettings()
+        UI.Refresh()
+        UI.RefreshSettings()
+    end
+
+    local function SwitchBuiltin(view)
+        UI.SetColumnOrder(view.columns)
+        wipe(state.columnWidths)
+        wipe(state.rosterSort)
+        state.rosterOffset = 0
+        ApplyViewName(view.name)
+    end
+
+    local function SwitchCustom(name)
+        local view = state.rosterViews[name]
+        if UI.ApplyRosterView(view) then
+            ApplyViewName(name)
+        end
+    end
+
+    local function SaveView(name)
+        name = TrimViewName(name)
+        if not name then return end
+        local function Commit()
+            state.rosterViews[name] = UI.CaptureRosterView()
+            ApplyViewName(name)
+            dismiss:Hide()
+        end
+        if state.rosterViews[name] then
+            UI.Dialog(Text("rosterViewReplaceTitle"),
+                Text("rosterViewReplacePrompt", { name = name }), {
+                    primary = Text("replace"),
+                    onAccept = Commit,
+                })
+        else
+            local count = 0
+            for _ in pairs(state.rosterViews) do count = count + 1 end
+            if count >= 50 then
+                UI.Dialog(Text("rosterViewSave"), Text("rosterViewTooMany"))
+            else
+                Commit()
+            end
+        end
+    end
+
+    local function RenameView(name)
+        if not state.rosterViews[name] then return end
+        UI.Dialog(Text("rosterViewRenameTitle"),
+            Text("rosterViewRenamePrompt", { name = name }), {
+                box = name,
+                singleLine = true,
+                primary = Text("rename"),
+                validate = function(value)
+                    value = TrimViewName(value)
+                    if not value then return Text("rosterViewNameInvalid") end
+                    if UI.FindBuiltinRosterView(value) then return Text("rosterViewBuiltinName") end
+                    if value ~= name and state.rosterViews[value] then
+                        return Text("rosterViewNameTaken")
+                    end
+                end,
+                onAccept = function(value)
+                    value = TrimViewName(value)
+                    if not value or value == name then return end
+                    state.rosterViews[value] = state.rosterViews[name]
+                    state.rosterViews[name] = nil
+                    ApplyViewName(value)
+                    dismiss:Hide()
+                end,
+            })
+    end
+
+    local function DeleteView(name)
+        if not state.rosterViews[name] then return end
+        UI.Dialog(Text("rosterViewDeleteTitle"),
+            Text("rosterViewDeletePrompt", { name = name }), {
+                primary = Text("delete"),
+                onAccept = function()
+                    state.rosterViews[name] = nil
+                    if state.rosterView == name then state.rosterView = "Overview" end
+                    ApplyViewName(state.rosterView)
+                    dismiss:Hide()
+                end,
+            })
+    end
+
+    local function RefreshViewMenu()
+        local rows = {}
+        for _, view in ipairs(UI.BUILTIN_ROSTER_VIEWS) do
+            rows[#rows + 1] = { label = view.name, action = function() SwitchBuiltin(view) end }
+        end
+        local names = {}
+        for name in pairs(state.rosterViews) do names[#names + 1] = name end
+        table.sort(names)
+        for _, name in ipairs(names) do
+            rows[#rows + 1] = { label = name, action = function() SwitchCustom(name) end }
+        end
+        rows[#rows + 1] = { label = Text("rosterViewSave"), action = function()
+            UI.Dialog(Text("rosterViewSave"), Text("rosterViewNamePrompt"), {
+                box = "",
+                singleLine = true,
+                primary = Text("save"),
+                validate = function(value)
+                    value = TrimViewName(value)
+                    if not value then return Text("rosterViewNameInvalid") end
+                    if UI.FindBuiltinRosterView(value) then return Text("rosterViewBuiltinName") end
+                end,
+                onAccept = SaveView,
+            })
+        end }
+        if state.rosterViews[state.rosterView] then
+            rows[#rows + 1] = { label = Text("rosterViewRename"), action = function()
+                RenameView(state.rosterView)
+            end }
+            rows[#rows + 1] = { label = Text("rosterViewDelete"), action = function()
+                DeleteView(state.rosterView)
+            end }
+        end
+
+        local contentHeight = #rows * viewRowHeight
+        viewList:SetHeight(math.max(viewScroll:GetHeight(), contentHeight))
+        viewScroll:SetVerticalScroll(0)
+        local viewScrollBar = _G[viewScroll:GetName() .. "ScrollBar"]
+        if viewScrollBar then viewScrollBar:SetValue(0) end
+        UI.ClampScroll(viewScroll, contentHeight, viewScroll:GetHeight())
+        for index, button in ipairs(viewButtons) do
+            local row = rows[index]
+            local y = (index - 1) * viewRowHeight
+            viewPositions[index] = y
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", 0, -y)
+            if row then
+                button.text:SetText(row.label)
+                button:SetScript("OnClick", function()
+                    if row.action then row.action() end
+                end)
+                if row.label == state.rosterView then
+                    UI.Paint(button.text, GOLD)
+                else
+                    UI.Paint(button.text, state and STYLE.buttonText or UI.TEXT)
+                end
+                button:Show()
+            else
+                button:Hide()
+            end
+        end
+        RefreshViewHitRects()
+    end
+
+    local function ShowViewMenu()
+        StopDrag(false)
+        menu:Hide()
+        RefreshViewMenu()
+        dismiss:Show()
+        dismiss:EnableKeyboard(true)
+        local left = math.max(0, math.min(viewButton:GetLeft() or 0,
+            UIParent:GetWidth() - viewMenu:GetWidth()))
+        local top = math.max(viewMenu:GetHeight(),
+            math.min((viewButton:GetBottom() or UIParent:GetHeight()) - 4,
+                UIParent:GetHeight()))
+        viewMenu:ClearAllPoints()
+        viewMenu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+    page.viewMenu = viewMenu
+    page.ShowViewMenu = ShowViewMenu
 
     -- An invisible font string used only to measure text widths.
     local measure = page:CreateFontString(nil, "OVERLAY")
@@ -740,6 +952,7 @@ local function BuildRoster(parent)
     ---------------------------------------------------------------------------
     page.Refresh = function()
         -- A nested redraw must not overwrite the character list this redraw is iterating.
+        viewButton.text:SetText(state.rosterView or "Overview")
         local sorted = {}
         if dismiss:IsShown() then RefreshColumnMenu() end
         local model = UI.model

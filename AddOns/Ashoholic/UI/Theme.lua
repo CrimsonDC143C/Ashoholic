@@ -594,7 +594,7 @@ local NUMBER_RANGES = {
     classIconSize = { 10, 24 }, currencyIconSize = { 10, 24 },
     selectedContractList = { 1, 12 },
 }
-local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true }
+local OPTIONAL_STRINGS = { theme = true, lastPreset = true, profile = true, selectedKey = true, rosterView = true }
 
 -- Saved settings and profiles may still refer to the old built-in name.
 local function CurrentPresetName(name)
@@ -755,6 +755,48 @@ local function CleanStateValue(key, value)
             end
         end
         return result
+    elseif key == "rosterViews" then
+        if type(value) ~= "table" then return nil end
+        local result, count = {}, 0
+        for name, view in pairs(value) do
+            if count < 50 and type(name) == "string" and name ~= ""
+                and #name <= 32 and not string.find(name, "[%c|]")
+                and not UI.FindBuiltinRosterView(name) and type(view) == "table" then
+                local cleaned = { columnWidths = {}, rosterSort = {} }
+                if type(view.columnOrder) == "table" then
+                    local valid, seen, order = true, {}, {}
+                    for _, column in ipairs(view.columnOrder) do
+                        if not UI.COLUMN_TITLES[column] or seen[column] then valid = false; break end
+                        seen[column] = true
+                        order[#order + 1] = column
+                    end
+                    if valid then cleaned.columnOrder = order end
+                end
+                if type(view.columnWidths) == "table" then
+                    for column, width in pairs(view.columnWidths) do
+                        if (column == "character" or UI.COLUMN_TITLES[column])
+                            and IsNumberBetween(width, 20, 2000) then
+                            cleaned.columnWidths[column] = width
+                        end
+                    end
+                end
+                if type(view.rosterSort) == "table" then
+                    for _, sort in ipairs(view.rosterSort) do
+                        if #cleaned.rosterSort < 2 and type(sort) == "table"
+                            and type(sort.ascending) == "boolean"
+                            and (sort.key == "character" or UI.COLUMN_TITLES[sort.key]) then
+                            cleaned.rosterSort[#cleaned.rosterSort + 1] =
+                                { key = sort.key, ascending = sort.ascending }
+                        end
+                    end
+                end
+                if cleaned.columnOrder then
+                    count = count + 1
+                    result[name] = cleaned
+                end
+            end
+        end
+        return result
     elseif key == "fontRoles" then
         if type(value) ~= "table" then
             return nil
@@ -808,6 +850,10 @@ local function LoadState(saved)
     state.lastPreset = CurrentPresetName(state.lastPreset)
     if saved.customTheme == nil then
         state.theme = CurrentPresetName(state.theme)
+    end
+    if not UI.FindBuiltinRosterView(state.rosterView)
+        and not state.rosterViews[state.rosterView] then
+        state.rosterView = "Overview"
     end
 end
 
