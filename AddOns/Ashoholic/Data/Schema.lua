@@ -37,7 +37,7 @@
  Text in <angle brackets> below is an example, not a real key.
 
  AshoholicDB = {
-     schemaVersion = 50,             -- which version of this blueprint the data uses
+     schemaVersion = 52,             -- which version of this blueprint the data uses
      myAccountId   = "<random ID>",  -- the account this copy of the file belongs to
      sharedAccountNames = {          -- explicitly chosen aliases only
          [accountId] = {
@@ -78,6 +78,7 @@
                          raids      = { ... },   -- GROUP
                          dungeons   = { ... },   -- GROUP: observed Normal dungeon saves
                          activities = { ... },   -- GROUP
+                         questLog   = { ... },   -- GROUP
                          trials = {
                              champion = { ... }, -- GROUP
                              crusader = { ... }, -- GROUP
@@ -152,8 +153,21 @@
      e) Text that ProjectEbonhold shows in its own named frames, read only
         at a moment when its meaning is certain (the Soul Ash tree's bottom
         bar right after a successful Apply). Any unexpected text is ignored.
-   Ashoholic observes and does not send server requests, except that
-   Integrations/ProjectEbonhold.lua may ask for the Soul Ash tree's loadout
+   Ashoholic observes and does not send server requests, except for the
+   following. When the user clicks Accept, Claim or Claim all on the
+   Activities page, Integrations/ProjectEbonhold.lua may call the Call
+   Board's own Accept or Claim function for the logged-in character; never
+   automatically. A claim that costs gold is confirmed by the user first.
+   One click on Accept list may accept a saved list's contracts, and one
+   click on Accept all the contracts under one heading (asking first when
+   there are more than five): one request
+   at a time, each after the previous answer, stopping when the server says
+   the character is too far, dead or the quest log is full.
+   The same page may, only on a click, abandon a contract (the quest log's
+   own abandon, after confirming) or travel to its discovered waystone.
+   Opening that page also asks for fresh Call Board data with the Call
+   Board's own request (read only), at most once every ten seconds.
+   Integrations/ProjectEbonhold.lua may also ask for the Soul Ash tree's loadout
    reply once per UI session (see the currencies group below), and may request
    a Trials leaderboard when the user first selects an uncached board or
    explicitly presses Refresh. The raid collector may request Raid Info at
@@ -432,6 +446,8 @@
    to the hourly limit. Both groups retain their own observation timestamp.
    Names that cannot be matched exactly or by a known explicit catalogue
    alias remain unknown. Conflicting matches remain unknown.
+   A dungeon missing from the saves list reads as not saved only when every
+   listed name is recognised; otherwise it remains unknown.
    Neither an expired hourly entry nor an old dungeon save proves the current
    state: new activity or a reset may have happened since the observation.
 
@@ -526,6 +542,9 @@
                                    poiArea     = number or nil,
                                    poiX        = number or nil,
                                    poiY        = number or nil,
+                                   zone        = string or nil: the camp's zone
+                                                 name (client language) for
+                                                 poiArea; nil when unknown,
                                    waystoneId  = number or nil,
                                    waystoneName = string or nil,
                                    waystoneKnown = boolean or nil,
@@ -544,6 +563,13 @@
                                                  (a free claim),
                                    rewards     = { ash, shards, copper, artisan,
                                                    orbs } (server amounts),
+                                                 plus xp = number or nil and
+                                                 item = { id, name = string or
+                                                 nil, icon = texture path or
+                                                 nil, count = number or nil }
+                                                 or nil; both only when the
+                                                 board sent them (name and icon
+                                                 as for rail items below),
                                } }
      dailyResetAt      time    when daily quests reset
      weeklyResetAt     time    when weekly quests reset
@@ -566,13 +592,33 @@
    Each character keeps its own board. The cache bar (cacheProgress,
    cacheRequired, cachesOpened), weeklyClaims and rail are PER CHARACTER: the
    cache bar is relative to that character's item level, so one character's
-   board never stands in for another's. Shared (accountWide) quests are
-   displayed once per account using the newest observation.
+   board never stands in for another's. Account (accountWide) quests are
+   displayed on every character; a claim or quest log entry in any board of
+   the account that is still within its reset counts for all of them.
    A quest with a cost is not "ready to claim" for free: claiming takes that
    copper, so the companion does not count it as claimable.
    The roster uses the newer of the equipment and Call Board item-level
    observations, keeping the timestamp of whichever source supplied it.
    After a reset, old quest progress is shown as needing a fresh observation.
+
+ questLog   (live progress of accepted Call Board contracts)
+   Source: the game's quest log (QUEST_LOG_UPDATE), read by
+           Collectors/Activities.lua for the logged-in character. A contract
+           is an ordinary quest once taken, so this updates without opening
+           the Call Board. Only quests on this character's saved board are
+           kept, and only when something changed.
+     quests            table   { [questId] = {
+                                   complete   = boolean or nil,
+                                   gone       = true or nil: it was in the log
+                                                and has left it (turned in or
+                                                abandoned),
+                                   objectives = up to 10 of
+                                                { text, done } lines such as
+                                                "Laborer slain: 4/6", or nil
+                               } }
+     updatedAt         time
+   It never changes the board's updatedAt. Where it is at least as new as a
+   board, it overrides that board's accepted/complete state.
 
  trials.champion   (Trial of the Champion, damage, ranked per class)
    Source: ProjectEbonhold.Trials.OnChanged("board" or "result"). Only arrives
@@ -741,6 +787,30 @@
                                included in themes or character sync.
      ui.dashboard.state.*Focus boolean per dashboard tab; each tab remembers
                                its own currency-card visibility locally.
+     ui.dashboard.state.showAvailableContracts
+                         boolean Activities also lists contracts not accepted
+                               yet; missing means true.
+     ui.dashboard.state.favoriteContracts
+                         table   { [questId] = true }, favorite contracts,
+                               shared by all characters, never in profiles
+                               or character sync (at most 1000).
+     ui.dashboard.state.contractLists
+                         array   { name = string, quests = array of
+                               { id = questId, title = string } }, saved
+                               quest lists (at most 12 lists of 100), shared
+                               by all characters, never in profiles or
+                               character sync.
+     ui.dashboard.state.selectedContractList
+                         number  position of the list shown on the Lists tab.
+     ui.dashboard.state.contractTab
+                         string  "all", "favorites", "lists" or a category ID
+                               as text; the last Activities category tab.
+     ui.dashboard.state.contractSections
+                         table   { [section key] = boolean expanded }; missing
+                               keys use the page's default (zones other than
+                               the current one start closed).
+     ui.dashboard.state.contractSort
+                         string  "recommended", "level" or "reward".
      ui.profiles         table   saved appearance/view presets by name,
                                account default and character GUID assignments;
                                profiles include minimapHidden and sidebarSide;
@@ -800,7 +870,7 @@ addon.Schema = Schema
 
 -- Which version of the blueprint this code expects.
 -- Raise it by 1 whenever the saved layout changes (see section 4 above).
-Schema.VERSION = 51
+Schema.VERSION = 52
 Schema.SETTINGS_WINDOW_WIDTH = 900
 Schema.SETTINGS_WINDOW_HEIGHT = 600
 Schema.ROSTER_WINDOW_WIDTH = 1320
@@ -815,7 +885,7 @@ Schema.EQUIPMENT_WINDOW_HEIGHT = 440
 Schema.ACCOUNT_GROUPS = { "currencies", "prestige", "torment", "warband", "warbandItems", "dungeonHour" }
 Schema.CHARACTER_GROUPS = {
     "basics", "equipment", "run", "contracts", "echoBuild", "torment", "raids", "activities",
-    "gear", "stats", "bags", "keyring", "personalBank", "extendedBank", "dungeons",
+    "questLog", "gear",  "stats", "bags", "keyring", "personalBank", "extendedBank", "dungeons",
 }
 -- These two groups live one level deeper, inside character.trials.
 Schema.TRIAL_GROUPS = { "champion", "crusader" }
@@ -834,7 +904,7 @@ Schema.SYNC_CATEGORIES = {
     { key = "raids", title = "Raids & Dungeons", description = "Boss loot locks and observed dungeon information",
       accountGroups = { "dungeonHour" }, characterGroups = { "raids", "dungeons" } },
     { key = "activities", title = "Call Board", description = "Activities, rewards and equipped item level",
-      characterGroups = { "activities" } },
+      characterGroups = { "activities", "questLog" } },
     { key = "trials", title = "Trials", description = "Personal records, not leaderboards" },
     { key = "notes", title = "Character notes", description = "Written notes, including cleared notes" },
     { key = "names", title = "Shared account names", description = "Chosen aliases for known accounts" },
@@ -1509,6 +1579,10 @@ function Schema.Migrate(database)
             -- Call Board quests gain optional detail fields and rail item icons.
             -- Existing observations remain valid; absent fields mean unknown.
             version = 51
+        elseif version == 51 then
+            -- The questLog group, the Activities toggle and the Call Board's
+            -- XP and item rewards are optional.
+            version = 52
         else
             error("Ashoholic has no migration for saved schema version " .. tostring(version) .. ".")
         end

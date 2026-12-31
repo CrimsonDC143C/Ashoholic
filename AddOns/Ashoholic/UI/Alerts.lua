@@ -14,6 +14,7 @@
       boss      a watched raid boss is available in a recent raid snapshot
       prestige  an account meets its Prestige currency requirements
       stale     a character snapshot is at least 7 days old
+      expiring  a quest in a character's log is close to its reset
 
     Badges count the current conditions of each enabled reminder and are
     shown on the tab where the reminder can be checked. Only visible
@@ -41,6 +42,7 @@ local STATE_COMPLETE = 2
 UI.ALERT_OPTIONS = {
     { key = "reset", tab = "Raids", label = "alertReset" },
     { key = "cache", tab = "Activities", label = "alertCache", countLabel = "alertCacheCount" },
+    { key = "expiring", tab = "Activities", label = "alertExpiring", countLabel = "alertExpiringCount" },
     { key = "boss", tab = "Raids", label = "alertBoss" },
     { key = "prestige", tab = "Progression", label = "alertPrestige", countLabel = "alertPrestigeCount" },
     { key = "stale", tab = "Roster", label = "alertStale", countLabel = "alertStaleCount" },
@@ -49,7 +51,7 @@ UI.ALERT_OPTIONS = {
 -- Announcements and short, actionable sidebar explanations.
 local CATEGORIES = {
     reset = "alertResetMessage", cache = "alertCacheMessage", boss = "alertBossMessage",
-    prestige = "alertPrestigeMessage", stale = "alertStaleMessage",
+    prestige = "alertPrestigeMessage", stale = "alertStaleMessage", expiring = "alertExpiringMessage",
 }
 
 -- conditions[key][signature] = true: what the last check found.
@@ -113,8 +115,10 @@ end
 
 -- Finished, free to claim, and its reset has not passed since the board was
 -- saved (after a reset the saved state no longer tells what is open).
-local function IsReadyForFree(quest, board, now)
-    if quest.state ~= STATE_COMPLETE or quest.cost then
+local function IsReadyForFree(source, questId, now)
+    local board = source.activities
+    local quest = board.quests[questId]
+    if UI.ActivityState(source, questId) ~= STATE_COMPLETE or quest.cost then
         return false
     elseif quest.cadence == "daily" then
         return board.dailyResetAt > now
@@ -125,43 +129,60 @@ local function IsReadyForFree(quest, board, now)
 end
 
 -- Shared (account-wide) activities appear on every character's board.
--- Like the Activities tab, use the copy from the newest board that has one.
-local sharedBoard = {}
+-- Like the Activities tab, use the character with the newest observation.
+local sharedSource, sharedSeen = {}, {}
 local function CountSharedReady(account, now)
-    wipe(sharedBoard)
+    wipe(sharedSource)
+    wipe(sharedSeen)
     for _, character in ipairs(account.characters) do
         local board = character.source.activities
         if board then
             for questId, quest in pairs(board.quests) do
                 if quest.accountWide then
-                    local kept = sharedBoard[questId]
-                    if not kept or board.updatedAt > kept.updatedAt then
-                        sharedBoard[questId] = board
+                    local _, seenAt = UI.ActivityState(character.source, questId)
+                    if not sharedSeen[questId] or seenAt > sharedSeen[questId] then
+                        sharedSource[questId], sharedSeen[questId] = character.source, seenAt
                     end
                 end
             end
         end
     end
     local count = 0
-    for questId, board in pairs(sharedBoard) do
-        if IsReadyForFree(board.quests[questId], board, now) then
+    for questId, source in pairs(sharedSource) do
+        if IsReadyForFree(source, questId, now) then
             count = count + 1
         end
     end
-    wipe(sharedBoard)
+    wipe(sharedSource)
     return count
 end
 
 -- Any character may claim a shared activity, so the account's ready shared
 -- activities count toward every character's bar.
-local function CacheWithinReach(board, sharedReady, now)
+local function CacheWithinReach(source, sharedReady, now)
+    local board = source.activities
     local ready = sharedReady
-    for _, quest in pairs(board.quests) do
-        if not quest.accountWide and IsReadyForFree(quest, board, now) then
+    for questId, quest in pairs(board.quests) do
+        if not quest.accountWide and IsReadyForFree(source, questId, now) then
             ready = ready + 1
         end
     end
     return ready > 0 and board.cacheProgress + ready >= board.cacheRequired
+end
+
+-------------------------------------------------------------------------------
+-- Call Board: is an accepted quest about to reset?
+-------------------------------------------------------------------------------
+
+-- UI/Activities.lua decides which quests are in the log and how close to their
+-- reset they are (dailies under 2 hours, weeklies under 24 hours). The two
+-- upvalues say whose log is being visited.
+local expiringOwner, expiringAccount
+local function CheckExpiring(questId, quest, _, resetAt, expiresIn)
+    if not expiresIn then return end
+    -- An account quest is one reminder, however many characters show it.
+    local owner = quest.accountWide and expiringAccount or expiringOwner
+    conditions.expiring[owner .. ":" .. questId .. ":" .. resetAt] = true
 end
 
 -------------------------------------------------------------------------------
@@ -199,7 +220,7 @@ local function CheckCharacter(character, sharedReady, watchedBosses, now)
     end
 
     local board = source.activities
-    if board and CacheWithinReach(board, sharedReady, now) then
+    if board and CacheWithinReach(source, sharedReady, now) then
         conditions.cache[key] = true
     end
 end
@@ -221,6 +242,8 @@ local function FindConditions(now)
             local sharedReady = CountSharedReady(account, now)
             for _, character in ipairs(account.characters) do
                 CheckCharacter(character, sharedReady, watchedBosses, now)
+                expiringOwner, expiringAccount = character.key, account.id
+                UI.VisitQuestLog(character, now, CheckExpiring)
             end
         end
     end

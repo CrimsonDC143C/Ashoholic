@@ -192,6 +192,7 @@ function Data.GetRoster()
                             raids = CopyRaids(character),
                             dungeons = character.dungeons and Store.CopyDungeons(character.dungeons),
                             activities = character.activities and CopyActivities(character.activities),
+                            questLog = character.questLog and Store.CopyQuestLog(character.questLog),
                             trials = CopyCharacterTrials(character),
                         })
                     end

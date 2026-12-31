@@ -2,7 +2,7 @@
 ## Title: Ashoholic - Ebonhold Roster
 ## Notes: Tracks characters, currencies, encounters, activities, progression, and Trials; includes optional account sync.
 ## Author: Crimson, MarkusLastu
-## Version: 3.1
+## Version: 3.2
 ## SavedVariables: AshoholicDB
 ## Dependencies: ProjectEbonhold
 ## OptionalDeps: FastSwap, Nexus
@@ -46,6 +46,7 @@ UI\Roster.lua
 UI\Items.lua
 UI\Progression.lua
 UI\Raids.lua
+UI\ContractLists.lua
 UI\Activities.lua
 UI\Trials.lua
 UI\Settings.lua

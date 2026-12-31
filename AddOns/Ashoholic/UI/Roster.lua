@@ -456,6 +456,10 @@ local function BuildRoster(parent)
     local function StopResize(grip)
         grip:SetScript("OnUpdate", nil)
     end
+    local function PaintColumnGrip(grip)
+        grip.line:SetVertexColor(unpack(grip.hovered and GOLD or MUTED))
+        grip.line:SetWidth(grip.hovered and 2 or 1)
+    end
     local function GripDown(grip, button)
         if button == "RightButton" then
             StopResize(grip)
@@ -509,11 +513,23 @@ local function BuildRoster(parent)
         grip.line:SetTexture(UI.WHITE)
         grip.line:SetSize(1, 16)
         grip.line:SetPoint("CENTER")
-        grip.line:SetVertexColor(unpack(MUTED))
+        PaintColumnGrip(grip)
         UI.Tip(grip, Text("resizeColumn"), Text("rosterResizeTip"))
+        grip:HookScript("OnEnter", function(self)
+            self.hovered = true
+            PaintColumnGrip(self)
+        end)
+        grip:HookScript("OnLeave", function(self)
+            self.hovered = false
+            PaintColumnGrip(self)
+        end)
         grip:SetScript("OnMouseDown", GripDown)
         grip:SetScript("OnMouseUp", StopResize)
-        grip:SetScript("OnHide", StopResize)
+        grip:SetScript("OnHide", function(self)
+            StopResize(self)
+            self.hovered = false
+            PaintColumnGrip(self)
+        end)
         page.grips[index] = grip
     end
 
@@ -839,7 +855,7 @@ local function BuildRoster(parent)
                 grip.key, grip.minimum, grip.width = cell.key, cell.minimum, cell.width
                 grip:ClearAllPoints()
                 grip:SetPoint("TOPLEFT", cell.x + cell.width - 4, 0)
-                grip.line:SetVertexColor(unpack(MUTED))
+                PaintColumnGrip(grip)
             end
         end
         UpdateHeaderHitRects()

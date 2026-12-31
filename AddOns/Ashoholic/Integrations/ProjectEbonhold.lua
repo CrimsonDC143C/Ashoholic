@@ -1090,6 +1090,168 @@ function Integration.TravelToEncounterWaystone(instance)
     return true
 end
 
+-- Ask to accept, claim or abandon a Call Board contract for the logged-in
+-- character, using the companion's own functions (the ones its board buttons
+-- use). Call this only from a user's click. The server decides: away from a
+-- board it refuses, and the companion shows the reason on screen. A success is
+-- followed by a fresh board, which the activity collector saves.
+-- `action` is "accept", "claim" or "abandon" (the quest log's own abandon);
+-- claiming quest ID 0 claims every finished free contract.
+local CALL_BOARD_ACTIONS = { accept = "Accept", claim = "Claim", abandon = "Abandon" }
+function Integration.RequestCallBoard(action, questId)
+    local board = ProjectEbonhold and ProjectEbonhold.Callboard
+    local request = board and board[CALL_BOARD_ACTIONS[action] or ""]
+    if type(request) ~= "function" then return false end
+    request(questId)
+    return true
+end
+
+-- Accept several contracts, for a saved quest list. Call this only from a
+-- user's click. One request is sent at a time, and the next one only after the
+-- server answered. A refusal that would hit every contract (too far from a
+-- board, dead, quest log full) stops the run; other refusals skip that
+-- contract. onUpdate receives { total, accepted, skipped, stopped, done }
+-- after each answer; `stopped` is the reason, or "noreply".
+local ACCEPT_PAUSE, ACCEPT_TIMEOUT = 0.5, 5
+local STOP_REASONS = { far = true, dead = true, full = true }
+local acceptRun, acceptTimer, listeningForResults
+
+local function ReportAccept(stopped)
+    local run = acceptRun
+    local done = stopped ~= nil or run.accepted + run.skipped >= run.total
+    if done then
+        acceptRun = nil
+        acceptTimer:Hide()
+    end
+    if run.onUpdate then
+        run.onUpdate({
+            total = run.total, accepted = run.accepted, skipped = run.skipped,
+            stopped = stopped, done = done,
+        })
+    end
+end
+
+local function SendNextAccept()
+    local run = acceptRun
+    run.index = run.index + 1
+    run.waiting, run.elapsed = run.ids[run.index], 0
+    ProjectEbonhold.Callboard.Accept(run.waiting)
+end
+
+-- The companion has no way to remove a listener, so it is added only once.
+local function OnAcceptResult(event, result)
+    local run = acceptRun
+    if not run or event ~= "result" or type(result) ~= "table" or result.op ~= "accept"
+        or result.questId ~= run.waiting then
+        return
+    end
+    run.waiting, run.elapsed = nil, 0
+    if result.ok then
+        run.accepted = run.accepted + 1
+    elseif STOP_REASONS[result.reason] then
+        ReportAccept(result.reason)
+        return
+    else
+        run.skipped = run.skipped + 1
+    end
+    ReportAccept()
+end
+
+function Integration.AcceptContracts(questIds, onUpdate)
+    local board = ProjectEbonhold and ProjectEbonhold.Callboard
+    if acceptRun or #questIds == 0 or not board or type(board.Accept) ~= "function"
+        or type(board.OnChanged) ~= "function" then
+        return false
+    end
+    if not listeningForResults then
+        listeningForResults = true
+        board.OnChanged(OnAcceptResult)
+        acceptTimer = CreateFrame("Frame")
+        acceptTimer:Hide()
+        -- A short pause between requests, and a limit on waiting for a reply.
+        acceptTimer:SetScript("OnUpdate", function(_, elapsed)
+            local run = acceptRun
+            if not run then return end
+            run.elapsed = run.elapsed + elapsed
+            if not run.waiting then
+                if run.elapsed >= ACCEPT_PAUSE then SendNextAccept() end
+            elseif run.elapsed >= ACCEPT_TIMEOUT then
+                ReportAccept("noreply")
+            end
+        end)
+    end
+    local ids = {}
+    for index, questId in ipairs(questIds) do ids[index] = questId end
+    acceptRun = { ids = ids, total = #ids, index = 0, accepted = 0, skipped = 0, onUpdate = onUpdate }
+    acceptTimer:Show()
+    SendNextAccept()
+    return true
+end
+
+-- Ask the server for fresh Call Board data, as the companion's own window does
+-- when it opens. It only reads; the reply reaches the activity collector. At
+-- most one request every few seconds, however often the page is opened.
+local BOARD_REFRESH_SECONDS = 10
+local lastBoardRefresh
+function Integration.RefreshCallBoard()
+    local board = ProjectEbonhold and ProjectEbonhold.Callboard
+    if not board or type(board.Request) ~= "function" then return false end
+    local now = GetTime()
+    if lastBoardRefresh and now - lastBoardRefresh < BOARD_REFRESH_SECONDS then return false end
+    lastBoardRefresh = now
+    board.Request()
+    return true
+end
+
+-- The waystone nearest to a contract's camp, as the logged-in account knows it
+-- right now: name and whether it is discovered. Nothing when there is none.
+function Integration.GetContractWaystone(questId)
+    local board = ProjectEbonhold and ProjectEbonhold.Callboard
+    if not board or type(board.GetWaystone) ~= "function" or type(board.Travel) ~= "function" then return end
+    local ok, waystone = pcall(board.GetWaystone, questId)
+    if ok and type(waystone) == "table" and IsPositiveInteger(waystone.id)
+        and type(waystone.name) == "string" then
+        return waystone.name, waystone.known == true, waystone.id
+    end
+end
+
+-- Travel only on a user's click; the server keeps its own travel rules.
+function Integration.TravelToContractWaystone(questId)
+    local _, known, id = Integration.GetContractWaystone(questId)
+    if not known then return false end
+    ProjectEbonhold.Callboard.Travel(id)
+    return true
+end
+
+-- The zone the logged-in character is in, in the client's language.
+function Integration.GetCurrentZone()
+    local zone = type(GetRealZoneText) == "function" and GetRealZoneText()
+    if type(zone) == "string" and zone ~= "" then return zone end
+end
+
+-- Zone names by WorldMapArea ID, in the client's language. The game only
+-- tells an area's ID while the world map shows it, so walk every zone once.
+-- The Call Board does the same. Never while the map is open: the walk would
+-- change what the user is looking at.
+local zoneNames
+local function ZoneName(area)
+    if not zoneNames then
+        if not GetMapZones or not SetMapZoom or not GetCurrentMapAreaID or not SetMapToCurrentZone
+            or (WorldMapFrame and WorldMapFrame:IsShown()) then
+            return nil
+        end
+        zoneNames = {}
+        for continent = 1, 4 do
+            for index, name in ipairs({ GetMapZones(continent) }) do
+                SetMapZoom(continent, index)
+                zoneNames[GetCurrentMapAreaID() - 1] = name
+            end
+        end
+        SetMapToCurrentZone()
+    end
+    return zoneNames[area]
+end
+
 -- True for whole numbers 0, 1, 2, ... A count of zero is a real value here.
 local function IsNonNegativeInteger(value)
     return value == 0 or IsPositiveInteger(value)
@@ -1288,6 +1450,19 @@ function Integration.WatchActivities(onSnapshot)
                         orbs = quest.orbs,
                     },
                 }
+                -- Experience and a reward item are only sent for some
+                -- contracts, so they are saved only when really present.
+                if IsPositiveInteger(quest.xp) then
+                    saved.rewards.xp = quest.xp
+                end
+                if IsPositiveInteger(quest.item) then
+                    local icon = GetItemIcon and GetItemIcon(quest.item)
+                    if type(icon) ~= "string" or icon == "" then icon = nil end
+                    saved.rewards.item = { id = quest.item, name = RailItemName(quest.item), icon = icon }
+                    if IsPositiveInteger(quest.itemCount) then
+                        saved.rewards.item.count = quest.itemCount
+                    end
+                end
                 -- Optional contract details sent by newer companion/server
                 -- replies. Missing values stay unknown and never become 0.
                 if type(quest.objectives) == "string" and quest.objectives ~= "" then
@@ -1299,11 +1474,29 @@ function Integration.WatchActivities(onSnapshot)
                 if type(quest.featured) == "boolean" then
                     saved.featured = quest.featured
                 end
-                for _, field in ipairs({ "level", "minLevel", "maxLevel", "outleveledAbove",
-                    "payPct", "poiArea", "poiX", "poiY" }) do
+                -- Copy only values the data layer accepts: one odd optional
+                -- number must not make it reject the whole board.
+                for field, limit in pairs({ level = 80, minLevel = 80, maxLevel = 80,
+                    outleveledAbove = 80, payPct = 100 }) do
                     local value = quest[field]
-                    if type(value) == "number" and value >= 0 then
+                    if IsNonNegativeInteger(value) and value <= limit then
                         saved[field] = value
+                    end
+                end
+                -- Area 0 means the contract has no camp on the map. World
+                -- coordinates may be negative or fractional.
+                if IsPositiveInteger(quest.poiArea) then
+                    saved.poiArea = quest.poiArea
+                    local zone = ZoneName(quest.poiArea)
+                    if type(zone) == "string" and zone ~= "" then
+                        saved.zone = ShortenText(zone, RAIL_NAME_BYTES)
+                    end
+                    for _, field in ipairs({ "poiX", "poiY" }) do
+                        local value = quest[field]
+                        if type(value) == "number" and value == value
+                            and value > -math.huge and value < math.huge then
+                            saved[field] = value
+                        end
                     end
                 end
                 if type(boardService.GetWaystone) == "function" then

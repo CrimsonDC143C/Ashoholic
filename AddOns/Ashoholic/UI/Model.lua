@@ -61,6 +61,40 @@ function UI.GetEncounterWaystone(instance)
     return addon.Integrations.ProjectEbonhold.GetEncounterWaystone(instance)
 end
 
+function UI.AcceptContract(questId)
+    return addon.Integrations.ProjectEbonhold.RequestCallBoard("accept", questId)
+end
+
+-- Quest ID 0 claims every finished free contract.
+function UI.ClaimContract(questId)
+    return addon.Integrations.ProjectEbonhold.RequestCallBoard("claim", questId)
+end
+
+-- Accept the contracts of a saved quest list, one after another.
+function UI.AcceptContracts(questIds, onUpdate)
+    return addon.Integrations.ProjectEbonhold.AcceptContracts(questIds, onUpdate)
+end
+
+function UI.RefreshCallBoard()
+    return addon.Integrations.ProjectEbonhold.RefreshCallBoard()
+end
+
+function UI.AbandonContract(questId)
+    return addon.Integrations.ProjectEbonhold.RequestCallBoard("abandon", questId)
+end
+
+function UI.GetContractWaystone(questId)
+    return addon.Integrations.ProjectEbonhold.GetContractWaystone(questId)
+end
+
+function UI.TravelToContractWaystone(questId)
+    return addon.Integrations.ProjectEbonhold.TravelToContractWaystone(questId)
+end
+
+function UI.GetCurrentZone()
+    return addon.Integrations.ProjectEbonhold.GetCurrentZone()
+end
+
 function UI.TravelToEncounterWaystone(instance)
     return addon.Integrations.ProjectEbonhold.TravelToEncounterWaystone(instance)
 end
@@ -415,6 +449,29 @@ function UI.WatchedRaidBossIds()
         end
     end
     return watchedRaidIds
+end
+
+-- What one character currently knows about a Call Board activity: the board's
+-- state, overridden by the quest log when that is at least as new. Returns the
+-- state, when it was observed, and the live objective lines (or nil).
+function UI.ActivityState(character, questId)
+    local board = character.activities
+    local state, seenAt, objectives = board.quests[questId].state, board.updatedAt, nil
+    local log = character.questLog
+    local entry = log and log.quests[questId]
+    if entry then
+        objectives = entry.objectives
+        if log.updatedAt >= board.updatedAt then
+            if entry.gone then
+                -- Turned in or abandoned: it is no longer taken.
+                if state == 1 or state == 2 then state = 0 end
+            elseif state ~= 3 then
+                state = entry.complete and 2 or 1
+            end
+            seenAt = log.updatedAt
+        end
+    end
+    return state, seenAt, objectives
 end
 
 -- Weekly loot status of one boss for one character. character is the copy
